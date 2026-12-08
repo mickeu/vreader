@@ -555,13 +555,13 @@ struct EPUBReaderContainerView: View {
     /// re-evaluation.
     private func refreshPhotoBackgroundImage() {
         guard let store = settingsStore,
-              store.theme.usesBackgroundImage,
+              store.effectiveTheme.usesBackgroundImage,
               store.useCustomBackground else {
             photoBackgroundDataURL = nil
             return
         }
         photoBackgroundDataURL = ThemeBackgroundStore.backgroundImageDataURL(
-            for: store.theme.rawValue
+            for: store.effectiveTheme.rawValue
         )
     }
 

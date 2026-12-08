@@ -125,7 +125,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
             serveFile(task, taskID: taskID, fileURL: url, mimeType: mimeType)
         } else {
             let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
-            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.not.found.cleanpath"))
+            failTask(task, taskID: taskID, status: 404, message: String(format: NSLocalizedString("foliate.not.found.cleanpath", comment: ""), cleanPath))
         }
     }
 
@@ -154,7 +154,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
             data = try Data(contentsOf: fileURL, options: .mappedIfSafe)
         } catch {
             failTask(task, taskID: taskID, status: 500,
-                     message: String(localized: "foliate.failed.to.read.error.localizeddescription"))
+                     message: String(format: NSLocalizedString("foliate.failed.to.read.error.localizeddescription", comment: ""), error.localizedDescription))
             return
         }
 

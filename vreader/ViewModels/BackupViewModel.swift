@@ -222,7 +222,7 @@ extension BackupRestoreError {
     var userMessage: String {
         switch self {
         case .unsupportedSchemaVersion(let section, let actual, let supported):
-            return String(localized: "backupviewmodel.swift.backup.section.section.uses.schema.v.actual.this")
+            return String(format: NSLocalizedString("backupviewmodel.swift.backup.section.section.uses.schema.v.actual.this", comment: ""), section, actual, supported)
         case .partialFailure(let section, let failed, let total):
             return "\(failed) of \(total) entries in section '\(section)' failed to restore."
         }
@@ -238,10 +238,10 @@ extension BackupError {
         case .archiveCorrupted: return String(localized: "backupviewmodel.swift.the.backup.archive.is.corrupted")
         case .archiveCreationFailed: return String(localized: "backupviewmodel.swift.could.not.create.the.backup.archive")
         case .backupNotFound: return String(localized: "backupviewmodel.swift.backup.not.found.on.the.server")
-        case .storageUnavailable(let msg): return String(localized: "backupviewmodel.swift.server.unavailable.msg")
+        case .storageUnavailable(let msg): return String(format: NSLocalizedString("backupviewmodel.swift.server.unavailable.msg", comment: ""), msg)
         case .cancelled: return "Cancelled."
         case .restorePartiallyFailed(let sections):
-            return String(localized: "backupviewmodel.swift.these.sections.didn.t.restore.sections.other.sec")
+            return String(format: NSLocalizedString("backupviewmodel.swift.these.sections.didn.t.restore.sections.other.sec", comment: ""), sections)
         }
     }
 }

@@ -20,7 +20,7 @@ struct ThemeBackgroundView: View {
         .onChange(of: settingsStore.customBackgroundRevision) { _, _ in loadBackground() }
     }
     private func loadBackground() {
-        backgroundImage = ThemeBackgroundStore.loadBackground(for: settingsStore.theme.rawValue)
+        backgroundImage = ThemeBackgroundStore.loadBackground(for: settingsStore.effectiveTheme.rawValue)
     }
 }
 #endif

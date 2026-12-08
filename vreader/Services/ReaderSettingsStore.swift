@@ -15,6 +15,10 @@ final class ReaderSettingsStore {
     static let autoPageTurnIntervalKey = "reader.auto.page.turn.interval"
     static let pageTurnAnimationKey = "readerPageTurnAnimation"
     static let chineseConversionKey = "readerChineseConversion"
+    /// Feature: follow-system-appearance switch — when on, the reader theme
+    /// follows the device Light/Dark appearance (light→paper, dark→dark)
+    /// instead of the manually-picked theme.
+    static let followSystemAppearanceKey = "reader.follow.system.appearance"
 
     /// Canonical list of every UserDefaults key this store persists. Single
     /// source of truth so consumers that need to clear/enumerate reader settings
@@ -24,7 +28,7 @@ final class ReaderSettingsStore {
     static let allPersistedDefaultsKeys: [String] = [
         themeKey, typographyKey, useCustomBackgroundKey, backgroundOpacityKey,
         epubLayoutKey, autoPageTurnKey, autoPageTurnIntervalKey,
-        pageTurnAnimationKey, chineseConversionKey,
+        pageTurnAnimationKey, chineseConversionKey, followSystemAppearanceKey,
     ]
 
     /// The reader color theme. Feature #60 WI-11: migrated from the
@@ -34,6 +38,11 @@ final class ReaderSettingsStore {
     /// (`light` / `sepia` / `dark`) still decode via
     /// `ReaderThemeV2(legacyOrNew:)`.
     var theme: ReaderThemeV2 { didSet { guard !suppressPersistence else { return }; defaults.set(theme.rawValue, forKey: Self.themeKey) } }
+    /// When true (default), `resolvedTheme(colorScheme:)` returns a theme that
+    /// follows the system Light/Dark appearance instead of `theme`.
+    var followSystemAppearance: Bool {
+        didSet { guard !suppressPersistence else { return }; defaults.set(followSystemAppearance, forKey: Self.followSystemAppearanceKey) }
+    }
     var epubLayout: EPUBLayoutPreference { didSet { guard !suppressPersistence else { return }; defaults.set(epubLayout.rawValue, forKey: Self.epubLayoutKey) } }
     /// Whether auto page turning is enabled (Issue 9).
     var autoPageTurn: Bool { didSet { guard !suppressPersistence else { return }; defaults.set(autoPageTurn, forKey: Self.autoPageTurnKey) } }
@@ -100,6 +109,7 @@ final class ReaderSettingsStore {
         self.epubLayout = Self.loadEPUBLayout(defaults)
         self.pageTurnAnimation = Self.loadPageTurnAnimation(defaults)
         self.chineseConversion = Self.loadChineseConversion(defaults)
+        self.followSystemAppearance = Self.loadFollowSystemAppearance(defaults)
         self.autoPageTurn = defaults.bool(forKey: Self.autoPageTurnKey)
         // Bug #222: assign the backing store directly (mirrors `_backgroundOpacity`
         // below). `loadAutoPageTurnInterval` already clamps to 1...60, and
@@ -119,6 +129,33 @@ final class ReaderSettingsStore {
     /// unknown value falls back to `.default` (`.paper`).
     private static func loadTheme(_ defaults: UserDefaults) -> ReaderThemeV2 {
         ReaderThemeV2(legacyOrNew: defaults.string(forKey: themeKey))
+    }
+    /// Defaults to true (follow the system) when the key has never been set.
+    private static func loadFollowSystemAppearance(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: followSystemAppearanceKey) == nil
+            ? true
+            : defaults.bool(forKey: followSystemAppearanceKey)
+    }
+
+    /// The theme the reader should actually render with. When
+    /// `followSystemAppearance` is on, Light → `.paper` and Dark → `.dark`;
+    /// otherwise the manually-picked `theme` wins.
+    func resolvedTheme(colorScheme: ColorScheme) -> ReaderThemeV2 {
+        guard followSystemAppearance else { return theme }
+        return colorScheme == .dark ? .dark : .paper
+    }
+
+    /// The theme readers render with — `resolvedTheme` without needing a
+    /// `ColorScheme` argument (reads the current trait collection). Used at
+    /// the render call sites so they follow system Light/Dark without each
+    /// container carrying `@Environment(\.colorScheme)`.
+    var effectiveTheme: ReaderThemeV2 {
+        guard followSystemAppearance else { return theme }
+        #if canImport(UIKit)
+        return UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .paper
+        #else
+        return theme
+        #endif
     }
     private static func loadTypography(_ defaults: UserDefaults) -> TypographySettings {
         if let data = defaults.data(forKey: typographyKey),

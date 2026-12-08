@@ -75,7 +75,7 @@ enum BilingualSettingsEditModel {
     static func ctaLabel(dirty: DirtyKind, draftLanguageDisplay: String) -> String {
         switch dirty {
         case .none:           return String(localized: "ai.done")
-        case .cachedLanguage: return String(localized: "reader.switch.to.draftlanguagedisplay")
+        case .cachedLanguage: return String(format: NSLocalizedString("reader.switch.to.draftlanguagedisplay", comment: ""), draftLanguageDisplay)
         case .newLanguage, .granularityOnly:
             return String(localized: "reader.apply.u.b7.re.translate.as.you.read")
         }

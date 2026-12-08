@@ -180,7 +180,7 @@ struct StatsTimeWindowBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("statsTimeWindowPill-custom")
-        .accessibilityLabel(active && !summary.isEmpty ? String(localized: "stats.custom.range.summary") : "Custom range")
+        .accessibilityLabel(active && !summary.isEmpty ? String(format: NSLocalizedString("stats.custom.range.summary", comment: ""), summary) : "Custom range")
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

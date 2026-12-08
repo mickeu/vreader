@@ -45,7 +45,7 @@ extension ReadiumEPUBHost {
 
     private func reloadHasBackgroundImage() {
         hasBackgroundImage =
-            ThemeBackgroundStore.loadBackground(for: settingsStore.theme.rawValue) != nil
+            ThemeBackgroundStore.loadBackground(for: settingsStore.effectiveTheme.rawValue) != nil
     }
 }
 

@@ -76,8 +76,8 @@ extension ReadiumEPUBHost {
     /// in-flight shimmer render on the Readium spine (which never threads
     /// `epubOverrideCSS`). Tracks the live theme; idempotent on the spine.
     func bilingualStyleCSS() -> String {
-        settingsStore.theme.bilingualBlockCSSRule()
-            + " " + settingsStore.theme.bilingualLoadingCSSRule()
+        settingsStore.effectiveTheme.bilingualBlockCSSRule()
+            + " " + settingsStore.effectiveTheme.bilingualLoadingCSSRule()
     }
 }
 #endif

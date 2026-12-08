@@ -175,7 +175,7 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
-        // WI-7: the host body reads `settingsStore.theme` + `.typography` +
+        // WI-7: the host body reads `settingsStore.effectiveTheme` + `.typography` +
         // `.epubLayout` and recomputes `preferences` on every Display-settings
         // change, so this re-submit applies the new theme/font/line-height/scroll
         // to the live navigator without a reopen.

@@ -300,7 +300,7 @@ struct ReaderContainerView: View {
                     ReaderTranslateBanner(
                         progress: vm.progress,
                         targetLanguageLabel: "Chinese",
-                        theme: settingsStore.theme,
+                        theme: settingsStore.effectiveTheme,
                         onOpen: { vm.openStatusSheet() },
                         onCancel: { vm.requestCancel() })
                         .padding(.horizontal, 14)
@@ -393,7 +393,7 @@ struct ReaderContainerView: View {
         // text stays light-on-dark, and `.light` for Paper / Sepia so
         // it stays dark-on-light. WI-11 migrated `theme` to
         // `ReaderThemeV2`, so the token is read directly.
-        .preferredColorScheme(settingsStore.theme.preferredColorScheme)
+        .preferredColorScheme(settingsStore.effectiveTheme.preferredColorScheme)
         .ignoresSafeArea(edges: .top)
         .sheet(isPresented: $showAIPanel, onDismiss: {
             aiInitialTab = .summarize
@@ -426,7 +426,7 @@ struct ReaderContainerView: View {
             }
         }) {
             ReaderAIReadinessSheet(
-                theme: settingsStore.theme,
+                theme: settingsStore.effectiveTheme,
                 onReady: {
                     pendingOpenAIPanelAfterReadiness = true
                     showAIReadiness = false
@@ -655,7 +655,7 @@ struct ReaderContainerView: View {
             if perBook?.themeName == nil,
                let modeRaw = userInfo["mode"] as? String,
                let theme = ReaderThemeV2(recognized: modeRaw),
-               settingsStore.theme != theme {
+               settingsStore.effectiveTheme != theme {
                 settingsStore.theme = theme
             }
             // Font size: skip when per-book fontSize is explicitly set.
@@ -878,7 +878,7 @@ struct ReaderContainerView: View {
         // Feature #99 WI-4: the re-translate confirmation banner (one
         // self-contained chain link — observer + overlay + auto-dismiss).
         .modifier(BilingualRetranslateBannerHost(
-            theme: settingsStore.theme,
+            theme: settingsStore.effectiveTheme,
             bookFingerprintKey: book.fingerprintKey))
         // Search setup deferred until search sheet opens (bug #64)
         .onChange(of: showSearch) { _, isShowing in

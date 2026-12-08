@@ -57,9 +57,9 @@ struct ReaderSettingsPanel: View {
 
     /// The design theme for the sheet chrome — the reader's current
     /// `ReaderThemeV2` so the Display sheet's surface tint follows the
-    /// book's theme. (Feature #60 WI-11: `store.theme` is now
+    /// book's theme. (Feature #60 WI-11: `store.effectiveTheme` is now
     /// `ReaderThemeV2`, so no `asV2` projection is needed.)
-    private var sheetTheme: ReaderThemeV2 { store.theme }
+    private var sheetTheme: ReaderThemeV2 { store.effectiveTheme }
 
     /// Bug #285 / GH #1265: the panel's native `List` chrome (Section
     /// headers, `Toggle` / `Picker` / plain-`Text` labels, footers) was
@@ -181,7 +181,7 @@ struct ReaderSettingsPanel: View {
                     return
                 }
                 do {
-                    try ThemeBackgroundStore.saveBackground(image, for: store.theme.rawValue)
+                    try ThemeBackgroundStore.saveBackground(image, for: store.effectiveTheme.rawValue)
                     store.useCustomBackground = true
                     // Feature #60 WI-12 (#795): signal cached readers
                     // (EPUB `data:` URL, ThemeBackgroundView) to re-read
@@ -286,14 +286,25 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var themeSection: some View {
         Section {
-            HStack(spacing: 10) {
-                ForEach(Self.themePickerThemes, id: \.self) { theme in
-                    themeSwatch(theme)
-                }
+            Toggle(isOn: $store.followSystemAppearance) {
+                Text(String(localized: "reader.follow.system"))
             }
-            .padding(.vertical, 8)
+            .accessibilityIdentifier("readerFollowSystemToggle")
+
+            if !store.followSystemAppearance {
+                HStack(spacing: 10) {
+                    ForEach(Self.themePickerThemes, id: \.self) { theme in
+                        themeSwatch(theme)
+                    }
+                }
+                .padding(.vertical, 8)
+            }
         } header: {
-            sectionHeader("Theme")
+            sectionHeader(String(localized: "reader.theme"))
+        } footer: {
+            if store.followSystemAppearance {
+                sectionFooter(String(localized: "reader.follow.system.footer"))
+            }
         }
     }
 
@@ -426,7 +437,7 @@ struct ReaderSettingsPanel: View {
                 Button(role: .destructive) {
                     // Bug #134: surface removeBackground failures.
                     do {
-                        try ThemeBackgroundStore.removeBackground(for: store.theme.rawValue)
+                        try ThemeBackgroundStore.removeBackground(for: store.effectiveTheme.rawValue)
                         store.useCustomBackground = false
                     } catch {
                         backgroundErrorMessage = "Could not remove background: \(error.localizedDescription)"
@@ -449,8 +460,8 @@ struct ReaderSettingsPanel: View {
     private var epubLayoutSection: some View {
         Section {
             ThemedSegmentedPicker(
-                options: [("Scroll", EPUBLayoutPreference.scroll),
-                          ("Paged", EPUBLayoutPreference.paged)],
+                options: [(String(localized: "reader.epub.scroll"), EPUBLayoutPreference.scroll),
+                          (String(localized: "reader.epub.paged"), EPUBLayoutPreference.paged)],
                 selection: $store.epubLayout,
                 theme: sheetTheme,
                 accessibilityLabel: "EPUB layout"
@@ -466,9 +477,9 @@ struct ReaderSettingsPanel: View {
     private var pageTurnAnimationSection: some View {
         Section {
             ThemedSegmentedPicker(
-                options: [("None", PageTurnAnimation.none),
-                          ("Slide", PageTurnAnimation.slide),
-                          ("Cover", PageTurnAnimation.cover)],
+                options: [(String(localized: "reader.animation.none"), PageTurnAnimation.none),
+                          (String(localized: "reader.animation.slide"), PageTurnAnimation.slide),
+                          (String(localized: "reader.animation.cover"), PageTurnAnimation.cover)],
                 selection: $store.pageTurnAnimation,
                 theme: sheetTheme,
                 accessibilityLabel: "Page turn animation"
@@ -642,7 +653,7 @@ struct ReaderSettingsPanel: View {
     private var chineseConversionSection: some View {
         Section {
             ThemedSegmentedPicker(
-                options: [("None", ChineseConversionDirection.none),
+                options: [(String(localized: "reader.conversion.none"), ChineseConversionDirection.none),
                           ("Simp \u{2192} Trad", ChineseConversionDirection.simpToTrad),
                           ("Trad \u{2192} Simp", ChineseConversionDirection.tradToSimp)],
                 selection: $store.chineseConversion,
@@ -712,7 +723,7 @@ struct ReaderSettingsPanel: View {
             fontName: store.typography.fontFamily.rawValue,
             lineSpacing: store.typography.lineSpacing,
             letterSpacing: store.typography.cjkSpacing ? store.typography.fontSize * 0.05 : 0,
-            themeName: store.theme.rawValue
+            themeName: store.effectiveTheme.rawValue
         )
         try? PerBookSettingsStore.save(override, for: key, baseURL: baseURL)
     }

@@ -26,7 +26,7 @@ enum VReaderAnnotationParser {
         } catch {
             throw AnnotationImportError.invalidJSON(
                 error is DecodingError
-                    ? String(localized: "import.invalid.vreader.json.format.error.localizeddescr")
+                    ? String(format: NSLocalizedString("import.invalid.vreader.json.format.error.localizeddescr", comment: ""), error.localizedDescription)
                     : String(describing: error)
             )
         }

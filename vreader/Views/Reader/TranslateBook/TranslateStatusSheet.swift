@@ -37,7 +37,7 @@ struct TranslateStatusSheet: View {
     let onCancelAll: () -> Void
 
     var body: some View {
-        ReaderSheetChrome(theme: theme, title: String(localized: "reader.translating.to.targetlanguagelabel")) {
+        ReaderSheetChrome(theme: theme, title: String(format: NSLocalizedString("reader.translating.to.targetlanguagelabel", comment: ""), targetLanguageLabel)) {
             VStack(spacing: 0) {
                 hero
                 Divider().overlay(Color(theme.ruleColor)).padding(.top, 18)

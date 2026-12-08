@@ -67,14 +67,14 @@ struct ReadingProgressBar: View {
         if let store = settingsStore {
             // Feature #60 WI-11: `theme` is `ReaderThemeV2`; `subColor`
             // is the V2 token equivalent of the legacy `secondaryTextColor`.
-            return Color(store.theme.subColor)
+            return Color(store.effectiveTheme.subColor)
         }
         return .secondary
     }
 
     private var backgroundColor: Color {
         if let store = settingsStore {
-            return Color(store.theme.backgroundColor).opacity(0.92)
+            return Color(store.effectiveTheme.backgroundColor).opacity(0.92)
         }
         return Color(.systemBackground).opacity(0.92)
     }

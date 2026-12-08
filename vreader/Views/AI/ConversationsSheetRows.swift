@@ -74,7 +74,7 @@ struct SessionRow: View {
 
     @ViewBuilder
     private var footer: some View {
-        Text(String(format: NSLocalizedString("ai.summary.messagecount.summary.messagecount.1", comment: ""), summary.messageCount, summary.messageCount == 1 ?)message" : "messages") · \(relativeSessionTime(summary.updatedAt))")
+        Text("\(summary.messageCount) \(summary.messageCount == 1 ? "message" : "messages") · \(relativeSessionTime(summary.updatedAt))")
             .font(.system(size: 11))
             .foregroundStyle(Color(theme.subColor))
             .padding(.top, 2)

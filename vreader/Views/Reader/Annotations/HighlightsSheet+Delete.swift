@@ -259,10 +259,10 @@ extension HighlightsSheet {
         switch item {
         case .highlight(let r):
             let chapter = chapterTitle(for: r.locator) ?? "this position"
-            return String(localized: "reader.actions.for.highlight.on.chapter")
+            return String(format: NSLocalizedString("reader.actions.for.highlight.on.chapter", comment: ""), chapter)
         case .standalone(let r):
             let chapter = chapterTitle(for: r.locator) ?? "this position"
-            return String(localized: "reader.actions.for.note.on.chapter")
+            return String(format: NSLocalizedString("reader.actions.for.note.on.chapter", comment: ""), chapter)
         }
     }
 }

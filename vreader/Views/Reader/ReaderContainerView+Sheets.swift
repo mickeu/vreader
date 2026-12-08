@@ -237,7 +237,7 @@ extension ReaderContainerView {
         if let searchViewModel = searchCoordinator.searchViewModel {
             SearchView(
                 viewModel: searchViewModel,
-                theme: settingsStore.theme,
+                theme: settingsStore.effectiveTheme,
                 onNavigate: { locator in
                     NotificationCenter.default.post(
                         name: .readerNavigateToLocator,
@@ -278,7 +278,7 @@ extension ReaderContainerView {
     var bookDetailsSheet: some View {
         BookDetailsSheet(
             book: book,
-            theme: settingsStore.theme,
+            theme: settingsStore.effectiveTheme,
             coverPickCoordinator: coverPickCoordinator,
             onExportAnnotations: {
                 // Reuse the existing export surface — the annotations
@@ -340,7 +340,7 @@ extension ReaderContainerView {
     /// draws the design's backdrop tint while the popover is open.
     var readerChromeOverlay: some View {
         ReaderTopChrome(
-            theme: settingsStore.theme,
+            theme: settingsStore.effectiveTheme,
             title: book.title,
             bookmarked: false,
             moreActive: showMorePopover,
@@ -417,7 +417,7 @@ extension ReaderContainerView {
     /// `.readerMoreMenuActionObservers` modifier handles row taps.
     var readerMorePopoverOverlay: some View {
         ReaderMorePopover(
-            theme: settingsStore.theme,
+            theme: settingsStore.effectiveTheme,
             ttsPlaying: ttsService.state != .idle,
             autoTurnOn: settingsStore.autoPageTurn,
             autoTurnInterval: settingsStore.autoPageTurnInterval,
@@ -543,7 +543,7 @@ extension ReaderContainerView {
                 tocDidLoad: tocDidLoad,
                 currentLocator: currentLocator,
                 spineHrefs: tocSpineHrefs,
-                theme: settingsStore.theme,
+                theme: settingsStore.effectiveTheme,
                 initialTab: initialTab,
                 onNavigate: { locator in
                     NotificationCenter.default.post(
@@ -563,7 +563,7 @@ extension ReaderContainerView {
                 bookFingerprintKey: book.fingerprintKey,
                 modelContainer: modelContext.container,
                 tocEntries: tocEntries,
-                theme: settingsStore.theme,
+                theme: settingsStore.effectiveTheme,
                 initialFilter: initialFilter,
                 onNavigate: { locator in
                     NotificationCenter.default.post(
@@ -617,7 +617,7 @@ extension ReaderContainerView {
                 chapterBounds: chapterBounds,
                 format: resolvedBookFormat,
                 onDismiss: { showAIPanel = false },
-                theme: settingsStore.theme,
+                theme: settingsStore.effectiveTheme,
                 initialTab: aiInitialTab
             )
             .modifier(aiPanelDetentsModifier)

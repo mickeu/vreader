@@ -128,7 +128,7 @@ extension HighlightsSheet {
             }
             return "Imported \(result.importedCount), skipped \(result.skippedCount)."
         } catch {
-            return String(localized: "reader.import.failed.error.localizeddescription")
+            return String(format: NSLocalizedString("reader.import.failed.error.localizeddescription", comment: ""), error.localizedDescription)
         }
     }
 }

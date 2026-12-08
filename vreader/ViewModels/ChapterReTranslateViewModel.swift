@@ -444,11 +444,11 @@ final class ChapterReTranslateViewModel {
                 // chapter too large for the provider's latency budget.
                 return String(localized: "chapterretranslateviewmodel.swift.the.translation.request.timed.out.the.chapter.ma")
             case .providerFailed(let message):
-                return String(localized: "chapterretranslateviewmodel.swift.translation.failed.message")
+                return String(format: NSLocalizedString("chapterretranslateviewmodel.swift.translation.failed.message", comment: ""), message)
             case .cancelled:
                 return String(localized: "chapterretranslateviewmodel.swift.translation.was.cancelled")
             }
         }
-        return String(localized: "chapterretranslateviewmodel.swift.translation.failed.error.localizeddescription")
+        return String(format: NSLocalizedString("chapterretranslateviewmodel.swift.translation.failed.error.localizeddescription", comment: ""), error.localizedDescription)
     }
 }
