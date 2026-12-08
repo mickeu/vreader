@@ -221,7 +221,7 @@ struct BilingualSetupSheet: View {
                     Image(systemName: "info.circle")
                         .font(.system(size: 11))
                         .foregroundStyle(Color(theme.subColor))
-                    Text(LKey.readerSentenceModeIsnU2019TAvailableForThisBo)
+                    Text("reader.sentence.mode.isn.u.2019.t.available.for.this.bo")
                         .font(.system(size: 10.5))
                         .foregroundStyle(Color(theme.subColor))
                         .fixedSize(horizontal: false, vertical: true)

@@ -182,7 +182,7 @@ struct PDFBilingualPanel: View {
                 .foregroundStyle(Color(theme.subColor))
                 .kerning(0.3)
             if let suffix {
-                Text(LKey.readerSuffix)
+                Text("reader.suffix")
                     .font(.system(size: 11.5, weight: .regular))
                     .foregroundStyle(
                         state == .loading

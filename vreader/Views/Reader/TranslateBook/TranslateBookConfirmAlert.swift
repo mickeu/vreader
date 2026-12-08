@@ -61,7 +61,7 @@ struct TranslateBookConfirmAlert: View {
     /// "Translate the whole book?" + body copy with chapter count.
     private var heading: some View {
         VStack(spacing: 8) {
-            Text(LKey.readerTranslateTheWholeBook)
+            Text("reader.translate.the.whole.book")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Color(theme.inkColor))
                 .multilineTextAlignment(.center)
@@ -122,7 +122,7 @@ struct TranslateBookConfirmAlert: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Color(theme.accentColor))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LKey.settingsProvider)
+                    Text("settings.provider")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Color(theme.subColor))
                     Text(providerLabel)
@@ -130,7 +130,7 @@ struct TranslateBookConfirmAlert: View {
                         .foregroundStyle(Color(theme.inkColor))
                 }
                 Spacer(minLength: 0)
-                Text(LKey.readerChangeU2026)
+                Text("reader.change.u.2026")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color(theme.accentColor))
             }
@@ -145,7 +145,7 @@ struct TranslateBookConfirmAlert: View {
     /// "Not now" / "Translate" twin-button row — design pairing.
     private var buttons: some View {
         HStack(spacing: 0) {
-            Button(LKey.readerNotNow, action: onCancel)
+            Button("reader.not.now", action: onCancel)
                 .font(.system(size: 15))
                 .foregroundStyle(Color(theme.accentColor))
                 .frame(maxWidth: .infinity)
@@ -154,7 +154,7 @@ struct TranslateBookConfirmAlert: View {
             Rectangle()
                 .fill(Color(theme.ruleColor))
                 .frame(width: 0.5)
-            Button(LKey.readerTranslate, action: onConfirm)
+            Button("reader.translate", action: onConfirm)
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Color(theme.accentColor))
                 .frame(maxWidth: .infinity)

@@ -129,7 +129,7 @@ struct HighlightActionCardView: View {
                 Button {
                     onAction(.cancelEdit)
                 } label: {
-                    Text(LKey.backupCancel)
+                    Text("backup.cancel")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(Color(theme.subColor))
                         .padding(.vertical, 6)
@@ -141,7 +141,7 @@ struct HighlightActionCardView: View {
                 Button {
                     onAction(.saveNote(noteDraft))
                 } label: {
-                    Text(LKey.booksourceSave)
+                    Text("booksource.save")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white)
                         .padding(.vertical, 6)
@@ -164,7 +164,7 @@ struct HighlightActionCardView: View {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
                     .font(.system(size: 11, weight: .medium))
-                Text(LKey.readerAddANote)
+                Text("reader.add.a.note")
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 13)))
                     .italic()
             }
@@ -195,7 +195,7 @@ struct HighlightActionCardView: View {
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack {
-                    Text(LKey.readerTapToEdit)
+                    Text("reader.tap.to.edit")
                         .font(.system(size: 10.5, weight: .semibold))
                         .tracking(0.6)
                         .textCase(.uppercase)

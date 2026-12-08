@@ -97,7 +97,7 @@ struct ReaderAIReadinessView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 28)
         }
-        .navigationTitle(Text(LKey.readerSetUpTranslation))
+        .navigationTitle(Text("reader.set.up.translation"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .accessibilityIdentifier(Self.accessibilityIdentifier)

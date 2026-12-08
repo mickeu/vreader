@@ -144,7 +144,7 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                     )
                 )
         }
-        .accessibilityLabel(Text(LKey.readerClose))
+        .accessibilityLabel(Text("reader.close"))
         .accessibilityIdentifier("sheetCloseButton")
     }
 }

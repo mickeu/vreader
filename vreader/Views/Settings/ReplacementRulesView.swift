@@ -59,7 +59,7 @@ struct ReplacementRulesView: View {
                 ContentUnavailableView(
                     "No Replacement Rules",
                     systemImage: "text.magnifyingglass",
-                    description: Text(LKey.settingsAddRulesToFixOcrErrorsOrCustomizeDisplay)
+                    description: Text("settings.add.rules.to.fix.ocr.errors.or.customize.display")
                 )
             } else {
                 ForEach(rules) { rule in
@@ -70,7 +70,7 @@ struct ReplacementRulesView: View {
                 .onMove(perform: moveRules)
             }
         }
-        .navigationTitle(Text(LKey.settingsReplacementRules))
+        .navigationTitle(Text("settings.replacement.rules"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -129,14 +129,14 @@ private struct ReplacementRuleRow: View {
 
                 HStack(spacing: 4) {
                     if rule.isRegex {
-                        Text(LKey.settingsRegex)
+                        Text("settings.regex")
                             .font(.caption2)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
                             .background(Color.orange.opacity(0.15))
                             .cornerRadius(3)
                     }
-                    Text(LKey.settingsRulePatternRuleReplacement)
+                    Text("settings.rule.pattern.rule.replacement")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -146,7 +146,7 @@ private struct ReplacementRuleRow: View {
             Spacer()
 
             if rule.isGlobal {
-                Text(LKey.settingsGlobal)
+                Text("settings.global")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -183,30 +183,30 @@ private struct ReplacementRuleEditSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(LKey.settingsPattern) {
-                    TextField(LKey.settingsSearchPattern, text: $pattern)
+                Section("settings.pattern") {
+                    TextField("settings.search.pattern", text: $pattern)
                         .font(.system(.body, design: .monospaced))
-                    Toggle(LKey.settingsRegularExpression, isOn: $isRegex)
+                    Toggle("settings.regular.expression", isOn: $isRegex)
                 }
 
-                Section(LKey.settingsReplacement) {
-                    TextField(LKey.settingsReplaceWith, text: $replacement)
+                Section("settings.replacement") {
+                    TextField("settings.replace.with", text: $replacement)
                         .font(.system(.body, design: .monospaced))
                 }
 
-                Section(LKey.settingsOptions) {
-                    TextField(LKey.settingsLabelOptional, text: $label)
-                    Toggle(LKey.settingsEnabled, isOn: $enabled)
+                Section("settings.options") {
+                    TextField("settings.label.optional", text: $label)
+                    Toggle("settings.enabled", isOn: $enabled)
                 }
             }
             .navigationTitle(rule == nil ? "Add Rule" : "Edit Rule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(LKey.backupCancel) { dismiss() }
+                    Button("backup.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(LKey.booksourceSave) {
+                    Button("booksource.save") {
                         save()
                         dismiss()
                     }

@@ -32,12 +32,12 @@ enum KeychainError: Error, LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .dataEncodingFailed:
-            return String.l10n(.appFailedToEncodeOrDecodeKeychainDataAsUtf)
+            return String(localized: "app.failed.to.encode.or.decode.keychain.data.as.utf.")
         case .unexpectedStatus(let status):
             let message = SecCopyErrorMessageString(status, nil) as String? ?? "Unknown"
-            return NSLocalizedString("app.keychain.error.status.message", comment: "")
+            return "Keychain error (\(status)): \(message)"
         case .unexpectedResultType:
-            return String.l10n(.appKeychainReturnedAnUnexpectedResultType)
+            return String(localized: "app.keychain.returned.an.unexpected.result.type")
         }
     }
 }

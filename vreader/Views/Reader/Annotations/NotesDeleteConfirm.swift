@@ -51,7 +51,7 @@ struct NotesDeleteConfirm: View {
                 .padding(.bottom, 10)
             HStack(spacing: 8) {
                 Button(action: onCancel) {
-                    Text(LKey.backupCancel)
+                    Text("backup.cancel")
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
                         .frame(maxWidth: .infinity)
@@ -136,7 +136,7 @@ struct NotesRowError: View {
                 .foregroundStyle(Color(theme.inkColor))
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onRetry) {
-                Text(LKey.backupRetry)
+                Text("backup.retry")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .padding(.horizontal, 10).padding(.vertical, 4)
@@ -146,7 +146,7 @@ struct NotesRowError: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("notesRowErrorRetry")
             Button(action: onUndo) {
-                Text(LKey.readerUndo)
+                Text("reader.undo")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                     .padding(.horizontal, 10).padding(.vertical, 4)

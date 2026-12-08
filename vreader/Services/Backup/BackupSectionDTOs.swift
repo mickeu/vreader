@@ -142,10 +142,10 @@ enum BackupSettingsKeys {
         "readerTheme",
         "readerTypography",
         "readerUseCustomBackground",
-        "readerBackgroundOpacity",
+        "reader.background.opacity",
         "readerEPUBLayout",
-        "readerAutoPageTurn",
-        "readerAutoPageTurnInterval",
+        "reader.auto.page.turn",
+        "reader.auto.page.turn.interval",
         "readerPageTurnAnimation",
         "readerChineseConversion",
     ]

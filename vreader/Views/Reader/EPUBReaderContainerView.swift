@@ -518,7 +518,7 @@ struct EPUBReaderContainerView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text(LKey.readerLoadingU2026)
+            Text("reader.loading.u.2026")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

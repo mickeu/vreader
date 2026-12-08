@@ -67,7 +67,7 @@ struct CollectionSidebar: View {
                         activeFilter = .allBooks
                         dismiss()
                     } label: {
-                        Label(LKey.libraryAllBooks, systemImage: "books.vertical")
+                        Label("library.all.books", systemImage: "books.vertical")
                     }
                     .foregroundStyle(
                         activeFilter == .allBooks
@@ -77,7 +77,7 @@ struct CollectionSidebar: View {
                 }
 
                 // MARK: - Collections
-                Section(LKey.libraryCollections) {
+                Section("library.collections") {
                     ForEach(collections, id: \.name) { collection in
                         Button {
                             activeFilter = .collection(collection.name)
@@ -89,7 +89,7 @@ struct CollectionSidebar: View {
                                     systemImage: "folder"
                                 )
                                 Spacer()
-                                Text(LKey.libraryCollectionBookcount)
+                                Text("library.collection.bookcount")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -122,14 +122,14 @@ struct CollectionSidebar: View {
                                     }
                                 }
                             } label: {
-                                Label(LKey.aiDelete, systemImage: "trash")
+                                Label("ai.delete", systemImage: "trash")
                             }
                         }
                     }
 
                     if isAddingCollection {
                         HStack {
-                            TextField(LKey.libraryCollectionName,
+                            TextField("library.collection.name",
                                 text: $newCollectionName
                             )
                             .textFieldStyle(.roundedBorder)
@@ -139,7 +139,7 @@ struct CollectionSidebar: View {
                             .accessibilityIdentifier(
                                 "newCollectionTextField"
                             )
-                            Button(LKey.libraryAdd) {
+                            Button("library.add") {
                                 Task { await createCollection() }
                             }
                             .disabled(newCollectionName
@@ -152,7 +152,7 @@ struct CollectionSidebar: View {
                         Button {
                             isAddingCollection = true
                         } label: {
-                            Label(LKey.libraryNewCollection, systemImage: "plus.circle"
+                            Label("library.new.collection", systemImage: "plus.circle"
                             )
                         }
                         .accessibilityIdentifier("newCollectionButton")
@@ -161,7 +161,7 @@ struct CollectionSidebar: View {
 
                 // MARK: - Tags
                 if !allTags.isEmpty {
-                    Section(LKey.libraryTags) {
+                    Section("library.tags") {
                         ForEach(allTags, id: \.self) { tag in
                             Button {
                                 activeFilter = .tag(tag)
@@ -179,7 +179,7 @@ struct CollectionSidebar: View {
 
                 // MARK: - Series
                 if !allSeries.isEmpty {
-                    Section(LKey.librarySeries) {
+                    Section("library.series") {
                         ForEach(allSeries, id: \.self) { series in
                             Button {
                                 activeFilter = .series(series)
@@ -198,11 +198,11 @@ struct CollectionSidebar: View {
                     }
                 }
             }
-            .navigationTitle(Text(LKey.libraryFilter))
+            .navigationTitle(Text("library.filter"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(LKey.aiDone) { dismiss() }
+                    Button("ai.done") { dismiss() }
                         .accessibilityIdentifier("filterDoneButton")
                 }
             }

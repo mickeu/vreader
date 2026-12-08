@@ -45,8 +45,8 @@ struct OPDSCatalogListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel(Text(LKey.opdsAddCatalog6e9d5))
-                .accessibilityIdentifier("opdsAddCatalog")
+                .accessibilityLabel(Text("opds.add.catalog.6e9d5"))
+                .accessibilityIdentifier("opds.add.catalog")
             }
         }
         .sheet(isPresented: $isShowingAddSheet) {
@@ -65,11 +65,11 @@ struct OPDSCatalogListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text(LKey.opdsNoOpdsCatalogs)
+            Text("opds.no.opds.catalogs")
                 .font(.title3)
                 .fontWeight(.semibold)
 
-            Text(LKey.opdsAddAnOpdsCatalogServerToBrowseAndDownloa)
+            Text("opds.add.an.opds.catalog.server.to.browse.and.downloa")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -80,7 +80,7 @@ struct OPDSCatalogListView: View {
                 editingCatalog = nil
                 isShowingAddSheet = true
             } label: {
-                Label(LKey.opdsAddCatalog, systemImage: "plus.circle.fill")
+                Label("opds.add.catalog", systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(minHeight: 44)
             }
@@ -107,7 +107,7 @@ struct OPDSCatalogListView: View {
                             credentials: creds
                         )
                     } else {
-                        Text(LKey.opdsInvalidCatalogUrl)
+                        Text("opds.invalid.catalog.url")
                             .foregroundStyle(.secondary)
                     }
                 } label: {
@@ -130,13 +130,13 @@ struct OPDSCatalogListView: View {
                         editingCatalog = catalog
                         isShowingAddSheet = true
                     } label: {
-                        Label(LKey.settingsEdit, systemImage: "pencil")
+                        Label("settings.edit", systemImage: "pencil")
                     }
 
                     Button(role: .destructive) {
                         deleteCatalog(catalog)
                     } label: {
-                        Label(LKey.aiDelete, systemImage: "trash")
+                        Label("ai.delete", systemImage: "trash")
                     }
                 }
                 .accessibilityIdentifier("opdsCatalog_\(catalog.id)")
@@ -154,17 +154,17 @@ struct OPDSCatalogListView: View {
     private var addEditSheet: some View {
         NavigationStack {
             Form {
-                Section(LKey.opdsCatalogInfo) {
-                    TextField(LKey.settingsName, text: $formName)
+                Section("opds.catalog.info") {
+                    TextField("settings.name", text: $formName)
                         .accessibilityIdentifier("opdsCatalogNameField")
-                    TextField(LKey.opdsUrl, text: $formURL)
+                    TextField("opds.url", text: $formURL)
                         .keyboardType(.URL)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("opdsCatalogURLField")
                 }
 
-                Section(LKey.opdsAuthenticationOptional) {
-                    TextField(LKey.settingsUsername, text: $formUsername)
+                Section("opds.authentication.optional") {
+                    TextField("settings.username", text: $formUsername)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("opdsCatalogUsernameField")
                     SecureField("Password", text: $formPassword)
@@ -175,12 +175,12 @@ struct OPDSCatalogListView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(LKey.backupCancel) {
+                    Button("backup.cancel") {
                         isShowingAddSheet = false
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(LKey.booksourceSave) {
+                    Button("booksource.save") {
                         saveCatalog()
                         isShowingAddSheet = false
                     }

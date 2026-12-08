@@ -216,11 +216,11 @@ struct AIProviderEditSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(LKey.backupCancel) { dismiss() }
+                    Button("backup.cancel") { dismiss() }
                         .accessibilityIdentifier("editProviderCancel")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(LKey.booksourceSave) { Task { await save() } }
+                    Button("booksource.save") { Task { await save() } }
                         .disabled(!canSave)
                         .accessibilityIdentifier("editProviderSave")
                 }

@@ -21,27 +21,27 @@ struct AIConsentView: View {
                 .font(.largeTitle)
                 .foregroundStyle(.blue)
 
-            Text(LKey.aiAiAssistant)
+            Text("ai.ai.assistant")
                 .font(.headline)
 
-            Text(LKey.aiToUseAiFeaturesTextFromYourCurrentReadin)
+            Text("ai.to.use.ai.features.text.from.your.current.readin")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
-            Button(LKey.aiIAgreeEnableAi) {
+            Button("ai.i.agree.enable.ai") {
                 onConsent()
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("aiConsentButton")
 
-            Text(LKey.aiYouCanRevokeConsentAtAnyTimeInSettings)
+            Text("ai.you.can.revoke.consent.at.any.time.in.settings")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
         .padding()
         .accessibilityIdentifier("aiConsentView")
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(LKey.aiAiConsentRequiredTextFromYourReadingPosit))
+        .accessibilityLabel(Text("ai.ai.consent.required.text.from.your.reading.posit"))
     }
 }

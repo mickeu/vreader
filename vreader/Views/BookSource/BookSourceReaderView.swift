@@ -28,7 +28,7 @@ struct BookSourceReaderView: View {
                 VStack {
                     Text(error)
                         .foregroundStyle(.secondary)
-                    Button(LKey.backupRetry) { loadContent() }
+                    Button("backup.retry") { loadContent() }
                 }
             } else if let text = content {
                 ScrollView {

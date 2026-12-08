@@ -51,7 +51,7 @@ struct ReTranslateProviderList: View {
     }
 
     private var emptyState: some View {
-        Text(LKey.readerConfigureAnAiProviderInSettingsToEnableR)
+        Text("reader.configure.an.ai.provider.in.settings.to.enable.r")
             .font(.system(size: 12))
             .foregroundStyle(Color(theme.subColor))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -271,10 +271,10 @@ struct ReTranslateGlossaryToggleRow: View {
                     .font(.system(size: 15))
                     .foregroundStyle(Color(theme.subColor))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LKey.readerKeepTermOverrides)
+                    Text("reader.keep.term.overrides")
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
-                    Text(LKey.readerReuseGlossaryEntriesFromThePreviousTransla)
+                    Text("reader.reuse.glossary.entries.from.the.previous.transla")
                         .font(.system(size: 11))
                         .foregroundStyle(Color(theme.subColor))
                 }

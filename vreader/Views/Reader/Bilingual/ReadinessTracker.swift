@@ -73,7 +73,7 @@ struct ReadinessTracker: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color.white)
                 } else {
-                    Text(LKey.readerIndex1)
+                    Text("reader.index.1")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(isActive ? Color.white : Color(theme.subColor))
                 }

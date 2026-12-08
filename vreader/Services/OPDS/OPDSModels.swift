@@ -143,7 +143,7 @@ struct OPDSLink: Sendable, Equatable {
     /// Human-readable format label derived from MIME type.
     var formatLabel: String? {
         guard let type = type else { return nil }
-        if type.contains("epub") { return "EPUB" }
+        if type.contains("epub") { return String(localized: "views.epub") }
         if type.contains("pdf") { return "PDF" }
         if type.contains("mobi") || type.contains("x-mobipocket") { return "MOBI" }
         return nil
@@ -193,15 +193,15 @@ enum OPDSParserError: Error, Sendable, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidXML(let detail):
-            return NSLocalizedString("opds.failed.to.parse.opds.feed.detail", comment: "")
+            return "Failed to parse OPDS feed: \(detail)"
         case .emptyData:
-            return String.l10n(.opdsTheServerReturnedAnEmptyResponse)
+            return String(localized: "opds.the.server.returned.an.empty.response")
         case .networkError(let detail):
-            return NSLocalizedString("opds.network.error.detail", comment: "")
+            return "Network error: \(detail)"
         case .httpError(let code):
-            return NSLocalizedString("opds.server.returned.http.code", comment: "")
+            return "Server returned HTTP \(code)."
         case .invalidURL(let url):
-            return NSLocalizedString("opds.invalid.catalog.url.url", comment: "")
+            return "Invalid catalog URL: \(url)"
         }
     }
 }

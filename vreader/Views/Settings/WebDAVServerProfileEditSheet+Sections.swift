@@ -12,8 +12,8 @@ extension WebDAVServerProfileEditSheet {
     // MARK: - Name
 
     var nameSection: some View {
-        Section(LKey.settingsName) {
-            TextField(LKey.settingsEGHomeNextcloudOrWorkSynology, text: $name)
+        Section("settings.name") {
+            TextField("settings.e.g.home.nextcloud.or.work.synology", text: $name)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("webdavProfileEditName")
         }
@@ -25,10 +25,10 @@ extension WebDAVServerProfileEditSheet {
     var endpointSection: some View {
         Section {
             HStack {
-                Text(LKey.settingsServerUrl)
+                Text("settings.server.url")
                     .foregroundStyle(.secondary)
                 Spacer()
-                TextField(LKey.settingsHttpsDavExampleCom, text: $serverURL)
+                TextField("settings.https.dav.example.com", text: $serverURL)
                     .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -57,23 +57,23 @@ extension WebDAVServerProfileEditSheet {
             }
 
             HStack {
-                Text(LKey.settingsUsername)
+                Text("settings.username")
                     .foregroundStyle(.secondary)
                 Spacer()
-                TextField(LKey.settingsAlice, text: $username)
+                TextField("settings.alice", text: $username)
                     .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("webdavProfileEditUsername")
             }
         } header: {
-            Text(LKey.settingsEndpoint)
+            Text("settings.endpoint")
         } footer: {
             // Bug #110: WebDAV accepts http (Tailscale `*.ts.net`, NAS
             // local hostnames). NSAllowsArbitraryLoads covers the
             // transport — this footer reassures the user that http is
             // intentional.
-            Text(LKey.settingsHttpsIsRecommendedHttpIsAcceptedForTailsc)
+            Text("settings.https.is.recommended.http.is.accepted.for.tailsc")
                 .accessibilityIdentifier("webdavProfileEditEndpointHint")
         }
     }
@@ -82,7 +82,7 @@ extension WebDAVServerProfileEditSheet {
 
     @ViewBuilder
     var passwordSection: some View {
-        Section(LKey.settingsPassword) {
+        Section("settings.password") {
             HStack {
                 SecureField(
                     existing == nil ? "Enter Password" : "Enter new password to update",
@@ -94,7 +94,7 @@ extension WebDAVServerProfileEditSheet {
                 if isPasswordSaved {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
-                        .accessibilityLabel(Text(LKey.settingsPasswordSaved))
+                        .accessibilityLabel(Text("settings.password.saved"))
                 }
             }
 
@@ -105,21 +105,21 @@ extension WebDAVServerProfileEditSheet {
             // the password without re-creating the profile.
             if existing != nil {
                 HStack {
-                    Button(LKey.settingsSavePassword) {
+                    Button("settings.save.password") {
                         Task { await saveKey() }
                     }
                     .disabled(password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("webdavProfileEditSavePasswordButton")
 
                     if isPasswordSaved {
-                        Button(LKey.settingsDeletePassword, role: .destructive) {
+                        Button("settings.delete.password", role: .destructive) {
                             Task { await deleteKey() }
                         }
                         .accessibilityIdentifier("webdavProfileEditDeletePasswordButton")
                     }
                 }
             } else {
-                Text(LKey.settingsThePasswordIsStoredOnlyAfterTheProfileIs)
+                Text("settings.the.password.is.stored.only.after.the.profile.is")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("webdavProfileEditSavePasswordNote")
@@ -131,7 +131,7 @@ extension WebDAVServerProfileEditSheet {
 
     @ViewBuilder
     var testConnectionSection: some View {
-        Section(LKey.settingsConnection) {
+        Section("settings.connection") {
             // Bug #184 pattern: add-mode hides the Test Connection button
             // because the keychain entry doesn't exist until the atomic
             // addProfile completes on top-level Save. Edit-mode shows the
@@ -144,7 +144,7 @@ extension WebDAVServerProfileEditSheet {
                         if testInFlight {
                             ProgressView().padding(.trailing, 8)
                         }
-                        Text(LKey.settingsTestConnection)
+                        Text("settings.test.connection")
                     }
                 }
                 .disabled(testInFlight || (!isPasswordSaved && password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
@@ -157,7 +157,7 @@ extension WebDAVServerProfileEditSheet {
                         .accessibilityIdentifier("webdavProfileEditTestResult")
                 }
             } else {
-                Text(LKey.settingsSaveTheProfileFirstThenReturnHereToTest)
+                Text("settings.save.the.profile.first.then.return.here.to.test.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("webdavProfileEditTestConnectionNote")

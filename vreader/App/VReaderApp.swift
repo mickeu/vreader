@@ -495,7 +495,7 @@ struct VReaderApp: App {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.system(size: 48))
                         .foregroundStyle(.red)
-                    Text(LKey.appUnableToOpenLibrary)
+                    Text("app.unable.to.open.library")
                         .font(.title2)
                         .fontWeight(.semibold)
                     Text(initError ?? "An unexpected error occurred.")
@@ -505,7 +505,7 @@ struct VReaderApp: App {
                         .padding(.horizontal, 40)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(LKey.appUnableToOpenLibraryIniterror))
+                .accessibilityLabel(Text("app.unable.to.open.library.initerror"))
             }
         }
     }

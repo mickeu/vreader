@@ -247,7 +247,7 @@ struct BookDetailsSheet: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(LKey.readerShareBook))
+        .accessibilityLabel(Text("reader.share.book"))
         .accessibilityIdentifier("bookDetailsShareButton")
     }
 

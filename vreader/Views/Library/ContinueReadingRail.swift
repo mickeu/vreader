@@ -51,7 +51,7 @@ struct ContinueReadingRail: View {
     /// `Continue reading` title + the design's static "See all" label.
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(LKey.libraryContinueReading)
+            Text("library.continue.reading")
                 .font(LibraryCardTokens.serifTitleFont(
                     size: LibraryCardTokens.sectionHeaderFontSize
                 ))
@@ -61,7 +61,7 @@ struct ContinueReadingRail: View {
             Spacer(minLength: 0)
 
             // Design `See all` is a non-interactive label (no onClick).
-            Text(LKey.librarySeeAll)
+            Text("library.see.all")
                 .font(.system(
                     size: LibraryCardTokens.subtitleFontSize,
                     weight: .medium

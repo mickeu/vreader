@@ -63,13 +63,13 @@ struct HighlightPopoverMetaRow: View {
             RoundedRectangle(cornerRadius: 2)
                 .fill(HighlightPopoverSwatch.color(for: content.colorName))
                 .frame(width: 9, height: 9)
-            Text(LKey.readerHighlight)
+            Text("reader.highlight")
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.8)
                 .textCase(.uppercase)
                 .foregroundColor(Color(theme.subColor))
             if let metaText {
-                Text(LKey.readerMetatext)
+                Text("reader.metatext")
                     .font(.system(size: 11))
                     .foregroundColor(Color(theme.subColor).opacity(0.7))
                     .lineLimit(1)
@@ -91,7 +91,7 @@ struct HighlightPopoverMetaRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(LKey.readerDismiss))
+            .accessibilityLabel(Text("reader.dismiss"))
             .accessibilityIdentifier("highlightPopoverClose")
         }
         .padding(EdgeInsets(top: 11, leading: 14, bottom: 8, trailing: 12))
@@ -111,7 +111,7 @@ struct HighlightPopoverExcerpt: View {
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(HighlightPopoverSwatch.color(for: content.colorName))
                     .frame(width: 3)
-                Text(LKey.readerU201cContentHighlightedtextU201d)
+                Text("reader.u.201c.content.highlightedtext.u.201d")
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12.5)))
                     .italic()
                     .foregroundColor(Color(theme.inkColor).opacity(0.85))
@@ -144,7 +144,7 @@ struct HighlightPopoverColorRow: View {
                 colorButton(color)
             }
             Spacer(minLength: 0)
-            Text(LKey.readerColor)
+            Text("reader.color")
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.5)
                 .textCase(.uppercase)
@@ -183,7 +183,7 @@ struct HighlightPopoverColorRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(LKey.readerColorRawvalueCapitalizedHighlight))
+        .accessibilityLabel(Text("reader.color.rawvalue.capitalized.highlight"))
         .accessibilityIdentifier("highlightPopoverColor-\(color.rawValue)")
     }
 }

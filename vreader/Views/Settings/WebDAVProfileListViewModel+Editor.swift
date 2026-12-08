@@ -222,9 +222,9 @@ enum WebDAVTestConnectionError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return String.l10n(.settingsServerUrlIsMissingOrMalformed)
-        case .missingUsername: return String.l10n(.settingsUsernameIsEmpty)
-        case .missingPassword: return String.l10n(.settingsPasswordIsEmpty)
+        case .invalidURL: return NSLocalizedString("settings.server.url.is.missing.or.malformed", comment: "")
+        case .missingUsername: return NSLocalizedString("settings.username.is.empty", comment: "")
+        case .missingPassword: return NSLocalizedString("settings.password.is.empty", comment: "")
         }
     }
 }

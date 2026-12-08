@@ -352,7 +352,7 @@ struct ReaderSettingsPanel: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(LKey.readerSelfThemedisplaynameThemeTheme))
+        .accessibilityLabel(Text("reader.self.themedisplayname.theme.theme"))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
@@ -402,15 +402,15 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var themeBackgroundSection: some View {
         Section {
-            Toggle(LKey.readerCustomBackground, isOn: $store.useCustomBackground)
-                .accessibilityLabel(Text(LKey.readerCustomBackgroundA4109))
+            Toggle("reader.custom.background", isOn: $store.useCustomBackground)
+                .accessibilityLabel(Text("reader.custom.background.a4109"))
 
             if store.useCustomBackground {
                 HStack {
-                    Text(LKey.readerOpacity)
+                    Text("reader.opacity")
                     Slider(value: $store.backgroundOpacity, in: 0.05...1, step: 0.05)
-                        .accessibilityLabel(Text(LKey.readerBackgroundOpacity))
-                    Text(LKey.readerIntStoreBackgroundopacity100)
+                        .accessibilityLabel(Text("reader.background.opacity"))
+                    Text("reader.int.store.backgroundopacity.100")
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(secondaryLabelColor)
@@ -418,9 +418,9 @@ struct ReaderSettingsPanel: View {
                 }
 
                 PhotosPicker(selection: $backgroundPickerItem, matching: .images) {
-                    Label(LKey.readerChooseImage, systemImage: "photo.on.rectangle")
+                    Label("reader.choose.image", systemImage: "photo.on.rectangle")
                 }
-                .accessibilityLabel(Text(LKey.readerChooseBackgroundImage))
+                .accessibilityLabel(Text("reader.choose.background.image"))
 
                 Button(role: .destructive) {
                     // Bug #134: surface removeBackground failures.
@@ -431,13 +431,13 @@ struct ReaderSettingsPanel: View {
                         backgroundErrorMessage = "Could not remove background: \(error.localizedDescription)"
                     }
                 } label: {
-                    Label(LKey.readerRemoveBackground, systemImage: "trash")
+                    Label("reader.remove.background", systemImage: "trash")
                         // Bug #285 / GH #1265 (Gate-4 Medium): restore the
                         // destructive red the list-wide ink `.foregroundStyle`
                         // would otherwise repaint, using the design's `#c44`.
                         .foregroundStyle(destructiveLabelColor)
                 }
-                .accessibilityLabel(Text(LKey.readerRemoveBackgroundImage))
+                .accessibilityLabel(Text("reader.remove.background.image"))
             }
         }
     }
@@ -480,13 +480,13 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var autoPageTurnSection: some View {
         Section {
-            Toggle(LKey.readerAutoPageTurn, isOn: $store.autoPageTurn)
-                .accessibilityLabel(Text(LKey.readerAutoPageTurnF462a))
+            Toggle("reader.auto.page.turn", isOn: $store.autoPageTurn)
+                .accessibilityLabel(Text("reader.auto.page.turn.f462a"))
                 .accessibilityIdentifier("autoPageTurnToggle")
 
             if store.autoPageTurn {
                 HStack {
-                    Text(LKey.readerInterval)
+                    Text("reader.interval")
                     Spacer()
                     Slider(
                         value: $store.autoPageTurnInterval,
@@ -494,9 +494,9 @@ struct ReaderSettingsPanel: View {
                         step: 1
                     )
                     .frame(maxWidth: 160)
-                    .accessibilityLabel(Text(LKey.readerAutoPageTurnInterval))
+                    .accessibilityLabel(Text("reader.auto.page.turn.interval"))
                     .accessibilityIdentifier("autoPageTurnIntervalSlider")
-                    Text(LKey.readerIntStoreAutopageturnintervalS)
+                    Text("reader.int.store.autopageturninterval.s")
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(secondaryLabelColor)
@@ -588,8 +588,8 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var cjkSection: some View {
         Section {
-            Toggle(LKey.readerCjkCharacterSpacing, isOn: $store.typography.cjkSpacing)
-                .accessibilityLabel(Text(LKey.readerCjkCharacterSpacingF76bb))
+            Toggle("reader.cjk.character.spacing", isOn: $store.typography.cjkSpacing)
+                .accessibilityLabel(Text("reader.cjk.character.spacing.f76bb"))
         } footer: {
             sectionFooter("Adds extra spacing between CJK characters for improved readability.")
         }
@@ -684,8 +684,8 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var perBookSection: some View {
         Section {
-            Toggle(LKey.readerCustomSettingsForThisBook, isOn: $isPerBookEnabled)
-                .accessibilityLabel(Text(LKey.readerCustomSettingsForThisBook))
+            Toggle("reader.custom.settings.for.this.book", isOn: $isPerBookEnabled)
+                .accessibilityLabel(Text("reader.custom.settings.for.this.book"))
                 .onChange(of: isPerBookEnabled) { _, newValue in
                     if newValue { savePerBookSnapshot() } else { deletePerBookOverride() }
                 }

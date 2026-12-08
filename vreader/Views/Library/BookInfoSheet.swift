@@ -67,14 +67,14 @@ struct BookInfoSheet: View {
         NavigationStack {
             let vm = BookInfoViewModel(book: book)
             Form {
-                Section(LKey.libraryBook) {
+                Section("library.book") {
                     infoRow("Title", value: vm.title)
                     infoRow("Author", value: vm.author)
                     infoRow("Format", value: vm.formatDisplay, icon: vm.formatIcon)
                     infoRow("File Size", value: vm.fileSize)
                 }
 
-                Section(LKey.libraryActivity) {
+                Section("library.activity") {
                     infoRow("Date Added", value: vm.dateAdded)
                     if let lastRead = vm.lastRead {
                         infoRow("Last Read", value: lastRead)
@@ -84,11 +84,11 @@ struct BookInfoSheet: View {
                     }
                 }
             }
-            .navigationTitle(Text(LKey.libraryBookInfo))
+            .navigationTitle(Text("library.book.info"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(LKey.aiDone) { dismiss() }
+                    Button("ai.done") { dismiss() }
                 }
             }
         }

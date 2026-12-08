@@ -90,7 +90,7 @@ struct AISummaryCard: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Color(theme.accentColor))
-            Text(LKey.readerSummary)
+            Text("reader.summary")
                 .font(.system(size: 11, weight: .semibold))
                 .tracking(0.5)
                 .textCase(.uppercase)

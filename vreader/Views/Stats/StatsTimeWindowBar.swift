@@ -158,7 +158,7 @@ struct StatsTimeWindowBar: View {
                     .foregroundStyle(active
                         ? Color(theme.paperColor)
                         : Color(theme.subColor))
-                Text(LKey.statsCustom)
+                Text("stats.custom")
                     .font(.system(size: 12.5, weight: .semibold))
                 if active && !summary.isEmpty {
                     Text("·")

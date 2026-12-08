@@ -18,7 +18,7 @@ struct AddNoteSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 if !selectedText.isEmpty {
-                    Text(LKey.annotationsSelectedtextPrefix200)
+                    Text("annotations.selectedtext.prefix.200")
                         .font(.subheadline)
                         .italic()
                         .foregroundStyle(.secondary)
@@ -31,18 +31,18 @@ struct AddNoteSheet: View {
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("addNoteTextEditor")
             }
-            .navigationTitle(Text(LKey.annotationsAddNote))
+            .navigationTitle(Text("annotations.add.note"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(LKey.backupCancel) {
+                    Button("backup.cancel") {
                         onCancel()
                         dismiss()
                     }
                     .accessibilityIdentifier("addNoteCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(LKey.booksourceSave) {
+                    Button("booksource.save") {
                         onSave()
                         dismiss()
                     }

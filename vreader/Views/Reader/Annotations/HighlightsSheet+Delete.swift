@@ -210,7 +210,7 @@ extension HighlightsSheet {
         case .deleting:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text(LKey.readerDeleting)
+                Text("reader.deleting")
                     .font(.system(size: 11))
                     .foregroundStyle(Color(theme.subColor))
             }

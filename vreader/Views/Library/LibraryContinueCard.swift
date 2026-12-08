@@ -45,7 +45,7 @@ struct LibraryContinueCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityHint(Text(LKey.libraryDoubleTapToOpen))
+        .accessibilityHint(Text("library.double.tap.to.open"))
         .accessibilityIdentifier("continueCard_\(book.fingerprintKey)")
     }
 

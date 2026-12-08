@@ -1268,7 +1268,7 @@ struct ReaderContainerView: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
-            Text(LKey.readerUnableToOpenThisBook)
+            Text("reader.unable.to.open.this.book")
                 .font(.title3)
                 .foregroundStyle(.secondary)
         }
@@ -1281,7 +1281,7 @@ struct ReaderContainerView: View {
             Image(systemName: "doc.questionmark")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
-            Text(LKey.readerFormatReaderComingSoon)
+            Text("reader.format.reader.coming.soon")
                 .font(.title3)
                 .foregroundStyle(.secondary)
         }

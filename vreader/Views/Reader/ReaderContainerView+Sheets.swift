@@ -254,11 +254,11 @@ extension ReaderContainerView {
         } else {
             NavigationStack {
                 ProgressView("Preparing search\u{2026}")
-                    .navigationTitle(Text(LKey.booksourceSearch))
+                    .navigationTitle(Text("booksource.search"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button(LKey.aiDone) {
+                            Button("ai.done") {
                                 showSearch = false
                             }
                         }

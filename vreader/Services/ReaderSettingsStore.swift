@@ -9,10 +9,10 @@ final class ReaderSettingsStore {
     static let themeKey = "readerTheme"
     static let typographyKey = "readerTypography"
     static let useCustomBackgroundKey = "readerUseCustomBackground"
-    static let backgroundOpacityKey = "readerBackgroundOpacity"
+    static let backgroundOpacityKey = "reader.background.opacity"
     static let epubLayoutKey = "readerEPUBLayout"
-    static let autoPageTurnKey = "readerAutoPageTurn"
-    static let autoPageTurnIntervalKey = "readerAutoPageTurnInterval"
+    static let autoPageTurnKey = "reader.auto.page.turn"
+    static let autoPageTurnIntervalKey = "reader.auto.page.turn.interval"
     static let pageTurnAnimationKey = "readerPageTurnAnimation"
     static let chineseConversionKey = "readerChineseConversion"
 

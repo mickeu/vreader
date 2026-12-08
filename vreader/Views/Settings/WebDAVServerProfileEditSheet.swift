@@ -115,7 +115,7 @@ struct WebDAVServerProfileEditSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(LKey.backupCancel) { dismiss() }
+                    Button("backup.cancel") { dismiss() }
                         .accessibilityIdentifier("webdavProfileEditCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {

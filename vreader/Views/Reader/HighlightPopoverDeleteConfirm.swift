@@ -29,11 +29,11 @@ struct HighlightPopoverDeleteConfirm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(LKey.readerDeleteThisHighlight)
+            Text("reader.delete.this.highlight")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(Color(theme.inkColor))
                 .padding(.bottom, 4)
-            Text(LKey.readerTheColorTheNoteAndTheUnderlineComeOffTh)
+            Text("reader.the.color.the.note.and.the.underline.come.off.th")
                 .font(.system(size: 11.5))
                 .foregroundColor(Color(theme.subColor))
                 .fixedSize(horizontal: false, vertical: true)
@@ -42,7 +42,7 @@ struct HighlightPopoverDeleteConfirm: View {
                 Button {
                     onAction(.cancelEdit)
                 } label: {
-                    Text(LKey.backupCancel)
+                    Text("backup.cancel")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(Color(theme.inkColor))
                         .frame(maxWidth: .infinity)
@@ -58,7 +58,7 @@ struct HighlightPopoverDeleteConfirm: View {
                 Button {
                     onAction(.confirmDelete)
                 } label: {
-                    Text(LKey.aiDelete)
+                    Text("ai.delete")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)

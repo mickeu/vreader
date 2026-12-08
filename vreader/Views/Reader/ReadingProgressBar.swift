@@ -38,7 +38,7 @@ struct ReadingProgressBar: View {
                     in: 0...1
                 )
                 .tint(accentColor)
-                .accessibilityLabel(Text(LKey.readerReadingProgressScrubber))
+                .accessibilityLabel(Text("reader.reading.progress.scrubber"))
                 .accessibilityValue(Self.formatLabel(progress: Self.clampedProgress(progress), label: label))
                 .accessibilityIdentifier("readingProgressScrubber")
 

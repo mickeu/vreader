@@ -18,7 +18,7 @@ struct ChatCitationRow: View {
 
     var body: some View {
         FlowRow(spacing: 6) {
-            Text(LKey.aiDrewOn)
+            Text("ai.drew.on")
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.4)
                 .textCase(.uppercase)

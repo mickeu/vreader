@@ -53,10 +53,10 @@ struct TranslateStatusSheet: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(LKey.readerProgressCompleted)
+                Text("reader.progress.completed")
                     .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(LKey.readerProgressTotal)
+                Text("reader.progress.total")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                 Spacer(minLength: 0)
@@ -135,7 +135,7 @@ struct TranslateStatusSheet: View {
         VStack(spacing: 0) {
             Divider().overlay(Color(theme.ruleColor))
             Button(action: onCancelAll) {
-                Text(LKey.readerCancelTranslation)
+                Text("reader.cancel.translation")
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(Color(red: 0xc4 / 255, green: 0x44 / 255, blue: 0x44 / 255))
                     .frame(maxWidth: .infinity)
@@ -171,7 +171,7 @@ struct ChapterStatusRow: View {
     var body: some View {
         HStack(spacing: 12) {
             iconChip
-            Text(LKey.readerChChapternumber)
+            Text("reader.ch.chapternumber")
                 .font(.system(size: 13.5, weight: state == .running ? .semibold : .medium))
                 .foregroundStyle(state == .queued ? Color(theme.subColor) : Color(theme.inkColor))
                 .lineLimit(1)
@@ -213,7 +213,7 @@ struct ChapterStatusRow: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Color(red: 0xc4 / 255, green: 0x44 / 255, blue: 0x44 / 255))
         case .queued:
-            Text(LKey.readerChapternumber)
+            Text("reader.chapternumber")
                 .font(.system(size: 10, weight: .medium).monospaced())
                 .foregroundStyle(Color(theme.subColor))
         }

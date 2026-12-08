@@ -29,7 +29,7 @@ struct BookSourceChapterListView: View {
                 VStack {
                     Text(error)
                         .foregroundStyle(.secondary)
-                    Button(LKey.backupRetry) { loadChapters() }
+                    Button("backup.retry") { loadChapters() }
                 }
             } else {
                 List(chapters.indices, id: \.self) { index in

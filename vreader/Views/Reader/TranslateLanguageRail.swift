@@ -123,7 +123,7 @@ struct TranslateLanguageRail: View {
                         .foregroundStyle(.white)
                 }
                 .frame(width: 14, height: 14)
-                Text(LKey.readerStop)
+                Text("reader.stop")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color.white)
             }

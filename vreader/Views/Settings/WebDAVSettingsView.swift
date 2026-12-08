@@ -95,8 +95,8 @@ struct WebDAVSettingsView: View {
                         Image(systemName: "externaldrive.connected.to.line.below")
                             .foregroundStyle(.blue)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(LKey.settingsServers)
-                            Text(LKey.settingsManageSavedWebdavServersAndSwitchTheActiv)
+                            Text("settings.servers")
+                            Text("settings.manage.saved.webdav.servers.and.switch.the.activ")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -104,12 +104,12 @@ struct WebDAVSettingsView: View {
                 }
                 .accessibilityIdentifier("webdavServersNavLink")
             } header: {
-                Text(LKey.settingsServers)
+                Text("settings.servers")
             } footer: {
                 if hasActiveCredentials {
-                    Text(LKey.settingsBackupUsesTheCurrentlyActiveServerSwitchT)
+                    Text("settings.backup.uses.the.currently.active.server.switch.t")
                 } else {
-                    Text(LKey.settingsAddAWebdavServerAboveToEnableBackup)
+                    Text("settings.add.a.webdav.server.above.to.enable.backup")
                 }
             }
 
@@ -124,21 +124,21 @@ struct WebDAVSettingsView: View {
                         set: { policy.wifiOnly = $0 }
                     )) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(LKey.settingsWiFiOnlyForBookDownloads)
-                            Text(LKey.settingsWhenOffLazyBookBlobDownloadsMayUseCellul)
+                            Text("settings.wi.fi.only.for.book.downloads")
+                            Text("settings.when.off.lazy.book.blob.downloads.may.use.cellul")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .accessibilityIdentifier("webdavWiFiOnlyToggle")
                 } header: {
-                    Text(LKey.settingsNetworkPolicy)
+                    Text("settings.network.policy")
                 }
             }
 
             backupSection
         }
-        .navigationTitle(Text(LKey.settingsWebdavBackup))
+        .navigationTitle(Text("settings.webdav.backup"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await refreshBackupVMIfNeeded()
@@ -154,15 +154,15 @@ struct WebDAVSettingsView: View {
             isPresented: $showRestoreConfirm,
             titleVisibility: .visible
         ) {
-            Button(LKey.settingsRestore, role: .destructive) {
+            Button("settings.restore", role: .destructive) {
                 if let candidate = restoreCandidate {
                     Task { await backupVM?.performRestore(backupId: candidate.id) }
                 }
             }
-            Button(LKey.backupCancel, role: .cancel) {}
+            Button("backup.cancel", role: .cancel) {}
         } message: {
             if let candidate = restoreCandidate {
-                Text(LKey.settingsThisMergesBackupDataForCandidateBookcount)
+                Text("settings.this.merges.backup.data.for.candidate.bookcount.")
             }
         }
         .confirmationDialog(
@@ -170,14 +170,14 @@ struct WebDAVSettingsView: View {
             isPresented: $showDeleteConfirm,
             titleVisibility: .visible
         ) {
-            Button(LKey.aiDelete, role: .destructive) {
+            Button("ai.delete", role: .destructive) {
                 if let candidate = deleteCandidate {
                     Task { await backupVM?.deleteBackup(id: candidate.id) }
                 }
             }
-            Button(LKey.backupCancel, role: .cancel) {}
+            Button("backup.cancel", role: .cancel) {}
         } message: {
-            Text(LKey.settingsThisPermanentlyRemovesTheBackupFromTheSer)
+            Text("settings.this.permanently.removes.the.backup.from.the.ser")
         }
         .sheet(item: $pickerCandidate) { backup in
             // Picker mounts as a fresh sheet per backup so the
@@ -194,7 +194,7 @@ struct WebDAVSettingsView: View {
                 } else {
                     VStack(spacing: 12) {
                         ProgressView()
-                        Text(LKey.settingsLoadingBackupDetails)
+                        Text("settings.loading.backup.details")
                             .foregroundStyle(.secondary)
                     }
                     .padding()
@@ -214,7 +214,7 @@ struct WebDAVSettingsView: View {
                 } label: {
                     HStack {
                         Image(systemName: "icloud.and.arrow.up")
-                        Text(LKey.settingsBackUpNow)
+                        Text("settings.back.up.now")
                         Spacer()
                         if backupVM?.isBackingUp == true {
                             ProgressView(value: backupVM?.backupProgress ?? 0)
@@ -227,16 +227,16 @@ struct WebDAVSettingsView: View {
                 .disabled(backupVM == nil || backupVM?.isBackingUp == true || backupVM?.isRestoring == true)
                 .accessibilityIdentifier("webdavBackupNowButton")
             } header: {
-                Text(LKey.settingsBackup)
+                Text("settings.backup")
             } footer: {
-                Text(LKey.settingsBacksUpAnnotationsReadingPositionsSettings)
+                Text("settings.backs.up.annotations.reading.positions.settings.")
             }
 
             Section {
                 if backupVM?.isLoading == true {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if backupVM?.backups.isEmpty == true {
-                    Text(LKey.settingsNoBackupsYet)
+                    Text("settings.no.backups.yet")
                         .foregroundStyle(.secondary)
                 } else if let backups = backupVM?.backups {
                     ForEach(backups, id: \.id) { backup in
@@ -248,13 +248,13 @@ struct WebDAVSettingsView: View {
                 } label: {
                     HStack {
                         Image(systemName: "arrow.clockwise")
-                        Text(LKey.settingsRefreshList)
+                        Text("settings.refresh.list")
                     }
                 }
                 .disabled(backupVM == nil || backupVM?.isLoading == true)
                 .accessibilityIdentifier("webdavRefreshBackupsButton")
             } header: {
-                Text(LKey.settingsAvailableBackups)
+                Text("settings.available.backups")
             }
 
             if let message = backupVM?.errorMessage {
@@ -280,7 +280,7 @@ struct WebDAVSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text(LKey.settingsBackupDevicenameVBackupAppversionBackupBoo)
+            Text("settings.backup.devicename.v.backup.appversion.backup.boo")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {
@@ -288,7 +288,7 @@ struct WebDAVSettingsView: View {
                     restoreCandidate = backup
                     showRestoreConfirm = true
                 } label: {
-                    Label(LKey.settingsRestore, systemImage: "icloud.and.arrow.down")
+                    Label("settings.restore", systemImage: "icloud.and.arrow.down")
                         .font(.caption)
                 }
                 .buttonStyle(.bordered)
@@ -299,7 +299,7 @@ struct WebDAVSettingsView: View {
                 Button {
                     pickerCandidate = backup
                 } label: {
-                    Label(LKey.settingsPick, systemImage: "checklist")
+                    Label("settings.pick", systemImage: "checklist")
                         .font(.caption)
                 }
                 .buttonStyle(.bordered)
@@ -311,7 +311,7 @@ struct WebDAVSettingsView: View {
                     deleteCandidate = backup
                     showDeleteConfirm = true
                 } label: {
-                    Label(LKey.aiDelete, systemImage: "trash")
+                    Label("ai.delete", systemImage: "trash")
                         .font(.caption)
                 }
                 .buttonStyle(.bordered)

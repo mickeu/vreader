@@ -44,7 +44,7 @@ struct TOCFilterField: View {
                 pill
                 // Design's focused-state "Cancel" — clears the query + resigns focus.
                 if isFocused {
-                    Button(LKey.backupCancel) {
+                    Button("backup.cancel") {
                         query = ""
                         isFocused = false
                     }
@@ -90,7 +90,7 @@ struct TOCFilterField: View {
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .accessibilityIdentifier("tocFilterField")
-                .accessibilityLabel(Text(LKey.readerFilterChapters))
+                .accessibilityLabel(Text("reader.filter.chapters"))
 
             if hasQuery {
                 Button {
@@ -102,7 +102,7 @@ struct TOCFilterField: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tocFilterClear")
-                .accessibilityLabel(Text(LKey.readerClearFilter))
+                .accessibilityLabel(Text("reader.clear.filter"))
             }
         }
         .padding(.horizontal, 11)
@@ -118,6 +118,6 @@ struct TOCFilterField: View {
     }
 
     private var placeholder: Text {
-        Text(LKey.readerFilterChapters).foregroundColor(Color(theme.subColor))
+        Text("reader.filter.chapters").foregroundColor(Color(theme.subColor))
     }
 }

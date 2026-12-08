@@ -34,7 +34,7 @@ struct BookSourceListView: View {
                 sourceList
             }
         }
-        .navigationTitle(Text(LKey.booksourceBookSources))
+        .navigationTitle(Text("booksource.book.sources"))
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
@@ -42,7 +42,7 @@ struct BookSourceListView: View {
                 } label: {
                     Image(systemName: "magnifyingglass")
                 }
-                .accessibilityLabel(Text(LKey.booksourceSearchBooks))
+                .accessibilityLabel(Text("booksource.search.books"))
                 .accessibilityIdentifier("bookSourceSearch")
                 .disabled(sources.filter(\.enabled).isEmpty)
 
@@ -51,7 +51,7 @@ struct BookSourceListView: View {
                 } label: {
                     Image(systemName: "doc.badge.plus")
                 }
-                .accessibilityLabel(Text(LKey.booksourceImportLegadoSources))
+                .accessibilityLabel(Text("booksource.import.legado.sources"))
                 .accessibilityIdentifier("bookSourceLegadoImport")
 
                 Button {
@@ -60,7 +60,7 @@ struct BookSourceListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel(Text(LKey.booksourceAddSource3bab9))
+                .accessibilityLabel(Text("booksource.add.source.3bab9"))
                 .accessibilityIdentifier("bookSourceAdd")
             }
         }
@@ -117,11 +117,11 @@ struct BookSourceListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text(LKey.booksourceNoBookSources)
+            Text("booksource.no.book.sources")
                 .font(.title3)
                 .fontWeight(.semibold)
 
-            Text(LKey.booksourceAddABookSourceToSearchAndReadWebNovels)
+            Text("booksource.add.a.book.source.to.search.and.read.web.novels.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -131,7 +131,7 @@ struct BookSourceListView: View {
                 editingSource = nil
                 isShowingEditor = true
             } label: {
-                Label(LKey.booksourceAddSource, systemImage: "plus.circle.fill")
+                Label("booksource.add.source", systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(minHeight: 44)
             }
@@ -149,7 +149,7 @@ struct BookSourceListView: View {
                         Button {
                             shareSource(source)
                         } label: {
-                            Label(LKey.booksourceShare, systemImage: "square.and.arrow.up")
+                            Label("booksource.share", systemImage: "square.and.arrow.up")
                         }
                     }
             }
@@ -195,7 +195,7 @@ struct BookSourceListView: View {
                 set: { source.enabled = $0 }
             ))
             .labelsHidden()
-            .accessibilityLabel(Text(LKey.booksourceEnableSourceSourcename))
+            .accessibilityLabel(Text("booksource.enable.source.sourcename"))
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())

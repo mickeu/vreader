@@ -53,7 +53,7 @@ struct ReTranslateProgress: View {
                     .italic()
                     .foregroundStyle(Color(theme.inkColor))
                     .lineLimit(1)
-                Text(LKey.readerStreamingParagraphsAsTheyArrive)
+                Text("reader.streaming.paragraphs.as.they.arrive")
                     .font(.system(size: 11))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -87,7 +87,7 @@ struct ReTranslateProgress: View {
             }
             .frame(height: 6)
             HStack {
-                Text(LKey.readerPercentlabel)
+                Text("reader.percentlabel")
                     .monospacedDigit()
                 Spacer()
                 Text(remainingLabel)
@@ -100,7 +100,7 @@ struct ReTranslateProgress: View {
 
     private var cancelButton: some View {
         Button(action: onCancel) {
-            Text(LKey.backupCancel)
+            Text("backup.cancel")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Color(theme.inkColor))
                 .frame(maxWidth: .infinity)

@@ -50,28 +50,28 @@ enum AIError: Error, LocalizedError, Sendable, Equatable {
     var errorDescription: String? {
         switch self {
         case .featureDisabled:
-            return String.l10n(.aiAiFeaturesAreCurrentlyDisabled)
+            return String(localized: "ai.ai.features.are.currently.disabled")
         case .consentRequired:
-            return String.l10n(.aiPleaseGrantConsentToUseAiFeatures)
+            return String(localized: "ai.please.grant.consent.to.use.ai.features")
         case .apiKeyMissing:
-            return String.l10n(.aiNoApiKeyConfiguredAddOneInSettings)
+            return String(localized: "ai.no.api.key.configured.add.one.in.settings")
         case .providerError(let message):
-            return NSLocalizedString("ai.ai.provider.error.message", comment: "")
+            return "AI provider error: \(message)"
         case .networkError(let message):
-            return NSLocalizedString("ai.network.error.message", comment: "")
+            return "Network error: \(message)"
         case .rateLimited(let retryAfter):
             if let seconds = retryAfter {
-                return NSLocalizedString("ai.rate.limited.try.again.in.seconds.seconds", comment: "")
+                return "Rate limited. Try again in \(seconds) seconds."
             }
-            return String.l10n(.aiRateLimitedPleaseTryAgainLater)
+            return String(localized: "ai.rate.limited.please.try.again.later")
         case .contextExtractionFailed:
-            return String.l10n(.aiCouldNotExtractTextContextForAi)
+            return String(localized: "ai.could.not.extract.text.context.for.ai")
         case .invalidResponse:
-            return String.l10n(.aiReceivedAnInvalidResponseFromTheAiProvide)
+            return String(localized: "ai.received.an.invalid.response.from.the.ai.provide")
         case .cacheMiss:
-            return String.l10n(.aiNoCachedResponseAvailable)
+            return String(localized: "ai.no.cached.response.available")
         case .toolUseUnsupported:
-            return String.l10n(.aiThisAiProviderDoesNotSupportToolCalling)
+            return String(localized: "ai.this.ai.provider.does.not.support.tool.calling")
         }
     }
 }

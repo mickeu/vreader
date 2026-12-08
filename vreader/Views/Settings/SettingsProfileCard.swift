@@ -121,7 +121,7 @@ struct SettingsProfileCard: View {
     /// The trailing pill-shaped Stats button.
     private var statsButton: some View {
         Button(action: onOpenStats) {
-            Text(LKey.settingsStats)
+            Text("settings.stats")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color(theme.inkColor))
                 .padding(.horizontal, 12)

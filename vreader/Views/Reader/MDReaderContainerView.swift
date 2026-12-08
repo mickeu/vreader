@@ -361,7 +361,7 @@ struct MDReaderContainerView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text(LKey.readerLoadingU2026)
+            Text("reader.loading.u.2026")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -424,7 +424,7 @@ struct MDReaderContainerView: View {
                 )
 
                 if navigator.totalPages > 0 && !isChromeVisible {
-                    Text(LKey.readerUistatePagedcurrentpage1NavigatorTotalpages)
+                    Text("reader.uistate.pagedcurrentpage.1.navigator.totalpages")
                         .font(.caption)
                         .foregroundStyle(.secondary.opacity(0.6))
                         .padding(.bottom, 4)

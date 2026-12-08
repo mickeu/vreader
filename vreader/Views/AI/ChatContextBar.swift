@@ -63,11 +63,11 @@ struct ChatContextBar: View {
                 Image(systemName: "note.text")
                     .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(Color(on ? Self.accentGreen : theme.subColor))
-                Text(LKey.aiSources)
+                Text("ai.sources")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Color(on ? theme.inkColor : theme.subColor))
                 if on {
-                    Text(LKey.aiSourcescount)
+                    Text("ai.sourcescount")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(minWidth: 16)
@@ -75,7 +75,7 @@ struct ChatContextBar: View {
                         .frame(height: 16)
                         .background(Capsule().fill(Color(Self.accentGreen)))
                 } else {
-                    Text(LKey.aiOff)
+                    Text("ai.off")
                         .font(.system(size: 12))
                         .foregroundStyle(Color(theme.subColor))
                 }
@@ -112,7 +112,7 @@ struct ChatContextBar: View {
                 Image(systemName: "sparkle")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color(theme.accentColor))
-                Text(LKey.aiContext)
+                Text("ai.context")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                 Text(scope.displayName)
@@ -139,7 +139,7 @@ struct ChatContextBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.scopeChipIdentifier)
-        .accessibilityLabel(Text(LKey.aiChatContextScopeScopeDisplayname))
+        .accessibilityLabel(Text("ai.chat.context.scope.scope.displayname"))
     }
 
     /// Transparent at rest; a faint accent wash while the menu is open.

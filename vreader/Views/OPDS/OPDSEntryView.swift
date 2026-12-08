@@ -86,7 +86,7 @@ struct OPDSEntryView: View {
                 }
 
                 if downloadSuccess {
-                    Label(LKey.opdsDownloadedBookAddedToLibrary, systemImage: "checkmark.circle.fill")
+                    Label("opds.downloaded.book.added.to.library", systemImage: "checkmark.circle.fill")
                         .font(.callout)
                         .foregroundStyle(.green)
                         .padding(.top, 4)

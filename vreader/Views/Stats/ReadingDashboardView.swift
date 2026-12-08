@@ -105,7 +105,7 @@ struct ReadingDashboardView: View {
             theme: theme,
             title: Self.sheetTitle,
             trailing: {
-                Button(LKey.aiDone) { onDismiss() }
+                Button("ai.done") { onDismiss() }
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
                     .accessibilityIdentifier("readingDashboardDoneButton")
@@ -182,7 +182,7 @@ struct ReadingDashboardView: View {
     private var heroSection: some View {
         let durationText = heroDurationTextForTesting
         VStack(alignment: .leading, spacing: 4) {
-            Text(LKey.statsReadingTimeActivesublabel)
+            Text("stats.reading.time.activesublabel")
                 .font(.system(size: 11, weight: .semibold))
                 .tracking(0.8)
                 .textCase(.uppercase)

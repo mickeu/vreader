@@ -42,10 +42,10 @@ struct ConsentDisclosureCard: View {
                         .foregroundStyle(Color.white)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(LKey.readerAllowDataSharing)
+                    Text("reader.allow.data.sharing")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color(theme.inkColor))
-                    Text(LKey.readerRequiredToTranslateParagraphsAreSentToYou)
+                    Text("reader.required.to.translate.paragraphs.are.sent.to.you")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Color(theme.subColor))
                         .fixedSize(horizontal: false, vertical: true)
@@ -81,7 +81,7 @@ struct ConsentDisclosureCard: View {
                 Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(theme.inkColor))
             }
             ForEach(items, id: \.self) { item in
-                Text(LKey.readerItem)
+                Text("reader.item")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color(theme.subColor))
                     .fixedSize(horizontal: false, vertical: true)
@@ -106,10 +106,10 @@ struct ReadyBanner: View {
                 Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.white)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(LKey.readerReadyToTranslate)
+                Text("reader.ready.to.translate")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(LKey.readerProvidernameIsConnectedGoBackToTurnOnBil)
+                Text("reader.providername.is.connected.go.back.to.turn.on.bil")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Color(theme.subColor))
                     .fixedSize(horizontal: false, vertical: true)

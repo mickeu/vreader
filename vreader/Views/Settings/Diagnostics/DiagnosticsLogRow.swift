@@ -69,7 +69,7 @@ struct DiagnosticsLogRow: View {
                     HStack(spacing: 5) {
                         Image(systemName: "doc.on.doc")
                             .font(.system(size: 11, weight: .semibold))
-                        Text(LKey.settingsCopyEntry)
+                        Text("settings.copy.entry")
                             .font(.system(size: 11.5, weight: .semibold))
                     }
                     .foregroundStyle(Color(theme.accentColor))

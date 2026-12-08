@@ -33,7 +33,7 @@ struct BookSourceSearchView: View {
                     .padding()
                 Spacer()
             } else if results.isEmpty && !keyword.isEmpty {
-                Text(LKey.booksourceNoResultsFound)
+                Text("booksource.no.results.found")
                     .foregroundStyle(.secondary)
                     .padding()
                 Spacer()
@@ -41,15 +41,15 @@ struct BookSourceSearchView: View {
                 resultsList
             }
         }
-        .navigationTitle(Text(LKey.booksourceSearch))
+        .navigationTitle(Text("booksource.search"))
     }
 
     private var searchBar: some View {
         HStack {
-            TextField(LKey.booksourceSearchBooks75dd7, text: $keyword)
+            TextField("booksource.search.books.75dd7", text: $keyword)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { performSearch() }
-            Button(LKey.booksourceSearch) { performSearch() }
+            Button("booksource.search") { performSearch() }
                 .disabled(keyword.trimmingCharacters(
                     in: .whitespacesAndNewlines
                 ).isEmpty || isSearching)

@@ -122,19 +122,19 @@ struct FoliateReaderContainerView: View {
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {
-            Button(LKey.readerHighlight) {
+            Button("reader.highlight") {
                 guard let event = pendingSelectionEvent else { return }
                 // Create highlight using CFI anchor
                 let js = FoliateHighlightRenderer.addAnnotationJS(cfi: event.cfi, color: "yellow")
                 // TODO: persist highlight to SwiftData + inject JS via bridge
                 pendingSelectionEvent = nil
             }
-            Button(LKey.readerCopy) {
+            Button("reader.copy") {
                 guard let event = pendingSelectionEvent else { return }
                 UIPasteboard.general.string = event.text
                 pendingSelectionEvent = nil
             }
-            Button(LKey.backupCancel, role: .cancel) {
+            Button("backup.cancel", role: .cancel) {
                 pendingSelectionEvent = nil
             }
         }
@@ -148,7 +148,7 @@ struct FoliateReaderContainerView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text(LKey.readerOpeningBookU2026)
+            Text("reader.opening.book.u.2026")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

@@ -124,7 +124,7 @@ struct AIProviderListView: View {
                 profileList
             }
         }
-        .navigationTitle(Text(LKey.settingsAiProviders))
+        .navigationTitle(Text("settings.ai.providers"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -184,10 +184,10 @@ struct AIProviderListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text(LKey.settingsNoAiProviders)
+            Text("settings.no.ai.providers")
                 .font(.headline)
 
-            Text(LKey.settingsAddAnAiProviderToUseTheAssistantYouCan)
+            Text("settings.add.an.ai.provider.to.use.the.assistant.you.can.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -196,7 +196,7 @@ struct AIProviderListView: View {
             Button {
                 editorContext = .add()
             } label: {
-                Label(LKey.settingsAddProvider, systemImage: "plus.circle.fill")
+                Label("settings.add.provider", systemImage: "plus.circle.fill")
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("emptyAddProviderButton")

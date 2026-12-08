@@ -75,18 +75,18 @@ extension PDFReaderContainerView {
                 Spacer()
             }
             .padding(.top)
-            .navigationTitle(Text(LKey.annotationsAddNote))
+            .navigationTitle(Text("annotations.add.note"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(LKey.backupCancel) {
+                    Button("backup.cancel") {
                         showNoteSheet = false
                         pendingSelectionEvent = nil
                     }
                     .accessibilityIdentifier("pdfNoteCancelButton")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(LKey.booksourceSave) {
+                    Button("booksource.save") {
                         guard let event = pendingSelectionEvent,
                               let container = modelContainer else {
                             showNoteSheet = false

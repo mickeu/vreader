@@ -20,19 +20,19 @@ struct AIAssistantView: View {
         VStack(spacing: 16) {
             switch viewModel.state {
             case .idle:
-                Text(LKey.aiSelectAnActionToGetAiAssistance)
+                Text("ai.select.an.action.to.get.ai.assistance")
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel(Text(LKey.aiAiAssistantReadySelectAnActionToGetAiAs))
+                    .accessibilityLabel(Text("ai.ai.assistant.ready.select.an.action.to.get.ai.as"))
 
             case .loading:
                 ProgressView("Processing...")
-                    .accessibilityLabel(Text(LKey.aiAiIsProcessingYourRequest))
+                    .accessibilityLabel(Text("ai.ai.is.processing.your.request"))
 
             case .streaming:
                 ScrollView {
                     Text(viewModel.responseText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel(Text(LKey.aiAiResponseViewmodelResponsetext))
+                        .accessibilityLabel(Text("ai.ai.response.viewmodel.responsetext"))
                 }
 
             case .complete:
@@ -40,7 +40,7 @@ struct AIAssistantView: View {
                     Text(viewModel.responseText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                        .accessibilityLabel(Text(LKey.aiAiResponseCompleteViewmodelResponsetext))
+                        .accessibilityLabel(Text("ai.ai.response.complete.viewmodel.responsetext"))
                 }
 
             case .error(let message):
@@ -52,7 +52,7 @@ struct AIAssistantView: View {
                         .multilineTextAlignment(.center)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(LKey.aiAiErrorMessage))
+                .accessibilityLabel(Text("ai.ai.error.message"))
 
             case .consentRequired:
                 AIConsentView {
@@ -63,11 +63,11 @@ struct AIAssistantView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "wand.and.stars.inverse")
                         .foregroundStyle(.secondary)
-                    Text(LKey.aiAiFeaturesAreCurrentlyDisabled)
+                    Text("ai.ai.features.are.currently.disabled")
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(LKey.aiAiFeaturesAreCurrentlyDisabled))
+                .accessibilityLabel(Text("ai.ai.features.are.currently.disabled"))
             }
         }
         .padding()

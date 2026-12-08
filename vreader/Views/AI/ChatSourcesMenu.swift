@@ -49,10 +49,10 @@ struct ChatSourcesMenu: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(LKey.aiYourAnnotations)
+            Text("ai.your.annotations")
                 .font(.system(size: 15, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
-            Text(LKey.aiAddWhatYouVeMarkedToTheContext)
+            Text("ai.add.what.you.ve.marked.to.the.context")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -71,7 +71,7 @@ struct ChatSourcesMenu: View {
                     Text(label)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
-                    Text(LKey.aiCountInThisBook)
+                    Text("ai.count.in.this.book")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Color(theme.subColor))
                 }
@@ -112,7 +112,7 @@ struct ChatSourcesMenu: View {
             Image(systemName: "info.circle")
                 .font(.system(size: 12))
                 .foregroundStyle(Color(theme.subColor))
-            Text(LKey.aiIncludedAlongsideTheBookTextSoAnswersCan)
+            Text("ai.included.alongside.the.book.text.so.answers.can.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
                 .fixedSize(horizontal: false, vertical: true)

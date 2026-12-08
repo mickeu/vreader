@@ -1,27 +1,29 @@
 /* vreader 界面文案 —— 简体中文。 */
 
-/* AI */
+/* ai */
 "ai.active" = "启用";
 "ai.add.what.you.ve.marked.to.the.context" = "把你标记过的内容加入上下文";
 "ai.ai.assistant" = "AI 助手";
 "ai.ai.assistant.ready.select.an.action.to.get.ai.as" = "AI 助手已就绪，选择一个操作即可获得帮助。";
 "ai.ai.consent.required.text.from.your.reading.posit" = "需要 AI 授权。你当前阅读位置的文字会发送到外部 AI 服务商。轻点两下“同意”按钮即可启用 AI 功能。";
-"ai.ai.error.message" = "AI 出错：\\(message)";
+"ai.ai.error.message" = "AI 出错：\\\\(message)";
 "ai.ai.features.are.currently.disabled" = "AI 功能当前已停用。";
 "ai.ai.is.processing.your.request" = "AI 正在处理你的请求。";
-"ai.ai.response.complete.viewmodel.responsetext" = "AI 回答完成：\\(viewModel.responseText)";
-"ai.ai.response.viewmodel.responsetext" = "AI 回答：\\(viewModel.responseText)";
+"ai.ai.provider.error.message" = "AI 服务商出错：\\\\(message)";
+"ai.ai.response.complete.viewmodel.responsetext" = "AI 回答完成：\\\\(viewModel.responseText)";
+"ai.ai.response.viewmodel.responsetext" = "AI 回答：\\\\(viewModel.responseText)";
 "ai.ask.questions.about.this.book" = "就这本书提问";
 "ai.cancel.reading.the.whole.book" = "取消整书阅读";
 "ai.chat.context" = "对话上下文";
-"ai.chat.context.scope.scope.displayname" = "对话上下文范围：\\(scope.displayName)";
+"ai.chat.context.scope.scope.displayname" = "对话上下文范围：\\\\(scope.displayName)";
 "ai.chat.context.scope.whole.book" = "对话上下文范围：整本书";
 "ai.clear.chat.history" = "清空对话记录";
 "ai.close.conversations" = "关闭对话列表";
 "ai.context" = "上下文";
-"ai.conversation.title" = "对话：\\(title)";
+"ai.conversation.title" = "对话：\\\\(title)";
 "ai.conversations" = "对话记录";
-"ai.count.in.this.book" = "本书共 \\(count) 处";
+"ai.could.not.extract.text.context.for.ai" = "无法为 AI 提取正文上下文。";
+"ai.count.in.this.book" = "本书共 \\\\(count) 处";
 "ai.delete" = "删除";
 "ai.dismiss.error" = "关闭错误提示";
 "ai.done" = "完成";
@@ -30,51 +32,81 @@
 "ai.how.much.of.the.book.the.assistant.reads" = "助手会读多少正文";
 "ai.i.agree.enable.ai" = "同意并启用 AI";
 "ai.included.alongside.the.book.text.so.answers.can." = "与正文一同发送，以便回答引用你标记过的内容。";
-"ai.int.progressfraction.100.rounded" = "\\(Int((progressFraction * 100).rounded()))%";
+"ai.int.progressfraction.100.rounded" = "\\\\(Int((progressFraction * 100).rounded()))%";
+"ai.network.error.message" = "网络错误：\\\\(message)";
 "ai.new" = "新建";
 "ai.new.conversation" = "新建对话";
+"ai.no.api.key.configured.add.one.in.settings" = "尚未配置 API 密钥，请在设置中添加。";
+"ai.no.cached.response.available" = "没有可用的缓存响应。";
 "ai.no.past.conversations" = "暂无历史对话";
 "ai.off" = "关闭";
 "ai.on.demand" = "按需";
+"ai.please.grant.consent.to.use.ai.features" = "请先授权才能使用 AI 功能。";
+"ai.rate.limited.please.try.again.later" = "请求过于频繁，请稍后重试。";
+"ai.rate.limited.try.again.in.seconds.seconds" = "请求过于频繁，请在 \\\\(seconds) 秒后重试。";
 "ai.reading.the.whole.book" = "正在读取整本书…";
 "ai.reads.on.your.next.question" = "在你下次提问时读取";
+"ai.received.an.invalid.response.from.the.ai.provide" = "AI 服务商返回了无效响应。";
 "ai.rename" = "重命名";
 "ai.select.an.action.to.get.ai.assistance" = "选择一项操作以获得 AI 帮助。";
 "ai.sources" = "引用来源";
-"ai.sourcescount" = "\\(sourcesCount)";
+"ai.sourcescount" = "\\\\(sourcesCount)";
 "ai.start.a.conversation" = "开始一段对话";
-"ai.summary.messagecount.summary.messagecount.1" = "\\(summary.messageCount) \\(summary.messageCount == 1 ? ";
+"ai.summary.messagecount.summary.messagecount.1" = "\\\\(summary.messageCount) \\\\(summary.messageCount == 1 ? ";
 "ai.thinking.u.2026" = "思考中…";
+"ai.this.ai.provider.does.not.support.tool.calling" = "该 AI 服务商不支持工具调用。";
 "ai.this.is.your.first.chat.about.this.book.start.a." = "这是你关于这本书的第一段对话。随时可以新建对话，都会保存在这里。";
 "ai.to.use.ai.features.text.from.your.current.readin" = "使用 AI 功能时，你当前阅读位置的文字会发送到外部 AI 服务商。未经你明确同意，不会发送任何数据。";
 "ai.whole.book" = "整本书";
 "ai.you.can.revoke.consent.at.any.time.in.settings" = "你可以随时在设置中撤销授权。";
 "ai.your.annotations" = "你的标注";
 
-/* Annotations */
+/* annotations */
 "annotations.add.note" = "添加笔记";
 "annotations.edit.annotation" = "编辑标注";
-"annotations.selectedtext.prefix.200" = "“\\(selectedText.prefix(200))”";
+"annotations.selectedtext.prefix.200" = "“\\\\(selectedText.prefix(200))”";
 
-/* Backup */
+/* app */
+"app.books.reading.counts" = "%d 本书 · %d 本在读";
+"app.failed.to.encode.image.as.jpeg" = "无法将图片编码为 JPEG。";
+"app.failed.to.encode.or.decode.keychain.data.as.utf." = "无法以 UTF-8 编码或解码钥匙串数据。";
+"app.import.books" = "导入书籍";
+"app.keychain.error.status.message" = "钥匙串错误（\\\\(status)）：\\\\(message)";
+"app.keychain.returned.an.unexpected.result.type" = "钥匙串返回了意外的结果类型。";
+"app.library" = "书架";
+"app.more" = "更多";
+"app.settings" = "设置";
+"app.switch.to.grid.view" = "切换为网格视图";
+"app.switch.to.list.view" = "切换为列表视图";
+"app.unable.to.open.library" = "无法打开书架";
+"app.unable.to.open.library.initerror" = "无法打开书架。\\\\(initError ?? ";
+
+/* backup */
+"backup.authentication.failed.check.the.username.and.pas" = "身份验证失败 —— 请检查用户名和密码。";
 "backup.cancel" = "取消";
 "backup.clear" = "清除";
+"backup.couldn.t.reach.the.webdav.server.detail" = "无法连接到 WebDAV 服务器。（\\\\(detail)）";
 "backup.download.failed" = "下载失败";
 "backup.downloaded" = "已下载";
 "backup.downloading" = "正在下载…";
-"backup.downloading.formatbytes.progress.byteswritten" = "正在下载…（\\(formatBytes(progress.bytesWritten))）";
-"backup.entry.format.uppercased.bytecountformatter.strin" = "\\(entry.format.uppercased()) · \\(byteCountFormatter.string(fromByteCount: entry.byteCount))";
-"backup.formatbytes.progress.byteswritten.formatbytes.to" = "\\(formatBytes(progress.bytesWritten)) / \\(formatBytes(total))";
+"backup.downloading.formatbytes.progress.byteswritten" = "正在下载…（\\\\(formatBytes(progress.bytesWritten))）";
+"backup.entry.format.uppercased.bytecountformatter.strin" = "\\\\(entry.format.uppercased()) · \\\\(byteCountFormatter.string(fromByteCount: entry.byteCount))";
+"backup.formatbytes.progress.byteswritten.formatbytes.to" = "\\\\(formatBytes(progress.bytesWritten)) / \\\\(formatBytes(total))";
 "backup.hide" = "隐藏";
-"backup.manifest.count.books.in.backup.ticked.download.n" = "备份中共 \\(manifest.count) 本 · 勾选＝立即下载，未勾选＝点按时按需加载";
-"backup.restore.selectedkeys.count" = "恢复（\\(selectedKeys.count)）";
+"backup.manifest.count.books.in.backup.ticked.download.n" = "备份中共 \\\\(manifest.count) 本 · 勾选＝立即下载，未勾选＝点按时按需加载";
+"backup.restore.selectedkeys.count" = "恢复（\\\\(selectedKeys.count)）";
 "backup.restore.selectively" = "选择性恢复";
-"backup.restoring.selectedkeys.count.book.s.and.viewmode" = "正在恢复 \\(selectedKeys.count) 本书，另有 \\((viewModel.loadedManifest?.count ?? 0) - selectedKeys.count) 本标记为稍后加载…";
+"backup.restoring.selectedkeys.count.book.s.and.viewmode" = "正在恢复 \\\\(selectedKeys.count) 本书，另有 \\\\((viewModel.loadedManifest?.count ?? 0) - selectedKeys.count) 本标记为稍后加载…";
 "backup.retry" = "重试";
 "backup.select.all" = "全选";
+"backup.server.doesn.t.support.webdav.propfind.http.405." = "服务器不支持 WebDAV PROPFIND（HTTP 405）。请确认该地址指向 WebDAV 端点，而不是普通的 HTTP 文件服务器。";
+"backup.server.returned.404.not.found.for.path" = "服务器对以下路径返回 404 Not Found：\\\\(path)";
+"backup.server.returned.an.unexpected.http.status.code" = "服务器返回了意外的 HTTP 状态码：\\\\(code)。";
 "backup.this.backup.doesn.t.carry.a.recoverable.book.lis" = "该备份中没有可恢复的书籍列表。";
+"backup.webdav.server.is.out.of.storage.space" = "WebDAV 服务器存储空间不足。";
+"backup.webdav.server.returned.an.unreadable.response.de" = "WebDAV 服务器返回了无法解析的响应。（\\\\(detail)）";
 
-/* BookSource */
+/* booksource */
 "booksource.add.a.book.source.to.search.and.read.web.novels." = "添加书源即可搜索和阅读网络小说。书源定义了如何从网站提取内容。";
 "booksource.add.source" = "添加书源";
 "booksource.add.source.3bab9" = "添加书源";
@@ -83,7 +115,7 @@
 "booksource.book.sources" = "书源";
 "booksource.content.rules" = "正文规则";
 "booksource.custom.headers.json" = "自定义请求头（JSON）";
-"booksource.enable.source.sourcename" = "启用 \\(source.sourceName)";
+"booksource.enable.source.sourcename" = "启用 \\\\(source.sourceName)";
 "booksource.file" = "文件";
 "booksource.group.optional" = "分组（可选）";
 "booksource.image" = "图片";
@@ -104,17 +136,17 @@
 "booksource.toc.rules" = "目录规则";
 "booksource.type" = "类型";
 
-/* Library */
+/* library */
 "library.activity" = "活动";
 "library.add" = "添加";
 "library.add.to.collection" = "加入收藏夹";
 "library.ai.chat" = "AI 对话";
 "library.all.books" = "全部书籍";
 "library.all.books.5e894" = "全部书籍";
-"library.are.you.sure.you.want.to.delete.book.title.this." = "确定要删除《\\(book.title)》吗？此操作无法撤销。";
+"library.are.you.sure.you.want.to.delete.book.title.this." = "确定要删除《\\\\(book.title)》吗？此操作无法撤销。";
 "library.book" = "书籍";
 "library.book.info" = "书籍信息";
-"library.collection.bookcount" = "\\(collection.bookCount)";
+"library.collection.bookcount" = "\\\\(collection.bookCount)";
 "library.collection.name" = "收藏夹名称";
 "library.collections" = "收藏夹";
 "library.continue.reading" = "继续阅读";
@@ -126,7 +158,7 @@
 "library.new.collection" = "新建收藏夹";
 "library.no.collections.yet" = "还没有收藏夹";
 "library.opds.catalogs" = "OPDS 书库";
-"library.progress.completed.progress.total" = "\\(progress.completed) / \\(progress.total)";
+"library.progress.completed.progress.total" = "\\\\(progress.completed) / \\\\(progress.total)";
 "library.remove.cover" = "移除封面";
 "library.search.title.author.content" = "搜索书名、作者、内容…";
 "library.see.all" = "查看全部";
@@ -137,21 +169,26 @@
 "library.tags" = "标签";
 "library.your.library.is.empty" = "书架还是空的";
 
-/* OPDS */
+/* opds */
 "opds.add.an.opds.catalog.server.to.browse.and.downloa" = "添加 OPDS 书库服务器即可浏览和下载书籍。";
 "opds.add.catalog" = "添加书库";
 "opds.add.catalog.6e9d5" = "添加书库";
 "opds.authentication.optional" = "身份验证（可选）";
 "opds.catalog.info" = "书库信息";
-"opds.download.link.formatlabel" = "下载 \\(link.formatLabel ?? ";
+"opds.download.link.formatlabel" = "下载 \\\\(link.formatLabel ?? ";
 "opds.downloaded.book.added.to.library" = "下载完成！书籍已加入书架。";
 "opds.failed.to.load.catalog" = "书库加载失败";
+"opds.failed.to.parse.opds.feed.detail" = "解析 OPDS 订阅源失败：\\\\(detail)";
 "opds.invalid.catalog.url" = "书库地址无效";
+"opds.invalid.catalog.url.url" = "书库地址无效：\\\\(url)";
 "opds.load.more" = "加载更多";
+"opds.network.error.detail" = "网络错误：\\\\(detail)";
 "opds.no.opds.catalogs" = "还没有 OPDS 书库";
+"opds.server.returned.http.code" = "服务器返回 HTTP \\\\(code)。";
+"opds.the.server.returned.an.empty.response" = "服务器返回了空响应。";
 "opds.url" = "网址";
 
-/* Reader */
+/* reader */
 "reader.add.a.note" = "写一条笔记…";
 "reader.add.provider" = "添加服务商";
 "reader.ai.features.require.your.consent" = "AI 功能需要你的授权。";
@@ -163,13 +200,13 @@
 "reader.auto.page.turn.interval" = "自动翻页间隔";
 "reader.back.to.library" = "返回书架";
 "reader.background.opacity" = "背景不透明度";
-"reader.badgecount.tab" = "\\(badgeCount(tab))";
+"reader.badgecount.tab" = "\\\\(badgeCount(tab))";
 "reader.cancel.translation" = "取消翻译？";
 "reader.cancel.translation.5e309" = "取消翻译？";
-"reader.ch.chapternumber" = "第 \\(chapterNumber) 章";
+"reader.ch.chapternumber" = "第 \\\\(chapterNumber) 章";
 "reader.change.u.2026" = "更改…";
-"reader.chapternumber" = "\\(chapterNumber)";
-"reader.chapterordinal" = "\\(chapterOrdinal)";
+"reader.chapternumber" = "\\\\(chapterNumber)";
+"reader.chapterordinal" = "\\\\(chapterOrdinal)";
 "reader.choose.background.image" = "选择背景图片";
 "reader.choose.image" = "选择图片";
 "reader.cjk.character.spacing" = "中日韩字符间距";
@@ -177,10 +214,10 @@
 "reader.clear.filter" = "清除筛选";
 "reader.close" = "关闭";
 "reader.color" = "颜色";
-"reader.color.rawvalue.capitalized.highlight" = "\\(color.rawValue.capitalized) 标注";
+"reader.color.rawvalue.capitalized.highlight" = "\\\\(color.rawValue.capitalized) 标注";
 "reader.configure.an.ai.provider.in.settings.to.enable.r" = "在设置中配置 AI 服务商以启用重新翻译。";
 "reader.copy" = "复制";
-"reader.couldn.u.2019.t.translate.to.targetlanguage.key" = "无法翻译成 \\(targetLanguage.key)";
+"reader.couldn.u.2019.t.translate.to.targetlanguage.key" = "无法翻译成 \\\\(targetLanguage.key)";
 "reader.custom.background" = "自定义背景";
 "reader.custom.background.a4109" = "自定义背景";
 "reader.custom.settings.for.this.book" = "本书的自定义设置";
@@ -188,50 +225,50 @@
 "reader.deleting" = "正在删除…";
 "reader.dismiss" = "关闭";
 "reader.filter.chapters" = "筛选章节";
-"reader.filtercounts.filter.0" = "\\(filterCounts[filter] ?? 0)";
-"reader.format.reader.coming.soon" = "\\\\(format) 阅读器即将推出";
+"reader.filtercounts.filter.0" = "\\\\(filterCounts[filter] ?? 0)";
+"reader.format.reader.coming.soon" = "\\\\\\\\(format) 阅读器即将推出";
 "reader.generating.summary.u.2026.tap.to.stop" = "正在生成摘要… 点按停止";
 "reader.grant.consent" = "授予授权";
 "reader.grant.consent.in.settings.to.use.ai.features" = "请在设置中授权后才能使用 AI 功能。";
 "reader.highlight" = "标注";
 "reader.in.use" = "使用中";
-"reader.index.1" = "\\(index + 1)";
-"reader.int.store.autopageturninterval.s" = "\\(Int(store.autoPageTurnInterval))s";
-"reader.int.store.backgroundopacity.100" = "\\(Int(store.backgroundOpacity * 100))%";
+"reader.index.1" = "\\\\(index + 1)";
+"reader.int.store.autopageturninterval.s" = "\\\\(Int(store.autoPageTurnInterval))s";
+"reader.int.store.backgroundopacity.100" = "\\\\(Int(store.backgroundOpacity * 100))%";
 "reader.interval" = "间隔";
-"reader.item" = "• \\(item)";
+"reader.item" = "• \\\\(item)";
 "reader.keep.original" = "保留原文";
 "reader.keep.term.overrides" = "保留术语覆盖";
 "reader.keep.translating" = "继续翻译";
 "reader.loading.u.2026" = "加载中…";
-"reader.metatext" = "· \\(metaText)";
+"reader.metatext" = "· \\\\(metaText)";
 "reader.no.providers.add.one.in.settings" = "没有服务商 —— 请在设置中添加";
 "reader.no.translatable.text.on.this.page.the.page.conta" = "本页没有可翻译的文字 —— 页面只有图片或扫描件。请翻到下一页查看译文。";
 "reader.not.now" = "暂不";
 "reader.opacity" = "不透明度";
 "reader.open.ai.tab" = "打开 AI 标签页";
 "reader.opening.book.u.2026" = "正在打开书籍…";
-"reader.p.page" = "第 \\\\(page) 页";
-"reader.p.page.d2363" = "第 \\\\(page) 页";
-"reader.percentlabel" = "\\(percentLabel)%";
-"reader.progress.completed" = "\\(progress.completed)";
-"reader.progress.total" = "/ \\(progress.total)";
-"reader.providername.is.connected.go.back.to.turn.on.bil" = "\\\\(providerName) 已连接。请返回开启双语模式。";
+"reader.p.page" = "第 \\\\\\\\(page) 页";
+"reader.p.page.d2363" = "第 \\\\\\\\(page) 页";
+"reader.percentlabel" = "\\\\(percentLabel)%";
+"reader.progress.completed" = "\\\\(progress.completed)";
+"reader.progress.total" = "/ \\\\(progress.total)";
+"reader.providername.is.connected.go.back.to.turn.on.bil" = "\\\\\\\\(providerName) 已连接。请返回开启双语模式。";
 "reader.re.translate" = "重新翻译";
 "reader.re.translated" = "已重新翻译";
-"reader.re.translating.in.language.u.2026" = "正在用\\\\(language)重新翻译…";
+"reader.re.translating.in.language.u.2026" = "正在用\\\\\\\\(language)重新翻译…";
 "reader.reading" = "阅读中";
 "reader.reading.area" = "阅读区域";
-"reader.reading.progress.pct.replacingoccurrences.of" = "阅读进度 \\(pct.replacingOccurrences(of: ";
+"reader.reading.progress.pct.replacingoccurrences.of" = "阅读进度 \\\\(pct.replacingOccurrences(of: ";
 "reader.reading.progress.scrubber" = "阅读进度拖动条";
-"reader.reading.title" = "正在阅读：\\(title)";
+"reader.reading.title" = "正在阅读：\\\\(title)";
 "reader.ready.to.translate" = "可以开始翻译";
 "reader.remove.background" = "移除背景";
 "reader.remove.background.image" = "移除背景图片";
 "reader.required.to.translate.paragraphs.are.sent.to.you" = "翻译所需 —— 阅读时会把段落发送给服务商。";
 "reader.retry.translation" = "重试翻译";
 "reader.reuse.glossary.entries.from.the.previous.transla" = "沿用上一次翻译的术语表";
-"reader.self.themedisplayname.theme.theme" = "\\(Self.themeDisplayName(theme)) 主题";
+"reader.self.themedisplayname.theme.theme" = "\\\\(Self.themeDisplayName(theme)) 主题";
 "reader.sentence.mode.isn.u.2019.t.available.for.this.bo" = "此书的格式暂不支持句子模式。";
 "reader.set.up.translation" = "设置翻译";
 "reader.share.annotations" = "分享标注";
@@ -241,13 +278,13 @@
 "reader.stop" = "停止";
 "reader.stop.reading" = "停止朗读";
 "reader.streaming.paragraphs.as.they.arrive" = "段落到达即流式显示…";
-"reader.suffix" = "· \\(suffix)";
+"reader.suffix" = "· \\\\(suffix)";
 "reader.summarize" = "总结";
 "reader.summarize.the.current.section" = "总结当前小节";
 "reader.summarizing.translating.u.2026" = "正在总结并翻译…";
 "reader.summary" = "摘要";
 "reader.summary.language" = "摘要语言";
-"reader.summary.language.language.key" = "摘要语言：\\(language.key)";
+"reader.summary.language.language.key" = "摘要语言：\\\\(language.key)";
 "reader.tap.a.language.to.translate.this.passage" = "点选一种语言来翻译这段文字";
 "reader.tap.left.for.previous.page.center.to.toggle.tool" = "点左侧翻上一页，点中间开关工具栏，点右侧翻下一页";
 "reader.tap.to.edit" = "点按编辑";
@@ -264,24 +301,24 @@
 "reader.translation.unavailable.offline" = "离线时无法翻译";
 "reader.translation.uses.your.configured.ai.provider.lon" = "翻译使用你配置的 AI 服务商。较长的摘要可能需要几秒。";
 "reader.try.again" = "重试";
-"reader.u.201c.content.highlightedtext.u.201d" = "“\\(content.highlightedText)”";
-"reader.u.201c.highlight.selectedtext.u.201d" = "“\\(highlight.selectedText)”";
-"reader.u.201c.selectiontext.u.201d" = "“\\(selectionText)”";
-"reader.uistate.pagedcurrentpage.1.nav.totalpages" = "\\(uiState.pagedCurrentPage + 1) / \\(nav.totalPages)";
-"reader.uistate.pagedcurrentpage.1.navigator.totalpages" = "\\(uiState.pagedCurrentPage + 1) / \\(navigator.totalPages)";
+"reader.u.201c.content.highlightedtext.u.201d" = "“\\\\(content.highlightedText)”";
+"reader.u.201c.highlight.selectedtext.u.201d" = "“\\\\(highlight.selectedText)”";
+"reader.u.201c.selectiontext.u.201d" = "“\\\\(selectionText)”";
+"reader.uistate.pagedcurrentpage.1.nav.totalpages" = "\\\\(uiState.pagedCurrentPage + 1) / \\\\(nav.totalPages)";
+"reader.uistate.pagedcurrentpage.1.navigator.totalpages" = "\\\\(uiState.pagedCurrentPage + 1) / \\\\(navigator.totalPages)";
 "reader.unable.to.open.this.book" = "无法打开这本书。";
 "reader.undo" = "撤销";
 "reader.unlock" = "解锁";
 "reader.with.this.book.s.context" = "结合本书上下文";
 
-/* Search */
+/* search */
 "search.clear.search" = "清除搜索";
 "search.load.more.results" = "加载更多结果";
-"search.no.matches.for.u.201c.query.u.201d" = "没有找到“\\(query)”的匹配";
+"search.no.matches.for.u.201c.query.u.201d" = "没有找到“\\\\(query)”的匹配";
 "search.searching" = "正在搜索…";
 "search.try.a.different.spelling.or.a.partial.word" = "试试其他拼写，或只输入词的一部分。";
 
-/* Settings */
+/* settings */
 "settings.add.a.webdav.server.above.to.enable.backup" = "在上方添加一个 WebDAV 服务器即可启用备份。";
 "settings.add.a.webdav.server.to.back.up.and.restore.your." = "添加 WebDAV 服务器即可备份和恢复你的书架。可以保存多个服务器并随时切换。";
 "settings.add.an.ai.provider.to.use.the.assistant.you.can." = "添加 AI 服务商即可使用助手。可以保存多个服务商并随时切换。";
@@ -299,7 +336,7 @@
 "settings.back.up.now" = "立即备份";
 "settings.backs.up.annotations.reading.positions.settings." = "备份内容包含标注、阅读进度、设置、收藏夹、网络书源、单书覆盖项和替换规则。书籍文件本身不会上传 —— 换设备后需要重新导入，再执行恢复。";
 "settings.backup" = "备份";
-"settings.backup.devicename.v.backup.appversion.backup.boo" = "\\(backup.deviceName) · v\\(backup.appVersion) · \\(backup.bookCount) 本";
+"settings.backup.devicename.v.backup.appversion.backup.boo" = "\\\\(backup.deviceName) · v\\\\(backup.appVersion) · \\\\(backup.bookCount) 本";
 "settings.backup.uses.the.currently.active.server.switch.t" = "备份使用当前启用的服务器。请在上方列表中切换启用的服务器。";
 "settings.base.url" = "基础地址";
 "settings.body.template" = "请求体模板";
@@ -307,7 +344,7 @@
 "settings.clear.filters" = "清除筛选";
 "settings.connection" = "连接";
 "settings.copy.entry" = "复制条目";
-"settings.count" = "\\(count)";
+"settings.count" = "\\\\(count)";
 "settings.custom.api.settings" = "自定义 API 设置";
 "settings.default" = "默认";
 "settings.delete.key" = "删除密钥";
@@ -316,8 +353,8 @@
 "settings.e.g.chatgpt.or.local.llama" = "例如“ChatGPT”或“本地 Llama”";
 "settings.e.g.home.nextcloud.or.work.synology" = "例如“家用 Nextcloud”或“公司群晖”";
 "settings.edit" = "编辑";
-"settings.edit.profile.displayname" = "编辑 \\(profile.displayName)";
-"settings.edit.profile.name" = "编辑 \\(profile.name)";
+"settings.edit.profile.displayname" = "编辑 \\\\(profile.displayName)";
+"settings.edit.profile.name" = "编辑 \\\\(profile.name)";
 "settings.enabled" = "已启用";
 "settings.endpoint" = "地址";
 "settings.enter.an.api.key.above.to.test.no.need.to.save.f" = "在上方填入 API 密钥即可测试 —— 无需先保存。";
@@ -340,6 +377,7 @@
 "settings.options" = "选项";
 "settings.oslogstore.com.vreader.app" = "OSLogStore · com.vreader.app";
 "settings.password" = "密码";
+"settings.password.is.empty" = "密码为空。";
 "settings.password.saved" = "密码已保存";
 "settings.pattern" = "匹配模式";
 "settings.pick" = "选择…";
@@ -354,7 +392,7 @@
 "settings.replacement" = "替换内容";
 "settings.replacement.rules" = "替换规则";
 "settings.restore" = "恢复";
-"settings.rule.pattern.rule.replacement" = "“\\(rule.pattern)” → “\\(rule.replacement)”";
+"settings.rule.pattern.rule.replacement" = "“\\\\(rule.pattern)” → “\\\\(rule.replacement)”";
 "settings.sampling" = "采样";
 "settings.save.key" = "保存密钥";
 "settings.save.password" = "保存密码";
@@ -362,15 +400,17 @@
 "settings.saved.to.the.keychain.when.you.tap.save.but.you." = "点“保存”时才写入钥匙串 —— 但你可以先在下方测试。";
 "settings.search.pattern" = "搜索模式";
 "settings.server.url" = "服务器地址";
+"settings.server.url.is.missing.or.malformed" = "服务器地址缺失或格式错误。";
 "settings.servers" = "服务器";
 "settings.stats" = "统计";
 "settings.temperature" = "温度";
 "settings.test.connection" = "测试连接";
 "settings.the.password.is.stored.only.after.the.profile.is" = "密码只在配置保存后才会存储。请在上方输入密码，然后点本页顶部的“添加”。";
-"settings.this.merges.backup.data.for.candidate.bookcount." = "这会把 \\(candidate.bookCount) 本书的备份数据合并进书架。标注与书签按 ID 和阅读位置去重；已存在的相同条目将被备份中的值覆盖。阅读进度和设置会被替换。书籍文件本身不会被恢复。";
+"settings.this.merges.backup.data.for.candidate.bookcount." = "这会把 \\\\(candidate.bookCount) 本书的备份数据合并进书架。标注与书签按 ID 和阅读位置去重；已存在的相同条目将被备份中的值覆盖。阅读进度和设置会被替换。书籍文件本身不会被恢复。";
 "settings.this.permanently.removes.the.backup.from.the.ser" = "这会从服务器上永久删除该备份。";
 "settings.use.text.and.voice.as.placeholders" = "使用 {{TEXT}} 和 {{VOICE}} 作为占位符。";
 "settings.username" = "用户名";
+"settings.username.is.empty" = "用户名为空。";
 "settings.validate.save" = "校验并保存";
 "settings.voice.id" = "音色 ID";
 "settings.webdav.backup" = "WebDAV 备份";
@@ -378,58 +418,20 @@
 "settings.when.off.lazy.book.blob.downloads.may.use.cellul" = "关闭后，按需下载的书籍文件可能使用蜂窝数据。";
 "settings.wi.fi.only.for.book.downloads" = "书籍下载仅限 Wi-Fi";
 
-/* Stats */
+/* stats */
 "stats.apply" = "应用";
 "stats.custom" = "自定义";
 "stats.custom.range" = "自定义范围";
-"stats.day" = "\\(day)";
-"stats.reading.time.activesublabel" = "阅读时长，\\(activeSublabel)";
-"stats.row.highlightscount" = "\\(row.highlightsCount)";
-"stats.row.notescount" = "\\(row.notesCount)";
+"stats.day" = "\\\\(day)";
+"stats.reading.time.activesublabel" = "阅读时长，\\\\(activeSublabel)";
+"stats.row.highlightscount" = "\\\\(row.highlightsCount)";
+"stats.row.notescount" = "\\\\(row.notesCount)";
 
-/* app */
-"app.unable.to.open.library" = "无法打开书架";
-"app.unable.to.open.library.initerror" = "无法打开书架。\\(initError ?? ";
+/* views */
 "views.epub" = "EPUB";
-"views.fmt.safearea.size" = "\\(fmt(safeArea.size))";
-"views.fmt1.ratio" = "\\(fmt1(ratio))%";
-"views.full.screen.fmt.fullscreen.size" = "全屏：\\(fmt(fullScreen.size))";
+"views.fmt.safearea.size" = "\\\\(fmt(safeArea.size))";
+"views.fmt1.ratio" = "\\\\(fmt1(ratio))%";
+"views.full.screen.fmt.fullscreen.size" = "全屏：\\\\(fmt(fullScreen.size))";
 "views.library" = "书架";
 "views.usable.content.area" = "可用内容区域";
 "views.usable.ratio" = "可用比例";
-"app.books.reading.counts" = "%d 本书 · %d 本在读";
-"app.library" = "书架";
-"app.settings" = "设置";
-"app.import.books" = "导入书籍";
-"app.more" = "更多";
-"app.switch.to.list.view" = "切换为列表视图";
-"app.switch.to.grid.view" = "切换为网格视图";
-"app.failed.to.encode.image.as.jpeg" = "无法将图片编码为 JPEG。";
-"app.failed.to.encode.or.decode.keychain.data.as.utf." = "无法以 UTF-8 编码或解码钥匙串数据。";
-"app.keychain.error.status.message" = "钥匙串错误（\\(status)）：\\(message)";
-"app.keychain.returned.an.unexpected.result.type" = "钥匙串返回了意外的结果类型。";
-"ai.please.grant.consent.to.use.ai.features" = "请先授权才能使用 AI 功能。";
-"ai.no.api.key.configured.add.one.in.settings" = "尚未配置 API 密钥，请在设置中添加。";
-"ai.ai.provider.error.message" = "AI 服务商出错：\\(message)";
-"ai.network.error.message" = "网络错误：\\(message)";
-"ai.rate.limited.try.again.in.seconds.seconds" = "请求过于频繁，请在 \\(seconds) 秒后重试。";
-"ai.rate.limited.please.try.again.later" = "请求过于频繁，请稍后重试。";
-"ai.could.not.extract.text.context.for.ai" = "无法为 AI 提取正文上下文。";
-"ai.received.an.invalid.response.from.the.ai.provide" = "AI 服务商返回了无效响应。";
-"ai.no.cached.response.available" = "没有可用的缓存响应。";
-"ai.this.ai.provider.does.not.support.tool.calling" = "该 AI 服务商不支持工具调用。";
-"backup.authentication.failed.check.the.username.and.pas" = "身份验证失败 —— 请检查用户名和密码。";
-"backup.server.returned.404.not.found.for.path" = "服务器对以下路径返回 404 Not Found：\\(path)";
-"backup.couldn.t.reach.the.webdav.server.detail" = "无法连接到 WebDAV 服务器。（\\(detail)）";
-"backup.server.doesn.t.support.webdav.propfind.http.405." = "服务器不支持 WebDAV PROPFIND（HTTP 405）。请确认该地址指向 WebDAV 端点，而不是普通的 HTTP 文件服务器。";
-"backup.server.returned.an.unexpected.http.status.code" = "服务器返回了意外的 HTTP 状态码：\\(code)。";
-"backup.webdav.server.is.out.of.storage.space" = "WebDAV 服务器存储空间不足。";
-"backup.webdav.server.returned.an.unreadable.response.de" = "WebDAV 服务器返回了无法解析的响应。（\\(detail)）";
-"opds.failed.to.parse.opds.feed.detail" = "解析 OPDS 订阅源失败：\\(detail)";
-"opds.the.server.returned.an.empty.response" = "服务器返回了空响应。";
-"opds.network.error.detail" = "网络错误：\\(detail)";
-"opds.server.returned.http.code" = "服务器返回 HTTP \\(code)。";
-"opds.invalid.catalog.url.url" = "书库地址无效：\\(url)";
-"settings.server.url.is.missing.or.malformed" = "服务器地址缺失或格式错误。";
-"settings.username.is.empty" = "用户名为空。";
-"settings.password.is.empty" = "密码为空。";

@@ -39,7 +39,7 @@ struct LibraryCardTranslateBadge: View {
                 .progressViewStyle(.circular)
                 .controlSize(.mini)
                 .tint(.white)
-            Text(LKey.libraryProgressCompletedProgressTotal)
+            Text("library.progress.completed.progress.total")
                 .font(.system(size: 10, weight: .semibold).monospaced())
                 .foregroundStyle(.white)
                 .kerning(0.3)

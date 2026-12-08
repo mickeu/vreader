@@ -85,7 +85,7 @@ struct ReadinessProviderBlock: View {
                 }
                 Spacer(minLength: 0)
                 if viewModel.activeID == profile.id {
-                    Text(LKey.readerInUse).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(theme.accentColor))
+                    Text("reader.in.use").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(theme.accentColor))
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
@@ -104,7 +104,7 @@ struct ReadinessProviderBlock: View {
                         .frame(width: 30, height: 30)
                     Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(Color(theme.accentColor))
                 }
-                Text(LKey.readerAddProvider).font(.system(size: 15, weight: .medium)).foregroundStyle(Color(theme.accentColor))
+                Text("reader.add.provider").font(.system(size: 15, weight: .medium)).foregroundStyle(Color(theme.accentColor))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).padding(.vertical, 12)

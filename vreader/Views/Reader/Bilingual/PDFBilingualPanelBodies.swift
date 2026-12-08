@@ -118,11 +118,11 @@ struct PDFBilingualOfflineBody: View {
                 Image(systemName: "icloud.slash")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
-                Text(LKey.readerTranslationUnavailableOffline)
+                Text("reader.translation.unavailable.offline")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
             }
-            Text(LKey.readerThisPageHasnTBeenTranslatedYetConnectTo
+            Text("reader.this.page.hasn.t.been.translated.yet.connect.to."
             )
             .font(.system(size: 12))
             .lineSpacing(2)
@@ -142,7 +142,7 @@ struct PDFBilingualOfflineBody: View {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 10, weight: .semibold))
-                Text(LKey.backupRetry)
+                Text("backup.retry")
                     .font(.system(size: 12, weight: .semibold))
             }
             .padding(.horizontal, 12)
@@ -159,7 +159,7 @@ struct PDFBilingualOfflineBody: View {
     @ViewBuilder
     private var openAITabButton: some View {
         Button(action: onOpenAITab) {
-            Text(LKey.readerOpenAiTab)
+            Text("reader.open.ai.tab")
                 .font(.system(size: 12, weight: .medium))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
@@ -188,7 +188,7 @@ struct PDFBilingualEmptyBody: View {
             Image(systemName: "photo")
                 .font(.system(size: 18, weight: .regular))
                 .foregroundStyle(Color(theme.subColor))
-            Text(LKey.readerNoTranslatableTextOnThisPageThePageConta
+            Text("reader.no.translatable.text.on.this.page.the.page.conta"
             )
             .font(.system(size: 12.5))
             .lineSpacing(1.5)

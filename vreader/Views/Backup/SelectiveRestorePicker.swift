@@ -37,18 +37,18 @@ struct SelectiveRestorePicker: View {
                 ContentUnavailableView(
                     "No manifest",
                     systemImage: "questionmark.folder",
-                    description: Text(LKey.backupThisBackupDoesnTCarryARecoverableBookLis)
+                    description: Text("backup.this.backup.doesn.t.carry.a.recoverable.book.lis")
                 )
             }
         }
-        .navigationTitle(Text(LKey.backupRestoreSelectively))
+        .navigationTitle(Text("backup.restore.selectively"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(LKey.backupCancel) { dismiss() }
+                Button("backup.cancel") { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(LKey.backupRestoreSelectedkeysCount) {
+                Button("backup.restore.selectedkeys.count") {
                     Task {
                         await viewModel.performSelectiveRestore(
                             backupId: backup.id,
@@ -78,11 +78,11 @@ struct SelectiveRestorePicker: View {
         List {
             Section {
                 HStack {
-                    Button(LKey.backupSelectAll) {
+                    Button("backup.select.all") {
                         selectedKeys = Set(manifest.map(\.fingerprintKey))
                     }
                     Spacer()
-                    Button(LKey.backupClear) {
+                    Button("backup.clear") {
                         selectedKeys = []
                     }
                 }
@@ -94,7 +94,7 @@ struct SelectiveRestorePicker: View {
                     row(entry: entry)
                 }
             } header: {
-                Text(LKey.backupManifestCountBooksInBackupTickedDownloadN)
+                Text("backup.manifest.count.books.in.backup.ticked.download.n")
                     .font(.caption)
             }
         }
@@ -122,7 +122,7 @@ struct SelectiveRestorePicker: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Text(LKey.backupEntryFormatUppercasedBytecountformatterStrin)
+                Text("backup.entry.format.uppercased.bytecountformatter.strin")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -135,7 +135,7 @@ struct SelectiveRestorePicker: View {
             VStack(spacing: 12) {
                 ProgressView(value: viewModel.restoreProgress)
                     .frame(width: 220)
-                Text(LKey.backupRestoringSelectedkeysCountBookSAndViewmode)
+                Text("backup.restoring.selectedkeys.count.book.s.and.viewmode")
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)

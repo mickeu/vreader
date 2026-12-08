@@ -59,7 +59,7 @@ struct SessionRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             if isActive {
-                Text(LKey.aiActive)
+                Text("ai.active")
                     .font(.system(size: 9.5, weight: .bold))
                     .textCase(.uppercase)
                     .tracking(0.4)
@@ -125,10 +125,10 @@ struct ConversationsEmptyState: View {
                         .fill(Color(glyphFill))
                 )
                 .padding(.bottom, 14)
-            Text(LKey.aiNoPastConversations)
+            Text("ai.no.past.conversations")
                 .font(.system(size: 16, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
-            Text(LKey.aiThisIsYourFirstChatAboutThisBookStartA)
+            Text("ai.this.is.your.first.chat.about.this.book.start.a.")
                 .font(.system(size: 13))
                 .foregroundStyle(Color(theme.subColor))
                 .multilineTextAlignment(.center)
@@ -186,7 +186,7 @@ struct RenameRow: View {
                 )
                 .accessibilityIdentifier("conversationRenameField")
             Button(action: onDone) {
-                Text(LKey.aiDone)
+                Text("ai.done")
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color(theme.accentColor))
             }

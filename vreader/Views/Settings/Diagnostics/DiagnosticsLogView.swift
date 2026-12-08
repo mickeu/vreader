@@ -36,7 +36,7 @@ struct DiagnosticsLogView: View {
 
     var body: some View {
         content
-            .navigationTitle(Text(LKey.settingsDiagnostics))
+            .navigationTitle(Text("settings.diagnostics"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { trailingToolbar }
             .task {
@@ -133,7 +133,7 @@ struct DiagnosticsLogView: View {
                 Circle()
                     .fill(Color(diagnosticsHex: 0x4a9a6a))
                     .frame(width: 6, height: 6)
-                Text(LKey.settingsCapturing)
+                Text("settings.capturing")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -150,10 +150,10 @@ struct DiagnosticsLogView: View {
             ProgressView()
                 .tint(Color(theme.accentColor))
             VStack(spacing: 4) {
-                Text(LKey.settingsReadingLogStore)
+                Text("settings.reading.log.store")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(LKey.settingsOslogstoreComVreaderApp)
+                Text("settings.oslogstore.com.vreader.app")
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -230,7 +230,7 @@ struct DiagnosticsEmptyState: View {
 
             if filtered {
                 Button(action: onClearFilters) {
-                    Text(LKey.settingsClearFilters)
+                    Text("settings.clear.filters")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Color(theme.accentColor))
                         .padding(.horizontal, 14)

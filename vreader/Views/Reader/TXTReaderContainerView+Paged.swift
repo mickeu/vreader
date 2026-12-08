@@ -76,7 +76,7 @@ extension TXTReaderContainerView {
                     )
 
                     if nav.totalPages > 0 && !isChromeVisible {
-                        Text(LKey.readerUistatePagedcurrentpage1NavTotalpages)
+                        Text("reader.uistate.pagedcurrentpage.1.nav.totalpages")
                             .font(.caption)
                             .foregroundStyle(.secondary.opacity(0.6))
                             .padding(.bottom, 4)

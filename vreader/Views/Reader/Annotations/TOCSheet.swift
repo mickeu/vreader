@@ -161,7 +161,7 @@ struct TOCSheet: View {
                 Text(tab.rawValue)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(LKey.readerBadgecountTab)
+                Text("reader.badgecount.tab")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                     .padding(.horizontal, 6)

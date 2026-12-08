@@ -37,7 +37,7 @@ struct TranslateBookActionRow: View {
             HStack(spacing: 12) {
                 iconChip
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(LKey.readerTranslateEntireBookU2026)
+                    Text("reader.translate.entire.book.u.2026")
                         .font(.system(size: 14.5, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
                         .lineLimit(1)

@@ -186,7 +186,7 @@ struct SearchView: View {
         } label: {
             HStack {
                 Spacer()
-                Text(LKey.searchLoadMoreResults)
+                Text("search.load.more.results")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
                 Spacer()
@@ -202,7 +202,7 @@ struct SearchView: View {
         VStack(spacing: 12) {
             Spacer()
             ProgressView()
-            Text(LKey.searchSearching)
+            Text("search.searching")
                 .font(.subheadline)
                 .foregroundStyle(Color(theme.subColor))
             Spacer()

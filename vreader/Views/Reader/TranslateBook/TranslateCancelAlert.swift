@@ -46,7 +46,7 @@ struct TranslateCancelAlert: View {
 
     private var heading: some View {
         VStack(spacing: 8) {
-            Text(LKey.readerCancelTranslation5e309)
+            Text("reader.cancel.translation.5e309")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Color(theme.inkColor))
                 .multilineTextAlignment(.center)
@@ -78,7 +78,7 @@ struct TranslateCancelAlert: View {
 
     private var buttons: some View {
         HStack(spacing: 0) {
-            Button(LKey.readerKeepTranslating, action: onKeep)
+            Button("reader.keep.translating", action: onKeep)
                 .font(.system(size: 15))
                 .foregroundStyle(Color(theme.accentColor))
                 .frame(maxWidth: .infinity)
@@ -87,7 +87,7 @@ struct TranslateCancelAlert: View {
             Rectangle()
                 .fill(Color(theme.ruleColor))
                 .frame(width: 0.5)
-            Button(LKey.readerCancelTranslation, action: onConfirm)
+            Button("reader.cancel.translation", action: onConfirm)
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Color(red: 0xc4 / 255, green: 0x44 / 255, blue: 0x44 / 255))
                 .frame(maxWidth: .infinity)

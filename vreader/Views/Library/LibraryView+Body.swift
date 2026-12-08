@@ -58,7 +58,7 @@ extension LibraryView {
                     format: book.format,
                     readingTimeSeconds: book.totalReadingSeconds
                 ))
-                .accessibilityHint(Text(LKey.libraryDoubleTapToOpen))
+                .accessibilityHint(Text("library.double.tap.to.open"))
             }
         }
         .padding(.horizontal, LibraryCardTokens.shellContentPadding)
@@ -115,7 +115,7 @@ extension LibraryView {
             Button(role: .destructive) {
                 bookToDelete = book
             } label: {
-                Label(LKey.aiDelete, systemImage: "trash")
+                Label("ai.delete", systemImage: "trash")
             }
             .accessibilityIdentifier("bookRowDelete_\(book.fingerprintKey)")
         }
@@ -126,7 +126,7 @@ extension LibraryView {
             format: book.format,
             readingTimeSeconds: book.totalReadingSeconds
         ))
-        .accessibilityHint(Text(LKey.libraryDoubleTapToOpen))
+        .accessibilityHint(Text("library.double.tap.to.open"))
     }
 
     /// Whether the Continue-reading rail should render — used by
@@ -147,12 +147,12 @@ extension LibraryView {
                 .foregroundStyle(LibraryCardTokens.subText)
                 .accessibilityHidden(true)
 
-            Text(LKey.libraryYourLibraryIsEmpty)
+            Text("library.your.library.is.empty")
                 .font(LibraryCardTokens.serifTitleFont(size: 22))
                 .fontWeight(.semibold)
                 .foregroundStyle(LibraryCardTokens.ink)
 
-            Text(LKey.libraryImportBooksToStartReadingSupportsEpubPdf)
+            Text("library.import.books.to.start.reading.supports.epub.pdf.")
                 .font(.body)
                 .foregroundStyle(LibraryCardTokens.subText)
                 .multilineTextAlignment(.center)
@@ -161,7 +161,7 @@ extension LibraryView {
             Button {
                 isShowingImporter = true
             } label: {
-                Label(LKey.libraryImportBooks, systemImage: "plus.circle.fill")
+                Label("library.import.books", systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(minHeight: 44)
             }
@@ -184,7 +184,7 @@ extension LibraryView {
         Button {
             bookForInfo = book
         } label: {
-            Label(LKey.libraryInfo, systemImage: "info.circle")
+            Label("library.info", systemImage: "info.circle")
         }
 
         // Share gated by feature #47 WI-5: only `.local` rows have
@@ -194,7 +194,7 @@ extension LibraryView {
             Button {
                 bookToShare = book
             } label: {
-                Label(LKey.booksourceShare, systemImage: "square.and.arrow.up")
+                Label("booksource.share", systemImage: "square.and.arrow.up")
             }
         }
 
@@ -203,7 +203,7 @@ extension LibraryView {
         Button {
             coverPickCoordinator.present(for: book)
         } label: {
-            Label(LKey.librarySetCover, systemImage: "photo")
+            Label("library.set.cover", systemImage: "photo")
         }
 
         if CustomCoverStore.hasCover(for: book.fingerprintKey) {
@@ -211,7 +211,7 @@ extension LibraryView {
                 try? CustomCoverStore.removeCover(for: book.fingerprintKey)
                 coverPickCoordinator.bumpCoverVersion()
             } label: {
-                Label(LKey.libraryRemoveCover, systemImage: "photo.badge.minus")
+                Label("library.remove.cover", systemImage: "photo.badge.minus")
             }
         }
 
@@ -224,7 +224,7 @@ extension LibraryView {
         // #60's "Collections" toolbar button and per-collection chips.
         Menu {
             if collectionRecords.isEmpty {
-                Text(LKey.libraryNoCollectionsYet)
+                Text("library.no.collections.yet")
             } else {
                 ForEach(collectionRecords, id: \.name) { collection in
                     Button {
@@ -238,7 +238,7 @@ extension LibraryView {
                 }
             }
         } label: {
-            Label(LKey.libraryAddToCollection, systemImage: "folder.badge.plus")
+            Label("library.add.to.collection", systemImage: "folder.badge.plus")
         }
         .accessibilityIdentifier("addToCollectionMenu")
 
@@ -247,7 +247,7 @@ extension LibraryView {
         Button(role: .destructive) {
             bookToDelete = book
         } label: {
-            Label(LKey.aiDelete, systemImage: "trash")
+            Label("ai.delete", systemImage: "trash")
         }
     }
 

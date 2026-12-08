@@ -79,7 +79,7 @@ struct ChatSessionBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.titleIdentifier)
-        .accessibilityLabel(Text(LKey.aiConversationTitle))
+        .accessibilityLabel(Text("ai.conversation.title"))
     }
 
     /// The 22×22 subtly-filled circle holding the chat-bubble glyph.
@@ -118,7 +118,7 @@ struct ChatSessionBar: View {
                 Image(systemName: "plus")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color(Self.accentGreen))
-                Text(LKey.aiNew)
+                Text("ai.new")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
             }
@@ -133,7 +133,7 @@ struct ChatSessionBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.newIdentifier)
-        .accessibilityLabel(Text(LKey.aiNewConversation))
+        .accessibilityLabel(Text("ai.new.conversation"))
     }
 }
 #endif

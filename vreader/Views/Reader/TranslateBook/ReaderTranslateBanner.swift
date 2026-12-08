@@ -90,7 +90,7 @@ struct ReaderTranslateBanner: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(LKey.readerCancelTranslation))
+        .accessibilityLabel(Text("reader.cancel.translation"))
         .accessibilityIdentifier("readerTranslateBannerCancel")
     }
 

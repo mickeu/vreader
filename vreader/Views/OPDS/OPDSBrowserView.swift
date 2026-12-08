@@ -203,12 +203,12 @@ struct OPDSBrowserView: View {
                 if isLoading {
                     ProgressView()
                 } else {
-                    Text(LKey.opdsLoadMore)
+                    Text("opds.load.more")
                 }
                 Spacer()
             }
         }
-        .accessibilityIdentifier("opdsLoadMore")
+        .accessibilityIdentifier("opds.load.more")
     }
 
     // MARK: - Error State
@@ -219,7 +219,7 @@ struct OPDSBrowserView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text(LKey.opdsFailedToLoadCatalog)
+            Text("opds.failed.to.load.catalog")
                 .font(.headline)
 
             Text(message)
@@ -228,7 +228,7 @@ struct OPDSBrowserView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
-            Button(LKey.backupRetry) {
+            Button("backup.retry") {
                 Task { await loadFeed(url: catalogURL) }
             }
             .buttonStyle(.borderedProminent)

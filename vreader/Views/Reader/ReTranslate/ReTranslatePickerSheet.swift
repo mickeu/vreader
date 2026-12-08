@@ -207,7 +207,7 @@ struct ReTranslatePickerSheet: View {
             Button {
                 Task { await viewModel.submit() }
             } label: {
-                Text(LKey.readerReTranslate)
+                Text("reader.re.translate")
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 18)
@@ -236,13 +236,13 @@ struct ReTranslatePickerSheet: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 40))
                 .foregroundStyle(Color(theme.accentColor))
-            Text(LKey.readerReTranslated)
+            Text("reader.re.translated")
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 18)))
                 .foregroundStyle(Color(theme.inkColor))
             Button {
                 viewModel.dismiss()
             } label: {
-                Text(LKey.aiDone)
+                Text("ai.done")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 26)

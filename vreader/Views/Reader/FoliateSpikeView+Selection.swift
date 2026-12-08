@@ -77,11 +77,11 @@ private struct FoliateSelectionHandlerModifier: ViewModifier {
                 titleVisibility: .visible,
                 presenting: pending
             ) { selection in
-                Button(LKey.readerHighlight) {
+                Button("reader.highlight") {
                     handleHighlight(selection)
                 }
                 .accessibilityIdentifier("foliateSelectionHighlightButton")
-                Button(LKey.backupCancel, role: .cancel) {
+                Button("backup.cancel", role: .cancel) {
                     pending = nil
                 }
                 .accessibilityIdentifier("foliateSelectionCancelButton")

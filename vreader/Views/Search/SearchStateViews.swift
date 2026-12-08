@@ -41,12 +41,12 @@ struct SearchNoResultsView: View {
     var body: some View {
         VStack(spacing: 8) {
             glyphDisc
-            Text(LKey.searchNoMatchesForU201cQueryU201d)
+            Text("search.no.matches.for.u.201c.query.u.201d")
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
                 .fontWeight(.medium)
                 .foregroundStyle(Color(theme.inkColor))
                 .padding(.top, 4)
-            Text(LKey.searchTryADifferentSpellingOrAPartialWord)
+            Text("search.try.a.different.spelling.or.a.partial.word")
                 .font(.system(size: 12))
                 .foregroundStyle(Color(theme.subColor))
                 .multilineTextAlignment(.center)

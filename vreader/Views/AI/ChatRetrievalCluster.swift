@@ -52,7 +52,7 @@ struct ChatRetrievalCluster: View {
         HStack {
             wholeBookChip(accentBorder: true, fill: scopeOpenWash, leading: sparkle)
             Spacer(minLength: 8)
-            Text(LKey.aiReadsOnYourNextQuestion)
+            Text("ai.reads.on.your.next.question")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -66,10 +66,10 @@ struct ChatRetrievalCluster: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(Color(theme.accentColor))
-                Text(LKey.aiReadingTheWholeBook)
+                Text("ai.reading.the.whole.book")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(LKey.aiIntProgressfraction100Rounded)
+                Text("ai.int.progressfraction.100.rounded")
                     .font(.system(size: 12).monospacedDigit())
                     .foregroundStyle(Color(theme.subColor))
                 Spacer(minLength: 4)
@@ -87,7 +87,7 @@ struct ChatRetrievalCluster: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("chatRetrievalCancel")
-                .accessibilityLabel(Text(LKey.aiCancelReadingTheWholeBook))
+                .accessibilityLabel(Text("ai.cancel.reading.the.whole.book"))
             }
             // Thin accent progress bar.
             GeometryReader { geo in
@@ -124,10 +124,10 @@ struct ChatRetrievalCluster: View {
         Button(action: onScopeTap) {
             HStack(spacing: 6) {
                 leading
-                Text(LKey.aiContext)
+                Text("ai.context")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
-                Text(LKey.aiWholeBook)
+                Text("ai.whole.book")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                 Image(systemName: "chevron.down")
@@ -142,7 +142,7 @@ struct ChatRetrievalCluster: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(ChatContextBar.scopeChipIdentifier)
-        .accessibilityLabel(Text(LKey.aiChatContextScopeWholeBook))
+        .accessibilityLabel(Text("ai.chat.context.scope.whole.book"))
     }
 
     private var sparkle: some View {

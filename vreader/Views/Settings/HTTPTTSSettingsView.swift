@@ -35,14 +35,14 @@ struct HTTPTTSSettingsView: View {
 
     var body: some View {
         Form {
-            Section(LKey.settingsProvider) {
-                Picker(LKey.booksourceType, selection: $providerType) {
+            Section("settings.provider") {
+                Picker("booksource.type", selection: $providerType) {
                     ForEach(ProviderSelection.allCases, id: \.self) { type in
                         Text(type.rawValue).tag(type)
                     }
                 }
 
-                TextField(LKey.settingsApiEndpoint, text: $endpoint)
+                TextField("settings.api.endpoint", text: $endpoint)
                     .textContentType(.URL)
                     .autocapitalization(.none)
                     .accessibilityIdentifier("httpTTSEndpoint")
@@ -51,37 +51,37 @@ struct HTTPTTSSettingsView: View {
                     .textContentType(.password)
                     .accessibilityIdentifier("httpTTSApiKey")
 
-                TextField(LKey.settingsVoiceId, text: $voice)
+                TextField("settings.voice.id", text: $voice)
                     .autocapitalization(.none)
                     .accessibilityIdentifier("httpTTSVoice")
             }
 
             if providerType == .azure {
-                Section(LKey.settingsAzureSettings) {
-                    TextField(LKey.settingsRegion, text: $azureRegion)
+                Section("settings.azure.settings") {
+                    TextField("settings.region", text: $azureRegion)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSAzureRegion")
                 }
             }
 
             if providerType == .custom {
-                Section(LKey.settingsCustomApiSettings) {
-                    TextField(LKey.booksourceCustomHeadersJson, text: $customHeaders)
+                Section("settings.custom.api.settings") {
+                    TextField("booksource.custom.headers.json", text: $customHeaders)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSCustomHeaders")
 
-                    TextField(LKey.settingsBodyTemplate, text: $customBodyTemplate)
+                    TextField("settings.body.template", text: $customBodyTemplate)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSCustomBody")
 
-                    Text(LKey.settingsUseTextAndVoiceAsPlaceholders)
+                    Text("settings.use.text.and.voice.as.placeholders")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
             }
 
             Section {
-                Button(LKey.settingsValidateSave) {
+                Button("settings.validate.save") {
                     validateAndSave()
                 }
                 .accessibilityIdentifier("httpTTSSaveButton")
@@ -96,7 +96,7 @@ struct HTTPTTSSettingsView: View {
                 }
             }
         }
-        .navigationTitle(Text(LKey.settingsHttpTtsSettings))
+        .navigationTitle(Text("settings.http.tts.settings"))
         .onAppear { loadConfig() }
     }
 

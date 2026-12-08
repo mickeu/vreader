@@ -168,7 +168,7 @@ struct HighlightCardV3<MetaTrailing: View, BodyOverride: View>: View {
 
     @ViewBuilder
     private var passage: some View {
-        Text(LKey.readerU201cHighlightSelectedtextU201d)
+        Text("reader.u.201c.highlight.selectedtext.u.201d")
             .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 14.5)))
             .italic()
             .foregroundStyle(Color(theme.inkColor))

@@ -100,14 +100,14 @@ extension AIProviderListView {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("editProviderProfileButton_\(profile.id.uuidString)")
-            .accessibilityLabel(Text(LKey.settingsEditProfileName))
-            .accessibilityHint(Text(LKey.settingsOpensTheEditorForThisProvider))
+            .accessibilityLabel(Text("settings.edit.profile.name"))
+            .accessibilityHint(Text("settings.opens.the.editor.for.this.provider"))
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 Task { await viewModel.deleteProfile(profile.id) }
             } label: {
-                Label(LKey.aiDelete, systemImage: "trash")
+                Label("ai.delete", systemImage: "trash")
             }
             .accessibilityIdentifier("deleteProviderProfile_\(profile.id.uuidString)")
         }
@@ -117,7 +117,7 @@ extension AIProviderListView {
             Button {
                 editorContext = .edit(profile)
             } label: {
-                Label(LKey.settingsEdit, systemImage: "pencil")
+                Label("settings.edit", systemImage: "pencil")
             }
             .tint(.blue)
             .accessibilityIdentifier("editProviderProfile_\(profile.id.uuidString)")

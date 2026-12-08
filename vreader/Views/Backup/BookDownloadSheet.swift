@@ -66,26 +66,26 @@ struct BookDownloadSheet: View {
                     value: Double(progress.bytesWritten),
                     total: Double(total)
                 ) {
-                    Text(LKey.backupDownloading)
+                    Text("backup.downloading")
                         .font(.caption)
                 } currentValueLabel: {
-                    Text(LKey.backupFormatbytesProgressByteswrittenFormatbytesTo)
+                    Text("backup.formatbytes.progress.byteswritten.formatbytes.to")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
             } else {
                 ProgressView()
-                Text(LKey.backupDownloadingFormatbytesProgressByteswritten)
+                Text("backup.downloading.formatbytes.progress.byteswritten")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         } else if case .completed = outcome {
-            Text(LKey.backupDownloaded)
+            Text("backup.downloaded")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } else if case .failed(_, let reason) = outcome {
             VStack(spacing: 4) {
-                Text(LKey.backupDownloadFailed)
+                Text("backup.download.failed")
                     .font(.subheadline)
                     .foregroundStyle(.red)
                 Text(reason)
@@ -103,12 +103,12 @@ struct BookDownloadSheet: View {
     private var footerSection: some View {
         if case .failed = outcome {
             HStack(spacing: 12) {
-                Button(LKey.backupCancel, role: .cancel) {
+                Button("backup.cancel", role: .cancel) {
                     coordinator?.clearOutcome(for: book.fingerprintKey)
                     presentedBook = nil
                 }
                 .buttonStyle(.bordered)
-                Button(LKey.backupRetry) {
+                Button("backup.retry") {
                     NotificationCenter.default.post(
                         name: .libraryRowTappedWhileNotLocal,
                         object: nil,
@@ -121,7 +121,7 @@ struct BookDownloadSheet: View {
                 .buttonStyle(.borderedProminent)
             }
         } else {
-            Button(LKey.backupHide) {
+            Button("backup.hide") {
                 presentedBook = nil
             }
             .buttonStyle(.bordered)

@@ -57,7 +57,7 @@ struct ConversationsSheet: View {
     @ViewBuilder
     private var header: some View {
         HStack {
-            Text(LKey.aiConversations)
+            Text("ai.conversations")
                 .font(.system(size: 17, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
             Spacer()
@@ -70,7 +70,7 @@ struct ConversationsSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("conversationsCloseButton")
-            .accessibilityLabel(Text(LKey.aiCloseConversations))
+            .accessibilityLabel(Text("ai.close.conversations"))
         }
         .padding(.leading, 18)
         .padding(.trailing, 16)
@@ -102,7 +102,7 @@ struct ConversationsSheet: View {
                                 startPoint: .topLeading, endPoint: .bottomTrailing)
                         )
                     )
-                Text(LKey.aiNewConversation)
+                Text("ai.new.conversation")
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                 Spacer(minLength: 0)
@@ -120,7 +120,7 @@ struct ConversationsSheet: View {
         .padding(.top, 12)
         .padding(.bottom, 6)
         .accessibilityIdentifier("conversationsNewRow")
-        .accessibilityLabel(Text(LKey.aiNewConversation))
+        .accessibilityLabel(Text("ai.new.conversation"))
     }
 
     // MARK: - Session list
@@ -140,14 +140,14 @@ struct ConversationsSheet: View {
                                 await reload()
                             }
                         } label: {
-                            Label(LKey.aiDelete, systemImage: "trash")
+                            Label("ai.delete", systemImage: "trash")
                         }
                         .accessibilityIdentifier("conversationDelete-\(summary.id.uuidString)")
 
                         Button {
                             beginRename(summary)
                         } label: {
-                            Label(LKey.aiRename, systemImage: "pencil")
+                            Label("ai.rename", systemImage: "pencil")
                         }
                         .tint(.gray)
                         .accessibilityIdentifier("conversationRename-\(summary.id.uuidString)")

@@ -67,11 +67,11 @@ enum ErrorMessageAuditor {
     private static func sanitizeAI(_ error: AIError) -> String {
         switch error {
         case .featureDisabled:
-            return "AI features are currently disabled."
+            return String(localized: "ai.ai.features.are.currently.disabled")
         case .consentRequired:
-            return "Please grant consent to use AI features."
+            return String(localized: "ai.please.grant.consent.to.use.ai.features")
         case .apiKeyMissing:
-            return "No API key configured. Add one in Settings."
+            return String(localized: "ai.no.api.key.configured.add.one.in.settings")
         case .providerError:
             return "The AI service encountered an error. Please try again."
         case .networkError:
@@ -79,9 +79,9 @@ enum ErrorMessageAuditor {
         case .rateLimited:
             return "Too many requests. Please try again later."
         case .contextExtractionFailed:
-            return "Could not extract text context for AI."
+            return String(localized: "ai.could.not.extract.text.context.for.ai")
         case .invalidResponse:
-            return "Received an invalid response from the AI provider."
+            return String(localized: "ai.received.an.invalid.response.from.the.ai.provide")
         case .cacheMiss:
             // Internal-only error; should not reach UI. Generic fallback.
             return genericMessage

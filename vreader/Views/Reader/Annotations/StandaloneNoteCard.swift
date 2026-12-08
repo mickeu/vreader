@@ -108,7 +108,7 @@ struct StandaloneNoteCard<MetaTrailing: View, BodyOverride: View>: View {
             Text(metaLabel)
                 .font(.system(size: 11))
                 .foregroundStyle(Color(theme.subColor))
-            Text(LKey.readerStandalone)
+            Text("reader.standalone")
                 .font(.system(size: 9.5, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(Color(theme.subColor))

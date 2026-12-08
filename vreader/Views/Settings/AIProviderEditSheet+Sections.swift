@@ -15,8 +15,8 @@ extension AIProviderEditSheet {
     // MARK: - Provider kind picker
 
     var kindSection: some View {
-        Section(LKey.settingsProviderType) {
-            Picker(LKey.settingsKind, selection: $kind) {
+        Section("settings.provider.type") {
+            Picker("settings.kind", selection: $kind) {
                 ForEach(ProviderKind.allCases, id: \.self) { k in
                     Text(k.displayName).tag(k)
                 }
@@ -50,8 +50,8 @@ extension AIProviderEditSheet {
     // MARK: - Name
 
     var nameSection: some View {
-        Section(LKey.settingsName) {
-            TextField(LKey.settingsEGChatgptOrLocalLlama, text: $name)
+        Section("settings.name") {
+            TextField("settings.e.g.chatgpt.or.local.llama", text: $name)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("editProviderName")
         }
@@ -63,7 +63,7 @@ extension AIProviderEditSheet {
     /// field (committed design `vreader-ai-provider-fields.jsx`). Signals the
     /// kind default will be used if left blank — no text to delete.
     var defaultTag: some View {
-        Text(LKey.settingsDefault)
+        Text("settings.default")
             .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
@@ -75,7 +75,7 @@ extension AIProviderEditSheet {
     var providerSection: some View {
         Section {
             HStack {
-                Text(LKey.settingsBaseUrl)
+                Text("settings.base.url")
                     .foregroundStyle(.secondary)
                 Spacer()
                 // Feature #79: "Default" tag shown only in add-mode while the
@@ -110,7 +110,7 @@ extension AIProviderEditSheet {
             }
 
             HStack {
-                Text(LKey.settingsModel)
+                Text("settings.model")
                     .foregroundStyle(.secondary)
                 Spacer()
                 if isAddMode && model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -126,7 +126,7 @@ extension AIProviderEditSheet {
                     .onChange(of: model) { _, _ in resetTestResult() }  // Feature #80
             }
         } header: {
-            Text(LKey.settingsEndpoint)
+            Text("settings.endpoint")
         } footer: {
             // Bug #185: per-kind hint explaining what path the app appends.
             // Without this, users entering full endpoint URLs get silent
@@ -135,10 +135,10 @@ extension AIProviderEditSheet {
                 .accessibilityIdentifier("editProviderBaseURLHint")
         }
 
-        Section(LKey.settingsSampling) {
+        Section("settings.sampling") {
             VStack(alignment: .leading) {
                 HStack {
-                    Text(LKey.settingsTemperature)
+                    Text("settings.temperature")
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(String(format: "%.1f", temperature))
@@ -162,7 +162,7 @@ extension AIProviderEditSheet {
 
     @ViewBuilder
     var apiKeySection: some View {
-        Section(LKey.settingsApiKey) {
+        Section("settings.api.key") {
             HStack {
                 SecureField("Enter API Key", text: $apiKey)
                     .textContentType(.password)
@@ -172,7 +172,7 @@ extension AIProviderEditSheet {
                 if isAPIKeySaved {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
-                        .accessibilityLabel(Text(LKey.settingsApiKeySaved))
+                        .accessibilityLabel(Text("settings.api.key.saved"))
                 }
             }
 
@@ -184,14 +184,14 @@ extension AIProviderEditSheet {
             // next action is unambiguous: "tap Save at the top".
             if let _ = existing {
                 HStack {
-                    Button(LKey.settingsSaveKey) {
+                    Button("settings.save.key") {
                         Task { await saveKey() }
                     }
                     .disabled(apiKey.isEmpty)
                     .accessibilityIdentifier("editProviderSaveKeyButton")
 
                     if isAPIKeySaved {
-                        Button(LKey.settingsDeleteKey, role: .destructive) {
+                        Button("settings.delete.key", role: .destructive) {
                             Task { await deleteKey() }
                         }
                         .accessibilityIdentifier("editProviderDeleteKeyButton")
@@ -200,7 +200,7 @@ extension AIProviderEditSheet {
             } else {
                 // Feature #80: the key can be TESTED before Save now, so the
                 // note points at the Connection section instead of "save first".
-                Text(LKey.settingsSavedToTheKeychainWhenYouTapSaveButYou)
+                Text("settings.saved.to.the.keychain.when.you.tap.save.but.you.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("editProviderSaveKeyNote")
@@ -212,7 +212,7 @@ extension AIProviderEditSheet {
 
     @ViewBuilder
     var testConnectionSection: some View {
-        Section(LKey.settingsConnection) {
+        Section("settings.connection") {
             // Feature #80: Test Connection is available in BOTH modes, gated on
             // input completeness (`hasTestableKey` = a typed key OR a saved key),
             // running against the live form + the typed in-memory key — no
@@ -224,7 +224,7 @@ extension AIProviderEditSheet {
                     if testInFlight {
                         ProgressView().padding(.trailing, 8)
                     }
-                    Text(LKey.settingsTestConnection)
+                    Text("settings.test.connection")
                 }
             }
             .disabled(testInFlight || !hasTestableKey)
@@ -232,7 +232,7 @@ extension AIProviderEditSheet {
 
             if !hasTestableKey {
                 // No key yet → the button is disabled; tell the user what unlocks it.
-                Text(LKey.settingsEnterAnApiKeyAboveToTestNoNeedToSaveF)
+                Text("settings.enter.an.api.key.above.to.test.no.need.to.save.f")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("editProviderTestConnectionNote")

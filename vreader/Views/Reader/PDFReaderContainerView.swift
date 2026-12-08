@@ -323,20 +323,20 @@ struct PDFReaderContainerView: View {
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {
-            Button(LKey.readerHighlight) {
+            Button("reader.highlight") {
                 guard let event = pendingSelectionEvent,
                       let container = modelContainer else { return }
                 handleHighlightAction(event: event, container: container)
             }
-            Button(LKey.annotationsAddNote) {
+            Button("annotations.add.note") {
                 noteText = ""
                 showNoteSheet = true
             }
-            Button(LKey.readerCopy) {
+            Button("reader.copy") {
                 guard let event = pendingSelectionEvent else { return }
                 UIPasteboard.general.string = event.selectedText
             }
-            Button(LKey.backupCancel, role: .cancel) {
+            Button("backup.cancel", role: .cancel) {
                 pendingSelectionEvent = nil
             }
         }

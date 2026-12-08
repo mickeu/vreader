@@ -134,7 +134,7 @@ enum CustomCoverError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .encodingFailed:
-            return String.l10n(.appFailedToEncodeImageAsJpeg)
+            return String(localized: "app.failed.to.encode.image.as.jpeg")
         }
     }
 }

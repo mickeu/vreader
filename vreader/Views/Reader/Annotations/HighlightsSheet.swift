@@ -156,7 +156,7 @@ struct HighlightsSheet: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text(LKey.readerShareAnnotations))
+        .accessibilityLabel(Text("reader.share.annotations"))
         .accessibilityIdentifier("annotationsExportButton")
     }
 
@@ -185,7 +185,7 @@ struct HighlightsSheet: View {
             HStack(spacing: 6) {
                 Text(filter.rawValue)
                     .font(.system(size: 12, weight: .medium))
-                Text(LKey.readerFiltercountsFilter0)
+                Text("reader.filtercounts.filter.0")
                     .font(.system(size: 10.5))
                     .opacity(0.7)
                     .padding(.horizontal, 5)

@@ -106,7 +106,7 @@ struct LibraryView: View {
             }
             // Liquid Glass: no painted shell and no custom nav bar — the
             // system draws the toolbar glass over the library content.
-            .navigationTitle(Text(LKey.appLibrary))
+            .navigationTitle(Text("app.library"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { libraryToolbar }
             .navigationDestination(for: LibraryBookItem.self) { book in
@@ -281,7 +281,7 @@ struct LibraryView: View {
             Button {
                 isShowingSettings = true
             } label: {
-                Label(LKey.appSettings, systemImage: "gearshape")
+                Label("app.settings", systemImage: "gearshape")
             }
             .accessibilityIdentifier("settingsToolbarButton")
         }
@@ -290,7 +290,7 @@ struct LibraryView: View {
             Button {
                 isShowingImporter = true
             } label: {
-                Label(LKey.appImportBooks, systemImage: "plus")
+                Label("app.import.books", systemImage: "plus")
             }
             .accessibilityIdentifier("importBooksToolbarButton")
         }
@@ -299,7 +299,7 @@ struct LibraryView: View {
             Menu {
                 libraryMenuItems
             } label: {
-                Label(LKey.appMore, systemImage: "ellipsis.circle")
+                Label("app.more", systemImage: "ellipsis.circle")
             }
             .accessibilityIdentifier("libraryMoreMenuButton")
         }
@@ -310,8 +310,8 @@ struct LibraryView: View {
             } label: {
                 Label(
                     viewModel.viewMode == .grid
-                        ? LKey.appSwitchToListView
-                        : LKey.appSwitchToGridView,
+                        ? "app.switch.to.list.view"
+                        : "app.switch.to.grid.view",
                     systemImage: viewModel.viewMode == .grid
                         ? "list.bullet"
                         : "square.grid.2x2")
@@ -327,7 +327,7 @@ struct LibraryView: View {
             isSearchVisible.toggle()
             if !isSearchVisible { searchQuery = "" }
         } label: {
-            Label(LKey.librarySearchTitleAuthorContent, systemImage: "magnifyingglass")
+            Label("library.search.title.author.content", systemImage: "magnifyingglass")
         }
         .disabled(viewModel.isEmpty)
         .accessibilityIdentifier("librarySearchToggleButton")
@@ -335,14 +335,14 @@ struct LibraryView: View {
         Button {
             openCollections()
         } label: {
-            Label(LKey.libraryCollections, systemImage: "folder")
+            Label("library.collections", systemImage: "folder")
         }
         .accessibilityIdentifier("collectionsToolbarButton")
 
         Button {
             isShowingOPDSCatalogs = true
         } label: {
-            Label(LKey.libraryOpdsCatalogs, systemImage: "globe")
+            Label("library.opds.catalogs", systemImage: "globe")
         }
         .accessibilityIdentifier("opdsCatalogsToolbarButton")
 
@@ -350,7 +350,7 @@ struct LibraryView: View {
             Button {
                 isShowingAIChat = true
             } label: {
-                Label(LKey.libraryAiChat, systemImage: "bubble.left.and.bubble.right")
+                Label("library.ai.chat", systemImage: "bubble.left.and.bubble.right")
             }
             .accessibilityIdentifier("aiChatToolbarButton")
         }

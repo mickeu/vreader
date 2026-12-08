@@ -27,7 +27,7 @@ struct PDFPasswordPromptView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text(LKey.readerThisPdfIsPasswordProtected)
+            Text("reader.this.pdf.is.password.protected")
                 .font(.headline)
 
             VStack(spacing: 12) {
@@ -47,11 +47,11 @@ struct PDFPasswordPromptView: View {
             .frame(maxWidth: 300)
 
             HStack(spacing: 16) {
-                Button(LKey.backupCancel, action: onCancel)
+                Button("backup.cancel", action: onCancel)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("pdfPasswordCancel")
 
-                Button(LKey.readerUnlock, action: onSubmit)
+                Button("reader.unlock", action: onSubmit)
                     .buttonStyle(.borderedProminent)
                     .disabled(password.isEmpty)
                     .accessibilityIdentifier("pdfPasswordSubmit")

@@ -71,10 +71,10 @@ struct BookSourceEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(LKey.backupCancel, action: onCancel)
+                Button("backup.cancel", action: onCancel)
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(LKey.booksourceSave, action: save)
+                Button("booksource.save", action: save)
                     .disabled(!canSave)
                     .accessibilityIdentifier("bookSourceSaveButton")
             }
@@ -85,37 +85,37 @@ struct BookSourceEditorView: View {
     // MARK: - Form Sections
 
     private var basicInfoSection: some View {
-        Section(LKey.booksourceSourceInfo) {
-            TextField(LKey.booksourceSourceUrl, text: $sourceURL)
+        Section("booksource.source.info") {
+            TextField("booksource.source.url", text: $sourceURL)
                 .keyboardType(.URL)
                 .autocapitalization(.none)
                 .accessibilityIdentifier("bookSourceURLField")
 
-            TextField(LKey.booksourceSourceName, text: $sourceName)
+            TextField("booksource.source.name", text: $sourceName)
                 .accessibilityIdentifier("bookSourceNameField")
 
-            TextField(LKey.booksourceGroupOptional, text: $sourceGroup)
+            TextField("booksource.group.optional", text: $sourceGroup)
 
-            Picker(LKey.booksourceType, selection: $sourceType) {
-                Text(LKey.booksourceText).tag(0)
-                Text(LKey.booksourceAudio).tag(1)
-                Text(LKey.booksourceImage).tag(2)
-                Text(LKey.booksourceFile).tag(3)
+            Picker("booksource.type", selection: $sourceType) {
+                Text("booksource.text").tag(0)
+                Text("booksource.audio").tag(1)
+                Text("booksource.image").tag(2)
+                Text("booksource.file").tag(3)
             }
             .accessibilityIdentifier("bookSourceTypePicker")
 
-            TextField(LKey.booksourceSearchUrlUseKey, text: $searchURL)
+            TextField("booksource.search.url.use.key", text: $searchURL)
                 .keyboardType(.URL)
                 .autocapitalization(.none)
 
-            TextField(LKey.booksourceCustomHeadersJson, text: $header)
+            TextField("booksource.custom.headers.json", text: $header)
                 .font(.system(.body, design: .monospaced))
                 .autocapitalization(.none)
         }
     }
 
     private var searchRuleSection: some View {
-        Section(LKey.booksourceSearchRules) {
+        Section("booksource.search.rules") {
             ruleField("Book List", text: $searchBookList)
             ruleField("Name", text: $searchName)
             ruleField("Author", text: $searchAuthor)
@@ -125,7 +125,7 @@ struct BookSourceEditorView: View {
     }
 
     private var bookInfoRuleSection: some View {
-        Section(LKey.booksourceBookInfoRules) {
+        Section("booksource.book.info.rules") {
             ruleField("Name", text: $infoName)
             ruleField("Author", text: $infoAuthor)
             ruleField("Introduction", text: $infoIntro)
@@ -135,7 +135,7 @@ struct BookSourceEditorView: View {
     }
 
     private var tocRuleSection: some View {
-        Section(LKey.booksourceTocRules) {
+        Section("booksource.toc.rules") {
             ruleField("Chapter List", text: $tocChapterList)
             ruleField("Chapter Name", text: $tocChapterName)
             ruleField("Chapter URL", text: $tocChapterUrl)
@@ -144,7 +144,7 @@ struct BookSourceEditorView: View {
     }
 
     private var contentRuleSection: some View {
-        Section(LKey.booksourceContentRules) {
+        Section("booksource.content.rules") {
             ruleField("Content", text: $contentRule)
             ruleField("Next Content URL", text: $contentNextUrl)
             ruleField("Replace Regex", text: $contentReplaceRegex)

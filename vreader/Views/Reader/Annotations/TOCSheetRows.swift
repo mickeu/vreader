@@ -88,7 +88,7 @@ struct TOCContentsRow: View {
         let style = Style.make(theme: theme, isCurrent: isCurrent)
         Button(action: onTap) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(LKey.readerChapterordinal)
+                Text("reader.chapterordinal")
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12)))
                     .fontWeight(.medium)
                     .foregroundStyle(Color(theme.subColor))
@@ -101,7 +101,7 @@ struct TOCContentsRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if let page {
-                    Text(LKey.readerPPage)
+                    Text("reader.p.page")
                         .font(.system(size: 12))
                         .foregroundStyle(Color(theme.subColor))
                 }
@@ -249,7 +249,7 @@ struct PinnedCurrentRow: View {
         Button(action: onTap) {
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(LKey.readerReading)
+                    Text("reader.reading")
                         .font(.system(size: 9.5, weight: .bold))
                         .tracking(0.6)
                         .foregroundStyle(Color(theme.accentColor))
@@ -260,7 +260,7 @@ struct PinnedCurrentRow: View {
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let page {
-                        Text(LKey.readerPPageD2363)
+                        Text("reader.p.page.d2363")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Color(theme.accentColor).opacity(0.8))
                     }
@@ -281,6 +281,6 @@ struct PinnedCurrentRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("tocPinnedCurrentRow")
-        .accessibilityLabel(Text(LKey.readerReadingTitle))
+        .accessibilityLabel(Text("reader.reading.title"))
     }
 }

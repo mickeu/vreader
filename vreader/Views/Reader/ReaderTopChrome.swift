@@ -157,7 +157,7 @@ struct ReaderTopChrome: View {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 17, weight: .semibold))
-                Text(LKey.viewsLibrary)
+                Text("views.library")
                     .font(.system(size: 15, weight: .medium))
             }
             .foregroundStyle(Color(theme.accentColor))
@@ -165,7 +165,7 @@ struct ReaderTopChrome: View {
             .padding(.trailing, 8)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text(LKey.readerBackToLibrary))
+        .accessibilityLabel(Text("reader.back.to.library"))
         .accessibilityIdentifier(ReaderTopChromeSlot.back.accessibilityIdentifier)
     }
 

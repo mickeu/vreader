@@ -108,7 +108,7 @@ extension BilingualSetupSheet {
     var cancelButton: some View {
         if showsCancelButton {
             Button(action: onCancel) {
-                Text(LKey.backupCancel)
+                Text("backup.cancel")
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
             }
@@ -154,7 +154,7 @@ extension BilingualSetupSheet {
                         .font(.system(size: 6, weight: .heavy))
                         .foregroundStyle(.white)
                 )
-            Text(LKey.readerAlreadyTranslatedU2014SwitchingBackIsInst)
+            Text("reader.already.translated.u.2014.switching.back.is.inst")
                 .font(.system(size: 10.5))
                 .foregroundStyle(Color(theme.subColor))
         }

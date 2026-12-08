@@ -95,7 +95,7 @@ struct LibraryViewSheets: ViewModifier {
     private var aiChatSheet: some View {
         NavigationStack {
             AIChatView(viewModel: resolvedGeneralChatVM, theme: Self.generalChatTheme)
-                .navigationTitle(Text(LKey.libraryAiChat))
+                .navigationTitle(Text("library.ai.chat"))
                 .navigationBarTitleDisplayMode(.inline)
                 // Bug #310: pin the cream Paper sheet (the design's `ChatView`
                 // surface) so the Paper-derived ink/sub tokens read. Without
@@ -105,7 +105,7 @@ struct LibraryViewSheets: ViewModifier {
                 // theme surface; this brings the Library general chat in line.
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(LKey.aiDone) {
+                        Button("ai.done") {
                             isShowingAIChat = false
                         }
                         .accessibilityIdentifier("aiChatDoneButton")
@@ -126,11 +126,11 @@ struct LibraryViewSheets: ViewModifier {
     private var opdsCatalogsSheet: some View {
         NavigationStack {
             OPDSCatalogListView()
-                .navigationTitle(Text(LKey.libraryOpdsCatalogs))
+                .navigationTitle(Text("library.opds.catalogs"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(LKey.aiDone) {
+                        Button("ai.done") {
                             isShowingOPDSCatalogs = false
                         }
                         .accessibilityIdentifier("opdsCatalogsDoneButton")
@@ -186,8 +186,8 @@ private struct LibraryAlerts: ViewModifier {
                     set: { if !$0 { bookToDelete = nil } }
                 )
             ) {
-                Button(LKey.backupCancel, role: .cancel) { bookToDelete = nil }
-                Button(LKey.aiDelete, role: .destructive) {
+                Button("backup.cancel", role: .cancel) { bookToDelete = nil }
+                Button("ai.delete", role: .destructive) {
                     if let book = bookToDelete {
                         let key = book.fingerprintKey
                         bookToDelete = nil
@@ -196,7 +196,7 @@ private struct LibraryAlerts: ViewModifier {
                 }
             } message: {
                 if let book = bookToDelete {
-                    Text(LKey.libraryAreYouSureYouWantToDeleteBookTitleThis)
+                    Text("library.are.you.sure.you.want.to.delete.book.title.this.")
                 }
             }
     }

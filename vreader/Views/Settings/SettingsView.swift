@@ -137,7 +137,7 @@ struct SettingsView: View {
             theme: theme,
             title: ReaderSheetKind.appSettings.designTitle,
             trailing: {
-                Button(LKey.aiDone) { dismiss() }
+                Button("ai.done") { dismiss() }
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
                     .accessibilityIdentifier("settingsDoneButton")
@@ -273,7 +273,7 @@ struct SettingsView: View {
                     showsChevron: false
                 )
             }
-            .accessibilityIdentifier("settingsReplacementRules")
+            .accessibilityIdentifier("settings.replacement.rules")
 
             NavigationLink {
                 HTTPTTSSettingsView()
@@ -318,7 +318,7 @@ struct SettingsView: View {
                     showsChevron: false
                 )
             }
-            .accessibilityIdentifier("settingsDiagnostics")
+            .accessibilityIdentifier("settings.diagnostics")
 
             SettingsIconRow(
                 theme: theme,

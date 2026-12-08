@@ -58,7 +58,7 @@ struct AIProviderPicker: View {
             } else {
                 // Single disabled "no providers" row. Tapping it does
                 // nothing; the hint is in the label.
-                Text(LKey.readerNoProvidersAddOneInSettings)
+                Text("reader.no.providers.add.one.in.settings")
                     .accessibilityIdentifier("aiProviderPickerEmpty")
             }
         } label: {
@@ -68,7 +68,7 @@ struct AIProviderPicker: View {
                 Image(systemName: "chevron.down")
                     .imageScale(.small)
             }
-            .accessibilityLabel(Text(LKey.readerAiProvider))
+            .accessibilityLabel(Text("reader.ai.provider"))
             .accessibilityValue(activeName)
             .accessibilityIdentifier("aiProviderPickerMenu")
         }

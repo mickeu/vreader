@@ -89,7 +89,7 @@ struct WebDAVServerProfileListView: View {
                 profileList
             }
         }
-        .navigationTitle(Text(LKey.settingsWebdavServers))
+        .navigationTitle(Text("settings.webdav.servers"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -99,7 +99,7 @@ struct WebDAVServerProfileListView: View {
                     Image(systemName: "plus")
                 }
                 .accessibilityIdentifier("addWebDAVProfileButton")
-                .accessibilityLabel(Text(LKey.settingsAddServer37a46))
+                .accessibilityLabel(Text("settings.add.server.37a46"))
             }
         }
         .task {
@@ -185,7 +185,7 @@ struct WebDAVServerProfileListView: View {
             }
             .accessibilityIdentifier("listErrorOKButton")
         case .confirmDeleteActive(let target):
-            Button(LKey.aiDelete, role: .destructive) {
+            Button("ai.delete", role: .destructive) {
                 let id = target.id
                 alertItem = nil
                 Task { await viewModel.deleteProfile(id) }
@@ -194,7 +194,7 @@ struct WebDAVServerProfileListView: View {
                 promoteDeferredListErrorIfAny()
             }
             .accessibilityIdentifier("confirmDeleteActiveWebDAVProfile")
-            Button(LKey.backupCancel, role: .cancel) {
+            Button("backup.cancel", role: .cancel) {
                 alertItem = nil
                 promoteDeferredListErrorIfAny()
             }
@@ -230,10 +230,10 @@ struct WebDAVServerProfileListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text(LKey.settingsNoWebdavServers)
+            Text("settings.no.webdav.servers")
                 .font(.headline)
 
-            Text(LKey.settingsAddAWebdavServerToBackUpAndRestoreYour)
+            Text("settings.add.a.webdav.server.to.back.up.and.restore.your.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -242,7 +242,7 @@ struct WebDAVServerProfileListView: View {
             Button {
                 editorContext = .add()
             } label: {
-                Label(LKey.settingsAddServer, systemImage: "plus.circle.fill")
+                Label("settings.add.server", systemImage: "plus.circle.fill")
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("emptyAddWebDAVServerButton")
@@ -318,8 +318,8 @@ struct WebDAVServerProfileListView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("editWebDAVProfileButton_\(profile.id.uuidString)")
-            .accessibilityLabel(Text(LKey.settingsEditProfileDisplayname))
-            .accessibilityHint(Text(LKey.settingsOpensTheEditorForThisServer))
+            .accessibilityLabel(Text("settings.edit.profile.displayname"))
+            .accessibilityHint(Text("settings.opens.the.editor.for.this.server"))
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
@@ -332,7 +332,7 @@ struct WebDAVServerProfileListView: View {
                     Task { await viewModel.deleteProfile(profile.id) }
                 }
             } label: {
-                Label(LKey.aiDelete, systemImage: "trash")
+                Label("ai.delete", systemImage: "trash")
             }
             .accessibilityIdentifier("deleteWebDAVProfile_\(profile.id.uuidString)")
         }
@@ -342,7 +342,7 @@ struct WebDAVServerProfileListView: View {
             Button {
                 editorContext = .edit(profile)
             } label: {
-                Label(LKey.settingsEdit, systemImage: "pencil")
+                Label("settings.edit", systemImage: "pencil")
             }
             .tint(.blue)
             .accessibilityIdentifier("editWebDAVProfile_\(profile.id.uuidString)")
