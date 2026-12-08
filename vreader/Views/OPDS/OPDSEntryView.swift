@@ -113,7 +113,7 @@ struct OPDSEntryView: View {
                 } else {
                     Image(systemName: "arrow.down.circle.fill")
                 }
-                Text("Download \(link.formatLabel ?? "Book")")
+                Text(String(format: NSLocalizedString("opds.download.link.formatlabel", comment: ""), link.formatLabel ?? "Book"))
             }
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)

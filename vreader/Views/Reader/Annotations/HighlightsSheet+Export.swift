@@ -103,12 +103,12 @@ extension HighlightsSheet {
     @MainActor
     func importAnnotationsFrom(url: URL) async -> String {
         guard url.startAccessingSecurityScopedResource() else {
-            return "Could not access the file."
+            return String(localized: "reader.could.not.access.the.file")
         }
         defer { url.stopAccessingSecurityScopedResource() }
 
         guard let data = try? Data(contentsOf: url) else {
-            return "Could not read file."
+            return String(localized: "reader.could.not.read.file")
         }
 
         let persistence = PersistenceActor(modelContainer: modelContainer)
@@ -128,7 +128,7 @@ extension HighlightsSheet {
             }
             return "Imported \(result.importedCount), skipped \(result.skippedCount)."
         } catch {
-            return "Import failed: \(error.localizedDescription)"
+            return String(localized: "reader.import.failed.error.localizeddescription")
         }
     }
 }

@@ -38,12 +38,12 @@ struct NotesDeleteConfirm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(isStandalone ? "Delete this note?" : "Delete this highlight?")
+            Text(isStandalone ? String(localized: "reader.delete.this.note") : "Delete this highlight?")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color(theme.inkColor))
                 .padding(.bottom, 2)
             Text(isStandalone
-                 ? "The note comes off the chapter. Can't be undone."
+                 ? String(localized: "reader.the.note.comes.off.the.chapter.can.t.be.undone")
                  : "The color, the note, and the underline come off the page. Can't be undone.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
@@ -74,7 +74,7 @@ struct NotesDeleteConfirm: View {
                                 .controlSize(.mini)
                                 .tint(.white)
                         }
-                        Text(isBusy ? "Deleting…" : "Delete")
+                        Text(isBusy ? String(localized: "reader.deleting") : "Delete")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                     }

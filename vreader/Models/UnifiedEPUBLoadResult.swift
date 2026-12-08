@@ -36,6 +36,6 @@ struct UnifiedEPUBLoadResult {
     /// Error message when all chapters failed, or nil otherwise.
     var errorMessage: String? {
         guard allChaptersFailed, totalChapterCount > 0 else { return nil }
-        return "All \(totalChapterCount) chapters failed to load"
+        return String(localized: "unifiedepubloadresult.swift.all.totalchaptercount.chapters.failed.to.load")
     }
 }

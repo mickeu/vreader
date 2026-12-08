@@ -72,7 +72,7 @@ extension AIChatView {
             .buttonStyle(.plain)
             .disabled(sendState == .disabled)
             .accessibilityIdentifier("chatSendButton")
-            .accessibilityLabel(sendState == .stop ? "Stop" : "Send")
+            .accessibilityLabel(sendState == .stop ? String(localized: "reader.stop") : "Send")
         }
         .padding(6)
         .background(Capsule().fill(Color(pillFillColor)))
@@ -90,9 +90,9 @@ extension AIChatView {
     var inputPlaceholder: String {
         // Feature #86 WI-5b: while the whole book is being read, the composer is
         // disabled and the placeholder says so.
-        if viewModel.isComposerDisabled { return "Reading\u{2026} ask once the book is ready" }
+        if viewModel.isComposerDisabled { return String(localized: "ai.reading.u.2026.ask.once.the.book.is.ready") }
         return viewModel.bookFingerprint != nil
-            ? "Ask about this book\u{2026}"
+            ? String(localized: "ai.ask.about.this.book.u.2026")
             : "Type a message\u{2026}"
     }
 

@@ -239,7 +239,7 @@ struct TOCSheet: View {
                 theme: theme,
                 accessibilityIdentifier: "tocEmptyState",
                 art: AnyView(EmptyTOCArt(theme: theme)),
-                title: "No table of contents",
+                title: String(localized: "reader.no.table.of.contents"),
                 body: "This book doesn't ship a TOC. Use the scrubber to flip pages, or Search to jump to a passage.",
                 ctaLabel: "Open Search",
                 ctaSystemImage: "magnifyingglass",
@@ -284,7 +284,7 @@ struct TOCSheet: View {
                 theme: theme,
                 accessibilityIdentifier: "bookmarkEmptyState",
                 art: AnyView(EmptyBookmarkArt(theme: theme)),
-                title: "No bookmarks yet",
+                title: String(localized: "reader.no.bookmarks.yet"),
                 body: "Tap the bookmark icon in the top bar to save your place. Bookmarks let you jump back instantly."
             )
         } else {

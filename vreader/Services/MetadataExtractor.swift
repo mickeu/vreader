@@ -39,7 +39,7 @@ struct BookMetadata: Sendable, Equatable {
         // is empty and the name starts with ".", there is no meaningful stem.
         let hasNoStem = trimmed.isEmpty
             || (fileURL.pathExtension.isEmpty && trimmed.hasPrefix("."))
-        let title = hasNoStem ? "Untitled" : String(trimmed.prefix(maxTitleLength))
+        let title = hasNoStem ? String(localized: "metadataextractor.swift.untitled") : String(trimmed.prefix(maxTitleLength))
         return BookMetadata(title: title, author: author, coverImagePath: coverImagePath)
     }
 }

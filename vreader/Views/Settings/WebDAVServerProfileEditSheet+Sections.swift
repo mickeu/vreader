@@ -85,7 +85,7 @@ extension WebDAVServerProfileEditSheet {
         Section("settings.password") {
             HStack {
                 SecureField(
-                    existing == nil ? "Enter Password" : "Enter new password to update",
+                    existing == nil ? String(localized: "settings.enter.password") : "Enter new password to update",
                     text: $password
                 )
                 .textContentType(.password)

@@ -132,6 +132,7 @@ struct ReaderSettingsPanel: View {
             List {
                 displaySectionList
             }
+            .listStyle(.insetGrouped)
             // Liquid Glass: the grouped List keeps its native backdrop so
             // the system draws the panel's glass surface.
             // Bug #285 / GH #1265: tint the native List chrome from the
@@ -225,11 +226,11 @@ struct ReaderSettingsPanel: View {
     /// bundle's `name` field (`vreader-themes.jsx`).
     static func themeDisplayName(_ theme: ReaderThemeV2) -> String {
         switch theme {
-        case .paper: return "Paper"
-        case .sepia: return "Sepia"
-        case .dark:  return "Dark"
+        case .paper: return String(localized: "reader.paper")
+        case .sepia: return String(localized: "reader.sepia")
+        case .dark:  return String(localized: "reader.dark")
         case .oled:  return "OLED"
-        case .photo: return "Photo"
+        case .photo: return String(localized: "reader.photo")
         }
     }
 
@@ -659,11 +660,11 @@ struct ReaderSettingsPanel: View {
     private var chineseConversionAccessibilityHint: String {
         switch chineseConversionDisableReason {
         case nil:
-            return "Choose conversion direction between Simplified and Traditional Chinese"
+            return String(localized: "reader.choose.conversion.direction.between.simplified.a")
         case .nativeMode:
-            return "Disabled — Chinese conversion is not yet available for this book's format"
+            return String(localized: "reader.disabled.chinese.conversion.is.not.yet.available")
         case .formatUnsupported:
-            return "Disabled — this book's format does not support text conversion"
+            return String(localized: "reader.disabled.this.book.s.format.does.not.support.tex")
         }
     }
 
@@ -691,7 +692,7 @@ struct ReaderSettingsPanel: View {
                 }
         } footer: {
             sectionFooter(isPerBookEnabled
-                ? "Font, spacing, and theme changes apply only to this book."
+                ? String(localized: "reader.font.spacing.and.theme.changes.apply.only.to.thi")
                 : "All books share the same settings.")
         }
     }
@@ -754,7 +755,7 @@ struct ReaderSettingsPanel: View {
         if store.typography.cjkSpacing {
             return "The quick brown fox jumps over the lazy dog.\n\u{6587}\u{5B57}\u{306E}\u{8868}\u{793A}\u{30B5}\u{30F3}\u{30D7}\u{30EB}\u{3067}\u{3059}\u{3002}"
         }
-        return "The quick brown fox jumps over the lazy dog. Typography matters for comfortable reading."
+        return String(localized: "reader.the.quick.brown.fox.jumps.over.the.lazy.dog.typo")
     }
 
     /// SwiftUI Font preview for the settings panel's typography preview.

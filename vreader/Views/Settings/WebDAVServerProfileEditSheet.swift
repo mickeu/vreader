@@ -111,7 +111,7 @@ struct WebDAVServerProfileEditSheet: View {
                 passwordSection
                 testConnectionSection
             }
-            .navigationTitle(existing == nil ? "Add WebDAV Server" : "Edit WebDAV Server")
+            .navigationTitle(existing == nil ? String(localized: "settings.add.webdav.server") : "Edit WebDAV Server")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -119,7 +119,7 @@ struct WebDAVServerProfileEditSheet: View {
                         .accessibilityIdentifier("webdavProfileEditCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "Add" : "Save") {
+                    Button(existing == nil ? String(localized: "library.add") : "Save") {
                         Task { await save() }
                     }
                     .disabled(!canSave || saveInFlight)

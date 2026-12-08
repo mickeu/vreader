@@ -54,7 +54,7 @@ enum TXTBridgeShared {
         guard range.length > 0 else { return UIMenu(children: suggestedActions) }
 
         let highlightAction = UIAction(
-            title: "Highlight",
+            title: String(localized: "reader.highlight"),
             image: UIImage(systemName: "highlighter")
         ) { [weak textView] _ in
             guard let textView else { return }
@@ -65,7 +65,7 @@ enum TXTBridgeShared {
         }
 
         let noteAction = UIAction(
-            title: "Add Note",
+            title: String(localized: "annotations.add.note"),
             image: UIImage(systemName: "note.text.badge.plus")
         ) { [weak textView] _ in
             guard let textView else { return }

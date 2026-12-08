@@ -220,9 +220,9 @@ struct ReaderBottomChrome: View {
 
     private static func label(for button: ReaderBottomChromeButton) -> String {
         switch button {
-        case .contents: return "Contents"
-        case .notes:    return "Notes"
-        case .display:  return "Display"
+        case .contents: return String(localized: "reader.contents")
+        case .notes:    return String(localized: "stats.notes")
+        case .display:  return String(localized: "sheetsectioncontract.swift.display")
         case .ai:       return "AI"
         }
     }

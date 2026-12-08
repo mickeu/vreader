@@ -438,17 +438,17 @@ final class ChapterReTranslateViewModel {
         if let translationError = error as? ChapterTranslationError {
             switch translationError {
             case .offline:
-                return "You appear to be offline. Try again when you have a connection."
+                return String(localized: "chapterretranslateviewmodel.swift.you.appear.to.be.offline.try.again.when.you.have")
             case .timedOut:
                 // Bug #333: a timeout is NOT an offline state — it's usually a
                 // chapter too large for the provider's latency budget.
-                return "The translation request timed out — the chapter may be too long. Try again, or translate a smaller scope."
+                return String(localized: "chapterretranslateviewmodel.swift.the.translation.request.timed.out.the.chapter.ma")
             case .providerFailed(let message):
-                return "Translation failed: \(message)"
+                return String(localized: "chapterretranslateviewmodel.swift.translation.failed.message")
             case .cancelled:
-                return "Translation was cancelled."
+                return String(localized: "chapterretranslateviewmodel.swift.translation.was.cancelled")
             }
         }
-        return "Translation failed: \(error.localizedDescription)"
+        return String(localized: "chapterretranslateviewmodel.swift.translation.failed.error.localizeddescription")
     }
 }

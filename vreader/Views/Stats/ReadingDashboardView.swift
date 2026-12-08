@@ -175,7 +175,7 @@ struct ReadingDashboardView: View {
                 )
             }
         }
-        .background(Color(theme.paperColor))
+        .background(.clear)
     }
 
     @ViewBuilder

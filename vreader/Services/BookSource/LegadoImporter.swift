@@ -114,7 +114,7 @@ enum LegadoImporter {
     ) -> BookSource {
         let url = dto.bookSourceUrl ?? ""
         let name = dto.bookSourceName
-            ?? (url.isEmpty ? "Unknown" : url)
+            ?? (url.isEmpty ? String(localized: "filesizeformatter.swift.unknown") : url)
 
         let source = BookSource(
             sourceURL: url,

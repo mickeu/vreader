@@ -72,8 +72,8 @@ struct AISummaryLangRow: View {
         /// The segment label, per the design (`Single` / `Bilingual`).
         var label: String {
             switch self {
-            case .single:    return "Single"
-            case .bilingual: return "Bilingual"
+            case .single:    return String(localized: "reader.single")
+            case .bilingual: return String(localized: "reader.bilingual")
             }
         }
 

@@ -134,7 +134,7 @@ enum WebDAVProviderFactory {
         #if canImport(UIKit)
         return UIDevice.current.name
         #else
-        return "Device"
+        return String(localized: "backup.device")
         #endif
     }
 }

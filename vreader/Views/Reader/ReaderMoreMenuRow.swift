@@ -265,14 +265,14 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
     /// User-facing primary label. Matches the design bundle text.
     var label: String {
         switch self {
-        case .readAloud:           return "Read aloud"
-        case .autoTurnPages:       return "Auto-turn pages"
-        case .bilingual:           return "Bilingual mode"
-        case .translationSettings: return "Translation settings"
-        case .reTranslateChapter:  return "Re-translate chapter"
-        case .bookDetails:         return "Book details"
-        case .shareBook:           return "Share book"
-        case .exportAnnotations:   return "Export annotations"
+        case .readAloud:           return String(localized: "reader.read.aloud")
+        case .autoTurnPages:       return String(localized: "reader.auto.turn.pages")
+        case .bilingual:           return String(localized: "reader.bilingual.mode")
+        case .translationSettings: return String(localized: "reader.translation.settings")
+        case .reTranslateChapter:  return String(localized: "reader.re.translate.chapter")
+        case .bookDetails:         return String(localized: "reader.book.details")
+        case .shareBook:           return String(localized: "reader.share.book")
+        case .exportAnnotations:   return String(localized: "reader.export.annotations")
         }
     }
 
@@ -337,16 +337,16 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
         switch self {
         case .readAloud:
             return ttsPlaying
-                ? "Playing \u{00b7} System voice"
+                ? String(localized: "reader.playing.u.00b7.system.voice")
                 : "Start text-to-speech"
         case .autoTurnPages:
-            guard autoTurnOn else { return "Off" }
+            guard autoTurnOn else { return String(localized: "ai.off") }
             let clamped = min(60, max(1, autoTurnInterval.rounded()))
             return "Every \(Int(clamped))s"
         case .bilingual:
             switch bilingualState {
             case .off:
-                return "Translate inline"
+                return String(localized: "reader.translate.inline")
             case .on(let target):
                 // Design §2.3: "English ↔ Chinese (or current target)".
                 // The source language is the book's source — for the
@@ -369,7 +369,7 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
                 if trimmed.isEmpty { return "On" }
                 return "English \u{2194} \(trimmed)"
             case .unavailable:
-                return "Configure AI provider first"
+                return String(localized: "reader.configure.ai.provider.first")
             }
         case .translationSettings:
             // Feature #99: the status sub-line ("Chinese · Paragraph ·
@@ -379,13 +379,13 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
             // The idle copy from #864. Running / complete / error
             // sub-states belong to a downstream view model (WI-12),
             // not the pure row contract.
-            return "Re-translate this chapter"
+            return String(localized: "reader.re.translate.this.chapter")
         case .bookDetails:
             return nil
         case .shareBook:
             return nil
         case .exportAnnotations:
-            return "Markdown \u{00b7} JSON \u{00b7} VReader JSON"
+            return String(localized: "reader.markdown.u.00b7.json.u.00b7.vreader.json")
         }
     }
 

@@ -71,11 +71,11 @@ struct StatsPerBookTable: View {
     /// `PerBookTableAllFive` header).
     static func headerLabel(for field: ReadingDashboardSortField) -> String {
         switch field {
-        case .title:       return "Book"
-        case .readingTime: return "Time"
+        case .title:       return String(localized: "library.book")
+        case .readingTime: return String(localized: "stats.time")
         case .highlights:  return "Hl"
-        case .notes:       return "Notes"
-        case .lastRead:    return "Read"
+        case .notes:       return String(localized: "stats.notes")
+        case .lastRead:    return String(localized: "stats.read")
         }
     }
 

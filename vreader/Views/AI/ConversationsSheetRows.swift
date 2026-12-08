@@ -74,7 +74,7 @@ struct SessionRow: View {
 
     @ViewBuilder
     private var footer: some View {
-        Text("\(summary.messageCount) \(summary.messageCount == 1 ? "message" : "messages") · \(relativeSessionTime(summary.updatedAt))")
+        Text(String(format: NSLocalizedString("ai.summary.messagecount.summary.messagecount.1", comment: ""), summary.messageCount, summary.messageCount == 1 ?)message" : "messages") · \(relativeSessionTime(summary.updatedAt))")
             .font(.system(size: 11))
             .foregroundStyle(Color(theme.subColor))
             .padding(.top, 2)
@@ -217,12 +217,12 @@ struct RenameRow: View {
 /// Yesterday / Apr 18 / Apr 18, 2023"). Idiomatic + locale-aware.
 func relativeSessionTime(_ date: Date, now: Date = Date()) -> String {
     let seconds = now.timeIntervalSince(date)
-    if seconds < 60 { return "Now" }
+    if seconds < 60 { return String(localized: "ai.now") }
     if seconds < 3600 { return "\(Int(seconds / 60))m ago" }
     if seconds < 86_400 { return "\(Int(seconds / 3600))h ago" }
 
     let calendar = Calendar.current
-    if calendar.isDateInYesterday(date) { return "Yesterday" }
+    if calendar.isDateInYesterday(date) { return String(localized: "readingtimeformatter.swift.yesterday") }
 
     let formatter = DateFormatter()
     if calendar.isDate(date, equalTo: now, toGranularity: .year) {

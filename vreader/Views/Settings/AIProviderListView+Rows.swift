@@ -78,7 +78,7 @@ extension AIProviderListView {
             .buttonStyle(.borderless)
             .accessibilityIdentifier("providerProfileRow_\(profile.id.uuidString)")
             .accessibilityLabel(profile.name)
-            .accessibilityValue(viewModel.activeID == profile.id ? "Active" : "Not active")
+            .accessibilityValue(viewModel.activeID == profile.id ? String(localized: "ai.active") : "Not active")
             // Round-1 audit finding [4]: surface the radio-style selection
             // semantically. Without `.isSelected`, VoiceOver reports the row
             // as a regular button and the active state is only carried in the

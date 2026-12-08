@@ -225,7 +225,7 @@ struct ReaderTopChrome: View {
                 systemName: bookmarked ? "bookmark.fill" : "bookmark",
                 size: 18,
                 tint: bookmarked ? Color(theme.accentColor) : Color(theme.inkColor),
-                label: bookmarked ? "Remove bookmark" : "Add bookmark",
+                label: bookmarked ? String(localized: "reader.remove.bookmark") : "Add bookmark",
                 slot: .bookmark,
                 action: onBookmark
             )

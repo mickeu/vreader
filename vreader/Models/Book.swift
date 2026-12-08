@@ -137,7 +137,7 @@ final class Book {
         self.fingerprint = fingerprint
         // Defense-in-depth: normalize title even though extractors should sanitize.
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.title = trimmedTitle.isEmpty ? "Untitled" : String(trimmedTitle.prefix(255))
+        self.title = trimmedTitle.isEmpty ? String(localized: "metadataextractor.swift.untitled") : String(trimmedTitle.prefix(255))
         self.author = author
         self.coverImagePath = coverImagePath
         self.format = fingerprint.format.rawValue

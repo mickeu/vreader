@@ -61,7 +61,7 @@ struct BookDetailsViewModel {
 
     private static func displayFormat(_ format: String) -> String {
         switch format.lowercased() {
-        case "md": return "Markdown"
+        case "md": return String(localized: "library.markdown")
         default: return format.uppercased(with: Locale(identifier: "en_US_POSIX"))
         }
     }

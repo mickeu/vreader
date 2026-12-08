@@ -123,7 +123,7 @@ enum TOCFilterCountLabel {
     /// empty result, or `nil` (hidden) when the query is empty.
     static func text(visibleCount: Int, totalCount: Int, trimmedQuery: String) -> String? {
         guard !trimmedQuery.isEmpty else { return nil }
-        guard visibleCount > 0 else { return "No chapters match" }
+        guard visibleCount > 0 else { return String(localized: "reader.no.chapters.match") }
         let noun = visibleCount == 1 ? "chapter" : "chapters"
         return "\(visibleCount) of \(totalCount) \(noun)"
     }

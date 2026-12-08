@@ -35,7 +35,7 @@ enum KeychainError: Error, LocalizedError, Sendable {
             return String(localized: "app.failed.to.encode.or.decode.keychain.data.as.utf.")
         case .unexpectedStatus(let status):
             let message = SecCopyErrorMessageString(status, nil) as String? ?? "Unknown"
-            return "Keychain error (\(status)): \(message)"
+            return String(format: NSLocalizedString("app.keychain.error.status.message", comment: ""), status, message)
         case .unexpectedResultType:
             return String(localized: "app.keychain.returned.an.unexpected.result.type")
         }

@@ -85,7 +85,7 @@ struct SearchPromptView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            sectionLabel("Search this book")
+            sectionLabel(String(localized: "search.search.this.book"))
             Text(explanation)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Color(theme.subColor))

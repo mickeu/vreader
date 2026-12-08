@@ -20,14 +20,14 @@ extension LegadoImporter {
         let allRules = collectAllRuleStrings(dto)
 
         // Empty rules = Full (nothing incompatible)
-        guard !allRules.isEmpty else { return "Full" }
+        guard !allRules.isEmpty else { return String(localized: "booksource.full") }
 
         var hasXPath = false
 
         for rule in allRules {
             // Check for JS execution markers
             if containsJSMarkers(rule) {
-                return "Unsupported" // worst case, return immediately
+                return String(localized: "booksource.unsupported") // worst case, return immediately
             }
             // Check for XPath
             if containsXPathMarkers(rule) {
@@ -35,7 +35,7 @@ extension LegadoImporter {
             }
         }
 
-        return hasXPath ? "Limited" : "Full"
+        return hasXPath ? String(localized: "booksource.limited") : "Full"
     }
 
     /// Collects all rule strings from all rule sections of a DTO.

@@ -23,7 +23,7 @@ extension BilingualSetupSheet {
 
     /// "Bilingual mode" (first enable) / "Translation settings" (edit).
     var displayTitle: String {
-        isEditMode ? "Translation settings" : "Bilingual mode"
+        isEditMode ? String(localized: "reader.translation.settings") : "Bilingual mode"
     }
 
     /// The edit frame shows a leading Cancel text button; first-enable
@@ -35,8 +35,8 @@ extension BilingualSetupSheet {
     /// as a separate italic-serif run (design `BSSettingsSheet`).
     var contextStripText: String? {
         guard let editBookTitle else { return nil }
-        guard !editBookTitle.isEmpty else { return "Bilingual mode is on" }
-        return "Bilingual mode is on \u{B7} \(editBookTitle)"
+        guard !editBookTitle.isEmpty else { return String(localized: "reader.bilingual.mode.is.on") }
+        return String(localized: "reader.bilingual.mode.is.on.u.b7.editbooktitle")
     }
 
     /// The edit frame's book title — nil in first-enable mode.
@@ -128,7 +128,7 @@ extension BilingualSetupSheet {
                     .font(.system(size: 12))
                     .foregroundStyle(Color(theme.subColor))
                 (Text(title.isEmpty
-                        ? "Bilingual mode is on" : "Bilingual mode is on \u{B7} ")
+                        ? String(localized: "reader.bilingual.mode.is.on") : "Bilingual mode is on \u{B7} ")
                     .font(.system(size: 11.5))
                     + Text(title)
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 11.5)))

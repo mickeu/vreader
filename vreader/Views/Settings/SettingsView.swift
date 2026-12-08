@@ -226,7 +226,7 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.webDAVBackup.symbolName),
                     iconBackground: SettingsRowPalette.webDAVBackup.background.color,
-                    title: "WebDAV Backup",
+                    title: String(localized: "settings.webdav.backup"),
                     showsChevron: false
                 )
             }
@@ -239,7 +239,7 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.bookSources.symbolName),
                     iconBackground: SettingsRowPalette.bookSources.background.color,
-                    title: "Book Sources",
+                    title: String(localized: "booksource.book.sources"),
                     showsChevron: false
                 )
             }
@@ -269,7 +269,7 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.replacementRules.symbolName),
                     iconBackground: SettingsRowPalette.replacementRules.background.color,
-                    title: "Replacement Rules",
+                    title: String(localized: "settings.replacement.rules"),
                     showsChevron: false
                 )
             }
@@ -282,13 +282,13 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.httpTTS.symbolName),
                     iconBackground: SettingsRowPalette.httpTTS.background.color,
-                    title: "HTTP TTS",
+                    title: String(localized: "settings.http.tts"),
                     showsChevron: false
                 )
             }
             .accessibilityIdentifier("settingsHTTPTTS")
         } header: {
-            SettingsSectionHeader(theme: theme, title: "Reading")
+            SettingsSectionHeader(theme: theme, title: String(localized: "settings.reading"))
         }
         .listRowBackground(Color(theme.sheetCardSurfaceColor))
     }
@@ -313,7 +313,7 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.diagnostics.symbolName),
                     iconBackground: SettingsRowPalette.diagnostics.background.color,
-                    title: "Diagnostics",
+                    title: String(localized: "settings.diagnostics"),
                     detail: "View and export app logs",
                     showsChevron: false
                 )
@@ -333,14 +333,14 @@ struct SettingsView: View {
                 theme: theme,
                 icon: Image(systemName: SettingsRowPalette.version.symbolName),
                 iconBackground: SettingsRowPalette.version.background.color,
-                title: "Version",
+                title: String(localized: "settings.version"),
                 trailingValue: Self.appVersion,
                 showsChevron: false
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settingsVersion")
         } header: {
-            SettingsSectionHeader(theme: theme, title: "Support")
+            SettingsSectionHeader(theme: theme, title: String(localized: "settings.support"))
         }
         .listRowBackground(Color(theme.sheetCardSurfaceColor))
     }

@@ -180,7 +180,7 @@ actor BookSourcePipeline {
 
                 if !name.isEmpty || !chapterUrl.isEmpty {
                     allChapters.append(ChapterInfo(
-                        name: name.isEmpty ? "Untitled" : name,
+                        name: name.isEmpty ? String(localized: "metadataextractor.swift.untitled") : name,
                         url: chapterUrl
                     ))
                 }

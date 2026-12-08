@@ -94,7 +94,7 @@ struct ChatContextBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.sourcesChipIdentifier)
-        .accessibilityLabel(on ? "Chat sources: \(sourcesCount) on" : "Chat sources: off")
+        .accessibilityLabel(on ? String(localized: "ai.chat.sources.sourcescount.on") : "Chat sources: off")
     }
 
     /// Soft green wash when any source is on; transparent when all off.

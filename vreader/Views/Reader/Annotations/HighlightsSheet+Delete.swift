@@ -244,7 +244,7 @@ extension HighlightsSheet {
             NotesRowError(
                 theme: theme,
                 message: actionKind(for: item) == .standalone
-                    ? "Couldn't delete the note. Tap retry."
+                    ? String(localized: "reader.couldn.t.delete.the.note.tap.retry")
                     : "Couldn't delete. Tap retry.",
                 onRetry: { Task { await retryDelete(item) } },
                 onUndo: { dismissRowState() }
@@ -259,10 +259,10 @@ extension HighlightsSheet {
         switch item {
         case .highlight(let r):
             let chapter = chapterTitle(for: r.locator) ?? "this position"
-            return "Actions for highlight on \(chapter)"
+            return String(localized: "reader.actions.for.highlight.on.chapter")
         case .standalone(let r):
             let chapter = chapterTitle(for: r.locator) ?? "this position"
-            return "Actions for note on \(chapter)"
+            return String(localized: "reader.actions.for.note.on.chapter")
         }
     }
 }

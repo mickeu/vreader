@@ -515,9 +515,9 @@ struct VReaderApp: App {
         let nsError = error as NSError
         switch nsError.domain {
         case "NSCocoaErrorDomain" where nsError.code == 134_110:
-            return "The library database could not be opened. It may need to be reset."
+            return String(localized: "vreaderapp.swift.the.library.database.could.not.be.opened.it.may.")
         default:
-            return "The library could not be initialized. Please try restarting the app."
+            return String(localized: "vreaderapp.swift.the.library.could.not.be.initialized.please.try.")
         }
     }
 

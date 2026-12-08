@@ -122,7 +122,7 @@ struct ListLibraryTool: AITool {
             // Gate-4 Medium: distinguish a truly-empty library from one whose only
             // book is the open one (excluded) — the latter is NOT "no books".
             let message = deduped.isEmpty
-                ? "The library has no books."
+                ? String(localized: "ai.the.library.has.no.books")
                 : "No other books in the library (only the currently-open book)."
             return ToolResult(toolUseID: "", content: message, isError: false)
         }
@@ -132,7 +132,7 @@ struct ListLibraryTool: AITool {
 
         var lines: [String] = []
         lines.append(shown.count < sorted.count
-            ? "Showing \(shown.count) of \(sorted.count) books in the library:"
+            ? String(localized: "ai.showing.shown.count.of.sorted.count.books.in.the")
             : "\(sorted.count) book\(sorted.count == 1 ? "" : "s") in the library:")
         for book in shown {
             lines.append("• " + line(for: book))

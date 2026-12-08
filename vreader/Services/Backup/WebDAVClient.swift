@@ -41,17 +41,17 @@ enum WebDAVError: LocalizedError, Sendable, Equatable {
         case .authenticationFailed:
             return String(localized: "backup.authentication.failed.check.the.username.and.pas")
         case .notFound(let path):
-            return "Server returned 404 Not Found for: \(path)"
+            return String(format: NSLocalizedString("backup.server.returned.404.not.found.for.path", comment: ""), path)
         case .connectionFailed(let detail):
-            return "Couldn't reach the WebDAV server. (\(detail))"
+            return String(format: NSLocalizedString("backup.couldn.t.reach.the.webdav.server.detail", comment: ""), detail)
         case .httpError(405):
             return String(localized: "backup.server.doesn.t.support.webdav.propfind.http.405.")
         case .httpError(let code):
-            return "Server returned an unexpected HTTP status: \(code)."
+            return String(format: NSLocalizedString("backup.server.returned.an.unexpected.http.status.code", comment: ""), code)
         case .quotaExceeded:
             return String(localized: "backup.webdav.server.is.out.of.storage.space")
         case .invalidResponse(let detail):
-            return "WebDAV server returned an unreadable response. (\(detail))"
+            return String(format: NSLocalizedString("backup.webdav.server.returned.an.unreadable.response.de", comment: ""), detail)
         }
     }
 }

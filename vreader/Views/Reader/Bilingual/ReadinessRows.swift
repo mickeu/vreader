@@ -57,10 +57,10 @@ struct ConsentDisclosureCard: View {
 
             HStack(alignment: .top, spacing: 10) {
                 ledgerColumn(
-                    icon: "paperplane.fill", tint: Color(theme.accentColor), title: "Sent to provider",
+                    icon: "paperplane.fill", tint: Color(theme.accentColor), title: String(localized: "reader.sent.to.provider"),
                     items: ["The paragraph being read", "Your target language"])
                 ledgerColumn(
-                    icon: "lock.shield.fill", tint: greenColor, title: "Stays on device",
+                    icon: "lock.shield.fill", tint: greenColor, title: String(localized: "reader.stays.on.device"),
                     items: ["Your API key (keychain)", "Reading history & notes"])
             }
             .padding(10)

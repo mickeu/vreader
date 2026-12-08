@@ -199,7 +199,7 @@ private struct ReplacementRuleEditSheet: View {
                     Toggle("settings.enabled", isOn: $enabled)
                 }
             }
-            .navigationTitle(rule == nil ? "Add Rule" : "Edit Rule")
+            .navigationTitle(rule == nil ? String(localized: "settings.add.rule") : "Edit Rule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

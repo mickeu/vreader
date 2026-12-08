@@ -113,7 +113,7 @@ struct BookDetailsSheet: View {
         }
         rows.append(.init(
             kind: .cover, systemImage: "pencil",
-            label: viewModel.hasCover ? "Replace cover\u{2026}" : "Add cover\u{2026}",
+            label: viewModel.hasCover ? String(localized: "reader.replace.cover.u.2026") : "Add cover\u{2026}",
             sublabel: nil))
         rows.append(.init(
             kind: .share, systemImage: "square.and.arrow.up",
@@ -146,7 +146,7 @@ struct BookDetailsSheet: View {
     // MARK: - Body
 
     var body: some View {
-        ReaderSheetChrome(theme: theme, title: "Book details", trailing: { shareButton }) {
+        ReaderSheetChrome(theme: theme, title: String(localized: "reader.book.details"), trailing: { shareButton }) {
             ScrollView {
                 VStack(spacing: 22) {
                     header
@@ -226,7 +226,7 @@ struct BookDetailsSheet: View {
         }
         .buttonStyle(.plain)
         .padding(6)
-        .accessibilityLabel(viewModel.hasCover ? "Replace cover" : "Add cover")
+        .accessibilityLabel(viewModel.hasCover ? String(localized: "reader.replace.cover") : "Add cover")
         .accessibilityIdentifier("bookDetailsCoverSwap")
     }
 

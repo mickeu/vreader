@@ -64,7 +64,7 @@ struct TranslationPanel: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(theme.paperColor))
+        .background(.thinMaterial)
         .accessibilityIdentifier("translationPanel")
     }
 

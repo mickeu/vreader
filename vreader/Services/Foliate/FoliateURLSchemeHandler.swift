@@ -75,7 +75,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
         lock.unlock()
 
         guard let url = urlSchemeTask.request.url else {
-            failTask(urlSchemeTask, taskID: taskID, status: 400, message: "Missing URL")
+            failTask(urlSchemeTask, taskID: taskID, status: 400, message: String(localized: "foliate.missing.url"))
             return
         }
 
@@ -108,7 +108,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
                 serveFile(task, taskID: taskID, fileURL: url, mimeType: "text/html")
                 return
             }
-            failTask(task, taskID: taskID, status: 404, message: "foliate-reader.html not found in bundle")
+            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.foliate.reader.html.not.found.in.bundle"))
             return
         }
         serveFile(task, taskID: taskID, fileURL: url, mimeType: "text/html")
@@ -116,7 +116,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
 
     private func serveBundleResource(_ task: any WKURLSchemeTask, taskID: ObjectIdentifier, path: String) {
         guard let parsed = Self.parseBundleResourcePath(path) else {
-            failTask(task, taskID: taskID, status: 404, message: "Empty path")
+            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.empty.path"))
             return
         }
 
@@ -125,17 +125,17 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
             serveFile(task, taskID: taskID, fileURL: url, mimeType: mimeType)
         } else {
             let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
-            failTask(task, taskID: taskID, status: 404, message: "Not found: \(cleanPath)")
+            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.not.found.cleanpath"))
         }
     }
 
     private func serveBookFile(_ task: any WKURLSchemeTask, taskID: ObjectIdentifier) {
         guard let bookURL = bookFileURL else {
-            failTask(task, taskID: taskID, status: 404, message: "No book file URL set")
+            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.no.book.file.url.set"))
             return
         }
         guard FileManager.default.fileExists(atPath: bookURL.path) else {
-            failTask(task, taskID: taskID, status: 404, message: "Book file not found")
+            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.book.file.not.found"))
             return
         }
         let ext = bookURL.pathExtension.lowercased()
@@ -154,7 +154,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
             data = try Data(contentsOf: fileURL, options: .mappedIfSafe)
         } catch {
             failTask(task, taskID: taskID, status: 500,
-                     message: "Failed to read: \(error.localizedDescription)")
+                     message: String(localized: "foliate.failed.to.read.error.localizeddescription"))
             return
         }
 

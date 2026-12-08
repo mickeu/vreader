@@ -203,13 +203,13 @@ struct HighlightPopoverActionRow: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            actionButton("Copy", systemImage: "doc.on.doc",
+            actionButton(String(localized: "reader.copy"), systemImage: "doc.on.doc",
                          tint: Color(theme.inkColor), action: .copy,
                          identifier: "highlightPopoverCopy")
-            actionButton("Share", systemImage: "square.and.arrow.up",
+            actionButton(String(localized: "booksource.share"), systemImage: "square.and.arrow.up",
                          tint: Color(theme.inkColor), action: .share,
                          identifier: "highlightPopoverShare")
-            actionButton("Delete", systemImage: "trash",
+            actionButton(String(localized: "ai.delete"), systemImage: "trash",
                          tint: dangerColor, action: .requestDelete,
                          identifier: "highlightPopoverDelete")
         }

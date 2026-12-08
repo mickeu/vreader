@@ -213,23 +213,23 @@ extension AISettingsViewModel {
     /// touches no actor state — it's a pure string transform.
     nonisolated static func validateBaseURL(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "URL cannot be empty." }
+        guard !trimmed.isEmpty else { return String(localized: "settings.url.cannot.be.empty") }
         guard let url = URL(string: trimmed) else {
-            return "Please enter a valid URL."
+            return String(localized: "settings.please.enter.a.valid.url")
         }
         guard let scheme = url.scheme?.lowercased() else {
-            return "URL must include a scheme (e.g., https://)."
+            return String(localized: "settings.url.must.include.a.scheme.e.g.https")
         }
         if scheme == "http" {
             let host = url.host?.lowercased() ?? ""
             let isLocalhost = host == "localhost" || host == "127.0.0.1"
             guard isLocalhost else {
-                return "Only HTTPS URLs are allowed. HTTP is permitted only for localhost."
+                return String(localized: "settings.only.https.urls.are.allowed.http.is.permitted.on")
             }
             return nil
         }
         if scheme != "https" {
-            return "URL must use HTTPS (or HTTP for localhost only)."
+            return String(localized: "settings.url.must.use.https.or.http.for.localhost.only")
         }
         return nil
     }

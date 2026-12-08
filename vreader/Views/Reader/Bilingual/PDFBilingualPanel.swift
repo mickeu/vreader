@@ -204,7 +204,7 @@ struct PDFBilingualPanel: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isCollapsed ? "Expand translation" : "Collapse translation")
+        .accessibilityLabel(isCollapsed ? String(localized: "reader.expand.translation") : "Collapse translation")
         .accessibilityIdentifier(Self.chevronButtonIdentifier)
     }
 

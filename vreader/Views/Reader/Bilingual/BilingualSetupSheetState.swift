@@ -73,9 +73,9 @@ struct BilingualEngineDescriptor: Equatable, Sendable {
             if let name = providerName, !name.isEmpty {
                 return name
             }
-            return "AI provider configured"
+            return String(localized: "reader.ai.provider.configured")
         }
-        return "No AI provider configured"
+        return String(localized: "reader.no.ai.provider.configured")
     }
 
     /// Display subtitle — host-supplied when configured + supplied,
@@ -85,9 +85,9 @@ struct BilingualEngineDescriptor: Equatable, Sendable {
             return subtitle
         }
         if configured {
-            return "Translations cached per paragraph, one page ahead."
+            return String(localized: "reader.translations.cached.per.paragraph.one.page.ahead")
         }
-        return "Bilingual mode needs an AI provider to translate."
+        return String(localized: "reader.bilingual.mode.needs.an.ai.provider.to.translate")
     }
 }
 
@@ -98,16 +98,16 @@ extension TranslationGranularity {
     /// Display label for the segmented control — design pins these.
     var label: String {
         switch self {
-        case .paragraph: return "Paragraph"
-        case .sentence:  return "Sentence"
+        case .paragraph: return String(localized: "reader.paragraph")
+        case .sentence:  return String(localized: "reader.sentence")
         }
     }
 
     /// Smaller-text descriptor under the label.
     var detail: String {
         switch self {
-        case .paragraph: return "Translate after each ¶"
-        case .sentence:  return "Translate after each sentence"
+        case .paragraph: return String(localized: "reader.translate.after.each")
+        case .sentence:  return String(localized: "reader.translate.after.each.sentence")
         }
     }
 }

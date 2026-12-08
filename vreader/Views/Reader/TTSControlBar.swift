@@ -35,7 +35,7 @@ struct TTSControlBar: View {
                 Image(systemName: ttsService.state == .speaking ? "pause.fill" : "play.fill")
                     .font(.title3)
             }
-            .accessibilityLabel(ttsService.state == .speaking ? "Pause" : "Resume")
+            .accessibilityLabel(ttsService.state == .speaking ? String(localized: "reader.pause") : "Resume")
             .accessibilityIdentifier("ttsPlayPauseButton")
 
             // Stop button

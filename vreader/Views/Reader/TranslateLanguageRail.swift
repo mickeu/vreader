@@ -103,7 +103,7 @@ struct TranslateLanguageRail: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(isStop ? "translateStopPill" : "translateLanguagePill-\(language)")
-        .accessibilityLabel(isStop ? "Stop" : language)
+        .accessibilityLabel(isStop ? String(localized: "reader.stop") : language)
         .accessibilityAddTraits(isSelected && !isStop ? .isSelected : [])
     }
 

@@ -109,9 +109,10 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         .padding(.horizontal, 18)
         .padding(.top, 14)
         .padding(.bottom, 12)
-        .overlay(alignment: .bottom) {
-            Color(theme.ruleColor).frame(height: 0.5)
-        }
+        // Liquid Glass: the title bar is system material, not a painted
+        // panel. `.thinMaterial` lets the scrolled list refract through;
+        // no opaque fill or custom hairline.
+        .background(.thinMaterial)
     }
 
     /// The trailing title-bar slot. A caller-supplied `trailing` view

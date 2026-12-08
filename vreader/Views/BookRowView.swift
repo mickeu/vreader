@@ -109,7 +109,7 @@ struct BookRowView: View {
         case .notStarted:
             return nil
         case .finished:
-            return "Finished"
+            return String(localized: "bookrowview.swift.finished")
         case .inProgress(let fraction):
             let percent = Int((fraction * 100).rounded())
             if let lastReadAt = book.lastReadAt {
@@ -169,10 +169,10 @@ struct BookRowView: View {
     private var fileStateBadgeText: String {
         switch book.fileState {
         case .local:         return book.formatBadge
-        case .remoteOnly:    return "Remote"
-        case .downloading:   return "Downloading"
-        case .failed:        return "Retry"
-        case .missingRemote: return "Missing"
+        case .remoteOnly:    return String(localized: "bookrowview.swift.remote")
+        case .downloading:   return String(localized: "accessibilityformatters.swift.downloading")
+        case .failed:        return String(localized: "backup.retry")
+        case .missingRemote: return String(localized: "bookrowview.swift.missing")
         }
     }
 

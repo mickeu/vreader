@@ -171,7 +171,7 @@ struct OPDSCatalogListView: View {
                         .accessibilityIdentifier("opdsCatalogPasswordField")
                 }
             }
-            .navigationTitle(editingCatalog == nil ? "Add Catalog" : "Edit Catalog")
+            .navigationTitle(editingCatalog == nil ? String(localized: "opds.add.catalog") : "Edit Catalog")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

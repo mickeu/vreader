@@ -56,12 +56,12 @@ enum AIError: Error, LocalizedError, Sendable, Equatable {
         case .apiKeyMissing:
             return String(localized: "ai.no.api.key.configured.add.one.in.settings")
         case .providerError(let message):
-            return "AI provider error: \(message)"
+            return String(format: NSLocalizedString("ai.ai.provider.error.message", comment: ""), message)
         case .networkError(let message):
-            return "Network error: \(message)"
+            return String(format: NSLocalizedString("ai.network.error.message", comment: ""), message)
         case .rateLimited(let retryAfter):
             if let seconds = retryAfter {
-                return "Rate limited. Try again in \(seconds) seconds."
+                return String(format: NSLocalizedString("ai.rate.limited.try.again.in.seconds.seconds", comment: ""), seconds)
             }
             return String(localized: "ai.rate.limited.please.try.again.later")
         case .contextExtractionFailed:

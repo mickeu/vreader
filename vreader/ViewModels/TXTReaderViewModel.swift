@@ -840,11 +840,11 @@ final class TXTReaderViewModel {
 
     private func describeServiceError(_ error: TXTServiceError) -> String {
         switch error {
-        case .fileNotFound: return "The file could not be found."
-        case .encodingDetectionFailed: return "Could not detect file encoding."
-        case .decodingFailed: return "The file could not be decoded."
-        case .notOpen: return "No file is currently open."
-        case .alreadyOpen: return "A file is already open."
+        case .fileNotFound: return String(localized: "txtreaderviewmodel.swift.the.file.could.not.be.found")
+        case .encodingDetectionFailed: return String(localized: "txtreaderviewmodel.swift.could.not.detect.file.encoding")
+        case .decodingFailed: return String(localized: "txtreaderviewmodel.swift.the.file.could.not.be.decoded")
+        case .notOpen: return String(localized: "txtreaderviewmodel.swift.no.file.is.currently.open")
+        case .alreadyOpen: return String(localized: "txtreaderviewmodel.swift.a.file.is.already.open")
         }
     }
 }

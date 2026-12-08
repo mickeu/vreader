@@ -52,11 +52,11 @@ struct SyncStatusView: View {
 
     private var statusText: String {
         switch monitor.status {
-        case .disabled: return "Sync Off"
-        case .idle: return "Synced"
+        case .disabled: return String(localized: "sync.sync.off")
+        case .idle: return String(localized: "accessibilityformatters.swift.synced")
         case .syncing: return "Syncing…"
-        case .error: return "Sync Error"
-        case .offline: return "Offline"
+        case .error: return String(localized: "sync.sync.error")
+        case .offline: return String(localized: "accessibilityformatters.swift.offline")
         }
     }
 }

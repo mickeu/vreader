@@ -163,8 +163,8 @@ struct WebDAVServerProfileListView: View {
 
     private func alertTitle(for item: WebDAVListAlertItem?) -> String {
         switch item {
-        case .listError: return "Profile Error"
-        case .confirmDeleteActive: return "Delete active server?"
+        case .listError: return String(localized: "settings.profile.error")
+        case .confirmDeleteActive: return String(localized: "settings.delete.active.server")
         case .none: return ""
         }
     }
@@ -301,7 +301,7 @@ struct WebDAVServerProfileListView: View {
             .buttonStyle(.borderless)
             .accessibilityIdentifier("webdavProfileRow_\(profile.id.uuidString)")
             .accessibilityLabel(rowAccessibilityLabel(for: profile))
-            .accessibilityValue(viewModel.activeID == profile.id ? "Active" : "Not active")
+            .accessibilityValue(viewModel.activeID == profile.id ? String(localized: "ai.active") : "Not active")
             .accessibilityAddTraits(viewModel.activeID == profile.id ? [.isSelected, .isButton] : .isButton)
             .accessibilityHint(viewModel.activeID == profile.id ? "" : "Double-tap to make active.")
 

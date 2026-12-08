@@ -102,15 +102,15 @@ struct TranslateBookActionRow: View {
     private var sublabel: String {
         switch progress.phase {
         case .running:
-            return "Translating to \(targetLanguageLabel) \u{00b7} \(progress.completed) of \(progress.total) chapters"
+            return String(localized: "reader.translating.to.targetlanguagelabel.u.00b7.progre")
         case .completed:
-            return "Translated to \(targetLanguageLabel) \u{00b7} \(progress.completed) of \(progress.total) chapters"
+            return String(localized: "reader.translated.to.targetlanguagelabel.u.00b7.progres")
         case .failed:
-            return "Paused at \(progress.completed) of \(progress.total)"
+            return String(localized: "reader.paused.at.progress.completed.of.progress.total")
         case .cancelled:
-            return "Cancelled \u{00b7} \(progress.completed) of \(progress.total) chapters cached"
+            return String(localized: "reader.cancelled.u.00b7.progress.completed.of.progress.")
         case .idle:
-            return "Pre-translate every chapter to \(targetLanguageLabel)"
+            return String(localized: "reader.pre.translate.every.chapter.to.targetlanguagelab")
         }
     }
 }

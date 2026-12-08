@@ -48,7 +48,7 @@ struct ChatScopeMenu: View {
         .frame(width: 286)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(theme.paperColor))
+                .fill(.thinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

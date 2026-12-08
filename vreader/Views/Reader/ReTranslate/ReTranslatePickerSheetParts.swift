@@ -59,7 +59,7 @@ struct ReTranslateProviderList: View {
             .padding(.vertical, 12)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(theme.paperColor))
+                    .fill(.thinMaterial)
             )
             .accessibilityIdentifier("reTranslateProvidersEmpty")
     }
@@ -78,7 +78,7 @@ struct ReTranslateProviderList: View {
         }
         .background(
             RoundedRectangle(cornerRadius: 14)
-                .fill(Color(theme.paperColor))
+                .fill(.thinMaterial)
         )
     }
 
@@ -220,7 +220,7 @@ struct ReTranslateStyleSegmented: View {
             .padding(3)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(theme.paperColor))
+                    .fill(.thinMaterial)
             )
         }
     }
@@ -285,7 +285,7 @@ struct ReTranslateGlossaryToggleRow: View {
             .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(theme.paperColor))
+                    .fill(.thinMaterial)
             )
         }
         .buttonStyle(.plain)

@@ -126,7 +126,7 @@ extension AISummaryTabView {
     var featureDisabledSection: some View {
         infoState(
             systemImage: "sparkles.slash",
-            title: "AI features are currently disabled.",
+            title: String(localized: "ai.ai.features.are.currently.disabled"),
             detail: "Enable AI in Settings to use this feature.",
             identifier: "aiPanelDisabled"
         )

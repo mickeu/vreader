@@ -217,11 +217,11 @@ struct DiagnosticsEmptyState: View {
             }
             .padding(.bottom, 16)
 
-            Text(filtered ? "No matching entries" : "No log entries yet")
+            Text(filtered ? String(localized: "settings.no.matching.entries") : "No log entries yet")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color(theme.inkColor))
             Text(filtered
-                ? "Nothing matches the active filters in this session."
+                ? String(localized: "settings.nothing.matches.the.active.filters.in.this.sessi")
                 : "VReader records errors and key events as you read. Entries appear here automatically — nothing to turn on.")
                 .font(.system(size: 12.5))
                 .foregroundStyle(Color(theme.subColor))

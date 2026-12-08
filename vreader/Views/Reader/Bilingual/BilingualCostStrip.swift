@@ -27,8 +27,8 @@ struct BilingualCostStrip: View {
     ) -> String {
         switch kind {
         case .newLanguage:     return "\(languageDisplay) is new for this book"
-        case .cachedLanguage:  return "Cached \u{2014} switches instantly"
-        case .granularityOnly: return "Granularity change re-translates"
+        case .cachedLanguage:  return String(localized: "reader.cached.u.2014.switches.instantly")
+        case .granularityOnly: return String(localized: "reader.granularity.change.re.translates")
         }
     }
 
@@ -37,11 +37,11 @@ struct BilingualCostStrip: View {
     static func sub(for kind: BilingualSettingsEditModel.StripKind) -> String {
         switch kind {
         case .newLanguage:
-            return "Pages re-translate as you read."
+            return String(localized: "reader.pages.re.translate.as.you.read")
         case .cachedLanguage:
-            return "This language was translated before. Nothing is re-paid."
+            return String(localized: "reader.this.language.was.translated.before.nothing.is.r")
         case .granularityOnly:
-            return "Cached rows are per-granularity \u{B7} starts from this page."
+            return String(localized: "reader.cached.rows.are.per.granularity.u.b7.starts.from")
         }
     }
 

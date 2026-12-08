@@ -175,13 +175,13 @@ extension StatsCustomRangePicker {
     var summaryBar: some View {
         let summary: String = {
             switch state.phase {
-            case .empty:      return "Pick a start date to begin."
-            case .pickingEnd: return "Pick an end date."
+            case .empty:      return String(localized: "stats.pick.a.start.date.to.begin")
+            case .pickingEnd: return String(localized: "stats.pick.an.end.date")
             case .ready:
                 guard let range = state.applyRange() else { return "" }
                 let dc = range.dayCount(calendar: calendar)
                 return "\(dc) day\(dc == 1 ? "" : "s")"
-            case .allTime:    return "All time selected — applying enum window."
+            case .allTime:    return String(localized: "stats.all.time.selected.applying.enum.window")
             }
         }()
         HStack {

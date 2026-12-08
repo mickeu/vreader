@@ -78,10 +78,10 @@ extension HighlightsSheet {
     /// Empty-state heading for a filter — pinned to `HighlightsSheetV3`.
     func emptyTitle(_ filter: HighlightsSheetFilter) -> String {
         switch filter {
-        case .all:        return "No highlights or notes yet"
-        case .highlights: return "No highlights yet"
-        case .notes:      return "No notes yet"
-        case .bookmarks:  return "No bookmarks yet"
+        case .all:        return String(localized: "reader.no.highlights.or.notes.yet")
+        case .highlights: return String(localized: "reader.no.highlights.yet")
+        case .notes:      return String(localized: "reader.no.notes.yet")
+        case .bookmarks:  return String(localized: "reader.no.bookmarks.yet")
         }
     }
 
@@ -89,13 +89,13 @@ extension HighlightsSheet {
     func emptyBody(_ filter: HighlightsSheetFilter) -> String {
         switch filter {
         case .all:
-            return "Long-press any passage to highlight or add a note. Or tap the note icon on a chapter to leave a standalone note that isn't tied to a passage."
+            return String(localized: "reader.long.press.any.passage.to.highlight.or.add.a.not")
         case .highlights:
-            return "Long-press any passage to highlight it. Pick a colour to keep them organised."
+            return String(localized: "reader.long.press.any.passage.to.highlight.it.pick.a.co")
         case .notes:
-            return "Add a note to any highlight, or leave a standalone note at a chapter."
+            return String(localized: "reader.add.a.note.to.any.highlight.or.leave.a.standalon")
         case .bookmarks:
-            return "Tap the bookmark icon in the top bar to save your place."
+            return String(localized: "reader.tap.the.bookmark.icon.in.the.top.bar.to.save.you")
         }
     }
 

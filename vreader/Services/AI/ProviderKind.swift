@@ -52,7 +52,7 @@ enum ProviderKind: String, Codable, Sendable, CaseIterable {
         case .openAICompatible:
             return "OpenAI-compatible"
         case .anthropicNative:
-            return "Anthropic"
+            return String(localized: "ai.anthropic")
         }
     }
 
@@ -63,9 +63,9 @@ enum ProviderKind: String, Codable, Sendable, CaseIterable {
     var endpointPathHint: String {
         switch self {
         case .openAICompatible:
-            return "Enter the base URL only. The app appends `/chat/completions` when calling the model. Example: `https://api.openai.com/v1` or `https://openrouter.ai/api/v1`."
+            return String(localized: "ai.enter.the.base.url.only.the.app.appends.chat.com")
         case .anthropicNative:
-            return "Enter the base URL only. The app appends `/v1/messages` when calling the model. Example: `https://api.anthropic.com`."
+            return String(localized: "ai.enter.the.base.url.only.the.app.appends.v1.messa")
         }
     }
 }

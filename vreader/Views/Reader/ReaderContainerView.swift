@@ -382,7 +382,7 @@ struct ReaderContainerView: View {
         // Page turn from tap zones — handled by unified renderer directly.
         // Native mode bridges handle taps internally (center=chrome toggle).
         // Left/right zones only functional in unified paged mode. (bug #81)
-        .accessibilityAction(named: isChromeVisible ? "Hide toolbar" : "Show toolbar") {
+        .accessibilityAction(named: isChromeVisible ? String(localized: "reader.hide.toolbar") : "Show toolbar") {
             toggleChrome()
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -817,7 +817,7 @@ struct ReaderContainerView: View {
                 formatCapabilities: BookFormat(rawValue: book.format.lowercased())?.capabilities,
                 bookFormat: BookFormat(rawValue: book.format.lowercased())
             )
-                .presentationDetents([.medium])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
         // Feature #62: the annotations panel split — Contents/Bookmarks

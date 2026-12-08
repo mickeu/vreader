@@ -222,7 +222,7 @@ extension BackupRestoreError {
     var userMessage: String {
         switch self {
         case .unsupportedSchemaVersion(let section, let actual, let supported):
-            return "Backup section '\(section)' uses schema v\(actual); this version supports v\(supported). Update the app to restore."
+            return String(localized: "backupviewmodel.swift.backup.section.section.uses.schema.v.actual.this")
         case .partialFailure(let section, let failed, let total):
             return "\(failed) of \(total) entries in section '\(section)' failed to restore."
         }
@@ -235,13 +235,13 @@ extension BackupError {
     /// User-visible explanation; never includes paths or stack details.
     var userMessage: String {
         switch self {
-        case .archiveCorrupted: return "The backup archive is corrupted."
-        case .archiveCreationFailed: return "Could not create the backup archive."
-        case .backupNotFound: return "Backup not found on the server."
-        case .storageUnavailable(let msg): return "Server unavailable. \(msg)"
+        case .archiveCorrupted: return String(localized: "backupviewmodel.swift.the.backup.archive.is.corrupted")
+        case .archiveCreationFailed: return String(localized: "backupviewmodel.swift.could.not.create.the.backup.archive")
+        case .backupNotFound: return String(localized: "backupviewmodel.swift.backup.not.found.on.the.server")
+        case .storageUnavailable(let msg): return String(localized: "backupviewmodel.swift.server.unavailable.msg")
         case .cancelled: return "Cancelled."
         case .restorePartiallyFailed(let sections):
-            return "These sections didn't restore: \(sections). Other sections were applied; try the restore again."
+            return String(localized: "backupviewmodel.swift.these.sections.didn.t.restore.sections.other.sec")
         }
     }
 }

@@ -670,7 +670,7 @@ actor TXTService: TXTServiceProtocol {
                let cfName = CFStringConvertEncodingToIANACharSetName(cfEnc) {
                 return cfName as String
             }
-            return "Unknown"
+            return String(localized: "filesizeformatter.swift.unknown")
         }
     }
 }

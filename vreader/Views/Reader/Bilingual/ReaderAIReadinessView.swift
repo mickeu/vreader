@@ -54,7 +54,7 @@ struct ReaderAIReadinessView: View {
                     theme: theme,
                     icon: Image(systemName: "sparkles"),
                     iconBackground: brand,
-                    title: "Turn on AI assistant",
+                    title: String(localized: "reader.turn.on.ai.assistant"),
                     detail: "Off everywhere by default. Turn it on to grant consent and connect a provider.",
                     isOn: $vm.isAIEnabled,
                     toggleAccessibilityIdentifier: "readinessAIToggle"
@@ -66,7 +66,7 @@ struct ReaderAIReadinessView: View {
                 )
 
                 if vm.isAIEnabled {
-                    stepLabel("2 · Data sharing")
+                    stepLabel(String(localized: "reader.2.data.sharing"))
                     // `hasConsent` is a computed UserDefaults pass-through, NOT
                     // observed storage — `.onChange(of: vm.hasConsent)` would not
                     // reliably fire. Use an explicit binding whose setter writes

@@ -101,7 +101,7 @@ struct BilingualSetupSheet: View {
     /// Engine strip button label — branches on the AI-configured
     /// state.
     static func engineButtonLabel(aiConfigured: Bool) -> String {
-        aiConfigured ? "Change\u{2026}" : "Set up"
+        aiConfigured ? String(localized: "reader.change.u.2026") : "Set up"
     }
 
     var body: some View {

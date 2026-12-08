@@ -39,7 +39,7 @@ struct ConversationsSheet: View {
                 sessionList
             }
         }
-        .background(Color(theme.backgroundColor).ignoresSafeArea())
+        .background(.clear)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("conversationsSheet")

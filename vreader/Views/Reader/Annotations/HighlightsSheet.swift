@@ -2,7 +2,7 @@
 // split: the All / Highlights / Notes / Bookmarks unified card stream.
 //
 // `HighlightsSheet` is the "revisit reading" sheet. It wraps the shared
-// `ReaderSheetChrome` with `title: "Annotations"` and a single designed
+// `ReaderSheetChrome` with `title: String(localized: "sheetsectioncontract.swift.annotations")` and a single designed
 // Share/export button in the trailing slot (the #860 `HighlightsSheetV3`
 // design — see the import-deferral note below). A horizontally-scrolling
 // filter-chip row with per-filter count badges sits over a unified card
@@ -85,7 +85,7 @@ struct HighlightsSheet: View {
     var body: some View {
         ReaderSheetChrome(
             theme: theme,
-            title: "Annotations",
+            title: String(localized: "sheetsectioncontract.swift.annotations"),
             onClose: onDismiss,
             trailing: { exportButton }
         ) {

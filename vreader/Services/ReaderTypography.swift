@@ -113,7 +113,7 @@ enum ReaderTypography {
         case .system:
             return "-apple-system, system-ui, sans-serif"
         case .serif:
-            return "Georgia, 'Times New Roman', serif"
+            return String(localized: "readertypography.swift.georgia.times.new.roman.serif")
         case .monospace:
             return "'SF Mono', Menlo, 'Courier New', monospace"
         case .sourceSerif4:

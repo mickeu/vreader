@@ -38,7 +38,7 @@ struct ChatSourcesMenu: View {
         }
         .frame(width: 280)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(theme.paperColor))
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.thinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color(theme.ruleColor), lineWidth: 0.5)

@@ -91,7 +91,7 @@ struct StatsCustomRangePicker: View {
             Spacer(minLength: 0)
             summaryBar
         }
-        .background(Color(theme.paperColor))
+        .background(.clear)
         .accessibilityIdentifier("statsCustomRangePicker")
     }
 

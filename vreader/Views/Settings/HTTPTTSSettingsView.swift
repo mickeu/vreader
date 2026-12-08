@@ -187,13 +187,13 @@ struct HTTPTTSSettingsView: View {
     private func validationErrorMessage(_ error: ConfigValidationError) -> String {
         switch error {
         case .emptyEndpoint:
-            return "API endpoint URL is required."
+            return String(localized: "settings.api.endpoint.url.is.required")
         case .emptyAPIKey:
-            return "API key is required."
+            return String(localized: "settings.api.key.is.required")
         case .emptyVoice:
-            return "Voice ID is required."
+            return String(localized: "settings.voice.id.is.required")
         case .invalidEndpointURL:
-            return "API endpoint is not a valid URL."
+            return String(localized: "settings.api.endpoint.is.not.a.valid.url")
         }
     }
 }

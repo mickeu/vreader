@@ -87,7 +87,7 @@ enum AccessibilityFormatters {
     static func accessibleFormatBadge(format: String) -> String {
         let badge = ReadingTimeFormatter.formatBadgeLabel(format: format)
         if badge.isEmpty {
-            return "Unknown format"
+            return String(localized: "accessibilityformatters.swift.unknown.format")
         }
         return "\(badge) format"
     }
@@ -128,12 +128,12 @@ enum AccessibilityFormatters {
     /// Returns a VoiceOver-friendly description of file download state.
     static func accessibleFileAvailability(state: FileAvailability) -> String {
         switch state {
-        case .metadataOnly: return "Available for download"
-        case .queuedDownload: return "Download queued"
-        case .downloading: return "Downloading"
-        case .available: return "Downloaded"
-        case .failed: return "Download failed"
-        case .stale: return "Update available"
+        case .metadataOnly: return String(localized: "accessibilityformatters.swift.available.for.download")
+        case .queuedDownload: return String(localized: "accessibilityformatters.swift.download.queued")
+        case .downloading: return String(localized: "accessibilityformatters.swift.downloading")
+        case .available: return String(localized: "backup.downloaded")
+        case .failed: return String(localized: "backup.download.failed")
+        case .stale: return String(localized: "accessibilityformatters.swift.update.available")
         }
     }
 
@@ -142,11 +142,11 @@ enum AccessibilityFormatters {
     /// Returns a VoiceOver-friendly description of sync state.
     static func accessibleSyncStatus(_ status: SyncStatus) -> String {
         switch status {
-        case .disabled: return "Sync disabled"
-        case .idle: return "Synced"
-        case .syncing: return "Syncing in progress"
-        case .error: return "Sync error"
-        case .offline: return "Offline"
+        case .disabled: return String(localized: "accessibilityformatters.swift.sync.disabled")
+        case .idle: return String(localized: "accessibilityformatters.swift.synced")
+        case .syncing: return String(localized: "accessibilityformatters.swift.syncing.in.progress")
+        case .error: return String(localized: "accessibilityformatters.swift.sync.error")
+        case .offline: return String(localized: "accessibilityformatters.swift.offline")
         }
     }
 }

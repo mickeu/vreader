@@ -50,10 +50,10 @@ enum StatsCustomRangePreset: String, CaseIterable, Sendable, Equatable {
         switch self {
         case .last7Days:  return "Last 7 days"
         case .last14Days: return "Last 14 days"
-        case .thisMonth:  return "This month"
-        case .lastMonth:  return "Last month"
-        case .thisYear:   return "This year"
-        case .allTime:    return "All time"
+        case .thisMonth:  return String(localized: "stats.this.month")
+        case .lastMonth:  return String(localized: "stats.last.month")
+        case .thisYear:   return String(localized: "stats.this.year")
+        case .allTime:    return String(localized: "stats.all.time")
         }
     }
 
