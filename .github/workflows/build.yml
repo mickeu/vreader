@@ -69,8 +69,10 @@ jobs:
           ls -lh vreader-unsigned.ipa
           # A real app binary is tens of MB; a smaller IPA means the target
           # produced resource bundles only. Fail loudly instead of shipping it.
-          BIN="Payload/$(basename "$APP" .app)"
-          test -f "$BIN" || { echo "error: no executable in $APP"; exit 1; }
+          APP_NAME=$(basename "$APP")          # vreader.app
+          BIN="Payload/$APP_NAME/$APP_NAME"    # Payload/vreader.app/vreader
+          BIN="${BIN%.app}"                    # Payload/vreader.app/vreader
+          test -f "$BIN" || { echo "error: no executable at $BIN"; ls -la "Payload/$APP_NAME" | head -20; exit 1; }
           SIZE=$(stat -f%z "$BIN")
           echo "binary: $BIN ($SIZE bytes)"
           test "$SIZE" -gt 5000000 || { echo "error: binary too small ($SIZE)"; exit 1; }
