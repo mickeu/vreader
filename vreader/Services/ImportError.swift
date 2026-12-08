@@ -48,7 +48,7 @@ enum ImportError: Error, Equatable, Sendable {
         switch self {
         case .unsupportedFormat(let ext):
             let displayExt = ext.isEmpty ? "unknown" : ext
-            return String(localized: "importerror.swift.the.file.format")\(displayExt)\" is not supported."
+            return String(format: NSLocalizedString("importerror.swift.the.file.format", comment: ""), displayExt)
         case .binaryMasquerade:
             return String(localized: "importerror.swift.this.file.appears.to.be.a.binary.file.not.a.text")
         case .fileNotReadable:

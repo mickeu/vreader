@@ -222,7 +222,7 @@
 "importerror.swift.permission.to.access.this.file.was.denied" = "访问此文件的权限被拒绝。";
 "importerror.swift.the.book.could.not.be.found.in.the.library" = "书库里找不到这本书。";
 "importerror.swift.the.file.could.not.be.read.it.may.be.missing.or." = "无法读取文件。它可能缺失或无法访问。";
-"importerror.swift.the.file.format" = "文件格式";
+"importerror.swift.the.file.format" = "不支持文件格式“%@”。";
 "importerror.swift.this.book.is.already.in.your.library" = "这本书已经在你的书库里。";
 "importerror.swift.this.file.appears.to.be.a.binary.file.not.a.text" = "这个文件看起来是二进制文件，不是文本。";
 

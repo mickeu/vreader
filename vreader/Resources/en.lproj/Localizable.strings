@@ -222,7 +222,7 @@
 "importerror.swift.permission.to.access.this.file.was.denied" = "Permission to access this file was denied.";
 "importerror.swift.the.book.could.not.be.found.in.the.library" = "The book could not be found in the library.";
 "importerror.swift.the.file.could.not.be.read.it.may.be.missing.or." = "The file could not be read. It may be missing or inaccessible.";
-"importerror.swift.the.file.format" = "The file format \\";
+"importerror.swift.the.file.format" = "The file format \"%@\" is not supported.";
 "importerror.swift.this.book.is.already.in.your.library" = "This book is already in your library.";
 "importerror.swift.this.file.appears.to.be.a.binary.file.not.a.text" = "This file appears to be a binary file, not a text document.";
 
