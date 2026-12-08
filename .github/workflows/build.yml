@@ -18,6 +18,15 @@ jobs:
           xcodebuild -version
           xcode-select -p
 
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        # vreader.xcodeproj is generated from project.yml; the checked-in
+        # pbxproj does not carry the SPM products, so generate first or the
+        # build ships resource bundles with no app binary.
+        run: xcodegen generate --spec project.yml
+
       - name: Resolve packages
         run: |
           xcodebuild -resolvePackageDependencies \
@@ -55,6 +64,14 @@ jobs:
           cp -R "$APP" Payload/
           zip -qry vreader-unsigned.ipa Payload
           ls -lh vreader-unsigned.ipa
+          # A real app binary is tens of MB; a smaller IPA means the target
+          # produced resource bundles only. Fail loudly instead of shipping it.
+          BIN="Payload/$(basename "$APP" .app)"
+          test -f "$BIN" || { echo "error: no executable in $APP"; exit 1; }
+          SIZE=$(stat -f%z "$BIN")
+          echo "binary: $BIN ($SIZE bytes)"
+          test "$SIZE" -gt 5000000 || { echo "error: binary too small ($SIZE)"; exit 1; }
+          ls Payload/*.app/*.lproj
 
       - uses: actions/upload-artifact@v4
         with:
