@@ -1,0 +1,17 @@
+name: Localisation gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Key parity (en vs zh-Hans)
+        run: sh scripts/check-l10n-keys.sh
+      - name: Placeholder parity
+        run: python3 scripts/check-l10n-placeholders.py

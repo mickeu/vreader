@@ -1,0 +1,63 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    # Xcode 26 is required: the project targets iOS 27 and SwiftUI's
+    # Liquid Glass chrome only exists in that SDK.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Resolve packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project vreader.xcodeproj \
+            -scheme vreader
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild build \
+            -project vreader.xcodeproj \
+            -scheme vreader \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | xcbeautify || \
+          xcodebuild build \
+            -project vreader.xcodeproj \
+            -scheme vreader \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned IPA
+        run: |
+          set -e
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "app: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry vreader-unsigned.ipa Payload
+          ls -lh vreader-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vreader-unsigned-ipa
+          path: vreader-unsigned.ipa
+          if-no-files-found: error
