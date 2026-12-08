@@ -424,7 +424,7 @@ struct MDReaderContainerView: View {
                 )
 
                 if navigator.totalPages > 0 && !isChromeVisible {
-                    Text("reader.uistate.pagedcurrentpage.1.navigator.totalpages")
+                    Text(String(format: NSLocalizedString("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
                         .font(.caption)
                         .foregroundStyle(.secondary.opacity(0.6))
                         .padding(.bottom, 4)

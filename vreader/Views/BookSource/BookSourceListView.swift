@@ -195,7 +195,7 @@ struct BookSourceListView: View {
                 set: { source.enabled = $0 }
             ))
             .labelsHidden()
-            .accessibilityLabel(Text("booksource.enable.source.sourcename"))
+            .accessibilityLabel(Text(String(format: NSLocalizedString("booksource.enable.source.sourcename", comment: ""), source.sourceName)))
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())

@@ -81,7 +81,7 @@ struct ConsentDisclosureCard: View {
                 Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(theme.inkColor))
             }
             ForEach(items, id: \.self) { item in
-                Text("reader.item")
+                Text(String(format: NSLocalizedString("reader.item", comment: ""), item))
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color(theme.subColor))
                     .fixedSize(horizontal: false, vertical: true)
@@ -109,7 +109,7 @@ struct ReadyBanner: View {
                 Text("reader.ready.to.translate")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text("reader.providername.is.connected.go.back.to.turn.on.bil")
+                Text(String(format: NSLocalizedString("reader.providername.is.connected.go.back.to.turn.on.bil", comment: ""), providerName))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Color(theme.subColor))
                     .fixedSize(horizontal: false, vertical: true)

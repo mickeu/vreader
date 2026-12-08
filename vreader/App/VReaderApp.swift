@@ -498,14 +498,14 @@ struct VReaderApp: App {
                     Text("app.unable.to.open.library")
                         .font(.title2)
                         .fontWeight(.semibold)
-                    Text(initError ?? "An unexpected error occurred.")
+                    Text(initError ?? String(localized: "app.unexpected.error"))
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text("app.unable.to.open.library.initerror"))
+                .accessibilityLabel(Text(String(format: NSLocalizedString("app.unable.to.open.library.initerror", comment: ""), initError ?? String(localized: "app.unexpected.error"))))
             }
         }
     }

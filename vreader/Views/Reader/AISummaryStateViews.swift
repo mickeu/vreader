@@ -125,7 +125,7 @@ struct AISummaryErrorCard: View {
         HStack(alignment: .top, spacing: 10) {
             alertCircle
             VStack(alignment: .leading, spacing: 0) {
-                Text("reader.couldn.u.2019.t.translate.to.targetlanguage.key")
+                Text(String(format: NSLocalizedString("reader.couldn.u.2019.t.translate.to.targetlanguage.key", comment: ""), targetLanguage.key))
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .fixedSize(horizontal: false, vertical: true)

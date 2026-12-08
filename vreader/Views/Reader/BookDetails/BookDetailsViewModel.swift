@@ -39,7 +39,7 @@ struct BookDetailsViewModel {
 
     init(book: LibraryBookItem) {
         self.title = book.title
-        self.author = book.author ?? "Unknown Author"
+        self.author = book.author ?? String(localized: "bookdetails.unknown.author")
         self.formatDisplay = Self.displayFormat(book.format)
         self.fileSizeDisplay = book.fileByteCount > 0
             ? FileSizeFormatter.format(byteCount: book.fileByteCount)

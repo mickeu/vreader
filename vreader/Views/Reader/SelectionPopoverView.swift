@@ -81,7 +81,7 @@ struct SelectionPopoverView: View {
         // `ReaderTypography` so when WI-1b bundles the binary the
         // popover picks it up automatically. Without the binary, the
         // registry returns Georgia → system serif fallback.
-        Text("reader.u.201c.selectiontext.u.201d")
+        Text(String(format: NSLocalizedString("reader.u.201c.selectiontext.u.201d", comment: ""), selectionText))
             .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 13)))
             .italic()
             .foregroundColor(Color(theme.subColor))
@@ -112,7 +112,7 @@ struct SelectionPopoverView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("reader.color.rawvalue.capitalized.highlight"))
+                .accessibilityLabel(Text(String(format: NSLocalizedString("reader.color.rawvalue.capitalized.highlight", comment: ""), color.rawValue.capitalized)))
                 .accessibilityIdentifier("selectionPopoverColor-\(color.rawValue)")
             }
             Spacer(minLength: 0)

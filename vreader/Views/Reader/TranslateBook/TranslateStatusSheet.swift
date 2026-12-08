@@ -53,10 +53,10 @@ struct TranslateStatusSheet: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("reader.progress.completed")
+                Text(String(format: NSLocalizedString("reader.progress.completed", comment: ""), String(progress.completed)))
                     .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text("reader.progress.total")
+                Text(String(format: NSLocalizedString("reader.progress.total", comment: ""), String(progress.total)))
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                 Spacer(minLength: 0)
@@ -171,7 +171,7 @@ struct ChapterStatusRow: View {
     var body: some View {
         HStack(spacing: 12) {
             iconChip
-            Text("reader.ch.chapternumber")
+            Text(String(format: NSLocalizedString("reader.ch.chapternumber", comment: ""), chapterNumber))
                 .font(.system(size: 13.5, weight: state == .running ? .semibold : .medium))
                 .foregroundStyle(state == .queued ? Color(theme.subColor) : Color(theme.inkColor))
                 .lineLimit(1)
@@ -213,7 +213,7 @@ struct ChapterStatusRow: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Color(red: 0xc4 / 255, green: 0x44 / 255, blue: 0x44 / 255))
         case .queued:
-            Text("reader.chapternumber")
+            Text(String(format: NSLocalizedString("reader.chapternumber", comment: ""), chapterNumber))
                 .font(.system(size: 10, weight: .medium).monospaced())
                 .foregroundStyle(Color(theme.subColor))
         }

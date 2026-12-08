@@ -148,7 +148,7 @@ struct AISummaryLangRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("summaryLangPill")
-        .accessibilityLabel(Text("reader.summary.language.language.key"))
+        .accessibilityLabel(Text(String(format: NSLocalizedString("reader.summary.language.language.key", comment: ""), language.key)))
     }
 
     // MARK: - Segmented toggle

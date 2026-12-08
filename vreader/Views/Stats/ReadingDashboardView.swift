@@ -182,7 +182,7 @@ struct ReadingDashboardView: View {
     private var heroSection: some View {
         let durationText = heroDurationTextForTesting
         VStack(alignment: .leading, spacing: 4) {
-            Text("stats.reading.time.activesublabel")
+            Text(String(format: NSLocalizedString("stats.reading.time.activesublabel", comment: ""), activeSublabel))
                 .font(.system(size: 11, weight: .semibold))
                 .tracking(0.8)
                 .textCase(.uppercase)

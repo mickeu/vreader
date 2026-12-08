@@ -196,7 +196,7 @@ private struct LibraryAlerts: ViewModifier {
                 }
             } message: {
                 if let book = bookToDelete {
-                    Text("library.are.you.sure.you.want.to.delete.book.title.this.")
+                    Text(String(format: NSLocalizedString("library.are.you.sure.you.want.to.delete.book.title.this.", comment: ""), book.title))
                 }
             }
     }

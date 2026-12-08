@@ -18,7 +18,7 @@ struct AddNoteSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 if !selectedText.isEmpty {
-                    Text("annotations.selectedtext.prefix.200")
+                    Text(String(format: NSLocalizedString("annotations.selectedtext.prefix.200", comment: ""), selectedText.prefix(200)))
                         .font(.subheadline)
                         .italic()
                         .foregroundStyle(.secondary)

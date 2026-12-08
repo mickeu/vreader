@@ -100,7 +100,7 @@ extension AIProviderListView {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("editProviderProfileButton_\(profile.id.uuidString)")
-            .accessibilityLabel(Text("settings.edit.profile.name"))
+            .accessibilityLabel(Text(String(format: NSLocalizedString("settings.edit.profile.name", comment: ""), profile.name)))
             .accessibilityHint(Text("settings.opens.the.editor.for.this.provider"))
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {

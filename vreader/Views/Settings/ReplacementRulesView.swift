@@ -136,7 +136,7 @@ private struct ReplacementRuleRow: View {
                             .background(Color.orange.opacity(0.15))
                             .cornerRadius(3)
                     }
-                    Text("settings.rule.pattern.rule.replacement")
+                    Text(String(format: NSLocalizedString("settings.rule.pattern.rule.replacement", comment: ""), rule.pattern, rule.replacement))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

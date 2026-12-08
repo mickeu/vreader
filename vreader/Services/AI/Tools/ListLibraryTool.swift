@@ -132,7 +132,7 @@ struct ListLibraryTool: AITool {
 
         var lines: [String] = []
         lines.append(shown.count < sorted.count
-            ? String(format: NSLocalizedString("ai.showing.shown.count.of.sorted.count.books.in.the", comment: ""), shown.count, sorted.count)
+            ? String(format: NSLocalizedString("ai.showing.shown.count.of.sorted.count.books.in.the", comment: ""), String(shown.count), String(sorted.count))
             : "\(sorted.count) book\(sorted.count == 1 ? "" : "s") in the library:")
         for book in shown {
             lines.append("• " + line(for: book))

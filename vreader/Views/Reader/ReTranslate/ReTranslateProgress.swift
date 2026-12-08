@@ -87,7 +87,7 @@ struct ReTranslateProgress: View {
             }
             .frame(height: 6)
             HStack {
-                Text("reader.percentlabel")
+                Text(String(format: NSLocalizedString("reader.percentlabel", comment: ""), percentLabel))
                     .monospacedDigit()
                 Spacer()
                 Text(remainingLabel)

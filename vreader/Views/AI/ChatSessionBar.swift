@@ -79,7 +79,7 @@ struct ChatSessionBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.titleIdentifier)
-        .accessibilityLabel(Text("ai.conversation.title"))
+        .accessibilityLabel(Text(String(format: NSLocalizedString("ai.conversation.title", comment: ""), title)))
     }
 
     /// The 22×22 subtly-filled circle holding the chat-bubble glyph.

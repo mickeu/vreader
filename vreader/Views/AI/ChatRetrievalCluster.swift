@@ -69,7 +69,7 @@ struct ChatRetrievalCluster: View {
                 Text("ai.reading.the.whole.book")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text("ai.int.progressfraction.100.rounded")
+                Text(String(format: NSLocalizedString("ai.int.progressfraction.100.rounded", comment: ""), String(Int((progressFraction * 100).rounded()))))
                     .font(.system(size: 12).monospacedDigit())
                     .foregroundStyle(Color(theme.subColor))
                 Spacer(minLength: 4)

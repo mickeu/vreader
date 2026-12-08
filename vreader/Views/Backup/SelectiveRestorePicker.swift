@@ -48,7 +48,7 @@ struct SelectiveRestorePicker: View {
                 Button("backup.cancel") { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("backup.restore.selectedkeys.count") {
+                Button(String(format: NSLocalizedString("backup.restore.selectedkeys.count", comment: ""), String(selectedKeys.count))) {
                     Task {
                         await viewModel.performSelectiveRestore(
                             backupId: backup.id,
@@ -94,7 +94,7 @@ struct SelectiveRestorePicker: View {
                     row(entry: entry)
                 }
             } header: {
-                Text("backup.manifest.count.books.in.backup.ticked.download.n")
+                Text(String(format: NSLocalizedString("backup.manifest.count.books.in.backup.ticked.download.n", comment: ""), String(manifest.count)))
                     .font(.caption)
             }
         }
@@ -122,7 +122,7 @@ struct SelectiveRestorePicker: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Text("backup.entry.format.uppercased.bytecountformatter.strin")
+                Text(String(format: NSLocalizedString("backup.entry.format.uppercased.bytecountformatter.strin", comment: ""), entry.format.uppercased(), byteCountFormatter.string(fromByteCount: entry.byteCount)))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -135,7 +135,7 @@ struct SelectiveRestorePicker: View {
             VStack(spacing: 12) {
                 ProgressView(value: viewModel.restoreProgress)
                     .frame(width: 220)
-                Text("backup.restoring.selectedkeys.count.book.s.and.viewmode")
+                Text(String(format: NSLocalizedString("backup.restoring.selectedkeys.count.book.s.and.viewmode", comment: ""), String(selectedKeys.count), String((viewModel.loadedManifest?.count ?? 0) - selectedKeys.count)))
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)

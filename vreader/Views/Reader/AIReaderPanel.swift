@@ -42,6 +42,14 @@ enum AIReaderTab: String, CaseIterable, Identifiable {
     case chat = "Chat"
 
     var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .summarize: return String(localized: "ai.tab.summarize")
+        case .translate: return String(localized: "ai.tab.translate")
+        case .chat: return String(localized: "ai.tab.chat")
+        }
+    }
 }
 
 /// Bottom sheet panel showing AI summarization and translation results.
@@ -124,7 +132,7 @@ struct AIReaderPanel: View {
                 // Paper/Sepia/Dark/OLED. Rule-51-exempt (reuses the #298/#1329
                 // token + component).
                 ThemedSegmentedPicker(
-                    options: AIReaderTab.allCases.map { (title: $0.rawValue, value: $0) },
+                    options: AIReaderTab.allCases.map { (title: $0.displayName, value: $0) },
                     selection: $selectedTab,
                     theme: theme,
                     accessibilityLabel: "Mode",

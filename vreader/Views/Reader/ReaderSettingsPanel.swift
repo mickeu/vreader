@@ -364,7 +364,7 @@ struct ReaderSettingsPanel: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("reader.self.themedisplayname.theme.theme"))
+        .accessibilityLabel(Text(String(format: NSLocalizedString("reader.self.themedisplayname.theme.theme", comment: ""), Self.themeDisplayName(theme))))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
@@ -422,7 +422,7 @@ struct ReaderSettingsPanel: View {
                     Text("reader.opacity")
                     Slider(value: $store.backgroundOpacity, in: 0.05...1, step: 0.05)
                         .accessibilityLabel(Text("reader.background.opacity"))
-                    Text("reader.int.store.backgroundopacity.100")
+                    Text(String(format: NSLocalizedString("reader.int.store.backgroundopacity.100", comment: ""), String(Int(store.backgroundOpacity * 100))))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(secondaryLabelColor)
@@ -508,7 +508,7 @@ struct ReaderSettingsPanel: View {
                     .frame(maxWidth: 160)
                     .accessibilityLabel(Text("reader.auto.page.turn.interval"))
                     .accessibilityIdentifier("autoPageTurnIntervalSlider")
-                    Text("reader.int.store.autopageturninterval.s")
+                    Text(String(format: NSLocalizedString("reader.int.store.autopageturninterval.s", comment: ""), String(Int(store.autoPageTurnInterval))))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(secondaryLabelColor)

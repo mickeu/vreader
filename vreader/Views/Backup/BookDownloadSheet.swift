@@ -69,13 +69,13 @@ struct BookDownloadSheet: View {
                     Text("backup.downloading")
                         .font(.caption)
                 } currentValueLabel: {
-                    Text("backup.formatbytes.progress.byteswritten.formatbytes.to")
+                    Text(String(format: NSLocalizedString("backup.formatbytes.progress.byteswritten.formatbytes.to", comment: ""), formatBytes(progress.bytesWritten), formatBytes(total)))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
             } else {
                 ProgressView()
-                Text("backup.downloading.formatbytes.progress.byteswritten")
+                Text(String(format: NSLocalizedString("backup.downloading.formatbytes.progress.byteswritten", comment: ""), formatBytes(progress.bytesWritten)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -37,7 +37,7 @@ struct DiagnosticsChip: View {
                 Text(label)
                     .font(.system(size: 12.5, weight: .semibold))
                 if let count {
-                    Text("settings.count")
+                    Text(String(format: NSLocalizedString("settings.count", comment: ""), count))
                         .font(.system(size: 12.5, weight: .medium))
                         .opacity(0.55)
                 }

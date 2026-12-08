@@ -89,7 +89,7 @@ struct CollectionSidebar: View {
                                     systemImage: "folder"
                                 )
                                 Spacer()
-                                Text("library.collection.bookcount")
+                                Text(String(format: NSLocalizedString("library.collection.bookcount", comment: ""), collection.bookCount))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

@@ -89,7 +89,7 @@ struct SettingsProfileCard: View {
         HStack(spacing: 12) {
             glyphTile
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.headerText)
+                Text(String(localized: "settings.your.library"))
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
                     .fontWeight(.semibold)
                     .italic()
@@ -138,9 +138,12 @@ struct SettingsProfileCard: View {
 
     /// "{N} books · {hours} read this month" — singular "book" at N == 1.
     private var sublineText: String {
-        let bookWord = bookCount == 1 ? "book" : "books"
+        let bookWord = bookCount == 1
+            ? String(localized: "settings.profile.book")
+            : String(localized: "settings.profile.books")
         let hours = ReadingTimeFormatter.formatCompactHours(totalSeconds: monthReadingSeconds)
-        return "\(bookCount) \(bookWord) · \(hours) read this month"
+        return String(format: NSLocalizedString("settings.profile.subline", comment: ""),
+                      bookCount, bookWord, hours)
     }
 }
 
@@ -154,9 +157,10 @@ enum SettingsProfileCardColors {
 
     /// Card background — design `t.isDark ? 'rgba(255,255,255,0.04)' : '#fff'`.
     static func cardBackground(isDark: Bool) -> Color {
-        isDark
-            ? Color(.sRGB, white: 1.0, opacity: 0.04)
-            : Color(.sRGB, white: 1.0, opacity: 1.0)
+        // Liquid Glass: no opaque card fill — the inset-grouped Form draws
+        // the glass; the card rides transparent on top.
+        _ = isDark
+        return Color.clear
     }
 
     /// Glyph-tile fill — design

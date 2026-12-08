@@ -245,9 +245,9 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settingsBookSources")
         } header: {
-            SettingsSectionHeader(theme: theme, title: "Cloud & Sync")
+            SettingsSectionHeader(theme: theme, title: String(localized: "settings.cloud.sync"))
         }
-        .listRowBackground(Color(theme.sheetCardSurfaceColor))
+        .listRowBackground(Color.clear)
     }
 
     // MARK: - AI (design `SettingsSheet` group 2)
@@ -290,7 +290,7 @@ struct SettingsView: View {
         } header: {
             SettingsSectionHeader(theme: theme, title: String(localized: "settings.reading"))
         }
-        .listRowBackground(Color(theme.sheetCardSurfaceColor))
+        .listRowBackground(Color.clear)
     }
 
     // MARK: - Support (design `DiagSupportGroup`, #1597 — feature #96 WI-2)
@@ -342,7 +342,7 @@ struct SettingsView: View {
         } header: {
             SettingsSectionHeader(theme: theme, title: String(localized: "settings.support"))
         }
-        .listRowBackground(Color(theme.sheetCardSurfaceColor))
+        .listRowBackground(Color.clear)
     }
 
     // MARK: - Private

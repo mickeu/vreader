@@ -41,7 +41,7 @@ struct SearchNoResultsView: View {
     var body: some View {
         VStack(spacing: 8) {
             glyphDisc
-            Text("search.no.matches.for.u.201c.query.u.201d")
+            Text(String(format: NSLocalizedString("search.no.matches.for.u.201c.query.u.201d", comment: ""), query))
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
                 .fontWeight(.medium)
                 .foregroundStyle(Color(theme.inkColor))

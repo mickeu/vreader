@@ -32,7 +32,7 @@ struct AIAssistantView: View {
                 ScrollView {
                     Text(viewModel.responseText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel(Text("ai.ai.response.viewmodel.responsetext"))
+                        .accessibilityLabel(Text(String(format: NSLocalizedString("ai.ai.response.viewmodel.responsetext", comment: ""), viewModel.responseText)))
                 }
 
             case .complete:
@@ -40,7 +40,7 @@ struct AIAssistantView: View {
                     Text(viewModel.responseText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                        .accessibilityLabel(Text("ai.ai.response.complete.viewmodel.responsetext"))
+                        .accessibilityLabel(Text(String(format: NSLocalizedString("ai.ai.response.complete.viewmodel.responsetext", comment: ""), viewModel.responseText)))
                 }
 
             case .error(let message):
@@ -52,7 +52,7 @@ struct AIAssistantView: View {
                         .multilineTextAlignment(.center)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text("ai.ai.error.message"))
+                .accessibilityLabel(Text(String(format: NSLocalizedString("ai.ai.error.message", comment: ""), message)))
 
             case .consentRequired:
                 AIConsentView {

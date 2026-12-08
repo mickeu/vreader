@@ -10,7 +10,7 @@ struct ScreenSpaceDemo: View {
                 Color.black
                     .ignoresSafeArea()
                     .overlay(alignment: .top) {
-                        Text("views.full.screen.fmt.fullscreen.size")
+                        Text(String(format: NSLocalizedString("views.full.screen.fmt.fullscreen.size", comment: ""), fmt(fullScreen.size)))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.5))
                             .padding(.top, 4)
@@ -39,7 +39,7 @@ struct ScreenSpaceDemo: View {
                                 Text("views.usable.content.area")
                                     .font(.title2.bold())
 
-                                Text("views.fmt.safearea.size")
+                                Text(String(format: NSLocalizedString("views.fmt.safearea.size", comment: ""), fmt(safeArea.size)))
                                     .font(.title3.monospacedDigit())
                                     .foregroundStyle(.secondary)
 
@@ -64,7 +64,7 @@ struct ScreenSpaceDemo: View {
                                     let ratio = fullScreen.size.height > 0
                                         ? (safeArea.size.height / fullScreen.size.height) * 100
                                         : 0
-                                    Text("views.fmt1.ratio")
+                                    Text(String(format: NSLocalizedString("views.fmt1.ratio", comment: ""), fmt1(ratio)))
                                         .font(.title.bold())
                                         .foregroundStyle(.blue)
                                 }

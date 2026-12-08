@@ -69,7 +69,7 @@ struct HighlightPopoverMetaRow: View {
                 .textCase(.uppercase)
                 .foregroundColor(Color(theme.subColor))
             if let metaText {
-                Text("reader.metatext")
+                Text(String(format: NSLocalizedString("reader.metatext", comment: ""), metaText))
                     .font(.system(size: 11))
                     .foregroundColor(Color(theme.subColor).opacity(0.7))
                     .lineLimit(1)
@@ -111,7 +111,7 @@ struct HighlightPopoverExcerpt: View {
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(HighlightPopoverSwatch.color(for: content.colorName))
                     .frame(width: 3)
-                Text("reader.u.201c.content.highlightedtext.u.201d")
+                Text(String(format: NSLocalizedString("reader.u.201c.content.highlightedtext.u.201d", comment: ""), content.highlightedText))
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12.5)))
                     .italic()
                     .foregroundColor(Color(theme.inkColor).opacity(0.85))
@@ -183,7 +183,7 @@ struct HighlightPopoverColorRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("reader.color.rawvalue.capitalized.highlight"))
+        .accessibilityLabel(Text(String(format: NSLocalizedString("reader.color.rawvalue.capitalized.highlight", comment: ""), color.rawValue.capitalized)))
         .accessibilityIdentifier("highlightPopoverColor-\(color.rawValue)")
     }
 }

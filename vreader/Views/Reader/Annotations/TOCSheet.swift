@@ -161,7 +161,7 @@ struct TOCSheet: View {
                 Text(tab.rawValue)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color(theme.inkColor))
-                Text("reader.badgecount.tab")
+                Text(String(format: NSLocalizedString("reader.badgecount.tab", comment: ""), badgeCount(tab)))
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                     .padding(.horizontal, 6)

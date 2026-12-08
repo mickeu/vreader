@@ -39,7 +39,7 @@ struct LibraryCardTranslateBadge: View {
                 .progressViewStyle(.circular)
                 .controlSize(.mini)
                 .tint(.white)
-            Text("library.progress.completed.progress.total")
+            Text(String(format: NSLocalizedString("library.progress.completed.progress.total", comment: ""), String(progress.completed), String(progress.total)))
                 .font(.system(size: 10, weight: .semibold).monospaced())
                 .foregroundStyle(.white)
                 .kerning(0.3)

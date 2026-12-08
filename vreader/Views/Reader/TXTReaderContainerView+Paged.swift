@@ -76,7 +76,7 @@ extension TXTReaderContainerView {
                     )
 
                     if nav.totalPages > 0 && !isChromeVisible {
-                        Text("reader.uistate.pagedcurrentpage.1.nav.totalpages")
+                        Text(String(format: NSLocalizedString("reader.uistate.pagedcurrentpage.1.nav.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(nav.totalPages)))
                             .font(.caption)
                             .foregroundStyle(.secondary.opacity(0.6))
                             .padding(.bottom, 4)

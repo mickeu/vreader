@@ -162,7 +162,7 @@ struct WebDAVSettingsView: View {
             Button("backup.cancel", role: .cancel) {}
         } message: {
             if let candidate = restoreCandidate {
-                Text("settings.this.merges.backup.data.for.candidate.bookcount.")
+                Text(String(format: NSLocalizedString("settings.this.merges.backup.data.for.candidate.bookcount.", comment: ""), candidate.bookCount))
             }
         }
         .confirmationDialog(
@@ -280,7 +280,7 @@ struct WebDAVSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("settings.backup.devicename.v.backup.appversion.backup.boo")
+            Text(String(format: NSLocalizedString("settings.backup.devicename.v.backup.appversion.backup.boo", comment: ""), backup.deviceName, backup.appVersion, backup.bookCount))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {

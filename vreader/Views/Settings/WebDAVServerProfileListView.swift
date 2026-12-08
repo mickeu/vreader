@@ -318,7 +318,7 @@ struct WebDAVServerProfileListView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("editWebDAVProfileButton_\(profile.id.uuidString)")
-            .accessibilityLabel(Text("settings.edit.profile.displayname"))
+            .accessibilityLabel(Text(String(format: NSLocalizedString("settings.edit.profile.displayname", comment: ""), profile.displayName)))
             .accessibilityHint(Text("settings.opens.the.editor.for.this.server"))
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {

@@ -91,7 +91,7 @@ struct AISettingsSection: View {
         } header: {
             SettingsSectionHeader(theme: theme, title: "AI")
         }
-        .listRowBackground(Color(theme.sheetCardSurfaceColor))
+        .listRowBackground(Color.clear)
     }
 
     // MARK: - Restyled provider row (feature #67 WI-5)

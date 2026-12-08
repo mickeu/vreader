@@ -84,16 +84,16 @@ struct BookDetailsSheet: View {
     /// composition without a SwiftUI render path.
     var metadataRows: [BookDetailsMetadataRow.Model] {
         var rows: [BookDetailsMetadataRow.Model] = [
-            .init(label: "Format", value: viewModel.formatDisplay, accessory: nil),
-            .init(label: "Size", value: viewModel.fileSizeDisplay, accessory: nil),
+            .init(label: String(localized: "bookdetails.format"), value: viewModel.formatDisplay, accessory: nil),
+            .init(label: String(localized: "bookdetails.size"), value: viewModel.fileSizeDisplay, accessory: nil),
         ]
         if let pages = viewModel.pagesDisplay {
             rows.append(.init(label: "Pages", value: pages, accessory: nil))
         }
         rows.append(.init(
-            label: "Fingerprint", value: viewModel.fingerprintDisplay, accessory: .copy))
+            label: String(localized: "bookdetails.fingerprint"), value: viewModel.fingerprintDisplay, accessory: .copy))
         rows.append(.init(
-            label: "Location", value: viewModel.locationDisplay, accessory: .reveal))
+            label: String(localized: "bookdetails.location"), value: viewModel.locationDisplay, accessory: .reveal))
         return rows
     }
 
@@ -150,7 +150,7 @@ struct BookDetailsSheet: View {
             ScrollView {
                 VStack(spacing: 22) {
                     header
-                    section(label: "Metadata") { metadataCard }
+                    section(label: String(localized: "bookdetails.metadata")) { metadataCard }
                     if !readingTimeRows.isEmpty {
                         section(label: "Reading time") { readingTimeCard }
                     }

@@ -67,7 +67,7 @@ struct ChatContextBar: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Color(on ? theme.inkColor : theme.subColor))
                 if on {
-                    Text("ai.sourcescount")
+                    Text(String(format: NSLocalizedString("ai.sourcescount", comment: ""), sourcesCount))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(minWidth: 16)
@@ -139,7 +139,7 @@ struct ChatContextBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.scopeChipIdentifier)
-        .accessibilityLabel(Text("ai.chat.context.scope.scope.displayname"))
+        .accessibilityLabel(Text(String(format: NSLocalizedString("ai.chat.context.scope.scope.displayname", comment: ""), scope.displayName)))
     }
 
     /// Transparent at rest; a faint accent wash while the menu is open.

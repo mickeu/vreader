@@ -73,7 +73,7 @@ struct ReadinessTracker: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color.white)
                 } else {
-                    Text("reader.index.1")
+                    Text(String(format: NSLocalizedString("reader.index.1", comment: ""), String(index + 1)))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(isActive ? Color.white : Color(theme.subColor))
                 }

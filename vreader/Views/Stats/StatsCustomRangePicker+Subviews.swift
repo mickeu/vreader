@@ -157,7 +157,7 @@ extension StatsCustomRangePicker {
                 } else if inRange {
                     Rectangle().fill(Color(theme.accentColor).opacity(0.18))
                 }
-                Text("stats.day")
+                Text(String(format: NSLocalizedString("stats.day", comment: ""), day))
                     .font(.system(size: 13.5, weight: isStart || isEnd ? .semibold : .medium).monospacedDigit())
                     .foregroundStyle(dayColor(isStart: isStart, isEnd: isEnd, isToday: isToday))
             }
