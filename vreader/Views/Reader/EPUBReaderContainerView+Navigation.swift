@@ -29,7 +29,7 @@ extension EPUBReaderContainerView {
         // chrome with no wrapping identifier; EPUB/PDF now match. The
         // former `epubBottomOverlay` identifier had no test consumer.
         ReaderBottomChrome(
-            theme: settingsStore?.theme ?? .paper,
+            theme: settingsStore?.effectiveTheme ?? .paper,
             progress: $readingProgress,
             onSeek: { handleProgressSeek($0) },
             discreteSteps: epubDiscreteSteps,

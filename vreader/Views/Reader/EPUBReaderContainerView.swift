@@ -409,7 +409,7 @@ struct EPUBReaderContainerView: View {
         // consistent with TXT/MD losing the iOS-default Copy when
         // their empty `UIMenu` returned).
         .selectionPopoverPresenter(
-            theme: settingsStore?.theme ?? .paper,
+            theme: settingsStore?.effectiveTheme ?? .paper,
             // WI-7c5b: drop the cached selection when the popover
             // closes without an action — keeps the single-entry
             // cache from holding a stale `ReaderSelectionEvent`
@@ -450,7 +450,7 @@ struct EPUBReaderContainerView: View {
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.theme ?? .paper
+            theme: settingsStore?.effectiveTheme ?? .paper
         )
         // Feature #60 WI-12 (#795): keep the Photo background-image data
         // URL fresh. Driven by theme + custom-background changes — never
@@ -770,10 +770,10 @@ struct EPUBReaderContainerView: View {
                 // Feature #54 Phase D-1: compile the book's replacement rules into
                 // the CFI-safe injection JS the bridge runs on each chapter load.
                 replacementJS: EPUBReplacementJS.injectionJS(rules: replacementRules),
-                themeBackgroundColor: settingsStore?.theme.backgroundColor,
+                themeBackgroundColor: settingsStore?.effectiveTheme.backgroundColor,
                 // Bug #340: accent selection handles/caret (the ::selection
                 // wash already ships inside themeCSS).
-                themeAccentColor: settingsStore?.theme.accentColor,
+                themeAccentColor: settingsStore?.effectiveTheme.accentColor,
                 safeAreaTopInset: proxy.safeAreaInsets.top,
                 scrollFraction: seekScrollFraction,
                 currentHref: viewModel.currentPosition?.href,

@@ -389,6 +389,37 @@ extension AIProviderEditSheet {
     private func refreshModels() async {
         isRefreshingModels = true
         defer { isRefreshingModels = false }
+
+        // Add mode: the profile is not saved yet, so persist through the
+        // store would fail. Fetch directly against the typed form and keep
+        // the result in @State — save() writes it once the profile is saved.
+        if isAddMode {
+            guard let url = URL(string: Self.effectiveBaseURLText(
+                isAddMode: true, typed: baseURLText, kind: kind)) else {
+                modelRefreshMessage = String(localized: "models.fetch.failed")
+                return
+            }
+            let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty else {
+                modelRefreshMessage = String(localized: "models.no.api.key")
+                return
+            }
+            let tmp = ProviderProfile(
+                id: profileID, name: name, kind: kind, baseURL: url,
+                model: model, temperature: temperature, maxTokens: maxTokens)
+            do {
+                let ids = try await ModelListService.fetchModelIDs(profile: tmp, apiKey: key)
+                models = ModelListService.mergedModels(existing: models, fetchedIDs: ids)
+                modelRefreshMessage = String(
+                    format: NSLocalizedString("models.refresh.done", comment: ""),
+                    ids.count, 0)
+            } catch {
+                modelRefreshMessage = String(localized: "models.fetch.failed")
+            }
+            return
+        }
+
+        // Edit mode: persist through the store so the list survives re-entry.
         switch await viewModel.refreshModels(for: profileID) {
         case .success(let added, let removed):
             modelRefreshMessage = String(

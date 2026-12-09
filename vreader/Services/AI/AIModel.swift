@@ -9,6 +9,19 @@
 
 import Foundation
 
+/// Model input/output capabilities (minis-style modalities).
+enum ModelModality: String, Codable, Sendable, CaseIterable, Hashable {
+    case textInput = "text_input"
+    case imageInput = "image_input"
+    case pdfInput = "pdf_input"
+    case audioInput = "audio_input"
+    case videoInput = "video_input"
+    case textOutput = "text_output"
+    case imageOutput = "image_output"
+    case audioOutput = "audio_output"
+    case videoOutput = "video_output"
+}
+
 /// A selectable model on an AI provider.
 struct AIModel: Codable, Sendable, Equatable, Identifiable, Hashable {
     /// The exact model id the provider/relay expects (e.g. "gpt-4o-mini").
@@ -25,6 +38,9 @@ struct AIModel: Codable, Sendable, Equatable, Identifiable, Hashable {
 
     /// Whether the model supports a reasoning/thinking mode.
     var supportsReasoning: Bool
+
+    /// Input/output capabilities. Empty = text-only (text_input + text_output).
+    var modalities: Set<ModelModality>
 
     /// Hidden models stay in the list but are filtered out of pickers.
     var isHidden: Bool
@@ -43,7 +59,8 @@ struct AIModel: Codable, Sendable, Equatable, Identifiable, Hashable {
         maxOutputTokens: Int = 0,
         supportsReasoning: Bool = false,
         isHidden: Bool = false,
-        isCustom: Bool = false
+        isCustom: Bool = false,
+        modalities: Set<ModelModality> = []
     ) {
         self.id = id
         self.displayName = displayName
@@ -52,5 +69,29 @@ struct AIModel: Codable, Sendable, Equatable, Identifiable, Hashable {
         self.supportsReasoning = supportsReasoning
         self.isHidden = isHidden
         self.isCustom = isCustom
+        self.modalities = modalities
+    }
+
+    /// Inferred capabilities from the model id (minis name-pattern rules).
+    /// A model with an empty `modalities` set is treated as text-in/text-out.
+    static func inferModalities(id: String) -> Set<ModelModality> {
+        let lower = id.lowercased()
+        var set: Set<ModelModality> = [.textInput, .textOutput]
+        if lower.contains("whisper") || lower.contains("tts") || lower.contains("audio") || lower.contains("speech") {
+            set.insert(.audioOutput)
+        }
+        if lower.contains("dall-e") || lower.contains("imagen") || lower.contains("flash-image") || lower.contains("image") {
+            set.insert(.imageOutput)
+        }
+        if lower.contains("veo") || lower.contains("sora") || lower.contains("video") {
+            set.insert(.videoOutput)
+        }
+        if lower.contains("vision") || lower.contains("vl-") || lower.contains("gpt-4o") || lower.contains("gemini") {
+            set.insert(.imageInput)
+        }
+        if lower.contains("whisper") || lower.contains("speech-to-text") {
+            set.insert(.audioInput)
+        }
+        return set
     }
 }

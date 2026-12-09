@@ -71,7 +71,7 @@ struct FoliateSpikeView: View {
         // Feature #93: theme colors, EXCEPT Photo (alpha paper would bleed the
         // publisher background image) and nil-store (previews/tests).
         let themeColors: (background: String, ink: String)? = {
-            guard let theme = store?.theme, theme != .photo else { return nil }
+            guard let theme = store?.effectiveTheme, theme != .photo else { return nil }
             return (theme.paperColorCSS, theme.inkColorCSS)
         }()
         let base = FoliateStyleMapper.themeCSS(
@@ -89,11 +89,11 @@ struct FoliateSpikeView: View {
         // shimmer the bilingual JS injects renders (harmless when absent).
         let parts = [
             base,
-            store?.theme.bilingualBlockCSSRule(),
-            store?.theme.bilingualLoadingCSSRule(),
+            store?.effectiveTheme.bilingualBlockCSSRule(),
+            store?.effectiveTheme.bilingualLoadingCSSRule(),
             // Bug #340: themed selection wash inside the Foliate iframe —
             // parity with the legacy EPUB engine's ::selection rule.
-            store?.theme.selectionCSSRule()
+            store?.effectiveTheme.selectionCSSRule()
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
@@ -108,7 +108,7 @@ struct FoliateSpikeView: View {
     /// Photo theme) → keep the WebView default (no host fill). Pure helper so
     /// the color-selection seam is unit-testable without a live WebView.
     static func hostShellBackgroundColor(for store: ReaderSettingsStore?) -> UIColor? {
-        guard let theme = store?.theme, theme != .photo else { return nil }
+        guard let theme = store?.effectiveTheme, theme != .photo else { return nil }
         return theme.backgroundColor
     }
 
@@ -121,7 +121,7 @@ struct FoliateSpikeView: View {
                 layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
                 themeCSS: Self.themeCSS(for: settingsStore),
                 hostBackgroundColor: Self.hostShellBackgroundColor(for: settingsStore),
-                themeAccentColor: settingsStore?.theme.accentColor,
+                themeAccentColor: settingsStore?.effectiveTheme.accentColor,
                 coordinatorBox: coordinatorBox,
                 onBookReady: { title in
                     isBookReady = true
@@ -163,7 +163,7 @@ struct FoliateSpikeView: View {
             modelContainer: modelContext.container,
             bookFingerprintKey: fingerprintKey ?? "",
             mutating: highlightMutator,
-            theme: settingsStore?.theme ?? .paper
+            theme: settingsStore?.effectiveTheme ?? .paper
         )
         .task {
             // Build the Foliate highlight-mutation boundary once. The

@@ -89,7 +89,7 @@ enum ModelListService {
                 m.isCustom = false
                 return m
             }
-            return AIModel(id: id)
+            return AIModel(id: id, modalities: AIModel.inferModalities(id: id))
         }
         // De-duplicate by id, custom models win.
         var byID: [String: AIModel] = [:]

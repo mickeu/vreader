@@ -248,9 +248,11 @@ final class ReaderSettingsStore {
     // `ReaderThemeV2`, so these accessors read its 5-token surface
     // (`backgroundColor` / `inkColor` / `subColor`) directly — no
     // `asV2` projection needed.
-    var uiBackgroundColor: UIColor { theme.backgroundColor }
-    var uiTextColor: UIColor { theme.inkColor }
-    var uiSecondaryTextColor: UIColor { theme.subColor }
+    // 阅读正文用系统原生色（dynamic color，随系统深浅自动切换），
+    // 不再用自定义主题背景 —— 这样才能原生自适应深色模式。
+    var uiBackgroundColor: UIColor { .systemBackground }
+    var uiTextColor: UIColor { .label }
+    var uiSecondaryTextColor: UIColor { .secondaryLabel }
     /// Leading (point) for the *unified* font size — the anchor / preview
     /// metric. `ReaderSettingsPanel`'s live-preview `Text` reads this
     /// unchanged (feature #70 keeps the public signature stable). Renderer
@@ -294,10 +296,10 @@ final class ReaderSettingsStore {
             fontSize: calibrator.calibratedSize(forUnified: typography.fontSize, target: .md),
             lineSpacing: calibratedLineSpacingPoints(for: .md),
             textColor: uiTextColor,
-            secondaryColor: theme.subColor,
-            codeBackgroundColor: theme.paperColor,
-            accentColor: theme.accentColor,
-            chapterHeadingColor: theme.subColor
+            secondaryColor: UIColor.secondaryLabel,
+            codeBackgroundColor: UIColor.secondarySystemBackground,
+            accentColor: UIColor.tintColor,
+            chapterHeadingColor: UIColor.secondaryLabel
         )
     }
     var txtViewConfig: TXTViewConfig {
@@ -313,8 +315,8 @@ final class ReaderSettingsStore {
         // Feature #68: thread the V2 accent + sub tokens through so the
         // TXT chapter-start drop-cap (accent) and in-text heading restyle
         // (sub) follow the active theme.
-        c.accentColor = theme.accentColor
-        c.chapterHeadingColor = theme.subColor
+        c.accentColor = UIColor.tintColor
+        c.chapterHeadingColor = UIColor.secondaryLabel
         // Resolve the TXT bridge's `fontName` via `ReaderTypography` so the
         // 5-case ReaderFontFamily (Feature #60 WI-1) is handled uniformly.
         // `.system` → nil (TextKit picks the system font); everything else

@@ -128,7 +128,7 @@ struct PDFReaderContainerView: View {
                     pendingHighlightId: pendingHighlightId,
                     searchHighlightText: searchHighlightText,
                     highlightRenderer: highlightRenderer,
-                    theme: settingsStore?.theme,
+                    theme: settingsStore?.effectiveTheme,
                     // Bug #239 — gate side-tap → page-turn dispatch in the
                     // bridge's tap recognizer on the current layout. PDF's
                     // singlePageContinuous display means scroll is the
@@ -180,7 +180,7 @@ struct PDFReaderContainerView: View {
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.theme ?? .paper
+            theme: settingsStore?.effectiveTheme ?? .paper
         )
         .task {
             viewModel.beginLoading()

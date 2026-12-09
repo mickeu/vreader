@@ -34,7 +34,7 @@ struct ChapterTitleOverlay: View {
 
     private var backgroundColor: Color {
         // Feature #60 WI-11: `theme` is `ReaderThemeV2`.
-        Color(settingsStore?.theme.backgroundColor ?? ReaderThemeV2.default.backgroundColor)
+        Color(settingsStore?.effectiveTheme.backgroundColor ?? ReaderThemeV2.default.backgroundColor)
     }
 }
 #endif

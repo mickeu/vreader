@@ -291,7 +291,7 @@ extension PDFReaderContainerView {
         if state != .off {
             PDFBilingualPanel(
                 state: state,
-                theme: settingsStore?.theme ?? .paper,
+                theme: settingsStore?.effectiveTheme ?? .paper,
                 targetLanguage: bilingualViewModel?.targetLanguage
                     ?? BilingualReadingViewModel.defaultTargetLanguage,
                 pageLabel: PDFBilingualPanelState.pageLabel(
@@ -345,7 +345,7 @@ extension PDFReaderContainerView {
     @ViewBuilder
     var bilingualSetupSheetView: some View {
         BilingualSetupSheetContainer(
-            theme: settingsStore?.theme ?? .paper,
+            theme: settingsStore?.effectiveTheme ?? .paper,
             state: $bilingualSetupState,
             engineDescriptor: BilingualEngineDescriptor(
                 configured: bilingualViewModel?.aiConfigured ?? false,

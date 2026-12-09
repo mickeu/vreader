@@ -359,7 +359,7 @@ struct FoliateBilingualContainerView: View {
         .sheet(isPresented: $showBilingualSetupSheet,
                onDismiss: { handleBilingualSheetDismiss() }) {
             BilingualSetupSheetContainer(
-                theme: settingsStore?.theme ?? .paper,
+                theme: settingsStore?.effectiveTheme ?? .paper,
                 state: $bilingualSetupState,
                 engineDescriptor: BilingualEngineDescriptor(
                     configured: bilingualViewModel?.aiConfigured ?? false,

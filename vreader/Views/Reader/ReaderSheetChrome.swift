@@ -85,12 +85,9 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // Liquid Glass: the whole sheet is one glass pane; the scrolled
-        // list keeps `.scrollContentBackground(.hidden)` so it refracts
-        // through this material instead of painting its own opaque fill.
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .clipShape(UnevenRoundedRectangle(
-            topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous))
+        // Native Liquid Glass: no painted chrome. The system sheet draws its
+        // own glass + rounded top, and the scrolled List/Form inside keeps its
+        // native grouped glass — nothing here overrides either.
     }
 
     // MARK: - Title bar
@@ -115,10 +112,8 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         .padding(.horizontal, 18)
         .padding(.top, 14)
         .padding(.bottom, 12)
-        // Liquid Glass: the title bar is system material, not a painted
-        // panel. `.thinMaterial` lets the scrolled list refract through;
-        // no opaque fill or custom hairline.
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        // Native Liquid Glass: no paint — the system sheet's own glass shows
+        // through, and the title sits directly on it.
     }
 
     /// The trailing title-bar slot. A caller-supplied `trailing` view

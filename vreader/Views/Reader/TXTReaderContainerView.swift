@@ -349,14 +349,14 @@ struct TXTReaderContainerView: View {
         // Feature #60 WI-7c2: present `SelectionPopoverView` (WI-7a) when a
         // long-press selection finishes. Theme falls back to `.paper` when no
         // settings store is wired (preview / tests).
-        .selectionPopoverPresenter(theme: settingsStore?.theme ?? .paper)
+        .selectionPopoverPresenter(theme: settingsStore?.effectiveTheme ?? .paper)
         // Feature #64 WI-6: a tap on a highlight opens the unified
         // highlight-action popover. `mutating` is the TXT `HighlightCoordinator`.
         .unifiedHighlightPopoverPresenterIfAvailable(
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.theme ?? .paper
+            theme: settingsStore?.effectiveTheme ?? .paper
         )
         // Feature #56 WI-12: bilingual reading surfaces (separate extension).
         .modifier(bilingualSurfacesModifier)
@@ -454,7 +454,7 @@ struct TXTReaderContainerView: View {
             && (ttsService?.state ?? .idle) == .idle {
             if hasChapterDisplay {
                 ReaderBottomChrome(
-                    theme: settingsStore?.theme ?? .paper,
+                    theme: settingsStore?.effectiveTheme ?? .paper,
                     progress: $chapterScrollFraction,
                     onSeek: { seekValue in
                         guard let chapters = viewModel.chapterIndex?.chapters,
@@ -479,7 +479,7 @@ struct TXTReaderContainerView: View {
                 )
             } else {
                 ReaderBottomChrome(
-                    theme: settingsStore?.theme ?? .paper,
+                    theme: settingsStore?.effectiveTheme ?? .paper,
                     progress: $chapterScrollFraction,
                     onSeek: { seekValue in
                         // Bug #312: a scrubber seek pins its landing line to the
@@ -1261,7 +1261,10 @@ struct TXTReaderContainerView: View {
     /// `updatePaginationIfNeeded()` stub (never called — see bug #157) was
     /// removed when the real renderer was wired.
     var isPagedMode: Bool {
-        settingsStore?.epubLayout == .paged && !isLargeFile
+        // Paged layout needs a loaded chapter to page through. A chaptered
+        // book pages chapter-by-chapter regardless of size; a chapterless
+        // large file keeps its chunked scroll path (hasChapterDisplay is false).
+        settingsStore?.epubLayout == .paged && hasChapterDisplay
     }
 
     // MARK: - Chapter Progress (Bug #31)
