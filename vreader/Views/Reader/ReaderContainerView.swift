@@ -393,12 +393,9 @@ struct ReaderContainerView: View {
         // text stays light-on-dark, and `.light` for Paper / Sepia so
         // it stays dark-on-light. WI-11 migrated `theme` to
         // `ReaderThemeV2`, so the token is read directly.
-        // Follow-system: no override, so the OS Light/Dark trait drives both
-        // the colorScheme environment and `effectiveTheme`. Manual mode: force
-        // the picked theme's scheme (status-bar legibility).
-        .preferredColorScheme(settingsStore.followSystemAppearance
-            ? nil
-            : settingsStore.theme.preferredColorScheme)
+        // Native: no preferredColorScheme override — the OS Light/Dark trait
+        // drives everything (a nil override during a trait switch can re-enter
+        // the layout loop and freeze the reader).
         .ignoresSafeArea(edges: .top)
         .sheet(isPresented: $showAIPanel, onDismiss: {
             aiInitialTab = .summarize
