@@ -315,7 +315,7 @@ actor TXTService: TXTServiceProtocol {
             let target = min(pos + size, total)
             if target >= total {
                 chapters.append(TXTChapter(
-                    index: chapters.count, title: String(format: NSLocalizedString("ui.chapter.number", comment: ""), String(chapters.count + 1)),
+                    index: chapters.count, title: String(chapters.count + 1),
                     startByte: 0, endByte: totalBytes,
                     globalStartUTF16: pos, textLengthUTF16: total - pos
                 ))
@@ -325,7 +325,7 @@ actor TXTService: TXTServiceProtocol {
             let br = fullText.range(of: "\n\n", options: [], range: searchRange)
             let split = br.location != NSNotFound ? br.location + 2 : target
             chapters.append(TXTChapter(
-                index: chapters.count, title: String(format: NSLocalizedString("ui.chapter.number", comment: ""), String(chapters.count + 1)),
+                index: chapters.count, title: String(chapters.count + 1),
                 startByte: 0, endByte: totalBytes,
                 globalStartUTF16: pos, textLengthUTF16: split - pos
             ))

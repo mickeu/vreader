@@ -62,7 +62,7 @@ extension ReaderContainerView {
     var reTranslateSheetContent: some View {
         if let vm = reTranslateVM {
             ReTranslatePickerSheet(
-                theme: settingsStore.effectiveTheme,
+                theme: settingsStore.effectiveTheme(for: colorScheme),
                 viewModel: vm,
                 providerProfiles: reTranslateProviderProfiles,
                 availableModelsForActiveProfile: availableModelsForActiveProfile(

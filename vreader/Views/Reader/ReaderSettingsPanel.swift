@@ -29,6 +29,7 @@ import SwiftUI
 
 /// Settings panel for reader appearance.
 struct ReaderSettingsPanel: View {
+    @Environment(\.colorScheme) private var colorScheme
     /// Sheet dismissal — drives the `ReaderSheetChrome` close button
     /// (feature #60 WI-10). The system swipe-down dismiss still works
     /// too; this is the design `Sheet`'s explicit close affordance.
@@ -59,7 +60,7 @@ struct ReaderSettingsPanel: View {
     /// `ReaderThemeV2` so the Display sheet's surface tint follows the
     /// book's theme. (Feature #60 WI-11: `store.effectiveTheme` is now
     /// `ReaderThemeV2`, so no `asV2` projection is needed.)
-    private var sheetTheme: ReaderThemeV2 { store.effectiveTheme }
+    private var sheetTheme: ReaderThemeV2 { store.effectiveTheme(for: colorScheme) }
 
     /// Bug #285 / GH #1265: the panel's native `List` chrome (Section
     /// headers, `Toggle` / `Picker` / plain-`Text` labels, footers) was
@@ -181,7 +182,7 @@ struct ReaderSettingsPanel: View {
                     return
                 }
                 do {
-                    try ThemeBackgroundStore.saveBackground(image, for: store.effectiveTheme.rawValue)
+                    try ThemeBackgroundStore.saveBackground(image, for: store.effectiveTheme(for: colorScheme).rawValue)
                     store.useCustomBackground = true
                     // Feature #60 WI-12 (#795): signal cached readers
                     // (EPUB `data:` URL, ThemeBackgroundView) to re-read
@@ -318,10 +319,10 @@ struct ReaderSettingsPanel: View {
             ThemedSegmentedPicker(
                 options: [(String(localized: "reader.animation.none"), PageTurnAnimation.none),
                           (String(localized: "reader.animation.slide"), PageTurnAnimation.slide),
-                          (String(localized: "reader.animation.cover"), PageTurnAnimation.cover)],
+                          (String(localized: "reader.animation.curl"), PageTurnAnimation.curl)],
                 selection: $store.pageTurnAnimation,
                 theme: sheetTheme,
-                accessibilityLabel: "Page turn animation"
+                accessibilityLabel: String(localized: "reader.animation.a11y")
             )
         }
     }
@@ -570,7 +571,7 @@ struct ReaderSettingsPanel: View {
             fontName: store.typography.fontFamily.rawValue,
             lineSpacing: store.typography.lineSpacing,
             letterSpacing: store.typography.cjkSpacing ? store.typography.fontSize * 0.05 : 0,
-            themeName: store.effectiveTheme.rawValue
+            themeName: store.effectiveTheme(for: colorScheme).rawValue
         )
         try? PerBookSettingsStore.save(override, for: key, baseURL: baseURL)
     }

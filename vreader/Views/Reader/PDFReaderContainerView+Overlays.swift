@@ -76,7 +76,7 @@ extension PDFReaderContainerView {
         // chrome with no wrapping identifier; EPUB/PDF now match. The
         // former `pdfBottomOverlay` identifier had no test consumer.
         ReaderBottomChrome(
-            theme: settingsStore?.effectiveTheme ?? .paper,
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
             progress: $readingProgress,
             onSeek: { seekValue in
                 let targetPage = PDFProgressHelper.pageForSeekValue(

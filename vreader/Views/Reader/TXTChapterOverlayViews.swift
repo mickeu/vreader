@@ -17,6 +17,8 @@ import SwiftUI
 
 /// Small overlay showing the current chapter title at the top of the reader screen.
 struct ChapterTitleOverlay: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let title: String
     let settingsStore: ReaderSettingsStore?
 
@@ -34,7 +36,7 @@ struct ChapterTitleOverlay: View {
 
     private var backgroundColor: Color {
         // Feature #60 WI-11: `theme` is `ReaderThemeV2`.
-        Color(settingsStore?.effectiveTheme.backgroundColor ?? ReaderThemeV2.default.backgroundColor)
+        Color(settingsStore?.effectiveTheme(for: colorScheme).backgroundColor ?? ReaderThemeV2.default.backgroundColor)
     }
 }
 #endif

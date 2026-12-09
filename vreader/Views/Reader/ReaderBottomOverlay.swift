@@ -12,6 +12,7 @@ import SwiftUI
 
 /// Bottom overlay bar displaying reading progress percentage and session time.
 struct ReaderBottomOverlay: View {
+    @Environment(\.colorScheme) private var colorScheme
     let progress: Double?
     let sessionTime: String?
     let settingsStore: ReaderSettingsStore?
@@ -49,11 +50,11 @@ struct ReaderBottomOverlay: View {
     // Feature #60 WI-11: `theme` is `ReaderThemeV2`; `subColor` is the
     // V2 token for secondary text. Fallback uses `ReaderThemeV2.default`.
     private var secondaryColor: Color {
-        Color(settingsStore?.effectiveTheme.subColor ?? ReaderThemeV2.default.subColor)
+        Color(settingsStore?.effectiveTheme(for: colorScheme).subColor ?? ReaderThemeV2.default.subColor)
     }
 
     private var backgroundColor: Color {
-        Color(settingsStore?.effectiveTheme.backgroundColor ?? ReaderThemeV2.default.backgroundColor).opacity(0.92)
+        Color(settingsStore?.effectiveTheme(for: colorScheme).backgroundColor ?? ReaderThemeV2.default.backgroundColor).opacity(0.92)
     }
 
     // MARK: - Formatting

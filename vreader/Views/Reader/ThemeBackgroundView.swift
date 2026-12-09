@@ -2,6 +2,8 @@
 import SwiftUI
 import UIKit
 struct ThemeBackgroundView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let settingsStore: ReaderSettingsStore
     @State private var backgroundImage: UIImage?
     var body: some View {
@@ -20,7 +22,7 @@ struct ThemeBackgroundView: View {
         .onChange(of: settingsStore.customBackgroundRevision) { _, _ in loadBackground() }
     }
     private func loadBackground() {
-        backgroundImage = ThemeBackgroundStore.loadBackground(for: settingsStore.effectiveTheme.rawValue)
+        backgroundImage = ThemeBackgroundStore.loadBackground(for: settingsStore.effectiveTheme(for: colorScheme).rawValue)
     }
 }
 #endif

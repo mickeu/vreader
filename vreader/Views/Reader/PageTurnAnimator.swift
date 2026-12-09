@@ -15,9 +15,14 @@ import UIKit
 
 /// Available page turn animation styles.
 enum PageTurnAnimation: String, Codable, Sendable, CaseIterable {
+    /// Instant swap — no transition ("无动画").
     case none
+    /// Both pages translate together ("平移").
     case slide
+    /// New page slides over the old one (legacy "翻盖").
     case cover
+    /// 3D page curl about the spine — the real book flip ("仿真").
+    case curl
 }
 
 /// Performs page turn transitions between views.
@@ -48,6 +53,7 @@ enum PageTurnAnimator {
         case .none: return 0
         case .slide: return 0.3
         case .cover: return 0.3
+        case .curl: return 0.55
         }
     }
 
@@ -102,6 +108,10 @@ enum PageTurnAnimator {
                 from.transform = .identity
                 completion()
             }
+
+        case .curl:
+            curlTransition(from: from, to: to, direction: direction,
+                           duration: dur, completion: completion)
 
         case .cover:
             // Incoming view slides over outgoing with shadow

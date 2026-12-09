@@ -33,7 +33,7 @@ extension FoliateBilingualContainerView {
     @ViewBuilder
     var bottomChromeOverlay: some View {
         ReaderBottomChrome(
-            theme: settingsStore?.effectiveTheme ?? .paper,
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
             progress: bottomChromeProgressBinding,
             onSeek: { postSeek($0) },
             leadingLabel: chromeLeadingLabel,

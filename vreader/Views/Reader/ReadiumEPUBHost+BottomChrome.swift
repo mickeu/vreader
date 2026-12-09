@@ -62,7 +62,7 @@ extension ReadiumEPUBHost {
     @ViewBuilder
     var bottomChromeOverlay: some View {
         ReaderBottomChrome(
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             progress: Binding(get: { readingProgress }, set: { readingProgress = $0 }),
             onSeek: { seekBottomChrome(toFraction: $0) },
             leadingLabel: chromeLeadingLabel,

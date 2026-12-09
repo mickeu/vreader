@@ -693,8 +693,8 @@
 "reader.2.data.sharing" = "2 · 数据共享";
 "reader.epub.scroll" = "滚动";
 "reader.epub.paged" = "翻页";
-"reader.animation.none" = "无";
-"reader.animation.slide" = "滑动";
+
+
 "reader.animation.cover" = "翻盖";
 "reader.conversion.none" = "无";
 "reader.follow.system" = "跟随系统外观";
@@ -805,3 +805,7 @@
 "ui.conversation.meta" = "%@ 条消息 · %@";
 "ui.debug.top.inset" = "顶部安全区";
 "ui.debug.bottom.inset" = "底部安全区";
+"reader.animation.none" = "无动画";
+"reader.animation.slide" = "平移";
+"reader.animation.curl" = "仿真";
+"reader.animation.a11y" = "翻页动画";

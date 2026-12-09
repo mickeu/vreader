@@ -66,7 +66,7 @@ extension ReadiumEPUBHost {
     /// re-restore. Mirrors the legacy EPUB container's observers (rule 51 — reuse).
     var highlightObservers: ReadiumHighlightObservers {
         ReadiumHighlightObservers(
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             onDismiss: { readiumSelectionTokenCache.clear() },
             onHighlightRequested: { handleReadiumHighlightRequested($0) },
             onHighlightRemoved: { id in highlightAdapter.remove(id: id) },

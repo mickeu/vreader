@@ -28,9 +28,11 @@ struct ReaderBottomChrome: View {
     let theme: ReaderThemeV2
     /// Reading progress, 0...1. Two-way so the scrubber thumb tracks
     /// programmatic position changes (page turns) as well as drags.
+    /// Kept for the call sites that still pass it; the scrubber is gone.
     @Binding var progress: Double
     /// Called with the resolved (clamped + step-snapped) fraction when
     /// the user scrubs.
+    /// Kept for API compatibility (scrubber removed).
     let onSeek: (Double) -> Void
     /// Discrete seek granularity — e.g. PDF page count so the scrubber
     /// snaps to page boundaries. `nil` for continuous (TXT / MD / EPUB).
@@ -64,7 +66,9 @@ struct ReaderBottomChrome: View {
             Spacer(minLength: 0)
 
             VStack(spacing: 14) {
-                scrubberSection
+                // Progress scrubber removed: the bottom bar carries the page
+                // readout only (e.g. "12 / 240") plus the toolbar.
+                metricsLine
                 toolbar
             }
             .padding(.top, 14)
@@ -92,15 +96,9 @@ struct ReaderBottomChrome: View {
 
     // MARK: - Scrubber + labels
 
-    private var scrubberSection: some View {
-        VStack(spacing: 4) {
-            ReaderScrubber(
-                theme: theme,
-                progress: $progress,
-                onSeek: onSeek,
-                discreteSteps: discreteSteps
-            )
-            HStack {
+    /// Page readout only — the scrubber is gone by request.
+    private var metricsLine: some View {
+        HStack {
                 Text(leadingLabel)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -135,8 +133,7 @@ struct ReaderBottomChrome: View {
             // different book (host swap under the same container) — re-resolve
             // the persisted choice when the book identity changes.
             .onChange(of: bookFingerprintKey) { resolvePersistedReadout() }
-        }
-        .padding(.horizontal, 22)
+            .padding(.horizontal, 22)
     }
 
     /// Feature #101: seeds `metricsReadout` from the book's persisted choice

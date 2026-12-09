@@ -47,6 +47,7 @@ struct PDFReaderContainerView: View {
     @State var readingProgress: Double = 0
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     @State private var isChromeVisible = true
     /// Pending PDF text selection event for highlight action menu.
@@ -128,7 +129,7 @@ struct PDFReaderContainerView: View {
                     pendingHighlightId: pendingHighlightId,
                     searchHighlightText: searchHighlightText,
                     highlightRenderer: highlightRenderer,
-                    theme: settingsStore?.effectiveTheme,
+                    theme: settingsStore?.effectiveTheme(for: colorScheme),
                     // Bug #239 — gate side-tap → page-turn dispatch in the
                     // bridge's tap recognizer on the current layout. PDF's
                     // singlePageContinuous display means scroll is the
@@ -180,7 +181,7 @@ struct PDFReaderContainerView: View {
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.effectiveTheme ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
         )
         .task {
             viewModel.beginLoading()

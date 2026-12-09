@@ -43,7 +43,9 @@ struct TXTReaderContainerView: View {
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     /// Bug #284: `internal` (was `private`) so `TXTReaderContainerView+Paged.swift`
     /// can read it for the chrome-aware paged viewport + indicator de-dup.
-    @State var isChromeVisible = true
+    /// Bottom chrome starts hidden — a double tap on the text reveals it.
+    /// (The chapter-title overlay above never consults this flag.)
+    @State var isChromeVisible = false
 
     /// Files with more UTF-16 code units than this use chunked rendering.
     static let largeFileThreshold = 500_000
@@ -330,6 +332,36 @@ struct TXTReaderContainerView: View {
                     interval: settingsStore?.autoPageTurnInterval ?? 5.0
                 )
             }
+            .onChange(of: settingsStore?.epubLayout) { _, newLayout in
+                // Layout switches must take effect without leaving the reader.
+                // The open path picks continuous-vs-chapter ONCE, so re-open in
+                // the new mode and restore the reading position.
+                Task { await applyLayoutChange(newLayout) }
+            }
+    }
+
+    /// Re-opens the book in the layout the user just picked, keeping the
+    /// current reading position. Mirrors the `open()` branch on
+    /// `shouldOpenContinuous(epubLayout:)`.
+    @MainActor
+    private func applyLayoutChange(_ newLayout: EPUBLayoutPreference?) async {
+        let url = fileURL
+        let wantContinuous = Self.shouldOpenContinuous(epubLayout: newLayout)
+        guard wantContinuous != viewModel.isContinuousMode else { return }
+
+        // Capture where the user was before re-opening.
+        let continuousOffset = viewModel.currentOffsetUTF16
+        let chapterOffset = viewModel.currentChapterLocalUTF16
+
+        if wantContinuous {
+            await viewModel.openContinuous(url: url)
+            initialRestoreOffset = continuousOffset
+            uiState.scrollToOffset = continuousOffset
+        } else {
+            await viewModel.openChapterBased(url: url)
+            initialRestoreOffset = chapterOffset
+            uiState.scrollToOffset = chapterOffset
+        }
     }
 
     // MARK: - Content Stack
@@ -354,14 +386,14 @@ struct TXTReaderContainerView: View {
         // Feature #60 WI-7c2: present `SelectionPopoverView` (WI-7a) when a
         // long-press selection finishes. Theme falls back to `.paper` when no
         // settings store is wired (preview / tests).
-        .selectionPopoverPresenter(theme: settingsStore?.effectiveTheme ?? .paper)
+        .selectionPopoverPresenter(theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper)
         // Feature #64 WI-6: a tap on a highlight opens the unified
         // highlight-action popover. `mutating` is the TXT `HighlightCoordinator`.
         .unifiedHighlightPopoverPresenterIfAvailable(
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.effectiveTheme ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
         )
         // Feature #56 WI-12: bilingual reading surfaces (separate extension).
         .modifier(bilingualSurfacesModifier)
@@ -440,8 +472,7 @@ struct TXTReaderContainerView: View {
     /// Top overlay: chapter title (WI-6).
     @ViewBuilder
     private var chapterTitleOverlay: some View {
-        if hasChapterDisplay && isChromeVisible,
-           let title = viewModel.currentChapterTitle, !title.isEmpty {
+        if hasChapterDisplay, let title = viewModel.currentChapterTitle, !title.isEmpty {
             VStack {
                 ChapterTitleOverlay(title: title, settingsStore: settingsStore)
                 Spacer()
@@ -459,7 +490,7 @@ struct TXTReaderContainerView: View {
             && (ttsService?.state ?? .idle) == .idle {
             if hasChapterDisplay {
                 ReaderBottomChrome(
-                    theme: settingsStore?.effectiveTheme ?? .paper,
+                    theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
                     progress: $chapterScrollFraction,
                     onSeek: { seekValue in
                         guard let chapters = viewModel.chapterIndex?.chapters,
@@ -484,7 +515,7 @@ struct TXTReaderContainerView: View {
                 )
             } else {
                 ReaderBottomChrome(
-                    theme: settingsStore?.effectiveTheme ?? .paper,
+                    theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
                     progress: $chapterScrollFraction,
                     onSeek: { seekValue in
                         // Bug #312: a scrubber seek pins its landing line to the

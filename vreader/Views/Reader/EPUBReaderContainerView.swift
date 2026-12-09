@@ -48,6 +48,7 @@ struct EPUBReaderContainerView: View {
     @State private var openTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     @State private var isChromeVisible = true
     /// Overall reading progress (0.0-1.0) computed from spine index + scroll fraction.
@@ -409,7 +410,7 @@ struct EPUBReaderContainerView: View {
         // consistent with TXT/MD losing the iOS-default Copy when
         // their empty `UIMenu` returned).
         .selectionPopoverPresenter(
-            theme: settingsStore?.effectiveTheme ?? .paper,
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
             // WI-7c5b: drop the cached selection when the popover
             // closes without an action — keeps the single-entry
             // cache from holding a stale `ReaderSelectionEvent`
@@ -450,7 +451,7 @@ struct EPUBReaderContainerView: View {
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.effectiveTheme ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
         )
         // Feature #60 WI-12 (#795): keep the Photo background-image data
         // URL fresh. Driven by theme + custom-background changes — never
@@ -555,13 +556,13 @@ struct EPUBReaderContainerView: View {
     /// re-evaluation.
     private func refreshPhotoBackgroundImage() {
         guard let store = settingsStore,
-              store.effectiveTheme.usesBackgroundImage,
+              store.effectiveTheme(for: colorScheme).usesBackgroundImage,
               store.useCustomBackground else {
             photoBackgroundDataURL = nil
             return
         }
         photoBackgroundDataURL = ThemeBackgroundStore.backgroundImageDataURL(
-            for: store.effectiveTheme.rawValue
+            for: store.effectiveTheme(for: colorScheme).rawValue
         )
     }
 
@@ -770,10 +771,10 @@ struct EPUBReaderContainerView: View {
                 // Feature #54 Phase D-1: compile the book's replacement rules into
                 // the CFI-safe injection JS the bridge runs on each chapter load.
                 replacementJS: EPUBReplacementJS.injectionJS(rules: replacementRules),
-                themeBackgroundColor: settingsStore?.effectiveTheme.backgroundColor,
+                themeBackgroundColor: settingsStore?.effectiveTheme(for: colorScheme).backgroundColor,
                 // Bug #340: accent selection handles/caret (the ::selection
                 // wash already ships inside themeCSS).
-                themeAccentColor: settingsStore?.effectiveTheme.accentColor,
+                themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,
                 safeAreaTopInset: proxy.safeAreaInsets.top,
                 scrollFraction: seekScrollFraction,
                 currentHref: viewModel.currentPosition?.href,

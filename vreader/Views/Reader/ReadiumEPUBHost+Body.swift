@@ -65,7 +65,7 @@ extension ReadiumEPUBHost {
             modelContainer: modelContainer,
             bookFingerprintKey: fingerprint.canonicalKey,
             mutating: highlightCoordinator,
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             // Bug #316: supply the navigator's view as the popover host so a
             // tapped highlight (now carrying a non-zero point-derived anchor —
             // see `ReadiumDecorationHighlightAdapter.tapEvent`) opens as the
@@ -94,7 +94,7 @@ extension ReadiumEPUBHost {
         ReadiumNavigatorRepresentable(
             publication: publication,
             preferences: ReadiumEPUBReaderViewModel.epubPreferences(
-                theme: settingsStore.effectiveTheme,
+                theme: settingsStore.effectiveTheme(for: colorScheme),
                 typography: settingsStore.typography,
                 layout: settingsStore.epubLayout,
                 // Gate-4 round-1: feed the per-format-calibrated `.epub` size (the
@@ -204,9 +204,9 @@ extension ReadiumEPUBHost {
             replacementRules: replacementRules,
             // Bug #340: themed selection wash + accent handles (parity with the
             // legacy engine's ::selection rule and #324's UITextView tint).
-            selectionAccentCSS: settingsStore.effectiveTheme.selectionCSSColors.accent,
-            selectionTextCSS: settingsStore.effectiveTheme.selectionCSSColors.text,
-            selectionTintColor: settingsStore.effectiveTheme.accentColor
+            selectionAccentCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.accent,
+            selectionTextCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.text,
+            selectionTintColor: settingsStore.effectiveTheme(for: colorScheme).accentColor
         )
         .ignoresSafeArea()
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader

@@ -55,6 +55,8 @@ import SwiftData
 /// to `FoliateSpikeView`. Owns the VM + orchestrator + setup sheet
 /// state.
 struct FoliateBilingualContainerView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
 
     let bookURL: URL
     let fingerprintKey: String
@@ -359,7 +361,7 @@ struct FoliateBilingualContainerView: View {
         .sheet(isPresented: $showBilingualSetupSheet,
                onDismiss: { handleBilingualSheetDismiss() }) {
             BilingualSetupSheetContainer(
-                theme: settingsStore?.effectiveTheme ?? .paper,
+                theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
                 state: $bilingualSetupState,
                 engineDescriptor: BilingualEngineDescriptor(
                     configured: bilingualViewModel?.aiConfigured ?? false,

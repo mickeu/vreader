@@ -39,6 +39,7 @@ struct ReadiumEPUBHost: View {
     /// Bug #345: drives session pause/resume so backgrounded time never
     /// counts toward the reading session.
     @Environment(\.scenePhase) var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
 
     let fileURL: URL
     let fingerprint: DocumentFingerprint

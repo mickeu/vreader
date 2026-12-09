@@ -263,6 +263,16 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         tapRecognizer.delegate = context.coordinator
         tableView.addGestureRecognizer(tapRecognizer)
 
+        // Double tap reveals the bottom chrome (single tap toggles it).
+        let doubleTapRecognizer = UITapGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleContentDoubleTap)
+        )
+        doubleTapRecognizer.numberOfTapsRequired = 2
+        doubleTapRecognizer.delegate = context.coordinator
+        tapRecognizer.require(toFail: doubleTapRecognizer)
+        tableView.addGestureRecognizer(doubleTapRecognizer)
+
         // Feature #64 WI-6: the feature #53 highlight long-press gesture (which
         // opened the bare delete `UIMenu`) is removed. A *tap* on a highlight
         // posts `.readerHighlightTapped`, observed by the unified

@@ -357,7 +357,7 @@ extension ReadiumEPUBHost {
     @ViewBuilder
     var bilingualSetupSheetView: some View {
         BilingualSetupSheetContainer(
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             state: $bilingualSetupState,
             engineDescriptor: BilingualEngineDescriptor(
                 configured: bilingualViewModel?.aiConfigured ?? false, providerName: nil, subtitle: nil

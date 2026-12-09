@@ -213,7 +213,7 @@ struct StatsPerBookTable: View {
     /// as the empty marker `—`.
     ///
     /// Distinct from `ReadingTimeFormatter.formatRelativeLastRead` (which
-    /// produces verbose Library-row strings like "Just now", "Yesterday",
+    /// produces verbose Library-row strings like "Just now", String(localized: "ui.yesterday"),
     /// "12m ago") because the Alt-1 column is borderline-narrow at 402pt and
     /// breaks at sub-360pt widths (design note in `stats-followups-artboards.jsx`).
     /// Bucket boundaries match the Library formatter exactly so the two

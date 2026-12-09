@@ -47,7 +47,7 @@ struct BookDetailsMetadataRow: View {
 
         /// Stable identity — row labels are unique within the card.
         var id: String { label }
-        /// Fixed-width leading label ("Format", "Size", …).
+        /// Fixed-width leading label ("Format", String(localized: "ui.size"), …).
         let label: String
         /// The monospaced value text.
         let value: String

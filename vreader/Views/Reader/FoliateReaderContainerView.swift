@@ -25,6 +25,8 @@ import UIKit
 
 /// Container view for the Foliate-js reader screen (AZW3/MOBI formats).
 struct FoliateReaderContainerView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let fileURL: URL
     let viewModel: FoliateReaderViewModel
     var settingsStore: ReaderSettingsStore?
@@ -181,12 +183,12 @@ struct FoliateReaderContainerView: View {
                     fontSize: Int(store.typography.fontSize),
                     lineHeight: Double(store.typography.lineSpacing),
                     fontFamily: nil,
-                    textColor: Self.cssColor(store.effectiveTheme.inkColor),
-                    backgroundColor: Self.cssColor(store.effectiveTheme.backgroundColor),
+                    textColor: Self.cssColor(store.effectiveTheme(for: colorScheme).inkColor),
+                    backgroundColor: Self.cssColor(store.effectiveTheme(for: colorScheme).backgroundColor),
                     // Feature #68: the chapter-start drop-cap accent for
                     // AZW3/MOBI — the theme's oxblood token. Re-injected
                     // on a live theme change with the rest of the blob.
-                    accentColor: Self.cssColor(store.effectiveTheme.accentColor)
+                    accentColor: Self.cssColor(store.effectiveTheme(for: colorScheme).accentColor)
                 )
             },
             layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),

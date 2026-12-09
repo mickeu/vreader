@@ -145,18 +145,11 @@ final class ReaderSettingsStore {
         return colorScheme == .dark ? .dark : .paper
     }
 
-    /// The theme readers render with — `resolvedTheme` without needing a
-    /// `ColorScheme` argument (reads the current trait collection). Used at
-    /// the render call sites so they follow system Light/Dark without each
-    /// container carrying `@Environment(\.colorScheme)`.
-    var effectiveTheme: ReaderThemeV2 {
-        guard followSystemAppearance else { return theme }
-        #if canImport(UIKit)
-        return UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .paper
-        #else
-        return theme
-        #endif
-    }
+    /// The theme readers render with. Resolution is delegated to
+    /// `resolvedTheme(for:)` so the caller passes the *SwiftUI* color scheme —
+    /// reading `UITraitCollection.current` here would be inert during a trait
+    /// switch (SwiftUI never re-evaluates it) and made Light/Dark feel frozen.
+    var effectiveTheme: ReaderThemeV2 { theme }
     private static func loadTypography(_ defaults: UserDefaults) -> TypographySettings {
         if let data = defaults.data(forKey: typographyKey),
            let parsed = try? JSONDecoder().decode(TypographySettings.self, from: data) {
@@ -248,11 +241,20 @@ final class ReaderSettingsStore {
     // `ReaderThemeV2`, so these accessors read its 5-token surface
     // (`backgroundColor` / `inkColor` / `subColor`) directly — no
     // `asV2` projection needed.
-    // 阅读正文用系统原生色（dynamic color，随系统深浅自动切换），
-    // 不再用自定义主题背景 —— 这样才能原生自适应深色模式。
-    var uiBackgroundColor: UIColor { .systemBackground }
-    var uiTextColor: UIColor { .label }
-    var uiSecondaryTextColor: UIColor { .secondaryLabel }
+    // 阅读正文：浅色保留原纸色，深色一律高亮（浅字压深底），否则正文
+    // 文字会和深色背景糊在一起看不见。
+    var uiBackgroundColor: UIColor {
+        UITraitCollection.current.userInterfaceStyle == .dark
+            ? UIColor(white: 0.07, alpha: 1) : .systemBackground
+    }
+    var uiTextColor: UIColor {
+        UITraitCollection.current.userInterfaceStyle == .dark
+            ? UIColor(white: 0.95, alpha: 1) : .label
+    }
+    var uiSecondaryTextColor: UIColor {
+        UITraitCollection.current.userInterfaceStyle == .dark
+            ? UIColor(white: 0.72, alpha: 1) : .secondaryLabel
+    }
     /// Leading (point) for the *unified* font size — the anchor / preview
     /// metric. `ReaderSettingsPanel`'s live-preview `Text` reads this
     /// unchanged (feature #70 keeps the public signature stable). Renderer

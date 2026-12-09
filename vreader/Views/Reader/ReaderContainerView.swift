@@ -38,6 +38,8 @@ import os
 
 /// Container view that dispatches to the correct format-specific reader.
 struct ReaderContainerView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
 
     let book: LibraryBookItem
 
@@ -300,7 +302,7 @@ struct ReaderContainerView: View {
                     ReaderTranslateBanner(
                         progress: vm.progress,
                         targetLanguageLabel: "Chinese",
-                        theme: settingsStore.effectiveTheme,
+                        theme: settingsStore.effectiveTheme(for: colorScheme),
                         onOpen: { vm.openStatusSheet() },
                         onCancel: { vm.requestCancel() })
                         .padding(.horizontal, 14)
@@ -428,7 +430,7 @@ struct ReaderContainerView: View {
             }
         }) {
             ReaderAIReadinessSheet(
-                theme: settingsStore.effectiveTheme,
+                theme: settingsStore.effectiveTheme(for: colorScheme),
                 onReady: {
                     pendingOpenAIPanelAfterReadiness = true
                     showAIReadiness = false
@@ -657,7 +659,7 @@ struct ReaderContainerView: View {
             if perBook?.themeName == nil,
                let modeRaw = userInfo["mode"] as? String,
                let theme = ReaderThemeV2(recognized: modeRaw),
-               settingsStore.effectiveTheme != theme {
+               settingsStore.effectiveTheme(for: colorScheme) != theme {
                 settingsStore.theme = theme
             }
             // Font size: skip when per-book fontSize is explicitly set.
@@ -880,7 +882,7 @@ struct ReaderContainerView: View {
         // Feature #99 WI-4: the re-translate confirmation banner (one
         // self-contained chain link — observer + overlay + auto-dismiss).
         .modifier(BilingualRetranslateBannerHost(
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             bookFingerprintKey: book.fingerprintKey))
         // Search setup deferred until search sheet opens (bug #64)
         .onChange(of: showSearch) { _, isShowing in

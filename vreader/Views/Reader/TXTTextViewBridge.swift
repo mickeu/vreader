@@ -126,6 +126,17 @@ struct TXTTextViewBridge: UIViewRepresentable {
         tapRecognizer.delegate = context.coordinator
         textView.addGestureRecognizer(tapRecognizer)
 
+        // Double tap reveals the bottom chrome; the single tap above toggles it,
+        // so require the single tap to wait for a possible second tap.
+        let doubleTapRecognizer = UITapGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleContentDoubleTap)
+        )
+        doubleTapRecognizer.numberOfTapsRequired = 2
+        doubleTapRecognizer.delegate = context.coordinator
+        tapRecognizer.require(toFail: doubleTapRecognizer)
+        textView.addGestureRecognizer(doubleTapRecognizer)
+
         // Feature #64 WI-6: the feature #53 highlight long-press gesture (which
         // opened the bare delete `UIMenu`) is removed. A *tap* on a highlight
         // now posts `.readerHighlightTapped`, which the unified

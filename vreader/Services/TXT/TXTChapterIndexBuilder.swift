@@ -222,7 +222,7 @@ private extension TXTChapterIndexBuilder {
             if targetEnd >= Int(totalBytes) {
                 chapters.append(TXTChapter(
                     index: chapters.count,
-                    title: String(format: NSLocalizedString("ui.chapter.number", comment: ""), String(chapters.count + 1)),
+                    title: String(chapters.count + 1),
                     startByte: Int64(pos),
                     endByte: totalBytes
                 ))
@@ -238,7 +238,7 @@ private extension TXTChapterIndexBuilder {
 
             chapters.append(TXTChapter(
                 index: chapters.count,
-                title: String(format: NSLocalizedString("ui.chapter.number", comment: ""), String(chapters.count + 1)),
+                title: String(chapters.count + 1),
                 startByte: Int64(pos),
                 endByte: Int64(splitPos)
             ))

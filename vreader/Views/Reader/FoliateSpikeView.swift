@@ -8,6 +8,8 @@ import WebKit
 import OSLog
 
 struct FoliateSpikeView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let bookURL: URL
     /// Bug #141: book identity for the DebugBridge eval registry binding.
     /// Optional so existing call sites (previews, tests) stay
@@ -71,7 +73,7 @@ struct FoliateSpikeView: View {
         // Feature #93: theme colors, EXCEPT Photo (alpha paper would bleed the
         // publisher background image) and nil-store (previews/tests).
         let themeColors: (background: String, ink: String)? = {
-            guard let theme = store?.effectiveTheme, theme != .photo else { return nil }
+            guard let theme = store?.effectiveTheme(for: colorScheme), theme != .photo else { return nil }
             return (theme.paperColorCSS, theme.inkColorCSS)
         }()
         let base = FoliateStyleMapper.themeCSS(
@@ -89,11 +91,11 @@ struct FoliateSpikeView: View {
         // shimmer the bilingual JS injects renders (harmless when absent).
         let parts = [
             base,
-            store?.effectiveTheme.bilingualBlockCSSRule(),
-            store?.effectiveTheme.bilingualLoadingCSSRule(),
+            store?.effectiveTheme(for: colorScheme).bilingualBlockCSSRule(),
+            store?.effectiveTheme(for: colorScheme).bilingualLoadingCSSRule(),
             // Bug #340: themed selection wash inside the Foliate iframe —
             // parity with the legacy EPUB engine's ::selection rule.
-            store?.effectiveTheme.selectionCSSRule()
+            store?.effectiveTheme(for: colorScheme).selectionCSSRule()
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
@@ -108,7 +110,7 @@ struct FoliateSpikeView: View {
     /// Photo theme) → keep the WebView default (no host fill). Pure helper so
     /// the color-selection seam is unit-testable without a live WebView.
     static func hostShellBackgroundColor(for store: ReaderSettingsStore?) -> UIColor? {
-        guard let theme = store?.effectiveTheme, theme != .photo else { return nil }
+        guard let theme = store?.effectiveTheme(for: colorScheme), theme != .photo else { return nil }
         return theme.backgroundColor
     }
 
@@ -121,7 +123,7 @@ struct FoliateSpikeView: View {
                 layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
                 themeCSS: Self.themeCSS(for: settingsStore),
                 hostBackgroundColor: Self.hostShellBackgroundColor(for: settingsStore),
-                themeAccentColor: settingsStore?.effectiveTheme.accentColor,
+                themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,
                 coordinatorBox: coordinatorBox,
                 onBookReady: { title in
                     isBookReady = true
@@ -163,7 +165,7 @@ struct FoliateSpikeView: View {
             modelContainer: modelContext.container,
             bookFingerprintKey: fingerprintKey ?? "",
             mutating: highlightMutator,
-            theme: settingsStore?.effectiveTheme ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
         )
         .task {
             // Build the Foliate highlight-mutation boundary once. The
