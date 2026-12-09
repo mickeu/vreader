@@ -36,7 +36,7 @@ extension BilingualSetupSheet {
     var contextStripText: String? {
         guard let editBookTitle else { return nil }
         guard !editBookTitle.isEmpty else { return String(localized: "reader.bilingual.mode.is.on") }
-        return String(format: NSLocalizedString("reader.bilingual.mode.is.on.u.b7.editbooktitle", comment: ""), editBookTitle)
+        return String(format: NSLocalizedString("reader.bilingual.mode.is.on.u.b7.editbooktitle", comment: ""), editBookTitle ?? "")
     }
 
     /// The edit frame's book title — nil in first-enable mode.

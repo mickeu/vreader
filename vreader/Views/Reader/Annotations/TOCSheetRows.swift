@@ -88,7 +88,7 @@ struct TOCContentsRow: View {
         let style = Style.make(theme: theme, isCurrent: isCurrent)
         Button(action: onTap) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(String(format: NSLocalizedString("reader.chapterordinal", comment: ""), chapterOrdinal))
+                Text(String(format: NSLocalizedString("reader.chapterordinal", comment: ""), String(chapterOrdinal)))
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12)))
                     .fontWeight(.medium)
                     .foregroundStyle(Color(theme.subColor))
@@ -260,7 +260,7 @@ struct PinnedCurrentRow: View {
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let page {
-                        Text(String(format: NSLocalizedString("reader.p.page.d2363", comment: ""), page))
+                        Text(String(format: NSLocalizedString("reader.p.page.d2363", comment: ""), String(page)))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Color(theme.accentColor).opacity(0.8))
                     }

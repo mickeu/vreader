@@ -171,7 +171,7 @@ struct ChapterStatusRow: View {
     var body: some View {
         HStack(spacing: 12) {
             iconChip
-            Text(String(format: NSLocalizedString("reader.ch.chapternumber", comment: ""), chapterNumber))
+            Text(String(format: NSLocalizedString("reader.ch.chapternumber", comment: ""), String(chapterNumber)))
                 .font(.system(size: 13.5, weight: state == .running ? .semibold : .medium))
                 .foregroundStyle(state == .queued ? Color(theme.subColor) : Color(theme.inkColor))
                 .lineLimit(1)
@@ -213,7 +213,7 @@ struct ChapterStatusRow: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Color(red: 0xc4 / 255, green: 0x44 / 255, blue: 0x44 / 255))
         case .queued:
-            Text(String(format: NSLocalizedString("reader.chapternumber", comment: ""), chapterNumber))
+            Text(String(format: NSLocalizedString("reader.chapternumber", comment: ""), String(chapterNumber)))
                 .font(.system(size: 10, weight: .medium).monospaced())
                 .foregroundStyle(Color(theme.subColor))
         }

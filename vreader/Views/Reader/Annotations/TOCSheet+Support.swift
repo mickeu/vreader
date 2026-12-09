@@ -43,7 +43,7 @@ extension TOCSheet {
     func bookmarkSubtitle(_ bookmark: BookmarkRecord) -> String {
         var parts: [String] = []
         if let chapter = chapterTitle(for: bookmark.locator) { parts.append(chapter) }
-        if let page = Self.displayPage(bookmark.locator.page) { parts.append(String(format: NSLocalizedString("reader.p.page", comment: ""), page)) }
+        if let page = Self.displayPage(bookmark.locator.String(page)) { parts.append(String(format: NSLocalizedString("reader.p.page", comment: ""), String(page))) }
         parts.append(Self.bookmarkDateFormatter.string(from: bookmark.createdAt))
         return parts.joined(separator: " · ")
     }

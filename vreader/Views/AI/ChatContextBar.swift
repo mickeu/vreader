@@ -67,7 +67,7 @@ struct ChatContextBar: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Color(on ? theme.inkColor : theme.subColor))
                 if on {
-                    Text(String(format: NSLocalizedString("ai.sourcescount", comment: ""), sourcesCount))
+                    Text(String(format: NSLocalizedString("ai.sourcescount", comment: ""), String(sourcesCount)))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(minWidth: 16)
@@ -94,7 +94,7 @@ struct ChatContextBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.sourcesChipIdentifier)
-        .accessibilityLabel(on ? String(format: NSLocalizedString("ai.chat.sources.sourcescount.on", comment: ""), sourcesCount) : "Chat sources: off")
+        .accessibilityLabel(on ? String(format: NSLocalizedString("ai.chat.sources.sourcescount.on", comment: ""), String(sourcesCount)) : "Chat sources: off")
     }
 
     /// Soft green wash when any source is on; transparent when all off.

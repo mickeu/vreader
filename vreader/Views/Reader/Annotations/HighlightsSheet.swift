@@ -185,7 +185,7 @@ struct HighlightsSheet: View {
             HStack(spacing: 6) {
                 Text(filter.rawValue)
                     .font(.system(size: 12, weight: .medium))
-                Text(String(format: NSLocalizedString("reader.filtercounts.filter.0", comment: ""), filterCounts[filter] ?? 0))
+                Text(String(format: NSLocalizedString("reader.filtercounts.filter.0", comment: ""), String(filterCounts[filter] ?? 0)))
                     .font(.system(size: 10.5))
                     .opacity(0.7)
                     .padding(.horizontal, 5)

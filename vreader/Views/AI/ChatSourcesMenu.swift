@@ -71,7 +71,7 @@ struct ChatSourcesMenu: View {
                     Text(label)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
-                    Text(String(format: NSLocalizedString("ai.count.in.this.book", comment: ""), count))
+                    Text(String(format: NSLocalizedString("ai.count.in.this.book", comment: ""), String(count)))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Color(theme.subColor))
                 }
