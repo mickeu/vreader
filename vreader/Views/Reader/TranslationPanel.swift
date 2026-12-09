@@ -64,7 +64,7 @@ struct TranslationPanel: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.thinMaterial)
+        .glassEffect(.regular, in: .rect(cornerRadius: 16))
         .accessibilityIdentifier("translationPanel")
     }
 

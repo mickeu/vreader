@@ -182,8 +182,9 @@ struct SettingsView: View {
                 readingSection
                 supportSection
             }
-            // Liquid Glass: keep the Form's native backdrop so the list is
-            // the platform's glass-grouped surface, not a painted sheet fill.
+            // Liquid Glass: hide the Form's opaque grouped backdrop so the
+            // sheet's glass pane (ReaderSheetChrome) refracts through.
+            .scrollContentBackground(.hidden)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
         }

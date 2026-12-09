@@ -38,7 +38,7 @@ struct ChatSourcesMenu: View {
         }
         .frame(width: 280)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.thinMaterial)
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.clear).glassEffect(.regular, in: .rect(cornerRadius: 16))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color(theme.ruleColor), lineWidth: 0.5)

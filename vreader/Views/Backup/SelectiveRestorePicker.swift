@@ -141,7 +141,7 @@ struct SelectiveRestorePicker: View {
                     .padding(.horizontal)
             }
             .padding(20)
-            .background(.regularMaterial)
+            .glassEffect(.regular, in: .rect(cornerRadius: 14))
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
