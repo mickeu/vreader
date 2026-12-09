@@ -286,25 +286,24 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var themeSection: some View {
         Section {
+            // The theme swatches stay visible so the user can ALWAYS pick a
+            // theme (e.g. Dark) directly; the follow-system toggle overrides
+            // the pick once turned on.
+            HStack(spacing: 10) {
+                ForEach(Self.themePickerThemes, id: \.self) { theme in
+                    themeSwatch(theme)
+                }
+            }
+            .padding(.vertical, 8)
+
             Toggle(isOn: $store.followSystemAppearance) {
                 Text(String(localized: "reader.follow.system"))
             }
             .accessibilityIdentifier("readerFollowSystemToggle")
-
-            if !store.followSystemAppearance {
-                HStack(spacing: 10) {
-                    ForEach(Self.themePickerThemes, id: \.self) { theme in
-                        themeSwatch(theme)
-                    }
-                }
-                .padding(.vertical, 8)
-            }
         } header: {
             sectionHeader(String(localized: "reader.theme"))
         } footer: {
-            if store.followSystemAppearance {
-                sectionFooter(String(localized: "reader.follow.system.footer"))
-            }
+            sectionFooter(String(localized: "reader.follow.system.footer"))
         }
     }
 
@@ -337,6 +336,9 @@ struct ReaderSettingsPanel: View {
     private func themeSwatch(_ theme: ReaderThemeV2) -> some View {
         let isSelected = store.theme == theme
         Button {
+            // Picking a theme explicitly turns follow-system off, so the
+            // manual choice takes effect immediately.
+            store.followSystemAppearance = false
             store.theme = theme
         } label: {
             VStack(spacing: 6) {

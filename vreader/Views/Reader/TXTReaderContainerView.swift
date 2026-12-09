@@ -1261,11 +1261,7 @@ struct TXTReaderContainerView: View {
     /// `updatePaginationIfNeeded()` stub (never called — see bug #157) was
     /// removed when the real renderer was wired.
     var isPagedMode: Bool {
-        // Paged layout needs a chapter index to page through; file size is no
-        // longer a gate (a 100-chapter novel can page chapter-by-chapter even
-        // above the legacy 500K chunked threshold). Files WITHOUT a chapter
-        // index stay scroll.
-        settingsStore?.epubLayout == .paged && hasChapterDisplay
+        settingsStore?.epubLayout == .paged && !isLargeFile
     }
 
     // MARK: - Chapter Progress (Bug #31)
