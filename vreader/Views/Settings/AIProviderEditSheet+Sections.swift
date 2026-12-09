@@ -204,6 +204,7 @@ extension AIProviderEditSheet {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("editProviderSaveKeyNote")
+            }
         }
     }
 
@@ -245,16 +246,13 @@ extension AIProviderEditSheet {
             }
         }
     }
-}
 
     // MARK: - Models (minis-style model list)
 
-    /// Non-hidden models, in list order.
     private var visibleModels: [AIModel] {
         models.filter { !$0.isHidden }
     }
 
-    /// Hidden models, in list order.
     private var hiddenModels: [AIModel] {
         models.filter { $0.isHidden }
     }
@@ -262,7 +260,6 @@ extension AIProviderEditSheet {
     @ViewBuilder
     var modelsSection: some View {
         Section {
-            // Refresh the provider's /models list (minis "Refresh").
             Button {
                 Task { await refreshModels() }
             } label: {
@@ -287,7 +284,6 @@ extension AIProviderEditSheet {
                     .foregroundStyle(.secondary)
             }
 
-            // Selectable models — tap to make it the active model.
             ForEach(visibleModels) { m in
                 Button {
                     model = m.id
@@ -390,8 +386,6 @@ extension AIProviderEditSheet {
         }
     }
 
-    // MARK: - Model actions
-
     private func refreshModels() async {
         isRefreshingModels = true
         defer { isRefreshingModels = false }
@@ -440,4 +434,5 @@ extension AIProviderEditSheet {
         await viewModel.toggleModelHidden(m.id, in: profileID)
         models = viewModel.profiles.first(where: { $0.id == profileID })?.models ?? models
     }
+
 }
