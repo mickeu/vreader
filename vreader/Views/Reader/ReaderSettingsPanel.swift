@@ -265,6 +265,18 @@ struct ReaderSettingsPanel: View {
         previewSection
     }
 
+    // MARK: - Slider step buttons (glass +/-)
+
+    private func stepFontSize(_ direction: CGFloat) -> () -> Void {
+        { store.typography.fontSize = SettingsSliderRow.quantize(
+            store.typography.fontSize + direction, in: TypographySettings.fontSizeRange, step: 1) }
+    }
+
+    private func stepLineSpacing(_ direction: CGFloat) -> () -> Void {
+        { store.typography.lineSpacing = SettingsSliderRow.quantize(
+            store.typography.lineSpacing + direction * 0.1, in: TypographySettings.lineSpacingRange, step: 0.1) }
+    }
+
     /// A Section header tinted with the theme's `sub` token (Bug #285 /
     /// GH #1265 — matches the design's `SectionLabel` = `t.sub`). Section
     /// header `Text` ignores the list-wide `.foregroundStyle`, so the
@@ -529,18 +541,22 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var fontSizeSection: some View {
         Section {
-            SettingsSliderRow(
-                value: Binding(
-                    get: { store.typography.fontSize },
-                    set: { store.typography.fontSize = $0 }
-                ),
-                range: TypographySettings.fontSizeRange,
-                step: 1,
-                leading: .text("Aa", size: 12),
-                trailing: .text("Aa", size: 22),
-                accessibilityLabel: "Font size",
-                theme: sheetTheme
-            )
+            HStack(spacing: 10) {
+                GlassStepButton(systemImage: "minus", action: stepFontSize(-1))
+                SettingsSliderRow(
+                    value: Binding(
+                        get: { store.typography.fontSize },
+                        set: { store.typography.fontSize = $0 }
+                    ),
+                    range: TypographySettings.fontSizeRange,
+                    step: 1,
+                    leading: .text("Aa", size: 12),
+                    trailing: .text("Aa", size: 22),
+                    accessibilityLabel: "Font size",
+                    theme: sheetTheme
+                )
+                GlassStepButton(systemImage: "plus", action: stepFontSize(1))
+            }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
@@ -556,18 +572,22 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var lineSpacingSection: some View {
         Section {
-            SettingsSliderRow(
-                value: Binding(
-                    get: { store.typography.lineSpacing },
-                    set: { store.typography.lineSpacing = $0 }
-                ),
-                range: TypographySettings.lineSpacingRange,
-                step: 0.1,
-                leading: .symbol("text.justify"),
-                trailing: .symbol("line.3.horizontal"),
-                accessibilityLabel: "Line spacing",
-                theme: sheetTheme
-            )
+            HStack(spacing: 10) {
+                GlassStepButton(systemImage: "minus", action: stepLineSpacing(-1))
+                SettingsSliderRow(
+                    value: Binding(
+                        get: { store.typography.lineSpacing },
+                        set: { store.typography.lineSpacing = $0 }
+                    ),
+                    range: TypographySettings.lineSpacingRange,
+                    step: 0.1,
+                    leading: .symbol("text.justify"),
+                    trailing: .symbol("line.3.horizontal"),
+                    accessibilityLabel: "Line spacing",
+                    theme: sheetTheme
+                )
+                GlassStepButton(systemImage: "plus", action: stepLineSpacing(1))
+            }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
@@ -788,5 +808,22 @@ struct ReaderSettingsPanel: View {
                 for: store.typography.fontFamily, size: size
             ))
         }
+    }
+}
+
+/// A glass circular step button (+/-) for slider rows.
+struct GlassStepButton: View {
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 34, height: 34)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
     }
 }
