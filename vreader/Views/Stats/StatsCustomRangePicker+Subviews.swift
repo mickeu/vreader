@@ -130,7 +130,7 @@ extension StatsCustomRangePicker {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
                 ForEach(cells.indices, id: \.self) { idx in
                     if let day = cells[idx] {
-                        dayCell(day: String(day))
+                        dayCell(day: day)
                     } else {
                         Color.clear.frame(height: 36)
                     }
@@ -143,13 +143,13 @@ extension StatsCustomRangePicker {
 
     @ViewBuilder
     func dayCell(day: Int) -> some View {
-        let date = dateFor(day: String(day))
+        let date = dateFor(day: day)
         let inRange = dateIsInRange(date)
         let isStart = state.start.map { calendar.isDate($0, inSameDayAs: date) } ?? false
         let isEnd = state.end.map { calendar.isDate($0, inSameDayAs: date) } ?? false
         let isToday = calendar.isDate(today, inSameDayAs: date)
-        let isFuture = date > calendar.startOfDay(for: toString(day))
-        Button(action: { tapDay(day: String(day)) }) {
+        let isFuture = date > calendar.startOfDay(for: today)
+        Button(action: { tapDay(day: day) }) {
             ZStack {
                 if isStart || isEnd {
                     Circle().fill(Color(theme.accentColor))
@@ -159,7 +159,7 @@ extension StatsCustomRangePicker {
                 }
                 Text(String(format: NSLocalizedString("stats.day", comment: ""), String(day)))
                     .font(.system(size: 13.5, weight: isStart || isEnd ? .semibold : .medium).monospacedDigit())
-                    .foregroundStyle(dayColor(isStart: isStart, isEnd: isEnd, isToday: isToString(day)))
+                    .foregroundStyle(dayColor(isStart: isStart, isEnd: isEnd, isToday: isToday))
             }
             .frame(height: 36)
             .opacity(isFuture ? 0.32 : 1.0)
