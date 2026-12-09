@@ -81,7 +81,7 @@ enum ModelListService {
     ///   REMOVED, matching minis's refresh semantics.
     static func mergedModels(existing: [AIModel], fetchedIDs: [String]) -> [AIModel] {
         let fetched = Set(fetchedIDs)
-        let custom = existing.filter(\.isCustom)
+        let custom = existing.filter { $0.isCustom }
         let refreshed = fetchedIDs.map { id -> AIModel in
             if let prior = existing.first(where: { $0.id == id }) {
                 // Keep user edits (display name / hidden) across refreshes.

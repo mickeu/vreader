@@ -204,7 +204,6 @@ extension AIProviderEditSheet {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("editProviderSaveKeyNote")
-            }
         }
     }
 
@@ -257,7 +256,7 @@ extension AIProviderEditSheet {
 
     /// Hidden models, in list order.
     private var hiddenModels: [AIModel] {
-        models.filter(\.isHidden)
+        models.filter { $0.isHidden }
     }
 
     @ViewBuilder
@@ -441,3 +440,4 @@ extension AIProviderEditSheet {
         await viewModel.toggleModelHidden(m.id, in: profileID)
         models = viewModel.profiles.first(where: { $0.id == profileID })?.models ?? models
     }
+}
