@@ -194,14 +194,13 @@ struct ReaderSettingsPanel: View {
                 backgroundPickerItem = nil
             }
         }
-        .alert(
-            "Background",
+        .alert("ui.background",
             isPresented: .init(
                 get: { backgroundErrorMessage != nil },
                 set: { if !$0 { backgroundErrorMessage = nil } }
             )
         ) {
-            Button("OK") { backgroundErrorMessage = nil }
+            Button("ui.ok") { backgroundErrorMessage = nil }
         } message: {
             Text(backgroundErrorMessage ?? "")
         }
@@ -307,7 +306,7 @@ struct ReaderSettingsPanel: View {
                 accessibilityLabel: "EPUB layout"
             )
         } footer: {
-            sectionFooter("Scroll uses continuous vertical scrolling. Paged uses horizontal page turns.")
+            sectionFooter("ui.scroll.uses.continuous.vertical.scrolling.paged.uses.horizon")
         }
     }
 
@@ -356,7 +355,7 @@ struct ReaderSettingsPanel: View {
                 }
             }
         } footer: {
-            sectionFooter("Automatically turn pages at the set interval. Pauses on user interaction.")
+            sectionFooter("ui.automatically.turn.pages.at.the.set.interval.pauses.on.user.")
         }
     }
 
@@ -386,7 +385,7 @@ struct ReaderSettingsPanel: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
-            sectionHeader("Font Size")
+            sectionHeader("ui.font.size")
         }
     }
 
@@ -409,7 +408,7 @@ struct ReaderSettingsPanel: View {
                     step: 0.1,
                     leading: .symbol("text.justify"),
                     trailing: .symbol("line.3.horizontal"),
-                    accessibilityLabel: "Line spacing",
+                    accessibilityLabel: String(localized: "ui.line.spacing"),
                     theme: sheetTheme
                 )
                 GlassStepButton(systemImage: "plus", action: stepLineSpacing(1))
@@ -417,7 +416,7 @@ struct ReaderSettingsPanel: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
-            sectionHeader("Line Spacing")
+            sectionHeader("ui.line.spacing")
         }
     }
 
@@ -439,7 +438,7 @@ struct ReaderSettingsPanel: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
-            sectionHeader("Font")
+            sectionHeader("ui.font")
         }
     }
 
@@ -451,7 +450,7 @@ struct ReaderSettingsPanel: View {
             Toggle("reader.cjk.character.spacing", isOn: $store.typography.cjkSpacing)
                 .accessibilityLabel(Text("reader.cjk.character.spacing.f76bb"))
         } footer: {
-            sectionFooter("Adds extra spacing between CJK characters for improved readability.")
+            sectionFooter("ui.adds.extra.spacing.between.cjk.characters.for.improved.reada")
         }
     }
 
@@ -531,11 +530,11 @@ struct ReaderSettingsPanel: View {
     private var chineseConversionFooter: some View {
         switch chineseConversionDisableReason {
         case nil:
-            sectionFooter("Convert Chinese text between Simplified and Traditional scripts.")
+            sectionFooter("ui.convert.chinese.text.between.simplified.and.traditional.scri")
         case .nativeMode:
-            sectionFooter("Chinese text conversion is not yet available for this book's format.")
+            sectionFooter("ui.chinese.text.conversion.is.not.yet.available.for.this.book.s")
         case .formatUnsupported:
-            sectionFooter("Not supported for this book's format.")
+            sectionFooter("ui.not.supported.for.this.book.s.format")
         }
     }
 
@@ -606,7 +605,7 @@ struct ReaderSettingsPanel: View {
                 .background(Color(store.uiBackgroundColor))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         } header: {
-            sectionHeader("Preview")
+            sectionHeader("ui.preview")
         }
     }
 

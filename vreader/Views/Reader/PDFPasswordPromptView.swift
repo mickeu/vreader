@@ -31,7 +31,7 @@ struct PDFPasswordPromptView: View {
                 .font(.headline)
 
             VStack(spacing: 12) {
-                SecureField("Enter password", text: $password)
+                SecureField("ui.enter.password", text: $password)
                     .textFieldStyle(.roundedBorder)
                     .focused($isPasswordFocused)
                     .onSubmit(onSubmit)

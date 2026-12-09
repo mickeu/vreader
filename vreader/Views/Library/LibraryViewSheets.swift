@@ -174,13 +174,12 @@ private struct LibraryAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Error", isPresented: hasError) {
-                Button("OK") { viewModel.clearError() }
+            .alert("ui.error", isPresented: hasError) {
+                Button("ui.ok") { viewModel.clearError() }
             } message: {
                 Text(viewModel.errorMessage ?? "")
             }
-            .alert(
-                "Delete Book",
+            .alert("ui.delete.book",
                 isPresented: .init(
                     get: { bookToDelete != nil },
                     set: { if !$0 { bookToDelete = nil } }

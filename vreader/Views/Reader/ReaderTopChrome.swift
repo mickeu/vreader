@@ -217,7 +217,7 @@ struct ReaderTopChrome: View {
                 systemName: "magnifyingglass",
                 size: 18,
                 tint: Color(theme.inkColor),
-                label: "Search in book",
+                label: "ui.search",
                 slot: .search,
                 action: onSearch
             )
@@ -233,7 +233,7 @@ struct ReaderTopChrome: View {
                 systemName: "ellipsis",
                 size: 20,
                 tint: Color(theme.inkColor),
-                label: "More",
+                label: "ui.more",
                 slot: .more,
                 action: onMore,
                 activeBackground: moreActive

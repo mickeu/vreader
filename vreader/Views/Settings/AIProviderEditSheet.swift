@@ -244,14 +244,13 @@ struct AIProviderEditSheet: View {
             // but never surfaced. Bind an alert here so add/update/save-
             // key failures are visible to the user instead of silently
             // failing the dismiss-on-success path.
-            .alert(
-                "Profile Error",
+            .alert("ui.profile.error",
                 isPresented: Binding(
                     get: { viewModel.editorError != nil },
                     set: { if !$0 { viewModel.editorError = nil } }
                 )
             ) {
-                Button("OK", role: .cancel) {}
+                Button("ui.ok", role: .cancel) {}
             } message: {
                 Text(viewModel.editorError ?? "")
             }

@@ -24,7 +24,7 @@ struct ScreenSpaceDemo: View {
                     VStack(spacing: 0) {
                         // Top inset indicator
                         insetBar(
-                            label: "top: \(fmt1(insets.top))pt",
+                            label: "ui.debug.top.inset",
                             height: insets.top,
                             color: .red.opacity(0.3)
                         )
@@ -74,7 +74,7 @@ struct ScreenSpaceDemo: View {
 
                         // Bottom inset indicator
                         insetBar(
-                            label: "bottom: \(fmt1(insets.bottom))pt",
+                            label: "ui.debug.bottom.inset",
                             height: insets.bottom,
                             color: .red.opacity(0.3)
                         )

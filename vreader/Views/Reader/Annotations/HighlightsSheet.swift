@@ -120,14 +120,13 @@ struct HighlightsSheet: View {
                     .ignoresSafeArea()
             }
         }
-        .alert(
-            "Export",
+        .alert("ui.export",
             isPresented: Binding(
                 get: { exportMessage != nil },
                 set: { if !$0 { exportMessage = nil } }
             )
         ) {
-            Button("OK", role: .cancel) { exportMessage = nil }
+            Button("ui.ok", role: .cancel) { exportMessage = nil }
         } message: {
             Text(exportMessage ?? "")
         }

@@ -126,14 +126,13 @@ struct WebDAVServerProfileEditSheet: View {
                     .accessibilityIdentifier("webdavProfileEditSave")
                 }
             }
-            .alert(
-                "Profile Error",
+            .alert("ui.profile.error",
                 isPresented: Binding(
                     get: { viewModel.editorError != nil },
                     set: { if !$0 { viewModel.editorError = nil } }
                 )
             ) {
-                Button("OK", role: .cancel) {}
+                Button("ui.ok", role: .cancel) {}
             } message: {
                 Text(viewModel.editorError ?? "")
             }

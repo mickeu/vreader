@@ -28,7 +28,7 @@ enum DictionaryLookup {
     static let defineMenuTitle = "Define"
 
     /// Menu title for the "Translate" action in the edit menu.
-    static let translateMenuTitle = "Translate"
+    static let translateMenuTitle = "ui.translate"
 
     /// Check if the system dictionary can define a word.
     ///

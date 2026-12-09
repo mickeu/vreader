@@ -54,7 +54,7 @@ struct SyncStatusView: View {
         switch monitor.status {
         case .disabled: return String(localized: "sync.sync.off")
         case .idle: return String(localized: "accessibilityformatters.swift.synced")
-        case .syncing: return "Syncing…"
+        case .syncing: return "ui.syncing"
         case .error: return String(localized: "sync.sync.error")
         case .offline: return String(localized: "accessibilityformatters.swift.offline")
         }

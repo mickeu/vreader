@@ -206,14 +206,13 @@ struct CollectionSidebar: View {
                         .accessibilityIdentifier("filterDoneButton")
                 }
             }
-            .alert(
-                "Error",
+            .alert("ui.error",
                 isPresented: .init(
                     get: { errorMessage != nil },
                     set: { if !$0 { errorMessage = nil } }
                 )
             ) {
-                Button("OK") { errorMessage = nil }
+                Button("ui.ok") { errorMessage = nil }
             } message: {
                 Text(errorMessage ?? "")
             }

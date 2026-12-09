@@ -66,7 +66,7 @@ final class ChatSession {
     init(
         sessionId: UUID = UUID(),
         bookFingerprintKey: String,
-        title: String = "New conversation",
+        title: String = "ui.new.conversation",
         messages: [ChatMessage] = [],
         createdAt: Date = Date()
     ) {

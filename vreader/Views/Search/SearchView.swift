@@ -55,16 +55,16 @@ struct SearchView: View {
             SearchBar(
                 viewModel: viewModel,
                 theme: theme,
-                placeholder: "Search \(bookTitle)",
+                placeholder: String(format: NSLocalizedString("ui.search.in.book", comment: ""), bookTitle),
                 onCancel: { actions.cancel() }
             )
             searchContent
         }
-        .alert("Search Error", isPresented: .init(
+        .alert("ui.search.error", isPresented: .init(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.clearError() } }
         )) {
-            Button("OK", role: .cancel) { }
+            Button("ui.ok", role: .cancel) { }
         } message: {
             Text(viewModel.errorMessage ?? "")
         }

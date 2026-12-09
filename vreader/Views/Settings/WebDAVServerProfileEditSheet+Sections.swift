@@ -153,7 +153,7 @@ extension WebDAVServerProfileEditSheet {
                 if let result = testResultText {
                     Text(result)
                         .font(.caption)
-                        .foregroundStyle(result.hasPrefix("Connected") ? .green : .red)
+                        .foregroundStyle(result.hasPrefix("ui.connected") ? .green : .red)
                         .accessibilityIdentifier("webdavProfileEditTestResult")
                 }
             } else {

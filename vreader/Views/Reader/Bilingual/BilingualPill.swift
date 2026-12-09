@@ -50,7 +50,7 @@ struct BilingualPill: View {
     static let accessibilityIdentifier = "readerBilingualPill"
 
     /// Source-language glyph pinned to `EN` per design.
-    static let sourceLanguageGlyph = "EN"
+    static let sourceLanguageGlyph = "ui.en"
 
     // MARK: - Resolved inputs (exposed for tests)
 

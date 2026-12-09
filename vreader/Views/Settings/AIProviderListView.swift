@@ -160,14 +160,13 @@ struct AIProviderListView: View {
                 }
             )
         }
-        .alert(
-            "Profile Error",
+        .alert("ui.profile.error",
             isPresented: Binding(
                 get: { viewModel.listError != nil },
                 set: { if !$0 { viewModel.listError = nil } }
             )
         ) {
-            Button("OK", role: .cancel) {}
+            Button("ui.ok", role: .cancel) {}
         } message: {
             Text(viewModel.listError ?? "")
         }

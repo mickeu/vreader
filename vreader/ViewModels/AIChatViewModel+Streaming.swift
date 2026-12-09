@@ -315,7 +315,7 @@ extension AIChatViewModel {
                 switch msg.role {
                 case .user: roleLabel = "User"
                 case .assistant: roleLabel = "Assistant"
-                case .system: roleLabel = "System"
+                case .system: roleLabel = "ui.system"
                 }
                 return "\(roleLabel): \(msg.content)"
             }.joined(separator: "\n")

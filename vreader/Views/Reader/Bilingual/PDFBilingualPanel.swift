@@ -151,7 +151,7 @@ struct PDFBilingualPanel: View {
     private var languageChip: some View {
         let glyph = Self.glyph(forLanguage: targetLanguage)
         HStack(spacing: 4) {
-            Text("EN")
+            Text("ui.en")
                 .font(.system(size: 8.5, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 15, height: 15)

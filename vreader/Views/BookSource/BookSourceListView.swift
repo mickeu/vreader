@@ -99,11 +99,11 @@ struct BookSourceListView: View {
                 break
             }
         }
-        .alert("Import Result", isPresented: .init(
+        .alert("ui.import.result", isPresented: .init(
             get: { legadoImportMessage != nil },
             set: { if !$0 { legadoImportMessage = nil } }
         )) {
-            Button("OK") { legadoImportMessage = nil }
+            Button("ui.ok") { legadoImportMessage = nil }
         } message: {
             Text(legadoImportMessage ?? "")
         }

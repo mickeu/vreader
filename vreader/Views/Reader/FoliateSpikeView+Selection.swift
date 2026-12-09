@@ -71,8 +71,7 @@ private struct FoliateSelectionHandlerModifier: ViewModifier {
                     fingerprintKey: key
                 )
             }
-            .confirmationDialog(
-                "Text Selection",
+            .confirmationDialog("ui.text.selection",
                 isPresented: pendingBinding,
                 titleVisibility: .visible,
                 presenting: pending

@@ -61,8 +61,8 @@ struct FoliateReaderContainerView: View {
                 }
             }
         }
-        .alert("Error", isPresented: $showError) {
-            Button("OK") { }
+        .alert("ui.error", isPresented: $showError) {
+            Button("ui.ok") { }
         } message: {
             Text(viewModel.errorMessage ?? "Unknown error")
         }
@@ -117,8 +117,7 @@ struct FoliateReaderContainerView: View {
                 break
             }
         }
-        .confirmationDialog(
-            "Text Selection",
+        .confirmationDialog("ui.text.selection",
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {

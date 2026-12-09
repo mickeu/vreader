@@ -149,8 +149,7 @@ struct WebDAVSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .webdavProfilesDidChange)) { _ in
             Task { await refreshBackupVMIfNeeded() }
         }
-        .confirmationDialog(
-            "Restore from this backup?",
+        .confirmationDialog("ui.restore.from.this.backup",
             isPresented: $showRestoreConfirm,
             titleVisibility: .visible
         ) {
@@ -165,8 +164,7 @@ struct WebDAVSettingsView: View {
                 Text(String(format: NSLocalizedString("settings.this.merges.backup.data.for.candidate.bookcount.", comment: ""), candidate.bookCount))
             }
         }
-        .confirmationDialog(
-            "Delete this backup?",
+        .confirmationDialog("ui.delete.this.backup",
             isPresented: $showDeleteConfirm,
             titleVisibility: .visible
         ) {

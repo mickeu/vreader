@@ -137,9 +137,9 @@ enum DiagnosticsDayGrouper {
             let dayEntries = buckets[dayStart]!.sorted { $0.entry.date > $1.entry.date }
             let relativeWord: String?
             if dayStart == todayStart {
-                relativeWord = "Today"
+                relativeWord = "ui.today"
             } else if dayStart == yesterdayStart {
-                relativeWord = "Yesterday"
+                relativeWord = "ui.yesterday"
             } else {
                 relativeWord = nil
             }

@@ -29,7 +29,7 @@ extension AIChatViewModel {
 
     /// The default title a fresh session carries until the first user message
     /// derives one. Mirrors `ChatSession.init`'s default.
-    static let defaultSessionTitle = "New conversation"
+    static let defaultSessionTitle = "ui.new.conversation"
 
     // MARK: - One-shot load
 

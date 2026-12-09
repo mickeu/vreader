@@ -37,9 +37,9 @@ import SwiftUI
 
 /// The active tab in the AI reader panel.
 enum AIReaderTab: String, CaseIterable, Identifiable {
-    case summarize = "Summarize"
-    case translate = "Translate"
-    case chat = "Chat"
+    case summarize = "ui.summarize"
+    case translate = "ui.translate"
+    case chat = "ui.chat"
 
     var id: String { rawValue }
 

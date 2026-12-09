@@ -90,7 +90,7 @@ struct DiagnosticsFilterBar: View {
                 HStack(spacing: 7) {
                     DiagnosticsChip(
                         theme: theme,
-                        label: "All",
+                        label: "ui.all",
                         count: nil,
                         isActive: viewModel.categoryFilter == nil,
                         action: { viewModel.categoryFilter = nil }

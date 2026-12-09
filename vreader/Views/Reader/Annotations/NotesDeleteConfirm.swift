@@ -74,7 +74,7 @@ struct NotesDeleteConfirm: View {
                                 .controlSize(.mini)
                                 .tint(.white)
                         }
-                        Text(isBusy ? String(localized: "reader.deleting") : "Delete")
+                        Text(isBusy ? String(localized: "reader.deleting") : "ui.delete")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                     }
@@ -192,7 +192,7 @@ struct NotesSwipeActions: View {
             cell(systemImage: "pencil", label: "Edit",
                  background: NotesDeleteInk.amber(theme), action: onEdit,
                  identifier: "notesSwipeEdit")
-            cell(systemImage: "trash", label: "Delete",
+            cell(systemImage: "trash", label: "ui.delete",
                  background: NotesDeleteInk.danger(theme), action: onDelete,
                  identifier: "notesSwipeDelete")
         }

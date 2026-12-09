@@ -66,18 +66,18 @@ enum ReaderSheetKind: String, CaseIterable, Sendable {
             // `ReaderSettingsSheet`: a brightness slider, then the
             // labelled Theme / Font / Size / Line spacing / Margin
             // sections (`SectionLabel`s).
-            return ["Brightness", "Theme", "Font", "Size",
-                    "Line spacing", "Margin"]
+            return ["ui.brightness", String(localized: "ui.theme"), String(localized: "ui.font"), String(localized: "ui.size"),
+                    "ui.line.spacing", String(localized: "ui.margin")]
         case .tableOfContents:
             // `TOCSheet`: a Contents / Bookmarks tab pair.
-            return ["Contents", "Bookmarks"]
+            return ["ui.contents", String(localized: "ui.bookmarks")]
         case .annotations:
             // `HighlightsSheet`: the All / Highlights / Notes /
             // Bookmarks filter-chip row.
-            return ["All", "Highlights", "Notes", "Bookmarks"]
+            return ["ui.all", String(localized: "ui.highlights"), String(localized: "ui.notes"), String(localized: "ui.bookmarks")]
         case .aiAssistant:
             // `AISheet`: the Summarize / Chat / Translate tab triple.
-            return ["Summarize", "Chat", "Translate"]
+            return ["ui.summarize", String(localized: "ui.chat"), String(localized: "ui.translate")]
         case .appSettings:
             // `SettingsSheet`: the grouped `SectionLabel`s. Note —
             // the app's `SettingsView` declares Cloud & Sync / Reading
@@ -88,7 +88,7 @@ enum ReaderSheetKind: String, CaseIterable, Sendable {
             // directly-declared groups. The #1597 design (feature #96
             // WI-2) REGROUPED the former "About" group under "Support"
             // (Diagnostics entry + the retained About rows).
-            return ["Cloud & Sync", "AI", "Reading", "Support"]
+            return ["Cloud & Sync", "AI", String(localized: "ui.reading"), String(localized: "ui.support")]
         }
     }
 }

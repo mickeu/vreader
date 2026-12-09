@@ -173,7 +173,7 @@ struct WebDAVServerProfileListView: View {
     private func alertButtons(for item: WebDAVListAlertItem) -> some View {
         switch item {
         case .listError:
-            Button("OK", role: .cancel) {
+            Button("ui.ok", role: .cancel) {
                 // Codex round-3 Medium fix: clear BOTH the local alert
                 // slot and the underlying viewModel.listError. Direct
                 // button taps don't drive the `alertIsPresentedBinding`

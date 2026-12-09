@@ -318,8 +318,7 @@ struct PDFReaderContainerView: View {
             }
             savedHighlightRecords?.removeAll { $0.highlightId == highlightId }
         }
-        .confirmationDialog(
-            "Text Selection",
+        .confirmationDialog("ui.text.selection",
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {

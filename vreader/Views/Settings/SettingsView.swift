@@ -89,7 +89,7 @@ struct SettingsView: View {
     /// "AI" group to the established feature-#50 `AISettingsSection`
     /// composite.
     var sectionsForTesting: [String] {
-        ["Cloud & Sync", "Reading", "Support"]
+        ["Cloud & Sync", "ui.reading", "ui.support"]
     }
 
     /// The `SettingsRowPalette` spec keys for each row this view
@@ -323,7 +323,7 @@ struct SettingsView: View {
                 theme: theme,
                 icon: Image(systemName: SettingsRowPalette.helpFeedback.symbolName),
                 iconBackground: SettingsRowPalette.helpFeedback.background.color,
-                title: "Help & Feedback",
+                title: "ui.help.feedback",
                 showsChevron: false
             )
             .accessibilityIdentifier("settingsHelpFeedback")

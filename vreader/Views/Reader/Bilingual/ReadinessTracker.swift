@@ -34,9 +34,9 @@ struct ReadinessTracker: View {
     private struct Step { let label: String; let done: Bool }
 
     private var steps: [Step] {
-        [Step(label: "Turn on AI", done: aiOn),
-         Step(label: "Allow data", done: consentOn),
-         Step(label: "Add provider", done: providerReady)]
+        [Step(label: "ui.turn.on.ai", done: aiOn),
+         Step(label: "ui.allow.data", done: consentOn),
+         Step(label: "ui.add.provider", done: providerReady)]
     }
 
     var body: some View {

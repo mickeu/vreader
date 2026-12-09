@@ -37,6 +37,9 @@ struct TXTReaderContainerView: View {
     var tocEntries: [TOCEntry] = []
 
     @Environment(\.scenePhase) private var scenePhase
+    /// Drives attributed-string rebuild on Light/Dark switch so the body text
+    /// recolors (dark: white, light: black) immediately.
+    @Environment(\.colorScheme) private var colorScheme
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     /// Bug #284: `internal` (was `private`) so `TXTReaderContainerView+Paged.swift`
     /// can read it for the chrome-aware paged viewport + indicator de-dup.
@@ -170,7 +173,8 @@ struct TXTReaderContainerView: View {
             config: cfg,
             chineseConversion: settingsStore?.chineseConversion ?? .none,
             headingLineLength: viewModel.currentChapterHeadingLineLength,
-            bilingualNonce: bilingualNonce
+            bilingualNonce: bilingualNonce,
+            appearance: colorScheme == .dark ? "dark" : "light"
         )
     }
 
@@ -205,13 +209,14 @@ struct TXTReaderContainerView: View {
         config: TXTViewConfig,
         chineseConversion: ChineseConversionDirection,
         headingLineLength: Int = 0,
-        bilingualNonce: String = "off"
+        bilingualNonce: String = "off",
+        appearance: String = "light"
     ) -> String {
         let textColorHash = config.textColor.hash
         let bgColorHash = config.backgroundColor.hash
         let accentColorHash = config.accentColor.hash
         let headingColorHash = config.chapterHeadingColor.hash
-        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.letterSpacing)-\(textColorHash)-\(bgColorHash)-\(accentColorHash)-\(headingColorHash)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)"
+        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.letterSpacing)-\(textColorHash)-\(bgColorHash)-\(accentColorHash)-\(headingColorHash)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)"
     }
 
     var body: some View {

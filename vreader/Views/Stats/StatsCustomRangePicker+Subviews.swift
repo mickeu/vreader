@@ -35,7 +35,7 @@ extension StatsCustomRangePicker {
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(active ? Color(theme.accentColor) : Color(theme.subColor))
-            Text(value.map { formatChip($0) } ?? "Select")
+            Text(value.map { formatChip($0) } ?? "ui.select")
                 .font(.system(size: 18, weight: .semibold, design: .serif))
                 .foregroundStyle(value == nil ? Color(theme.subColor) : Color(theme.inkColor))
         }

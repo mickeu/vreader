@@ -43,7 +43,7 @@ struct ReadingDashboardView: View {
     /// `vreader-profile-stats.jsx` (`<Sheet … title="Reading" …>`). The
     /// Stats *button* (in `ProfileCardLibrary`) is labelled "Stats"; the
     /// *sheet* it opens is titled "Reading" per the design bundle.
-    static let sheetTitle = "Reading"
+    static let sheetTitle = "ui.reading"
 
     @Bindable private var viewModel: ReadingDashboardViewModel
     private let theme: ReaderThemeV2

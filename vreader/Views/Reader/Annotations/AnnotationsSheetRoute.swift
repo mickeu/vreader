@@ -27,8 +27,8 @@ import Foundation
 
 /// Which tab `TOCSheet`'s 2-tab segmented control presents.
 enum TOCSheetTab: String, CaseIterable, Identifiable, Sendable {
-    case contents = "Contents"
-    case bookmarks = "Bookmarks"
+    case contents = "ui.contents"
+    case bookmarks = "ui.bookmarks"
 
     var id: String { rawValue }
 
@@ -46,10 +46,10 @@ enum TOCSheetTab: String, CaseIterable, Identifiable, Sendable {
 /// Order + raw values are pinned to `ReaderSheetKind.annotations.sections`
 /// (the #60 design contract).
 enum HighlightsSheetFilter: String, CaseIterable, Identifiable, Sendable {
-    case all = "All"
-    case highlights = "Highlights"
-    case notes = "Notes"
-    case bookmarks = "Bookmarks"
+    case all = "ui.all"
+    case highlights = "ui.highlights"
+    case notes = "ui.notes"
+    case bookmarks = "ui.bookmarks"
 
     var id: String { rawValue }
 }

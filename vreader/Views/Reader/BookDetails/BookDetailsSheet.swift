@@ -88,7 +88,7 @@ struct BookDetailsSheet: View {
             .init(label: String(localized: "bookdetails.size"), value: viewModel.fileSizeDisplay, accessory: nil),
         ]
         if let pages = viewModel.pagesDisplay {
-            rows.append(.init(label: "Pages", value: pages, accessory: nil))
+            rows.append(.init(label: "ui.pages", value: pages, accessory: nil))
         }
         rows.append(.init(
             label: String(localized: "bookdetails.fingerprint"), value: viewModel.fingerprintDisplay, accessory: .copy))
@@ -137,9 +137,9 @@ struct BookDetailsSheet: View {
             liveSessionDisplay: liveSessionDisplay
         )
         return [
-            .init(label: "Reading time", sub: model.totalSub, value: model.totalValue),
-            .init(label: "This session", sub: nil, value: model.thisSessionValue),
-            .init(label: "Average session", sub: nil, value: model.averageSessionValue),
+            .init(label: "ui.reading.time", sub: model.totalSub, value: model.totalValue),
+            .init(label: "ui.this.session", sub: nil, value: model.thisSessionValue),
+            .init(label: "ui.average.session", sub: nil, value: model.averageSessionValue),
         ]
     }
 
@@ -152,9 +152,9 @@ struct BookDetailsSheet: View {
                     header
                     section(label: String(localized: "bookdetails.metadata")) { metadataCard }
                     if !readingTimeRows.isEmpty {
-                        section(label: "Reading time") { readingTimeCard }
+                        section(label: "ui.reading.time") { readingTimeCard }
                     }
-                    section(label: "Actions") { actionCard }
+                    section(label: "ui.actions") { actionCard }
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 20)

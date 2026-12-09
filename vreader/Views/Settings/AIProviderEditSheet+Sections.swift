@@ -164,7 +164,7 @@ extension AIProviderEditSheet {
     var apiKeySection: some View {
         Section("settings.api.key") {
             HStack {
-                SecureField("Enter API Key", text: $apiKey)
+                SecureField("ui.enter.api.key", text: $apiKey)
                     .textContentType(.password)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("editProviderAPIKey")
@@ -241,7 +241,7 @@ extension AIProviderEditSheet {
             if let result = testResultText {
                 Text(result)
                     .font(.caption)
-                    .foregroundStyle(result.hasPrefix("Connected") ? .green : .red)
+                    .foregroundStyle(result.hasPrefix("ui.connected") ? .green : .red)
                     .accessibilityIdentifier("editProviderTestResult")
             }
         }
