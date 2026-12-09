@@ -83,11 +83,7 @@ struct ReaderTranslateBanner: View {
                 .font(.system(size: 11, weight: .heavy))
                 .foregroundStyle(Color(theme.subColor))
                 .frame(width: 24, height: 24)
-                .background(
-                    Circle().fill(theme.isDark
-                                  ? Color.white.opacity(0.08)
-                                  : Color.black.opacity(0.05))
-                )
+                .glassEffect(.regular.interactive(), in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("reader.cancel.translation"))

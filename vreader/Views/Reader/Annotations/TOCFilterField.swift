@@ -107,10 +107,7 @@ struct TOCFilterField: View {
         }
         .padding(.horizontal, 11)
         .frame(height: 38)
-        .background(
-            RoundedRectangle(cornerRadius: 11)
-                .fill(Color.primary.opacity(theme.isDark ? 0.07 : 0.045))
-        )
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 11))
         .overlay(
             RoundedRectangle(cornerRadius: 11)
                 .strokeBorder(Color(theme.accentColor), lineWidth: isFocused ? 2 : 0)

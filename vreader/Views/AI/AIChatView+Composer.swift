@@ -75,7 +75,7 @@ extension AIChatView {
             .accessibilityLabel(sendState == .stop ? String(localized: "reader.stop") : "Send")
         }
         .padding(6)
-        .background(Capsule().fill(Color(pillFillColor)))
+        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 14)
         .padding(.top, 8)
         .padding(.bottom, 16)
@@ -158,11 +158,6 @@ extension AIChatView {
     }
 
     /// The pill's neutral wash — design `ChatView` input container.
-    var pillFillColor: UIColor {
-        theme.isDark
-            ? UIColor.white.withAlphaComponent(0.06)
-            : UIColor.black.withAlphaComponent(0.04)
-    }
 
     func sendCurrentMessage() {
         let text = inputText

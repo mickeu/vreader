@@ -168,10 +168,7 @@ struct SettingsSliderRow: View {
             .padding(.horizontal, Self.horizontalPadding)
             .padding(.vertical, 12)
             .frame(width: rowWidth, height: geo.size.height)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(containerFill)
-            )
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
             // The drag gesture spans the WHOLE row — `contentShape` makes
             // the padded container (and the glyph columns) hittable, so
             // the advertised 44 pt target is real, not just the track.
@@ -242,14 +239,6 @@ struct SettingsSliderRow: View {
                 .font(.system(size: 16, weight: .regular))
                 .foregroundStyle(Color(theme.subColor))
         }
-    }
-
-    /// The container's subtle fill — the design's
-    /// `t.isDark ? rgba(255,255,255,0.05) : rgba(0,0,0,0.04)`.
-    private var containerFill: Color {
-        theme.isDark
-            ? Color.white.opacity(0.05)
-            : Color.black.opacity(0.04)
     }
 
     /// The unfilled track color — the per-theme `sliderTrack` token (Bug #285 /

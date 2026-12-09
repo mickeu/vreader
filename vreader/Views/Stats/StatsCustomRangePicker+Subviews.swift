@@ -64,9 +64,7 @@ extension StatsCustomRangePicker {
                             .foregroundStyle(Color(theme.inkColor))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(
-                                Capsule().fill(Color(theme.subColor).opacity(0.05))
-                            )
+                            .glassEffect(.regular, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("statsCustomRangePreset-\(preset.rawValue)")
@@ -87,7 +85,7 @@ extension StatsCustomRangePicker {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(Color(theme.subColor).opacity(0.05)))
+                    .glassEffect(.regular.interactive(), in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("statsCustomRangePickerPrevMonth")
@@ -102,7 +100,7 @@ extension StatsCustomRangePicker {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(Color(theme.subColor).opacity(0.05)))
+                    .glassEffect(.regular.interactive(), in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(!canStepForward)

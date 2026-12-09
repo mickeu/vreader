@@ -59,8 +59,9 @@ struct LibrarySearchBar: View {
         }
         .padding(.horizontal, LibraryCardTokens.searchFieldHorizontalPadding)
         .padding(.vertical, LibraryCardTokens.searchFieldVerticalPadding)
-        // Liquid Glass: nothing is painted under the field.
-        .background(.clear)
+        // Native Liquid Glass capsule under the field, so it reads as a
+        // tappable surface instead of floating text.
+        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, LibraryCardTokens.shellEdgePadding)
     }
 }

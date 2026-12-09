@@ -66,11 +66,8 @@ struct SelectionPopoverView: View {
             actionRow
         }
         .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(popoverBackground)
-                .shadow(color: .black.opacity(0.25), radius: 20, x: 0, y: 10)
-        )
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.22), radius: 20, x: 0, y: 10)
         .accessibilityIdentifier("selectionPopover")
     }
 
@@ -160,18 +157,6 @@ struct SelectionPopoverView: View {
 
     // MARK: - Theme-aware colors
 
-    private var popoverBackground: Color {
-        // Design ships hardcoded #2a2724 (dark) and #fcf8f0 (light)
-        // for the popover surface, distinct from the reader chrome
-        // tint so the popover reads as a floating element. Map
-        // through V2's `isDark` predicate so all 5 themes pick the
-        // appropriate surface.
-        if theme.isDark {
-            return Color(hexString: "#2a2724") ?? Color(theme.chromeColor)
-        } else {
-            return Color(hexString: "#fcf8f0") ?? Color(theme.chromeColor)
-        }
-    }
 
     private func actionForeground(for row: SelectionPopoverActionRow) -> Color {
         row.isAccent ? .white : Color(theme.inkColor)

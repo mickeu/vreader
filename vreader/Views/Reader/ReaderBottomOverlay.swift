@@ -41,7 +41,9 @@ struct ReaderBottomOverlay: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(backgroundColor)
+        // Native Liquid Glass strip: the page scrolls behind it instead of
+        // the bar sitting on a near-opaque theme colour.
+        .glassEffect(.regular, in: Rectangle())
         .accessibilityIdentifier("\(accessibilityPrefix)BottomOverlay")
     }
 
@@ -51,10 +53,6 @@ struct ReaderBottomOverlay: View {
     // V2 token for secondary text. Fallback uses `ReaderThemeV2.default`.
     private var secondaryColor: Color {
         Color(settingsStore?.effectiveTheme(for: colorScheme).subColor ?? ReaderThemeV2.default.subColor)
-    }
-
-    private var backgroundColor: Color {
-        Color(settingsStore?.effectiveTheme(for: colorScheme).backgroundColor ?? ReaderThemeV2.default.backgroundColor).opacity(0.92)
     }
 
     // MARK: - Formatting

@@ -88,11 +88,15 @@ struct TOCContentsRow: View {
         let style = Style.make(theme: theme, isCurrent: isCurrent)
         Button(action: onTap) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(String(format: NSLocalizedString("reader.chapterordinal", comment: ""), String(chapterOrdinal)))
-                    .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12)))
-                    .fontWeight(.medium)
-                    .foregroundStyle(Color(theme.subColor))
-                    .frame(width: 24, alignment: .trailing)
+                // 有章节名就只显示名字；没有名字时才用「第 N 章」占位，
+                // 省掉一列纯数字，目录读起来更清爽。
+                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(String(format: NSLocalizedString("reader.chapterordinal", comment: ""), String(chapterOrdinal)))
+                        .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12)))
+                        .fontWeight(.medium)
+                        .foregroundStyle(Color(theme.subColor))
+                        .frame(width: 24, alignment: .trailing)
+                }
 
                 titleText(style: style)
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
@@ -121,9 +125,16 @@ struct TOCContentsRow: View {
     /// bold of the current-chapter row come from the `.foregroundStyle` /
     /// `.fontWeight` modifiers on the returned `Text`, so the match tint
     /// (background + underline) composes UNDER them (Feature #94 design).
+    /// 「第 N 章」占位，仅在章节名为空时使用。
+    private var ordinalFallback: String {
+        String(format: NSLocalizedString("reader.chapterordinal", comment: ""), String(chapterOrdinal))
+    }
+
     @ViewBuilder
     private func titleText(style: Style) -> some View {
-        if matchRanges.isEmpty {
+        if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text(ordinalFallback)
+        } else if matchRanges.isEmpty {
             Text(title)
         } else {
             Text(Self.highlightedTitle(title, matchRanges: matchRanges, accent: theme.accentColor))

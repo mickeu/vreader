@@ -77,22 +77,19 @@ struct ReaderBottomChrome: View {
             // wins; on zero-inset layouts we keep the 28pt design baseline
             // rather than collapsing to a too-low value.
             .padding(.bottom, max(ReaderSafeAreaResolver.windowSafeAreaBottom, 28))
-            .background(chromeBackground)
-            .overlay(alignment: .top) {
-                Color(theme.ruleColor).frame(height: 0.5)
+            // Native Liquid Glass: the page shows through the chrome band
+            // instead of a painted theme colour plus a drawn hairline. A
+            // photo background still needs a dark scrim for contrast.
+            .background {
+                if theme.usesBackgroundImage {
+                    Color.black.opacity(0.55)
+                }
             }
+            .glassEffect(.regular, in: Rectangle())
         }
     }
 
     // MARK: - Background
-
-    /// Chrome surface: the theme `chrome` token, or a dark scrim over a
-    /// Photo-theme background image so the chrome stays legible.
-    private var chromeBackground: Color {
-        theme.usesBackgroundImage
-            ? Color.black.opacity(0.55)
-            : Color(theme.chromeColor)
-    }
 
     // MARK: - Scrubber + labels
 

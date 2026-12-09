@@ -48,6 +48,7 @@ struct DiagnosticsChip: View {
             .background(
                 Capsule().fill(isActive ? activeFill : Color.clear)
             )
+            .glassEffect(.regular, in: Capsule())
             .overlay(
                 Capsule().stroke(
                     isActive ? Color.clear : Color(theme.ruleColor),

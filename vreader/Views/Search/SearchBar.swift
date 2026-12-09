@@ -95,10 +95,7 @@ struct SearchBar: View {
         // Vertical padding is therefore omitted — adding it would stack
         // on top of the 44 pt and oversize the drawn field surface.
         .padding(.horizontal, 14)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(fieldFillColor))
-        )
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
         .onAppear { fieldFocused = true }
     }
 
@@ -120,11 +117,6 @@ struct SearchBar: View {
 
     /// Field fill — the design's `t.isDark ? 'rgba(255,255,255,0.06)'
     /// : 'rgba(0,0,0,0.05)'` warm wash.
-    private var fieldFillColor: UIColor {
-        theme.isDark
-            ? UIColor.white.withAlphaComponent(0.06)
-            : UIColor.black.withAlphaComponent(0.05)
-    }
 
     // MARK: - Testable behavior
 

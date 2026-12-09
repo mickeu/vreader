@@ -92,12 +92,6 @@ struct ReaderTopChrome: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Background fill under the Dynamic Island / notch — the
-            // window inset is read directly because the parent applies
-            // `.ignoresSafeArea(.top)`, which zeroes GeometryReader.
-            chromeBackground
-                .frame(height: ReaderSafeAreaResolver.windowSafeAreaTop)
-
             HStack(spacing: 0) {
                 backButton
                 titleWithPill
@@ -106,10 +100,11 @@ struct ReaderTopChrome: View {
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 12)
+            // The status-bar strip is spacer, not a second pane: one glass
+            // surface spans notch + title bar, so content passing under it
+            // is blurred once instead of twice.
+            .padding(.top, ReaderSafeAreaResolver.windowSafeAreaTop)
             .background(chromeBackground)
-            .overlay(alignment: .bottom) {
-                Color(theme.ruleColor).frame(height: 0.5)
-            }
 
             Spacer(minLength: 0)
         }
@@ -142,12 +137,18 @@ struct ReaderTopChrome: View {
 
     // MARK: - Background
 
-    /// Chrome surface: the theme `chrome` token, or a dark scrim over a
-    /// Photo-theme background image so the chrome stays legible.
-    private var chromeBackground: Color {
-        theme.usesBackgroundImage
-            ? Color.black.opacity(0.55)
-            : Color(theme.chromeColor)
+    /// Chrome surface: system glass sampled from the content scrolling
+    /// underneath. A Photo-theme background image needs a dark scrim for
+    /// contrast; every other theme gets the plain material.
+    @ViewBuilder
+    private var chromeBackground: some View {
+        if theme.usesBackgroundImage {
+            Color.black.opacity(0.55)
+        } else {
+            // Native Liquid Glass: the system samples what scrolls behind
+            // it, so the bar picks up the reader's own page colour.
+            Rectangle().fill(.clear).glassEffect(.regular, in: Rectangle())
+        }
     }
 
     // MARK: - Back button
@@ -225,7 +226,7 @@ struct ReaderTopChrome: View {
                 systemName: bookmarked ? "bookmark.fill" : "bookmark",
                 size: 18,
                 tint: bookmarked ? Color(theme.accentColor) : Color(theme.inkColor),
-                label: bookmarked ? String(localized: "reader.remove.bookmark") : "Add bookmark",
+                label: bookmarked ? String(localized: "reader.remove.bookmark") : String(localized: "reader.add.bookmark"),
                 slot: .bookmark,
                 action: onBookmark
             )
@@ -258,6 +259,7 @@ struct ReaderTopChrome: View {
                 .font(.system(size: size, weight: .regular))
                 .foregroundStyle(tint)
                 .frame(width: 36, height: 36)
+                .glassEffect(.regular.interactive(), in: Circle())
                 .background {
                     if activeBackground {
                         Circle().fill(

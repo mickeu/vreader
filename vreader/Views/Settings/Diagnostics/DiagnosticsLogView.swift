@@ -235,7 +235,7 @@ struct DiagnosticsEmptyState: View {
                         .foregroundStyle(Color(theme.accentColor))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
-                        .background(Capsule().fill(Color(theme.accentColor).opacity(0.1)))
+                        .glassEffect(.regular, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 14)
