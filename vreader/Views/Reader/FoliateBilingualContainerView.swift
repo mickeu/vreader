@@ -55,7 +55,7 @@ import SwiftData
 /// to `FoliateSpikeView`. Owns the VM + orchestrator + setup sheet
 /// state.
 struct FoliateBilingualContainerView: View {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
 
 
     let bookURL: URL

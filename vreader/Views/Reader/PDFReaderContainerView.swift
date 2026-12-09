@@ -47,7 +47,7 @@ struct PDFReaderContainerView: View {
     @State var readingProgress: Double = 0
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     @State private var isChromeVisible = true
     /// Pending PDF text selection event for highlight action menu.

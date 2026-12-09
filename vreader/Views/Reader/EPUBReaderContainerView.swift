@@ -48,7 +48,7 @@ struct EPUBReaderContainerView: View {
     @State private var openTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     @State private var isChromeVisible = true
     /// Overall reading progress (0.0-1.0) computed from spine index + scroll fraction.

@@ -38,7 +38,7 @@ import os
 
 /// Container view that dispatches to the correct format-specific reader.
 struct ReaderContainerView: View {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
 
 
     let book: LibraryBookItem

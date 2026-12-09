@@ -8,7 +8,7 @@ import WebKit
 import OSLog
 
 struct FoliateSpikeView: View {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
 
     let bookURL: URL
     /// Bug #141: book identity for the DebugBridge eval registry binding.
@@ -66,7 +66,7 @@ struct FoliateSpikeView: View {
     /// A `nil` store falls back to the documented default unified size (18)
     /// so previews / tests never crash (and emits no color rules). Extracted
     /// as a pure static helper so the CSS-construction seam is unit-testable.
-    static func themeCSS(for store: ReaderSettingsStore?) -> String? {
+    static func themeCSS(for store: ReaderSettingsStore?, colorScheme: ColorScheme) -> String? {
         let unified = store?.typography.fontSize ?? defaultUnifiedFontSize
         let lineHeight = Double(store?.typography.lineSpacing ?? 1.4)
         let calibrator = store?.calibrator ?? FontSizeCalibrator()
@@ -124,7 +124,7 @@ struct FoliateSpikeView: View {
                 fingerprintKey: fingerprintKey,
                 readerToken: readerToken,
                 layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
-                themeCSS: Self.themeCSS(for: settingsStore),
+                themeCSS: Self.themeCSS(for: settingsStore, colorScheme: colorScheme),
                 hostBackgroundColor: Self.hostShellBackgroundColor(for: settingsStore, colorScheme: colorScheme),
                 themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,
                 coordinatorBox: coordinatorBox,

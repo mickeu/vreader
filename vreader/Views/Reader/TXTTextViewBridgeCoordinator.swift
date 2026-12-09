@@ -246,6 +246,11 @@ extension TXTTextViewBridge {
 
         // MARK: - Content Tap (Toolbar Toggle)
 
+        /// Double-tap on page content reveals the bottom chrome band.
+        @objc func handleContentDoubleTap(_ gesture: UITapGestureRecognizer) {
+            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+        }
+
         @objc func handleContentTap(_ gesture: UITapGestureRecognizer) {
             // Feature #64 WI-6: hit-test against persisted highlight ranges
             // first. On hit, post `.readerHighlightTapped` and SKIP the
