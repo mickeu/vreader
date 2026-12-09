@@ -43,4 +43,61 @@ struct ProviderProfile: Codable, Sendable, Equatable, Identifiable {
     /// Maximum tokens in the response. Anthropic requires this on every
     /// request; OpenAI treats it as optional but we always send it.
     var maxTokens: Int
+
+    /// Selectable model list (minis-style). Empty = only the single `model`
+    /// string above is used. A model may be hidden without being deleted.
+    var models: [AIModel]
+
+    // MARK: - Codable
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, baseURL, model, temperature, maxTokens, models
+    }
+
+    /// Decodes with a default `models == []` so profiles saved before the
+    /// model-list feature still load.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        kind = try c.decode(ProviderKind.self, forKey: .kind)
+        baseURL = try c.decode(URL.self, forKey: .baseURL)
+        model = try c.decode(String.self, forKey: .model)
+        temperature = try c.decode(Double.self, forKey: .temperature)
+        maxTokens = try c.decode(Int.self, forKey: .maxTokens)
+        models = try c.decodeIfPresent([AIModel].self, forKey: .models) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(baseURL, forKey: .baseURL)
+        try c.encode(model, forKey: .model)
+        try c.encode(temperature, forKey: .temperature)
+        try c.encode(maxTokens, forKey: .maxTokens)
+        try c.encode(models, forKey: .models)
+    }
+
+    /// Memberwise init used by the editor and by fixtures.
+    init(
+        id: UUID,
+        name: String,
+        kind: ProviderKind,
+        baseURL: URL,
+        model: String,
+        temperature: Double,
+        maxTokens: Int,
+        models: [AIModel] = []
+    ) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.baseURL = baseURL
+        self.model = model
+        self.temperature = temperature
+        self.maxTokens = maxTokens
+        self.models = models
+    }
 }

@@ -247,3 +247,197 @@ extension AIProviderEditSheet {
         }
     }
 }
+
+    // MARK: - Models (minis-style model list)
+
+    /// Non-hidden models, in list order.
+    private var visibleModels: [AIModel] {
+        models.filter { !$0.isHidden }
+    }
+
+    /// Hidden models, in list order.
+    private var hiddenModels: [AIModel] {
+        models.filter(\.isHidden)
+    }
+
+    @ViewBuilder
+    var modelsSection: some View {
+        Section {
+            // Refresh the provider's /models list (minis "Refresh").
+            Button {
+                Task { await refreshModels() }
+            } label: {
+                HStack {
+                    Text(String(localized: "models.refresh"))
+                    Spacer()
+                    if isRefreshingModels {
+                        ProgressView()
+                    } else if models.isEmpty {
+                        Text(String(localized: "models.refresh.hint"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .disabled(isRefreshingModels)
+            .accessibilityIdentifier("editProviderRefreshModels")
+
+            if let msg = modelRefreshMessage {
+                Text(msg)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            // Selectable models — tap to make it the active model.
+            ForEach(visibleModels) { m in
+                Button {
+                    model = m.id
+                    resetTestResult()
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.resolvedDisplayName)
+                            if m.contextWindow > 0 {
+                                Text("\(m.contextWindow) tokens")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if model == m.id {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(.tint)
+                        }
+                        if m.isCustom {
+                            Text(String(localized: "models.custom"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("editProviderModelRow_\(m.id)")
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(role: .destructive) {
+                        Task { await removeModel(m) }
+                    } label: {
+                        Label(String(localized: "models.delete"), systemImage: "trash")
+                    }
+                    Button {
+                        Task { await toggleHidden(m) }
+                    } label: {
+                        Label(String(localized: "models.hide"), systemImage: "eye.slash")
+                    }
+                    .tint(.orange)
+                }
+            }
+
+            Button {
+                showAddModel = true
+            } label: {
+                Label(String(localized: "models.add"), systemImage: "plus.circle")
+            }
+            .accessibilityIdentifier("editProviderAddModel")
+
+            if !hiddenModels.isEmpty {
+                DisclosureGroup(String(localized: "models.hidden.header")) {
+                    ForEach(hiddenModels) { m in
+                        HStack {
+                            Text(m.resolvedDisplayName)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button(String(localized: "models.unhide")) {
+                                Task { await toggleHidden(m) }
+                            }
+                            .buttonStyle(.borderless)
+                            .font(.caption)
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text(String(localized: "models.header"))
+        }
+        .sheet(isPresented: $showAddModel) {
+            addModelSheet
+        }
+    }
+
+    private var addModelSheet: some View {
+        NavigationStack {
+            Form {
+                Section(String(localized: "models.add")) {
+                    TextField(String(localized: "models.id"), text: $newModelID)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField(String(localized: "models.display.name"), text: $newModelDisplayName)
+                    TextField(String(localized: "models.context.window"), text: $newModelContextWindow)
+                        .keyboardType(.numberPad)
+                    TextField(String(localized: "models.max.output"), text: $newModelMaxTokens)
+                        .keyboardType(.numberPad)
+                    Toggle(String(localized: "models.reasoning"), isOn: $newModelReasoning)
+                }
+            }
+            .navigationTitle(String(localized: "models.add"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "annotations.cancel")) { showAddModel = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "booksource.save")) { addModel() }
+                        .disabled(newModelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+
+    // MARK: - Model actions
+
+    private func refreshModels() async {
+        isRefreshingModels = true
+        defer { isRefreshingModels = false }
+        switch await viewModel.refreshModels(for: profileID) {
+        case .success(let added, let removed):
+            modelRefreshMessage = String(
+                format: NSLocalizedString("models.refresh.done", comment: ""),
+                added, removed)
+            models = viewModel.profiles.first(where: { $0.id == profileID })?.models ?? models
+        case .keptExisting(let reason):
+            modelRefreshMessage = reason
+        }
+    }
+
+    private func addModel() {
+        let id = newModelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty else { return }
+        let m = AIModel(
+            id: id,
+            displayName: newModelDisplayName.trimmingCharacters(in: .whitespacesAndNewlines),
+            contextWindow: Int(newModelContextWindow) ?? 0,
+            maxOutputTokens: Int(newModelMaxTokens) ?? 0,
+            supportsReasoning: newModelReasoning,
+            isHidden: false,
+            isCustom: true
+        )
+        Task {
+            await viewModel.addCustomModel(m, to: profileID)
+            models = viewModel.profiles.first(where: { $0.id == profileID })?.models ?? models
+        }
+        model = id
+        newModelID = ""
+        newModelDisplayName = ""
+        newModelContextWindow = ""
+        newModelMaxTokens = ""
+        newModelReasoning = false
+        showAddModel = false
+    }
+
+    private func removeModel(_ m: AIModel) async {
+        await viewModel.removeModel(m.id, from: profileID)
+        models = viewModel.profiles.first(where: { $0.id == profileID })?.models ?? models
+    }
+
+    private func toggleHidden(_ m: AIModel) async {
+        await viewModel.toggleModelHidden(m.id, in: profileID)
+        models = viewModel.profiles.first(where: { $0.id == profileID })?.models ?? models
+    }

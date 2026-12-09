@@ -77,6 +77,18 @@ struct AIProviderEditSheet: View {
     @State var temperature: Double
     @State var maxTokens: Int
 
+    /// Model list (minis-style). Seeded from the edited profile in edit-mode,
+    /// empty in add-mode (a fresh profile starts with the single `model`).
+    @State var models: [AIModel] = []
+    @State var isRefreshingModels = false
+    @State var modelRefreshMessage: String?
+    @State var showAddModel = false
+    @State var newModelID = ""
+    @State var newModelDisplayName = ""
+    @State var newModelContextWindow = ""
+    @State var newModelMaxTokens = ""
+    @State var newModelReasoning = false
+
     @State var apiKey: String = ""
     @State var isAPIKeySaved: Bool
 
@@ -120,6 +132,7 @@ struct AIProviderEditSheet: View {
             _model = State(initialValue: existing.model)
             _temperature = State(initialValue: existing.temperature)
             _maxTokens = State(initialValue: existing.maxTokens)
+            _models = State(initialValue: existing.models)
             // Probe keychain for an existing key by id; presence vs absence
             // is the only signal we care about (we don't read the key text
             // back into the SecureField — that would defeat the purpose).
@@ -139,6 +152,7 @@ struct AIProviderEditSheet: View {
             _model = State(initialValue: "")
             _temperature = State(initialValue: 0.7)
             _maxTokens = State(initialValue: 2048)
+            _models = State(initialValue: [])
             _isAPIKeySaved = State(initialValue: false)
         }
     }
@@ -209,6 +223,7 @@ struct AIProviderEditSheet: View {
                 kindSection
                 nameSection
                 providerSection
+                modelsSection
                 apiKeySection
                 testConnectionSection
             }
