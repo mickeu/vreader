@@ -822,7 +822,7 @@ struct GlassStepButton: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 34, height: 34)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .glassEffect(.regular.interactive(), in: Circle())
         }
         .buttonStyle(.plain)
     }

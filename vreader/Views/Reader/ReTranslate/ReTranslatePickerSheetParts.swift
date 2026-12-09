@@ -60,7 +60,7 @@ struct ReTranslateProviderList: View {
             .background(
                 RoundedRectangle(cornerRadius: 12)
                     .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             )
             .accessibilityIdentifier("reTranslateProvidersEmpty")
     }
@@ -80,7 +80,7 @@ struct ReTranslateProviderList: View {
         .background(
             RoundedRectangle(cornerRadius: 14)
                 .fill(.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         )
     }
 
@@ -223,7 +223,7 @@ struct ReTranslateStyleSegmented: View {
             .background(
                 RoundedRectangle(cornerRadius: 12)
                     .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             )
         }
     }
@@ -289,7 +289,7 @@ struct ReTranslateGlossaryToggleRow: View {
             .background(
                 RoundedRectangle(cornerRadius: 12)
                     .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             )
         }
         .buttonStyle(.plain)

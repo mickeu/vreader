@@ -30,7 +30,7 @@ struct FileAvailabilityBadge: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .glassEffect(.regular, in: .capsule)
+            .glassEffect(.regular, in: Capsule())
             .accessibilityElement(children: .combine)
             .accessibilityLabel(AccessibilityFormatters.accessibleFileAvailability(state: state))
         }

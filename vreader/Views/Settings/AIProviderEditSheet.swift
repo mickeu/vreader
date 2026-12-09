@@ -284,7 +284,8 @@ struct AIProviderEditSheet: View {
             baseURL: url,
             model: effectiveModel,
             temperature: temperature,
-            maxTokens: maxTokens
+            maxTokens: maxTokens,
+            models: models
         )
 
         if existing == nil {
