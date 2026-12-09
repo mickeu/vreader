@@ -109,7 +109,10 @@ struct FoliateSpikeView: View {
     /// section document; this is a belt-and-braces fallback. `nil` (no store /
     /// Photo theme) → keep the WebView default (no host fill). Pure helper so
     /// the color-selection seam is unit-testable without a live WebView.
-    static func hostShellBackgroundColor(for store: ReaderSettingsStore?) -> UIColor? {
+    static func hostShellBackgroundColor(
+        for store: ReaderSettingsStore?,
+        colorScheme: ColorScheme
+    ) -> UIColor? {
         guard let theme = store?.effectiveTheme(for: colorScheme), theme != .photo else { return nil }
         return theme.backgroundColor
     }
@@ -122,7 +125,7 @@ struct FoliateSpikeView: View {
                 readerToken: readerToken,
                 layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
                 themeCSS: Self.themeCSS(for: settingsStore),
-                hostBackgroundColor: Self.hostShellBackgroundColor(for: settingsStore),
+                hostBackgroundColor: Self.hostShellBackgroundColor(for: settingsStore, colorScheme: colorScheme),
                 themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,
                 coordinatorBox: coordinatorBox,
                 onBookReady: { title in

@@ -909,6 +909,13 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
 
         // MARK: - Content Tap (Toolbar Toggle / Tap-on-Highlight)
 
+        /// Double-tap on page content: show the bottom chrome (metrics +
+        /// toolbar). A single tap still toggles the top chrome, so the two
+        /// gestures stay independent.
+        @objc func handleContentDoubleTap(_ gesture: UITapGestureRecognizer) {
+            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+        }
+
         @objc func handleContentTap(_ gesture: UITapGestureRecognizer) {
             // Bug #322 / GH #1542 (design §3 interruptibility): a tap is a user
             // interaction — cancel any pending/in-flight locate bloom before

@@ -46,6 +46,8 @@ struct TXTReaderContainerView: View {
     /// Bottom chrome starts hidden — a double tap on the text reveals it.
     /// (The chapter-title overlay above never consults this flag.)
     @State var isChromeVisible = false
+    /// Bottom readout + toolbar band — hidden until the reader double-taps.
+    @State var isBottomChromeVisible = false
 
     /// Files with more UTF-16 code units than this use chunked rendering.
     static let largeFileThreshold = 500_000
@@ -298,6 +300,12 @@ struct TXTReaderContainerView: View {
                     break
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
+                // Bottom chrome is opt-in: double tap shows/hides it without
+                // touching the always-on top bar.
+                isBottomChromeVisible.toggle()
+                uiState.autoPageTurner?.pause()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
                 // Bug #131: pause auto-page-turner on tap so the user has time
                 // to read the chrome they just summoned.
@@ -486,7 +494,7 @@ struct TXTReaderContainerView: View {
     @ViewBuilder
     private var bottomChromeOverlay: some View {
         if (viewModel.textContent != nil || viewModel.currentChapterText != nil)
-            && !viewModel.isLoading && isChromeVisible
+            && !viewModel.isLoading && isBottomChromeVisible
             && (ttsService?.state ?? .idle) == .idle {
             if hasChapterDisplay {
                 ReaderBottomChrome(

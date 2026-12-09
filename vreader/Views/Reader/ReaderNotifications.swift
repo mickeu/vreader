@@ -13,6 +13,8 @@ extension Notification.Name {
     /// Posted by reader bridges when the user taps the content area.
     /// Used by ReaderContainerView to toggle toolbar visibility.
     static let readerContentTapped = Notification.Name("vreader.readerContentTapped")
+    /// Double-tap on page content — reveals the bottom chrome.
+    static let readerContentDoubleTapped = Notification.Name("vreader.readerContentDoubleTapped")
     /// Posted by ReaderContainerView when the user taps the bookmark button.
     /// Format-specific container views observe this and save a bookmark at the current position.
     static let readerBookmarkRequested = Notification.Name("vreader.readerBookmarkRequested")
