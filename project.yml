@@ -300,21 +300,21 @@ targets:
             # Alternate, like the formats that already show up in the share
             # sheet. Owner collides with the system Books app, which keeps
             # vreader out of the list.
-            LSHandlerRank: Alternate
+            LSHandlerRank: Default
             CFBundleTypeExtensions:
               - epub
             LSItemContentTypes:
               - org.idpf.epub-container
           - CFBundleTypeName: PDF Document
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Default
             CFBundleTypeExtensions:
               - pdf
             LSItemContentTypes:
               - com.adobe.pdf
           - CFBundleTypeName: Plain Text
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Default
             CFBundleTypeExtensions:
               - txt
               - text
@@ -322,7 +322,7 @@ targets:
               - public.plain-text
           - CFBundleTypeName: Markdown Document
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Default
             CFBundleTypeExtensions:
               - md
               - markdown
@@ -330,7 +330,7 @@ targets:
               - net.daringfireball.markdown
           - CFBundleTypeName: Kindle Book
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Default
             CFBundleTypeExtensions:
               - azw3
               - azw

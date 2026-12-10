@@ -30,6 +30,9 @@ enum PendingFileURLQueue {
     private static var pending: [URL] = []
 
     static func enqueue(_ url: URL) {
+        // Logged on entry so a share-offer that never reaches the app is
+        // distinguishable from one that arrives and fails later.
+        DiagLog.write("queue enqueue \(url.lastPathComponent) file=\(url.isFileURL)")
         guard url.isFileURL else { return }
         guard !pending.contains(url) else { return }
         pending.append(url)
@@ -104,6 +107,7 @@ final class VReaderAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         if let url = launchOptions?[.url] as? URL {
+            DiagLog.write("launch with url=\(url.lastPathComponent)")
             MainActor.assumeIsolated { PendingFileURLQueue.enqueue(url) }
         }
         return true

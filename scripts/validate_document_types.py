@@ -19,11 +19,11 @@ plist_bytes = plistlib.dumps(props, fmt=plistlib.FMT_XML, sort_keys=False)
 built = plistlib.loads(plist_bytes)
 
 expected = {
-    "EPUB Book": ("org.idpf.epub-container", "Alternate", ["epub"]),
-    "PDF Document": ("com.adobe.pdf", "Alternate", ["pdf"]),
-    "Plain Text": ("public.plain-text", "Alternate", ["txt", "text"]),
-    "Markdown Document": ("net.daringfireball.markdown", "Alternate", ["md", "markdown"]),
-    "Kindle Book": ("com.amazon.azw3,com.amazon.mobi-pocket", "Alternate", ["azw3", "azw", "mobi", "prc"]),
+    "EPUB Book": ("org.idpf.epub-container", "Default", ["epub"]),
+    "PDF Document": ("com.adobe.pdf", "Default", ["pdf"]),
+    "Plain Text": ("public.plain-text", "Default", ["txt", "text"]),
+    "Markdown Document": ("net.daringfireball.markdown", "Default", ["md", "markdown"]),
+    "Kindle Book": ("com.amazon.azw3,com.amazon.mobi-pocket", "Default", ["azw3", "azw", "mobi", "prc"]),
 }
 errors = []
 docs = built.get("CFBundleDocumentTypes", [])
