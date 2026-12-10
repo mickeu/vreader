@@ -32,7 +32,7 @@ struct MDReaderContainerView: View {
     var ttsService: TTSService?
 
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(ReaderChromeState.self) private var chrome
+    @Environment(ReaderChromeState.self) var chrome
     @Environment(\.colorScheme) private var colorScheme
 
     /// Captured scroll position for one-shot restore. Set once after file opens.

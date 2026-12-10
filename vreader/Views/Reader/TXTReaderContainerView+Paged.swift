@@ -30,7 +30,7 @@ extension TXTReaderContainerView {
                         navigator: nav,
                         fullText: attributedText.string,
                         fullAttributedText: attributedText,
-                        config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
+                        config: settingsStore?.txtViewConfig(for: colorScheme as ColorScheme) ?? TXTViewConfig(),
                         currentPage: uiState.pagedCurrentPage,
                         pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
                         layout: settingsStore?.epubLayout,
@@ -53,7 +53,7 @@ extension TXTReaderContainerView {
                             // readout sits on the reader's own background and a
                             // grey caption read as a different surface.
                             .foregroundStyle(
-                                Color(settingsStore?.txtViewConfig(for: colorScheme).textColor ?? .label)
+                                Color(settingsStore?.txtViewConfig(for: colorScheme as ColorScheme).textColor ?? .label)
                             )
                             .padding(.bottom, ReaderSafeAreaResolver.windowSafeAreaBottom + 4)
                             .accessibilityIdentifier("txtPageIndicator")
@@ -66,7 +66,7 @@ extension TXTReaderContainerView {
             // No SwiftUI padding here: the page (and its curl animation) has to
             // reach the screen edges, otherwise a curl stops at the chrome line.
             // The chrome insets are handed to the text view instead.
-            .background(Color(settingsStore?.txtViewConfig(for: colorScheme).backgroundColor ?? .systemBackground))
+            .background(Color(settingsStore?.txtViewConfig(for: colorScheme as ColorScheme).backgroundColor ?? .systemBackground))
             .onAppear {
                 schedulePagedRepagination(
                     attributedText: attributedText,

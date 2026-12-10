@@ -46,7 +46,7 @@ struct TXTReaderContainerView: View {
     /// Top chrome belongs to ReaderContainerView and is always retained. This
     /// local flag controls only the TXT bottom reading-settings chrome.
     @State var isChromeVisible = true
-    @Environment(ReaderChromeState.self) private var chrome
+    @Environment(ReaderChromeState.self) var chrome
 
     /// Files with more UTF-16 code units than this use chunked rendering.
     static let largeFileThreshold = 500_000
