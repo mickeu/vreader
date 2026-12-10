@@ -284,6 +284,8 @@ final class TXTReaderViewModel {
 
     /// Opens the TXT file and restores the saved reading position.
     func open(url: URL) async {
+        let openStart = Date()
+        defer { DiagLog.write("open \(url.lastPathComponent) took \(Int(Date().timeIntervalSince(openStart) * 1000))ms") }
         guard !isLoading else { return }
 
         // Guard against re-open: close previous state first

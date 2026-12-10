@@ -246,9 +246,12 @@ final class ReaderSettingsStore {
     /// palette into a dark session.
     private func dynamicReaderColor(_ key: @escaping (ReaderThemeV2) -> UIColor) -> UIColor {
         guard followSystemAppearance else { return key(theme) }
-        return UIColor { traits in
-            key(traits.userInterfaceStyle == .dark ? .dark : .paper)
-        }
+        // Resolved now rather than handed back as a dynamic provider: a provider
+        // produces a fresh UIColor on every access, which made the renderer's
+        // derived configuration look "changed" on every SwiftUI pass and sent
+        // the reader into a repagination loop (frozen scrolling).
+        let style = UITraitCollection.current.userInterfaceStyle
+        return key(style == .dark ? .dark : .paper)
     }
 
     var uiBackgroundColor: UIColor { dynamicReaderColor { $0.backgroundColor } }
