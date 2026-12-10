@@ -576,7 +576,8 @@ struct TXTReaderContainerView: View {
                     trailingLabel: chapterPagesReadout,
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
-                    perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+                    perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
+                onClose: { isBottomChromeVisible = false }
                 )
             } else {
                 ReaderBottomChrome(
@@ -608,7 +609,8 @@ struct TXTReaderContainerView: View {
                         viewModel.totalProgression ?? 0),
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
-                    perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+                    perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
+                onClose: { isBottomChromeVisible = false }
                 )
             }
         }

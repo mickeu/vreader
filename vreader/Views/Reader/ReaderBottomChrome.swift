@@ -57,6 +57,10 @@ struct ReaderBottomChrome: View {
     var bookFingerprintKey: String? = nil
     var perBookBaseURL: URL? = nil
 
+    /// Dismisses the chrome. Double-tap opens this panel, so it needs a
+    /// visible way out that does not require knowing the gesture again.
+    var onClose: (() -> Void)? = nil
+
     /// Feature #101: the current readout. Seeded from the persisted
     /// per-book choice on appear; toggled by tapping the trailing label.
     @State private var metricsReadout: ReaderMetricsReadout = .pages
@@ -162,6 +166,18 @@ struct ReaderBottomChrome: View {
             ForEach(ReaderBottomChromeButton.allCases, id: \.self) { button in
                 toolbarButton(button)
                     .frame(maxWidth: .infinity)
+            }
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color(theme.subColor))
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(L10n.text("reader.hide.settings")))
+                .accessibilityIdentifier("readerBottomChromeClose")
             }
         }
         .padding(.horizontal, 12)

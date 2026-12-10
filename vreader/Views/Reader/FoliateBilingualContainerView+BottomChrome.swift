@@ -43,7 +43,8 @@ extension FoliateBilingualContainerView {
             trailingLabel: chromeTrailingLabel,
             timeTrailingLabel: sessionLifecycle?.timeReadoutDisplay,
             bookFingerprintKey: fingerprintKey,
-            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
+                onClose: { isBottomChromeVisible = false }
         )
     }
 

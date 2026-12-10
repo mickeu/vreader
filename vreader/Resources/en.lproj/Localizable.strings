@@ -1120,3 +1120,4 @@
 "import.picker.unavailable" = "Could not open the file picker. Try again.";
 "reader.conversion.simp.to.trad" = "Simp → Trad";
 "reader.conversion.trad.to.simp" = "Trad → Simp";
+"reader.hide.settings" = "Hide settings";

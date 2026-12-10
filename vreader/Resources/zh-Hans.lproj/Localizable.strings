@@ -1120,3 +1120,4 @@
 "import.picker.unavailable" = "无法打开文件选择器，请重试。";
 "reader.conversion.simp.to.trad" = "简 → 繁";
 "reader.conversion.trad.to.simp" = "繁 → 简";
+"reader.hide.settings" = "收起设置";

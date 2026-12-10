@@ -96,7 +96,8 @@ extension PDFReaderContainerView {
             trailingLabel: pdfPagesLeftReadout,
             timeTrailingLabel: viewModel.timeReadoutDisplay,
             bookFingerprintKey: viewModel.bookFingerprintKey,
-            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
+                onClose: { isBottomChromeVisible = false }
         )
     }
 
