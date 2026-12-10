@@ -56,6 +56,8 @@ struct PDFViewBridge: UIViewRepresentable {
     /// the safe `nil` default (the PDF default mode), every tap collapses
     /// to `.readerContentTapped` — the legacy chrome-toggle behavior.
     var layout: EPUBLayoutPreference?
+    /// Selected page-turn style for programmatic page changes.
+    var pageTurnAnimation: PageTurnAnimation = .none
 
     func makeUIView(context: Context) -> PDFView {
         let pdfView = PDFView()
@@ -179,7 +181,14 @@ struct PDFViewBridge: UIViewRepresentable {
            !document.isLocked {
             context.coordinator.lastRestoredPage = page
             if page < document.pageCount, let pdfPage = document.page(at: page) {
-                pdfView.go(to: pdfPage)
+                let oldPage = context.coordinator.lastDisplayedPage ?? page
+                PageTurnAnimator.perform(
+                    container: pdfView,
+                    animation: pageTurnAnimation,
+                    direction: page >= oldPage ? .forward : .backward
+                ) {
+                    pdfView.go(to: pdfPage)
+                }
             }
         }
 
@@ -354,6 +363,8 @@ struct PDFViewBridge: UIViewRepresentable {
         weak var pdfView: PDFView?
         /// Tracks the last restored page to avoid re-applying on every updateUIView.
         var lastRestoredPage: Int?
+        /// Last visible page, maintained by PDFViewPageChanged for direction.
+        var lastDisplayedPage: Int?
         /// Tracks the last password attempt ID to detect retries (including same password).
         var lastPasswordAttemptId: Int = 0
         /// Whether saved highlights have been restored on this document.
@@ -398,6 +409,7 @@ struct PDFViewBridge: UIViewRepresentable {
                 return
             }
             let pageIndex = document.index(for: currentPage)
+            lastDisplayedPage = pageIndex
             viewModel?.pageDidChange(to: pageIndex)
         }
 

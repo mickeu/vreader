@@ -136,6 +136,8 @@ struct EPUBWebViewBridge: UIViewRepresentable {
     /// routes each boundary signal to `config.coordinator` (window transitions)
     /// while feeding the windowed spine-index + fraction to `onProgressChange`.
     var continuousScroll: EPUBContinuousScrollConfig?
+    /// Chosen page-turn style, supplied by the reader container.
+    var pageTurnAnimation: PageTurnAnimation = .none
     /// Whether paged layout is enabled (CSS multi-column pagination).
     var isPaged: Bool = false
     /// Page index to navigate to in paged mode (0-based).
@@ -490,6 +492,7 @@ struct EPUBWebViewBridge: UIViewRepresentable {
         } else if isPaged, let page = paginationPage,
                   page != context.coordinator.pendingPaginationPage {
             // Paged mode: navigate to specific page
+            let oldPage = context.coordinator.pendingPaginationPage ?? page
             context.coordinator.pendingPaginationPage = page
             let viewportWidth = webView.bounds.width
             // Feature #75 WI-3: honor the resolved per-document page axis (RTL /
@@ -498,8 +501,20 @@ struct EPUBWebViewBridge: UIViewRepresentable {
                 page: page, viewportWidth: viewportWidth,
                 axis: context.coordinator.currentPageAxis
             )
-            webView.evaluateJavaScript(js) { _, error in
-                if let error { AppLogger.epub.error("page nav error: \(error)") }
+            // WebKit commits scrollLeft asynchronously. Snapshot the old DOM
+            // now, submit JS on the next main-loop turn, then animate the old
+            // snapshot away. This cannot be frame-perfect, but is the only
+            // reliable pre/post boundary exposed by WKWebView.
+            PageTurnAnimator.perform(
+                container: webView,
+                animation: pageTurnAnimation,
+                direction: page >= oldPage ? .forward : .backward
+            ) {
+                DispatchQueue.main.async {
+                    webView.evaluateJavaScript(js) { _, error in
+                        if let error { AppLogger.epub.error("page nav error: \(error)") }
+                    }
+                }
             }
         } else if let fraction = scrollFraction,
                   fraction != context.coordinator.pendingScrollFraction {

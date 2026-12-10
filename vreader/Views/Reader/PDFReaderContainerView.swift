@@ -137,7 +137,8 @@ struct PDFReaderContainerView: View {
                     // default mode; in `.paged` layout the left/right
                     // zones produce `.readerNextPage` / `.readerPreviousPage`
                     // (PDFPageNavigator's observer turns the PDFKit page).
-                    layout: settingsStore?.epubLayout
+                    layout: settingsStore?.epubLayout,
+                    pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none
                 )
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdfReaderContent")

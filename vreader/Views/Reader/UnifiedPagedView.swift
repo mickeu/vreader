@@ -132,29 +132,14 @@ final class UnifiedPagedContainer: UIView {
     func animatePageChange(
         animation: PageTurnAnimation,
         direction: PageTurnAnimator.Direction,
-        applyContent: () -> Void
+        applyContent: @escaping () -> Void
     ) {
-        guard animation != .none else {
-            applyContent()
-            return
-        }
-
-        let snapshot = textView.snapshotView(afterScreenUpdates: false) ?? UIView()
-        snapshot.frame = textView.frame
-        addSubview(snapshot)
-
-        applyContent()
-
-        PageTurnAnimator.transition(
-            from: snapshot,
-            to: textView,
+        PageTurnAnimator.perform(
+            container: self,
             animation: animation,
-            direction: direction
-        ) {
-            Task { @MainActor in
-                snapshot.removeFromSuperview()
-            }
-        }
+            direction: direction,
+            change: applyContent
+        )
     }
 }
 #endif

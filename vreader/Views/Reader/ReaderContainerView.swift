@@ -1200,8 +1200,8 @@ struct ReaderContainerView: View {
                     settingsStore: settingsStore,
                     readerToken: readerToken,
                     ttsService: ttsService,
-                    onRequestHideChrome: { isChromeVisible = false },
-                    isChromeVisible: isChromeVisible
+                    isChromeVisible: isChromeVisible,
+                    onRequestHideChrome: { isChromeVisible = false }
                 )
             } else {
                 EPUBReaderHost(

@@ -65,14 +65,16 @@ struct ReplacementRulesView: View {
                 )
             } else {
                 GlassSettingsSection {
+                    // `.onDelete`/`.onMove` only exist on ForEach — attaching
+                    // them to the glass container was a compile error.
                     ForEach(rules) { rule in
                         ReplacementRuleRow(rule: rule)
                             .onTapGesture { editingRule = rule }
                             .glassSettingsRow()
                     }
+                    .onDelete(perform: deleteRules)
+                    .onMove(perform: moveRules)
                 }
-                .onDelete(perform: deleteRules)
-                .onMove(perform: moveRules)
             }
         }
         .scrollContentBackground(.hidden)

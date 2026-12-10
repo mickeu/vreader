@@ -124,6 +124,7 @@ struct FoliateSpikeView: View {
                 fingerprintKey: fingerprintKey,
                 readerToken: readerToken,
                 layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
+                pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
                 themeCSS: Self.themeCSS(for: settingsStore, colorScheme: colorScheme),
                 hostBackgroundColor: Self.hostShellBackgroundColor(for: settingsStore, colorScheme: colorScheme),
                 themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,
@@ -217,6 +218,8 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
     /// (the store is `@Observable @MainActor`), so this value reaches
     /// `updateUIView` as soon as the user toggles reading mode.
     let layoutFlow: String
+    /// Chosen page-turn style, forwarded to the WebView coordinator.
+    let pageTurnAnimation: PageTurnAnimation
     /// Feature #70 WI-4: the calibrated Foliate `setStyles` CSS
     /// (`font-size` + `line-height`). SwiftUI re-evaluates `body` when
     /// `settingsStore.typography` changes (@Observable), so a font-size
@@ -244,6 +247,7 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
     func makeCoordinator() -> FoliateSpikeView.Coordinator {
         let coord = FoliateSpikeView.Coordinator(
             initialLayoutFlow: layoutFlow,
+            initialPageTurnAnimation: pageTurnAnimation,
             initialThemeCSS: themeCSS,
             onBookReady: onBookReady,
             onError: onError
@@ -405,6 +409,7 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
         // `themeCSS` branch and the slider would still be a no-op. Mirrors
         // `FoliateViewBridge.updateUIView`'s two-if-branch shape.
         let coordinator = context.coordinator
+        coordinator.pageTurnAnimation = pageTurnAnimation
         let safeFlow = FoliateJSEscaper.sanitizeFlow(layoutFlow)
 
         // Bug #340 (Codex round-1 Medium): live theme change re-tints the
@@ -591,11 +596,15 @@ extension FoliateSpikeView {
         /// lifecycle as the sibling seek-fraction observer; released in `deinit`.
         nonisolated(unsafe) private var foliateSeekTargetToken: NSObjectProtocol?
 
+        var pageTurnAnimation: PageTurnAnimation
+
         init(initialLayoutFlow: String,
+             initialPageTurnAnimation: PageTurnAnimation,
              initialThemeCSS: String? = nil,
              onBookReady: @escaping @MainActor (String) -> Void,
              onError: @escaping @MainActor (String) -> Void) {
             self.currentLayoutFlow = FoliateJSEscaper.sanitizeFlow(initialLayoutFlow)
+            self.pageTurnAnimation = initialPageTurnAnimation
             // Feature #70 WI-4: seed the theme CSS so the `book-ready` handler
             // can apply the initial calibrated font size post-`init` even if
             // no slider change ever fires (pre-ready belt-and-braces).
@@ -675,7 +684,18 @@ extension FoliateSpikeView {
             ) { [weak self] _ in
                 guard let self = self else { return }
                 MainActor.assumeIsolated {
-                    self.webView?.evaluateJavaScript("readerAPI.next();", completionHandler: nil)
+                    guard let webView = self.webView else { return }
+                    PageTurnAnimator.perform(
+                        container: webView,
+                        animation: self.pageTurnAnimation,
+                        direction: .forward
+                    ) {
+                        // Foliate commits pagination asynchronously; defer its JS
+                        // one run-loop after the outgoing snapshot is captured.
+                        DispatchQueue.main.async {
+                            webView.evaluateJavaScript("readerAPI.next();", completionHandler: nil)
+                        }
+                    }
                 }
             }
             self.foliatePrevPageToken = NotificationCenter.default.addObserver(
@@ -685,7 +705,18 @@ extension FoliateSpikeView {
             ) { [weak self] _ in
                 guard let self = self else { return }
                 MainActor.assumeIsolated {
-                    self.webView?.evaluateJavaScript("readerAPI.prev();", completionHandler: nil)
+                    guard let webView = self.webView else { return }
+                    PageTurnAnimator.perform(
+                        container: webView,
+                        animation: self.pageTurnAnimation,
+                        direction: .backward
+                    ) {
+                        // See next-page: WebKit/Foliate does not expose a
+                        // synchronous post-layout callback.
+                        DispatchQueue.main.async {
+                            webView.evaluateJavaScript("readerAPI.prev();", completionHandler: nil)
+                        }
+                    }
                 }
             }
             // Bug #260 — bottom-chrome scrubber seek. Filtered by

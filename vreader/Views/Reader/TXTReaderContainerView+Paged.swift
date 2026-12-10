@@ -32,15 +32,17 @@ extension TXTReaderContainerView {
                         fullAttributedText: attributedText,
                         config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
                         currentPage: uiState.pagedCurrentPage,
-                        contentInsets: EdgeInsets(
-                            top: Self.pagedTopPadding(chromeVisible: isChromeVisible),
-                            bottom: Self.pagedBottomPadding(chromeVisible: isChromeVisible)
-                        ),
                         pageTurnAnimation: {
                             let value = settingsStore?.pageTurnAnimation ?? .none
                             DiagLog.write("paged build animation=\(value.rawValue)")
                             return value
                         }(),
+                        contentInsets: EdgeInsets(
+                            top: Self.pagedTopPadding(chromeVisible: isChromeVisible),
+                            leading: 0,
+                            bottom: Self.pagedBottomPadding(chromeVisible: isChromeVisible),
+                            trailing: 0
+                        ),
                         layout: settingsStore?.epubLayout
                     )
 
