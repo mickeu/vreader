@@ -32,6 +32,10 @@ extension TXTReaderContainerView {
                         fullAttributedText: attributedText,
                         config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
                         currentPage: uiState.pagedCurrentPage,
+                        contentInsets: EdgeInsets(
+                            top: Self.pagedTopPadding(chromeVisible: isChromeVisible),
+                            bottom: Self.pagedBottomPadding(chromeVisible: isChromeVisible)
+                        ),
                         pageTurnAnimation: {
                             let value = settingsStore?.pageTurnAnimation ?? .none
                             DiagLog.write("paged build animation=\(value.rawValue)")
@@ -53,7 +57,7 @@ extension TXTReaderContainerView {
                             .foregroundStyle(
                                 Color(settingsStore?.txtViewConfig.textColor ?? .label)
                             )
-                            .padding(.bottom, 4)
+                            .padding(.bottom, ReaderSafeAreaResolver.windowSafeAreaBottom + 4)
                             .accessibilityIdentifier("txtPageIndicator")
                     }
                 } else {
@@ -61,10 +65,9 @@ extension TXTReaderContainerView {
                         .accessibilityIdentifier("txtPaginationLoading")
                 }
             }
-            .padding(.top, Self.pagedTopPadding(chromeVisible: isChromeVisible))
-            .padding(.bottom, Self.pagedBottomPadding(chromeVisible: isChromeVisible))
-            // The readout band must be the reader's own page colour, otherwise
-            // the page number sits on a black strip while the text sits on paper.
+            // No SwiftUI padding here: the page (and its curl animation) has to
+            // reach the screen edges, otherwise a curl stops at the chrome line.
+            // The chrome insets are handed to the text view instead.
             .background(Color(settingsStore?.txtViewConfig.backgroundColor ?? .systemBackground))
             .onAppear {
                 schedulePagedRepagination(

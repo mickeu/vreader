@@ -42,11 +42,18 @@ struct NativeTextPagedView: UIViewRepresentable {
     /// tap collapses to `.readerContentTapped` — matching the bridge tap
     /// router added in PR #1098 (Bug #239).
     var layout: EPUBLayoutPreference? = nil
+    /// Extra interior insets so the page turn can run edge-to-edge across the
+    /// whole screen while the text still starts below the chrome. Padding the
+    /// SwiftUI container instead would make the curl stop at the chrome line,
+    /// which reads as a clipped animation rather than a page.
+    var contentInsets: EdgeInsets = EdgeInsets()
 
     func makeUIView(context: Context) -> NativePagedContainer {
         let container = NativePagedContainer()
         container.applyConfig(config)
         container.pagedLayout = layout
+        container.applyContentInsets(contentInsets)
+        container.applyContentInsets(contentInsets)
         applyContent(to: container.textView, coordinator: context.coordinator)
         context.coordinator.recordRenderedState(
             currentPage: currentPage,
@@ -317,6 +324,18 @@ final class NativePagedContainer: UIView {
 
     /// Performs page turn animation: snapshots current content, applies new content,
     /// then animates the transition.
+    /// Adds the caller's chrome insets on top of the design's text inset so
+    /// pagination and rendering agree on the usable interior.
+    func applyContentInsets(_ insets: EdgeInsets) {
+        let base = Self.textInset
+        textView.textContainerInset = UIEdgeInsets(
+            top: base + insets.top,
+            left: base + insets.leading,
+            bottom: base + insets.bottom,
+            right: base + insets.trailing
+        )
+    }
+
     func animatePageChange(
         animation: PageTurnAnimation,
         direction: PageTurnAnimator.Direction,
