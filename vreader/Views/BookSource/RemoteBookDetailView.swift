@@ -59,7 +59,7 @@ struct RemoteBookDetailView: View {
         content
             .navigationTitle(title)
         .navigationDestination(item: $resumedChapter) { destination in
-            BookSourceReaderView(source: source, bookURL: bookURL, chapterURL: destination.url,
+            BookSourceReaderView(source: source, bookURL: bookURL, chapterUrl: destination.url,
                                  chapterName: destination.name, chapterIndex: destination.index)
         }
         .toolbar { topBar }
@@ -114,7 +114,7 @@ struct RemoteBookDetailView: View {
                     BookSourceReaderView(
                         source: source,
                         bookURL: bookURL,
-                        chapterURL: chapter.url,
+                        chapterUrl: chapter.url,
                         chapterName: chapter.name,
                         chapterIndex: index
                     )
