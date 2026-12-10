@@ -33,9 +33,15 @@ struct ContentView: View {
             .accessibilityIdentifier("libraryView")
             .onAppear {
                 isRouterReady = true
+                pendingFileURLs.append(contentsOf: PendingFileURLQueue.drain())
                 consumePendingFileURLs()
             }
             .onOpenURL(perform: handleIncomingURL)
+            .onReceive(NotificationCenter.default.publisher(for: PendingFileURLQueue.didEnqueue)) { _ in
+                guard isRouterReady else { return }
+                pendingFileURLs.append(contentsOf: PendingFileURLQueue.drain())
+                consumePendingFileURLs()
+            }
     }
 
     /// A URL can arrive while SwiftUI is still constructing the root view.

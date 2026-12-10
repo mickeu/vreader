@@ -1116,3 +1116,4 @@
 "library.clean.up.missing.count" = "书架上有 %d 本书的文件已丢失，将被删除。";
 "library.clean.up.missing.done" = "已清理 %d 个文件丢失的条目。";
 "library.clean.up.missing.none" = "没有文件已丢失的条目。";
+"import.picker.unavailable" = "无法打开文件选择器，请重试。";

@@ -1116,3 +1116,4 @@
 "library.clean.up.missing.count" = "%d book(s) on the shelf have no file on this device and will be removed.";
 "library.clean.up.missing.done" = "Removed %d book(s) whose files were missing.";
 "library.clean.up.missing.none" = "No books are missing their files.";
+"import.picker.unavailable" = "Could not open the file picker. Try again.";
