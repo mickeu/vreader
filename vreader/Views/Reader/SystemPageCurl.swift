@@ -63,7 +63,10 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     }
 
     private func start() {
-        guard let presenterHost else { finish() }
+        guard let host = presenterHost else {
+            finish()
+            return
+        }
 
         let controller = UIPageViewController(
             transitionStyle: .pageCurl,
@@ -81,8 +84,8 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
         let first = viewController(for: pages[0])
         controller.setViewControllers([first], direction: .forward, animated: false) { [weak self] _ in
-            guard let self, let presenterHost = self.presenterHost, let controller = self.pageController else { return }
-            presenterHost.present(controller, animated: false) {
+            guard let self, let host = self.presenterHost, let controller = self.pageController else { return }
+            host.present(controller, animated: false) {
                 self.animate()
             }
         }
