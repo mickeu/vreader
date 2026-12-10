@@ -258,6 +258,15 @@ final class NativePagedContainer: UIView {
         tap.require(toFail: doubleTap)
         addGestureRecognizer(tap)
         addGestureRecognizer(doubleTap)
+        // UITextView ships its own double-tap recogniser that selects a word.
+        // Ours must win, otherwise a double tap in TXT reading silently turns
+        // into text selection and the bottom settings never appear.
+        for existing in gestureRecognizers ?? [] {
+            guard let builtIn = existing as? UITapGestureRecognizer,
+                  builtIn !== doubleTap,
+                  builtIn.numberOfTapsRequired == 2 else { continue }
+            builtIn.require(toFail: doubleTap)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }

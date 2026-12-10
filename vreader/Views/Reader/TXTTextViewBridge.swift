@@ -136,6 +136,15 @@ struct TXTTextViewBridge: UIViewRepresentable {
         doubleTapRecognizer.delegate = context.coordinator
         tapRecognizer.require(toFail: doubleTapRecognizer)
         textView.addGestureRecognizer(doubleTapRecognizer)
+        // UITextView ships its own double-tap recogniser that selects a word.
+        // Ours must win, otherwise a double tap in TXT reading silently turns
+        // into text selection and the bottom settings never appear.
+        for existing in textView.gestureRecognizers ?? [] {
+            guard let tap = existing as? UITapGestureRecognizer,
+                  tap !== doubleTapRecognizer,
+                  tap.numberOfTapsRequired == 2 else { continue }
+            tap.require(toFail: doubleTapRecognizer)
+        }
 
         // Feature #64 WI-6: the feature #53 highlight long-press gesture (which
         // opened the bare delete `UIMenu`) is removed. A *tap* on a highlight

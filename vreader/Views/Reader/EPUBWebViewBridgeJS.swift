@@ -293,16 +293,25 @@ extension EPUBWebViewBridge {
                 return;
             }
             if (e.target.closest('a')) return;
+            var now = Date.now();
+            // Double tap is checked BEFORE the selection guard: WebKit selects a
+            // word on the second click, so testing the selection first would
+            // swallow every double tap into "user is selecting text" — the
+            // bottom chrome then had no way to toggle at all.
+            if (now - lastTapAt < 300) {
+                lastTapAt = 0;
+                selectionGestureActive = false;
+                // Drop the word WebKit just selected so the gesture reads as a
+                // tap, not a text selection.
+                var sel = window.getSelection && window.getSelection();
+                if (sel && sel.removeAllRanges) sel.removeAllRanges();
+                window.webkit.messageHandlers.contentTapHandler.postMessage('doubleTap');
+                return;
+            }
             var selection = window.getSelection && window.getSelection();
             if (selectionGestureActive || (selection && !selection.isCollapsed)) {
                 selectionGestureActive = false;
                 lastTapAt = 0;
-                return;
-            }
-            var now = Date.now();
-            if (now - lastTapAt < 300) {
-                lastTapAt = 0;
-                window.webkit.messageHandlers.contentTapHandler.postMessage('doubleTap');
                 return;
             }
             lastTapAt = now;
