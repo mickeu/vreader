@@ -148,6 +148,7 @@ struct LibraryView: View {
                 await checkForBookSourceUpdates()
             }
             .task {
+                viewModel.modelContainer = modelContext.container
                 await viewModel.loadBooks()
                 // Load collections eagerly for the chip row + context
                 // menu "Add to Collection" (bug #85; feature #60 WI-9).

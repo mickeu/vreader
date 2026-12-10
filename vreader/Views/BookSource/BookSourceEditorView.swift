@@ -116,38 +116,38 @@ struct BookSourceEditorView: View {
 
     private var searchRuleSection: some View {
         Section(L10n.text("booksource.search.rules")) {
-            ruleField("Book List", text: $searchBookList)
-            ruleField("Name", text: $searchName)
-            ruleField("Author", text: $searchAuthor)
-            ruleField("Book URL", text: $searchBookUrl)
-            ruleField("Cover URL", text: $searchCoverUrl)
+            ruleField(L10n.text("booksource.field.book.list"), text: $searchBookList)
+            ruleField(L10n.text("booksource.field.name"), text: $searchName)
+            ruleField(L10n.text("booksource.field.author"), text: $searchAuthor)
+            ruleField(L10n.text("booksource.field.book.url"), text: $searchBookUrl)
+            ruleField(L10n.text("booksource.field.cover.url"), text: $searchCoverUrl)
         }
     }
 
     private var bookInfoRuleSection: some View {
         Section(L10n.text("booksource.book.info.rules")) {
-            ruleField("Name", text: $infoName)
-            ruleField("Author", text: $infoAuthor)
-            ruleField("Introduction", text: $infoIntro)
-            ruleField("Cover URL", text: $infoCoverUrl)
-            ruleField("TOC URL", text: $infoTocUrl)
+            ruleField(L10n.text("booksource.field.name"), text: $infoName)
+            ruleField(L10n.text("booksource.field.author"), text: $infoAuthor)
+            ruleField(L10n.text("booksource.field.introduction"), text: $infoIntro)
+            ruleField(L10n.text("booksource.field.cover.url"), text: $infoCoverUrl)
+            ruleField(L10n.text("booksource.field.toc.url"), text: $infoTocUrl)
         }
     }
 
     private var tocRuleSection: some View {
         Section(L10n.text("booksource.toc.rules")) {
-            ruleField("Chapter List", text: $tocChapterList)
-            ruleField("Chapter Name", text: $tocChapterName)
-            ruleField("Chapter URL", text: $tocChapterUrl)
-            ruleField("Next TOC URL", text: $tocNextTocUrl)
+            ruleField(L10n.text("booksource.field.chapter.list"), text: $tocChapterList)
+            ruleField(L10n.text("booksource.field.chapter.name"), text: $tocChapterName)
+            ruleField(L10n.text("booksource.field.chapter.url"), text: $tocChapterUrl)
+            ruleField(L10n.text("booksource.field.next.toc.url"), text: $tocNextTocUrl)
         }
     }
 
     private var contentRuleSection: some View {
         Section(L10n.text("booksource.content.rules")) {
-            ruleField("Content", text: $contentRule)
-            ruleField("Next Content URL", text: $contentNextUrl)
-            ruleField("Replace Regex", text: $contentReplaceRegex)
+            ruleField(L10n.text("booksource.field.content"), text: $contentRule)
+            ruleField(L10n.text("booksource.field.next.content.url"), text: $contentNextUrl)
+            ruleField(L10n.text("booksource.field.replace.regex"), text: $contentReplaceRegex)
         }
     }
 

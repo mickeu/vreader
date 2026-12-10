@@ -37,12 +37,16 @@ struct FoliateReaderContainerView: View {
 
     @State private var showError = false
     /// Controls whether the bottom overlay is visible (mirrors chrome toggle).
-    @State private var isChromeVisible = true
     /// Pending text selection event for the highlight action dialog.
     @State var pendingSelectionEvent: FoliateSelectionEvent?
     /// Whether the highlight action sheet is visible.
     @State var showHighlightSheet = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ReaderChromeState.self) private var chrome
+    /// Optimistic scrub position. The renderer confirms the landing position
+    /// through a relocate event; until it does, this keeps the thumb under the
+    /// user's finger instead of letting the binding snap back to the old value.
+    @State private var scrubPreview: Double?
 
     var body: some View {
         ZStack {
@@ -55,7 +59,8 @@ struct FoliateReaderContainerView: View {
             }
 
             // Bottom navigation overlay
-            if !viewModel.isLoading, viewModel.errorMessage == nil, isChromeVisible,
+            if !viewModel.isLoading, viewModel.errorMessage == nil,
+               chrome.bottomBarVisible,
                (ttsService?.state ?? .idle) == .idle {
                 VStack(spacing: 0) {
                     Spacer()
@@ -70,9 +75,6 @@ struct FoliateReaderContainerView: View {
         }
         .onChange(of: viewModel.errorMessage) { _, newValue in
             showError = newValue != nil
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            isChromeVisible.toggle()
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerBookmarkRequested)) { _ in
             guard let locator = viewModel.currentLocator(),
@@ -95,6 +97,15 @@ struct FoliateReaderContainerView: View {
             await viewModel.open()
         }
         .onDisappear {
+            // The WebView stays warm with the book still parsed inside it, so
+            // re-entry shows the page that was already rendered.
+            FoliateWebSessionCache.shared.setActiveBook(nil)
+            FoliateWebSessionCache.shared.releaseDeferred()
+            // A cached book stays open so re-entry renders immediately. When
+            // the cache no longer holds it, closing here releases the reader.
+            guard !BookOpenCache.shared.contains(viewModel.bookFingerprintKey) else {
+                return
+            }
             let bgTaskID = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
             Task {
                 await viewModel.close()
@@ -194,6 +205,9 @@ struct FoliateReaderContainerView: View {
             layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
             onRelocate: { event in
                 viewModel.handleRelocate(event)
+                // The renderer has confirmed the position, so the optimistic
+                // scrub value stops overriding the real progress.
+                scrubPreview = nil
                 notifyPositionChanged()
             },
             onSelection: { event in handleSelection(event) },
@@ -215,23 +229,44 @@ struct FoliateReaderContainerView: View {
 
     @ViewBuilder
     var bottomOverlay: some View {
-        VStack(spacing: 0) {
-            if let label = viewModel.currentTOCLabel {
-                Text(label)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-            }
-
-            ReaderBottomOverlay(
-                progress: viewModel.currentProgress,
-                sessionTime: viewModel.sessionTimeDisplay,
-                settingsStore: settingsStore,
-                accessibilityPrefix: "foliate"
-            )
-        }
+        ReaderBottomChrome(
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
+            progress: Binding(
+                get: { scrubPreview ?? viewModel.currentProgress },
+                set: { newValue in
+                    let clamped = max(0, min(1, newValue))
+                    // Hold the thumb where the user dragged until the renderer
+                    // reports the new position back through a relocate event.
+                    scrubPreview = clamped
+                    NotificationCenter.default.post(
+                        name: .foliateRequestSeekFraction,
+                        object: nil,
+                        userInfo: [
+                            "fraction": clamped,
+                            "fingerprintKey": viewModel.bookFingerprintKey,
+                        ]
+                    )
+                }
+            ),
+            onSeek: { fraction in
+                let clamped = max(0, min(1, fraction))
+                scrubPreview = clamped
+                NotificationCenter.default.post(
+                    name: .foliateRequestSeekFraction,
+                    object: nil,
+                    userInfo: [
+                        "fraction": clamped,
+                        "fingerprintKey": viewModel.bookFingerprintKey,
+                    ]
+                )
+            },
+            leadingLabel: viewModel.currentTOCLabel ?? String(format: "%.0f%%", viewModel.currentProgress * 100),
+            trailingLabel: String(format: "%.0f%%", viewModel.currentProgress * 100),
+            timeTrailingLabel: viewModel.sessionTimeDisplay,
+            bookFingerprintKey: viewModel.bookFingerprintKey,
+            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
+            onClose: { chrome.closeBottomBar() }
+        )
         .accessibilityIdentifier("foliateBottomOverlay")
     }
 

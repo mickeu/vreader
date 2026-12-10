@@ -73,6 +73,17 @@ final class NativeTextPageNavigator: PageNavigator {
         return nsString.substring(with: range)
     }
 
+    /// Returns the plain text for an explicit page, or nil if that page does
+    /// not exist. Used by animated page turns, whose closure runs after the
+    /// navigator may have already moved on to a newer page.
+    func pageText(from text: String, page: Int) -> String? {
+        guard page >= 0, page < paginator.pages.count else { return nil }
+        let range = paginator.pages[page].charRange
+        let nsString = text as NSString
+        guard range.location + range.length <= nsString.length else { return nil }
+        return nsString.substring(with: range)
+    }
+
     /// Returns the attributed text for the current page, or nil if no pages.
     func currentPageAttributedText(from attributedText: NSAttributedString) -> NSAttributedString? {
         guard currentPage < paginator.pages.count else { return nil }

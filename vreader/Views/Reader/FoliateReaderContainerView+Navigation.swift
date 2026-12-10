@@ -37,6 +37,14 @@ extension FoliateReaderContainerView {
 
     /// Posts the current reading position for AI panel context.
     func notifyPositionChanged() {
+        // Keep the cached session's CFI current so re-entering the book opens
+        // where the user left it instead of at the first page.
+        let cacheKey = viewModel.bookFingerprintKey
+        if let cached = BookOpenCache.shared.value(
+            for: cacheKey, as: FoliateReaderSession.self
+        ) {
+            cached.lastLocationCFI = viewModel.currentCFI
+        }
         guard let locator = viewModel.currentLocator() else { return }
         NotificationCenter.default.post(
             name: .readerPositionDidChange,

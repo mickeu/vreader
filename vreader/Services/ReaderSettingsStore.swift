@@ -306,27 +306,28 @@ final class ReaderSettingsStore {
             chapterHeadingColor: uiSecondaryTextColor
         )
     }
+    /// SwiftUI-safe TXT configuration. Its palette is resolved from the
+    /// caller's color scheme, never from `UITraitCollection.current`.
+    func txtViewConfig(for scheme: ColorScheme) -> TXTViewConfig {
+        txtViewConfig(theme: effectiveTheme(for: scheme))
+    }
+
+    /// UIKit compatibility entry point. SwiftUI bodies must use
+    /// `txtViewConfig(for:)` so a trait lookup cannot cause unstable render
+    /// configuration during body evaluation.
     var txtViewConfig: TXTViewConfig {
+        txtViewConfig(theme: effectiveTheme(for: UITraitCollection.current.userInterfaceStyle))
+    }
+
+    private func txtViewConfig(theme resolvedTheme: ReaderThemeV2) -> TXTViewConfig {
         var c = TXTViewConfig()
-        // Feature #70: TXT font size + leading + CJK spacing route through the
-        // calibrator's `.txt` target. `.txt` is the calibration anchor
-        // (multiplier 1.0), so this re-anchors the system on the existing TXT
-        // appearance — behavior-preserving for TXT.
         c.fontSize = calibrator.calibratedSize(forUnified: typography.fontSize, target: .txt)
         c.lineSpacing = calibratedLineSpacingPoints(for: .txt)
-        c.textColor = uiTextColor; c.backgroundColor = uiBackgroundColor
+        c.textColor = resolvedTheme.inkColor
+        c.backgroundColor = resolvedTheme.backgroundColor
         c.letterSpacing = calibratedCJKLetterSpacing(for: .txt)
-        // Feature #68: thread the V2 accent + sub tokens through so the
-        // TXT chapter-start drop-cap (accent) and in-text heading restyle
-        // (sub) follow the active theme.
-        c.accentColor = theme.accentColor
-        c.chapterHeadingColor = uiSecondaryTextColor
-        // Resolve the TXT bridge's `fontName` via `ReaderTypography` so the
-        // 5-case ReaderFontFamily (Feature #60 WI-1) is handled uniformly.
-        // `.system` → nil (TextKit picks the system font); everything else
-        // → the registry's resolved face. WI-5 will plumb the registry
-        // through the TXT bridge directly so the body face flows through
-        // instead of round-tripping through fontName-string.
+        c.accentColor = resolvedTheme.accentColor
+        c.chapterHeadingColor = resolvedTheme.subColor
         switch typography.fontFamily {
         case .system:
             c.fontName = nil

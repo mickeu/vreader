@@ -126,11 +126,11 @@ final class DiagnosticsLogViewModel {
     var footerScope: String {
         let total = store.entries.count
         guard isFiltering else {
-            return "\(total) entr\(total == 1 ? "y" : "ies") · \(DiagnosticsLogStore.captureScopeLabel)"
+            return String(format: L10n.text("settings.diagnostics.entry.count.scope", comment: ""), total, DiagnosticsLogStore.captureScopeLabel)
         }
         let shown = filteredEntries.count
-        let suffix = activeFilterDescriptor.map { " · \($0)" } ?? ""
-        return "Showing \(shown) of \(total)\(suffix)"
+        let descriptor = activeFilterDescriptor ?? ""
+        return String(format: L10n.text("settings.diagnostics.showing.filtered.count", comment: ""), shown, total, descriptor)
     }
 
     /// A short human label for the active filter, used in the filtered footer

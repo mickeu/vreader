@@ -348,7 +348,7 @@
 "reader.custom.settings.for.this.book" = "本书的自定义设置";
 "reader.dark" = "深色";
 "reader.delete.note" = "删除笔记";
-"reader.delete.this.highlight" = "删除这条标注？";
+"reader.delete.this.highlight" = "删除此高亮？";
 "reader.delete.this.note" = "删除这条笔记？";
 "reader.deleting" = "正在删除…";
 "reader.disabled.chinese.conversion.is.not.yet.available" = "不可用——此书的格式暂不支持简繁转换";
@@ -982,9 +982,7 @@
 "library.info.date.added" = "添加日期";
 "library.info.last.read" = "上次阅读";
 "library.info.reading.time" = "阅读时长";
-"stats.custom.range" = "自定义范围";
 "reader.bookmarks.empty.body" = "点击顶部栏中的书签图标即可保存当前位置，之后可随时跳回。";
-"reader.delete.this.highlight" = "删除此高亮？";
 "reader.highlight.delete.warning" = "颜色、笔记和下划线都会从页面中移除，且无法撤销。";
 "reader.couldn.t.delete.highlight.tap.retry" = "无法删除。请轻点重试。";
 "reader.summary.translation.failed.body" = "摘要已生成，但翻译失败。你可以显示原始摘要，或再次尝试翻译。";
@@ -1128,6 +1126,25 @@
 "reader.style" = "风格";
 "reader.granularity" = "粒度";
 "booksource.new.source" = "新建书源";
-"opds.edit.catalog" = "编辑目录";
 "settings.edit.provider" = "编辑服务商";
 "settings.edit.webdav.server" = "编辑 WebDAV 服务器";
+"settings.delete.active.webdav.server.warning" = "\"%@\" 当前是正在使用的备份服务器。删除后，在切换到其他服务器或添加新服务器前，将没有可用的备份服务器。";
+"settings.diagnostics.entry.count.scope" = "%d 条记录 · %@";
+"settings.diagnostics.showing.filtered.count" = "显示 %d / 共 %d%@";
+
+/* 书源规则字段名 */
+"booksource.field.book.list" = "书籍列表";
+"booksource.field.name" = "书名";
+"booksource.field.author" = "作者";
+"booksource.field.book.url" = "书籍网址";
+"booksource.field.cover.url" = "封面网址";
+"booksource.field.introduction" = "简介";
+"booksource.field.toc.url" = "目录网址";
+"booksource.field.chapter.list" = "章节列表";
+"booksource.field.chapter.name" = "章节名";
+"booksource.field.chapter.url" = "章节网址";
+"booksource.field.next.toc.url" = "下一页目录网址";
+"booksource.field.content" = "正文";
+"booksource.field.next.content.url" = "下一页正文网址";
+"booksource.field.replace.regex" = "替换正则";
+"settings.provider.max.tokens" = "最大 Token 数：%d";

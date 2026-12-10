@@ -100,16 +100,22 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         }
     }
 
-    /// Ends the transition exactly once. Cleanup is synchronous so a present
-    /// or dismiss that never calls back can never strand the cover layer or
-    /// the presenter itself.
-    private func finish() {
+    /// Completes logical ownership exactly once. It deliberately does not
+    /// depend on UIKit dismissal callbacks, which can be skipped while a host
+    /// is transitioning.
+    private func complete() {
         guard !finished else { return }
         finished = true
-        let controller = pageController
-        pageController = nil
         completion()
         Self.active.removeAll { $0 === self }
+    }
+
+    /// Clean up first, then ask UIKit to dismiss best-effort. This guarantees
+    /// a failed dismissal cannot strand the snapshot or retain this presenter.
+    private func finish() {
+        let controller = pageController
+        pageController = nil
+        complete()
         if controller?.presentingViewController != nil {
             controller?.dismiss(animated: false)
         }

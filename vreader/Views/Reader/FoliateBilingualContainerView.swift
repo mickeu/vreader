@@ -205,6 +205,17 @@ struct FoliateBilingualContainerView: View {
             settingsStore: settingsStore,
             coordinatorBox: coordinatorBox
         )
+        .onDisappear {
+            // The WebView stays warm with the book still parsed inside it, so
+            // returning to this book shows the page that was already there.
+            FoliateWebSessionCache.shared.setActiveBook(nil)
+            FoliateWebSessionCache.shared.releaseDeferred()
+            // AZW3 never enters `BookOpenCache`, so a stale "on screen" pin
+            // left by an earlier TXT/PDF/EPUB reader would otherwise survive
+            // and keep that book out of memory-pressure eviction forever.
+            BookOpenCache.shared.clearActiveBook(ifMatching: fingerprintKey)
+            BookOpenCache.shared.releaseDeferred(for: fingerprintKey)
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: .readerMoreBilingual)
         ) { _ in handleMoreBilingualToggle() }

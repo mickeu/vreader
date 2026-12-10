@@ -218,7 +218,7 @@ struct WebDAVServerProfileListView: View {
         case .listError(let message):
             return message
         case .confirmDeleteActive(let target):
-            return "\"\(target.displayName)\" is currently the active backup server. Deleting it leaves no active server until you switch to another or add one."
+            return String(format: L10n.text("settings.delete.active.webdav.server.warning", comment: ""), target.displayName)
         }
     }
 

@@ -50,10 +50,18 @@ struct NativeTextPagedView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> NativePagedContainer {
         let container = NativePagedContainer()
+        container.coordinator = context.coordinator
         container.applyConfig(config)
         container.pagedLayout = layout
         container.applyContentInsets(contentInsets)
-        applyContent(to: container.textView, coordinator: context.coordinator)
+        Self.applyContent(
+            to: container.textView,
+            coordinator: context.coordinator,
+            page: currentPage,
+            fullAttributedText: fullAttributedText,
+            fullText: fullText,
+            navigator: navigator
+        )
         context.coordinator.recordRenderedState(
             currentPage: currentPage,
             fullAttributedText: fullAttributedText,
@@ -70,32 +78,58 @@ struct NativeTextPagedView: UIViewRepresentable {
         container.pagedLayout = layout
         container.applyContentInsets(contentInsets)
 
-        // Record before beginning an asynchronous page animation. UIKit can
-        // re-enter updateUIView while the transition is in flight; recording
-        // afterward leaves the old page in the dedupe state and may schedule a
-        // second, conflicting snapshot transition for the same target page.
-        // The completion still reads the latest representable inputs captured by
-        // this update pass, so the content refresh itself remains unchanged.
-        let oldPage = coordinator.lastPage
-        coordinator.recordRenderedState(
+        // Apply only when a page, attributed-text identity, or render config
+        // changed. SwiftUI body refreshes otherwise must not reset TextKit.
+        let contentChanged = coordinator.needsContentApply(
             currentPage: currentPage,
             fullAttributedText: fullAttributedText,
             config: config
         )
-
-        // Animate page transition if needed. Content/config changes on the same
-        // page retain the non-animated refresh path; genuine page turns preserve
-        // the existing snapshot animation.
+        let oldPage = coordinator.lastPage
         if oldPage != currentPage && oldPage >= 0 {
             let direction: PageTurnAnimator.Direction = currentPage > oldPage ? .forward : .backward
+            let targetPage = currentPage
+            let targetText = fullAttributedText
+            let targetPlain = fullText
+            let targetNavigator = navigator
+            let targetConfig = config
+            // Claim the page immediately so a SwiftUI update landing mid-flight
+            // does not queue the same turn twice. The content identity is
+            // recorded only once the page is actually painted, so a failed or
+            // skipped animation still re-applies on the next pass.
+            coordinator.claimPage(targetPage)
             container.animatePageChange(
                 animation: pageTurnAnimation,
                 direction: direction
             ) {
-                self.applyContent(to: container.textView, coordinator: coordinator)
+                Self.applyContent(
+                    to: container.textView,
+                    coordinator: coordinator,
+                    page: targetPage,
+                    fullAttributedText: targetText,
+                    fullText: targetPlain,
+                    navigator: targetNavigator
+                )
+                coordinator.recordRenderedState(
+                    currentPage: targetPage,
+                    fullAttributedText: targetText,
+                    config: targetConfig
+                )
             }
-        } else {
-            applyContent(to: container.textView, coordinator: coordinator)
+        } else if contentChanged {
+            coordinator.recordRenderedState(
+                currentPage: currentPage,
+                fullAttributedText: fullAttributedText,
+                config: config
+            )
+            Self.applyContent(
+                to: container.textView,
+                coordinator: coordinator,
+                page: currentPage,
+                fullAttributedText: fullAttributedText,
+                fullText: fullText,
+                navigator: navigator
+            )
         }
     }
 
@@ -105,15 +139,29 @@ struct NativeTextPagedView: UIViewRepresentable {
 
     // MARK: - Private
 
-    private func applyContent(to textView: UITextView, coordinator: Coordinator) {
+    /// Renders one page of the book into the paged text view.
+    ///
+    /// Page and text are explicit parameters rather than reads of `self`:
+    /// a page turn runs its `change` closure after an animation completes, and
+    /// by then SwiftUI may already have created a newer representable. Reading
+    /// the captured `self` would then paint the wrong page under the animation
+    /// that was started for a different one.
+    private static func applyContent(
+        to textView: UITextView,
+        coordinator: Coordinator,
+        page: Int,
+        fullAttributedText: NSAttributedString?,
+        fullText: String,
+        navigator: NativeTextPageNavigator
+    ) {
         if let attrText = fullAttributedText,
            let pageAttr = coordinator.attributedPage(
-               currentPage: currentPage,
+               currentPage: page,
                navigator: navigator,
                attributedText: attrText
            ) {
             textView.attributedText = pageAttr
-        } else if let pageText = navigator.currentPageText(from: fullText) {
+        } else if let pageText = navigator.pageText(from: fullText, page: page) {
             textView.text = pageText
         } else {
             textView.text = ""
@@ -127,6 +175,8 @@ struct NativeTextPagedView: UIViewRepresentable {
         }
 
         var lastPage: Int = -1
+        private var lastAttributedTextID: ObjectIdentifier?
+        private var lastConfig: TXTViewConfig?
         private var attributedPageCache: [AttributedPageCacheKey: NSAttributedString] = [:]
         private var memoryWarningObserver: NSObjectProtocol?
 
@@ -181,12 +231,36 @@ struct NativeTextPagedView: UIViewRepresentable {
             return attributedPageCache[requestedKey]
         }
 
+        func needsContentApply(
+            currentPage: Int,
+            fullAttributedText: NSAttributedString?,
+            config: TXTViewConfig
+        ) -> Bool {
+            currentPage != lastPage
+                || lastAttributedTextID != fullAttributedText.map(ObjectIdentifier.init)
+                || !(lastConfig?.renderingEquals(config) ?? false)
+        }
+
+        /// Marks `page` as in flight before its content is painted. Keeps a
+        /// mid-animation SwiftUI pass from starting the same turn again.
+        func claimPage(_ page: Int) {
+            lastPage = page
+        }
+
+        /// Drops a claimed-but-never-rendered page so the next update redraws
+        /// whatever page the reader is actually on.
+        func resetClaimedPage() {
+            lastPage = -1
+        }
+
         func recordRenderedState(
             currentPage: Int,
-            fullAttributedText _: NSAttributedString?,
-            config _: TXTViewConfig
+            fullAttributedText: NSAttributedString?,
+            config: TXTViewConfig
         ) {
             lastPage = currentPage
+            lastAttributedTextID = fullAttributedText.map(ObjectIdentifier.init)
+            lastConfig = config
         }
     }
 }
@@ -194,6 +268,23 @@ struct NativeTextPagedView: UIViewRepresentable {
 /// Container UIView that holds a UITextView and supports page turn animations.
 @MainActor
 final class NativePagedContainer: UIView {
+    /// Drops an in-flight page turn when this view leaves the hierarchy, so a
+    /// queued page never runs against detached geometry.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            // Queued turns never ran, and `claimPage` already recorded their
+            // targets. Forgetting them here keeps the container from believing
+            // it is showing a page it never drew.
+            PageTurnAnimator.discardPending(for: self)
+            discardClaimedPages()
+        }
+    }
+
+    /// Forgets page targets that were claimed but never rendered.
+    private func discardClaimedPages() {
+        coordinator?.resetClaimedPage()
+    }
     /// Bug #215 / GH #837: per-side `textContainerInset` on the paged
     /// `UITextView`. Exposed as a static constant so the MD container can
     /// subtract `2 × textInset` from the measured GeometryReader proxy
@@ -203,6 +294,11 @@ final class NativePagedContainer: UIView {
     /// per page than the renderer can display, and the last 1–2 lines get
     /// clipped (Cause 1 in the bug doc).
     static let textInset: CGFloat = 16
+
+    /// The representable's coordinator for the current mount. Weak: the
+    /// representable owns it, and the container only needs it to forget a page
+    /// target that never rendered.
+    weak var coordinator: Coordinator?
 
     let textView: UITextView = {
         let tv = UITextView()
@@ -225,9 +321,6 @@ final class NativePagedContainer: UIView {
         tv.translatesAutoresizingMaskIntoConstraints = false
         return tv
     }()
-
-    /// Snapshot view used during page turn animations.
-    private var snapshotView: UIView?
 
     /// Bug #215 / GH #837: current layout preference; consulted by the tap
     /// recognizer to decide between page-turn (paged) and chrome-toggle
@@ -341,31 +434,15 @@ final class NativePagedContainer: UIView {
         direction: PageTurnAnimator.Direction,
         applyContent: () -> Void
     ) {
-        guard animation != .none else {
-            applyContent()
-            return
-        }
-
-        // Snapshot current state
-        let snapshot = textView.snapshotView(afterScreenUpdates: false) ?? UIView()
-        snapshot.frame = textView.frame
-        addSubview(snapshot)
-
-        // Apply new content
-        applyContent()
-
-        // Animate: snapshot is "from", textView is "to"
-        PageTurnAnimator.transition(
-            from: snapshot,
-            to: textView,
+        // `perform` is the sole page-turn entry point. It serializes a second
+        // request while its snapshot is alive and routes `.curl` through the
+        // system presenter rather than UIKit's generic transition API.
+        PageTurnAnimator.perform(
+            container: self,
             animation: animation,
-            direction: direction
-        ) {
-            Task { @MainActor in
-                snapshot.removeFromSuperview()
-            }
-        }
-        snapshotView = snapshot
+            direction: direction,
+            change: applyContent
+        )
     }
 }
 #endif

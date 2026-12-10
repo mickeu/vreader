@@ -99,6 +99,64 @@ final class TXTReaderViewModel {
 
     /// Generation counter to guard against open/close races.
     private var openGeneration: Int = 0
+    /// Number of fallback re-entries made by the current open attempt. The
+    /// open paths fall back to each other (`open` ↔ `openChapterBased` ↔
+    /// `openContinuous`); without this counter a file that fails both ways
+    /// re-enters forever and the reader stays on "loading".
+    private var openFallbackDepth: Int = 0
+
+    /// True while an open is running. Two readers can briefly share a cached
+    /// model when a book is reopened before its first load returns; the second
+    /// must wait for the first rather than drive the same model again.
+    private(set) var isOpening = false
+
+    /// Claims the single open slot. Only an outermost entry gets it; a
+    /// fallback that runs inside the same open keeps going without asking,
+    /// so `openContinuous` can still hand off to `openChapterBased`.
+    private var openDepth = 0
+
+    private func beginOpen() -> Bool {
+        if openDepth > 0 {
+            openDepth += 1
+            return true
+        }
+        guard !isOpening else { return false }
+        isOpening = true
+        openDepth = 1
+        return true
+    }
+
+    private func endOpen() {
+        openDepth -= 1
+        if openDepth <= 0 {
+            openDepth = 0
+            isOpening = false
+        }
+    }
+
+    /// Waits for an in-flight open to finish. Used by callers that must
+    /// reopen (a layout change) rather than skip.
+    func awaitCurrentOpen() async {
+        while isOpening {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+    /// Maximum fallback re-entries per open attempt.
+    private static let maxOpenFallbackDepth = 1
+
+    /// Claims one fallback hop. Returns false once the budget is spent, so the
+    /// two open paths cannot ping-pong forever on a file that fails in both.
+    private func consumeOpenFallback() -> Bool {
+        guard openFallbackDepth < Self.maxOpenFallbackDepth else { return false }
+        openFallbackDepth += 1
+        return true
+    }
+
+    /// Starts a fresh fallback budget. The reader view calls this once when
+    /// the user opens a book, before any open path runs.
+    func resetOpenFallbackBudget() {
+        openFallbackDepth = 0
+    }
     /// True after open() completes position restore. Guards close() from saving
     /// stale position 0 when close() races with an in-progress open().
     private var isOpenComplete = false
@@ -363,6 +421,9 @@ final class TXTReaderViewModel {
     /// Opens the TXT file using chapter-based lazy loading (WI-5).
     /// Falls back to full-text open if chapter-based loading fails.
     func openChapterBased(url: URL) async {
+        guard beginOpen() else { return }
+        defer { endOpen() }
+
         guard !isLoading else { return }
         AppLogger.txt.debug("openChapterBased called")
 
@@ -385,7 +446,13 @@ final class TXTReaderViewModel {
             resetState(); isLoading = false; return
         } catch {
             AppLogger.txt.error("openChapterBased failed, falling back: \(error)")
-            await txtService.close(); isLoading = false; await open(url: url); return
+            await txtService.close()
+            guard consumeOpenFallback() else {
+                isLoading = false
+                errorMessage = L10n.text("error.file.open")
+                return
+            }
+            isLoading = false; await open(url: url); return
         }
 
         guard myGeneration == openGeneration else {
@@ -404,7 +471,14 @@ final class TXTReaderViewModel {
                 let text = try await openResult.contentLoader.loadChapter(target)
                 currentChapterText = text; textContent = text
             } catch {
-                resetChapterState(); await txtService.close(); isLoading = false; await open(url: url); return
+                AppLogger.txt.error("loadChapter failed: \(error)")
+                resetChapterState(); await txtService.close()
+                guard consumeOpenFallback() else {
+                    isLoading = false
+                    errorMessage = L10n.text("error.file.open")
+                    return
+                }
+                isLoading = false; await open(url: url); return
             }
         } else {
             currentChapterText = ""; textContent = ""
@@ -452,6 +526,9 @@ final class TXTReaderViewModel {
     /// underlying chapter-based load fails. If the file has no chapters, the
     /// continuous surface is not built (caller routes to a non-continuous path).
     func openContinuous(url: URL) async {
+        guard beginOpen() else { return }
+        defer { endOpen() }
+
         guard !isLoading else { return }
         AppLogger.txt.debug("openContinuous called")
 
@@ -474,7 +551,13 @@ final class TXTReaderViewModel {
             resetState(); isLoading = false; return
         } catch {
             AppLogger.txt.error("openContinuous failed, falling back: \(error)")
-            await txtService.close(); isLoading = false; await open(url: url); return
+            await txtService.close()
+            guard consumeOpenFallback() else {
+                isLoading = false
+                errorMessage = L10n.text("error.file.open")
+                return
+            }
+            isLoading = false; await open(url: url); return
         }
 
         guard myGeneration == openGeneration else {
@@ -492,7 +575,13 @@ final class TXTReaderViewModel {
         // unchanged" invariant.
         guard index.chapters.count >= 2 else {
             AppLogger.txt.debug("openContinuous: <2 chapters, falling back to chapter-based")
-            await txtService.close(); isLoading = false
+            await txtService.close()
+            guard consumeOpenFallback() else {
+                isLoading = false
+                errorMessage = L10n.text("error.file.open")
+                return
+            }
+            isLoading = false
             await openChapterBased(url: url); return
         }
 
@@ -504,7 +593,13 @@ final class TXTReaderViewModel {
             fullText = try await openResult.contentLoader.fullDecodedText()
         } catch {
             AppLogger.txt.error("openContinuous full decode failed, falling back: \(error)")
-            await txtService.close(); isLoading = false
+            await txtService.close()
+            guard consumeOpenFallback() else {
+                isLoading = false
+                errorMessage = L10n.text("error.file.open")
+                return
+            }
+            isLoading = false
             await openChapterBased(url: url); return
         }
 
@@ -517,7 +612,13 @@ final class TXTReaderViewModel {
             // Empty book — fall back to the chapter-based path which handles
             // the empty-file case explicitly.
             AppLogger.txt.debug("openContinuous: empty book, falling back to chapter-based")
-            await txtService.close(); isLoading = false
+            await txtService.close()
+            guard consumeOpenFallback() else {
+                isLoading = false
+                errorMessage = L10n.text("error.file.open")
+                return
+            }
+            isLoading = false
             await openChapterBased(url: url); return
         }
 

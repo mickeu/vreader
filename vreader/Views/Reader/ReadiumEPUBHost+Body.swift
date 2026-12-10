@@ -231,6 +231,32 @@ extension ReadiumEPUBHost {
     /// position before mount, open bilingual parser + VM + publication, restore.
     func openHostTask() async {
         guard viewModel == nil else { return }
+        // Reopening this book in the session reuses the loaded model, so the
+        // reader shows content immediately instead of re-parsing the EPUB.
+        let cacheKey = fingerprint.canonicalKey
+        BookOpenCache.shared.setActiveBook(cacheKey)
+        if let cached = BookOpenCache.shared.value(
+            for: cacheKey, as: ReadiumEPUBReaderViewModel.self
+        ) {
+            // The model (and its publication) is reused, but everything this
+            // host owns still has to be rebuilt for the new mount: the
+            // highlight coordinator and this mount's replacement rules.
+            let persistence = PersistenceActor(modelContainer: modelContainer)
+            replacementRules = await MDReplacementRuleFetcher.rules(
+                container: modelContainer, bookKey: cacheKey
+            )
+            highlightCoordinator = HighlightCoordinator(
+                renderer: highlightAdapter,
+                persistence: persistence,
+                bookFingerprintKey: cacheKey
+            )
+            // The cached model ended its session when the reader left, so
+            // returning to the book starts a new one — otherwise the time
+            // read after this point would not be recorded.
+            cached.resumeSessionAfterReturning()
+            viewModel = cached
+            return
+        }
         let persistence = PersistenceActor(modelContainer: modelContainer)
         // Feature #54 Phase D-1: fetch the book's enabled content-replacement
         // rules (global + book-scoped) before the navigator mounts, so the
@@ -268,6 +294,7 @@ extension ReadiumEPUBHost {
             sessionLifecycle: sessionLifecycle
         )
         viewModel = vm
+        BookOpenCache.shared.store(vm, for: cacheKey)
         // WI-8: build the highlight coordinator over the host-owned adapter so
         // restore-on-open + the `.readerHighlightRemoved` observer route through
         // the shared highlight lifecycle (mirrors the legacy EPUB container). The
@@ -364,10 +391,19 @@ extension ReadiumEPUBHost {
         // AND cancel the delayed navigate so it can't fire against a
         // re-mounted host (Codex round-1/3 Medium).
         cancelBilingualRestoreReassert()
+        BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
+        BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
         guard let viewModel else { return }
+        let stillCached = BookOpenCache.shared.contains(fingerprint.canonicalKey)
         let bgTaskID = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
         Task {
-            await viewModel.closeAndFlush()
+            // A cached book stays open so a re-entry renders immediately; it
+            // still records the position and ends the session row on leave.
+            if stillCached {
+                await viewModel.flushAndEndSession()
+            } else {
+                await viewModel.closeAndFlush()
+            }
             if bgTaskID != .invalid {
                 UIApplication.shared.endBackgroundTask(bgTaskID)
             }

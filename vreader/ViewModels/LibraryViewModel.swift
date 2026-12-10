@@ -13,6 +13,7 @@
 // @coordinates-with: LibraryPersisting.swift, LibraryBookItem.swift, BookImporting.swift
 
 import Foundation
+import SwiftData
 
 /// View mode for the library display.
 enum LibraryViewMode: String, Sendable {
@@ -68,6 +69,10 @@ final class LibraryViewModel {
 
     /// Persistence layer (injected for testability).
     private let persistence: any LibraryPersisting
+    /// The app's SwiftData container, injected by the view layer so the
+    /// prewarmer can build reader models. Optional: previews and tests run
+    /// without one, and prewarming is then skipped.
+    var modelContainer: ModelContainer?
 
     /// Book importer (injected for testability). Nil means import is a no-op.
     private let importer: (any BookImporting)?
@@ -152,6 +157,12 @@ final class LibraryViewModel {
             books = Self.sorted(annotated, by: sortOrder)
             DiagLog.write("loadBooks count=\(books.count) missing=\(books.filter(\.isFileMissing).count)")
             errorMessage = nil
+            // Warm the books the user is most likely to open next while the
+            // library is on screen, so the next tap does not wait on a decode.
+            // The container comes from the view layer; see `LibraryView`.
+            if let modelContainer {
+                BookPrewarmer.warmRecentlyRead(books, modelContainer: modelContainer)
+            }
         } catch {
             errorMessage = error is CancellationError
                 ? nil
@@ -228,6 +239,10 @@ final class LibraryViewModel {
         }
         unsortedBooks.removeAll { $0.fingerprintKey == fingerprintKey }
         books.removeAll { $0.fingerprintKey == fingerprintKey }
+        // Drop the warm copy too: the file is gone, so a cached reader would
+        // still be showing a book the library no longer has.
+        BookOpenCache.shared.removeForced(for: fingerprintKey)
+        FoliateWebSessionCache.shared.remove(for: fingerprintKey)
     }
 
     /// Books whose bytes are missing on disk — the empty-shell entries the
@@ -257,6 +272,10 @@ final class LibraryViewModel {
         let removed = Set(keys)
         unsortedBooks.removeAll { removed.contains($0.fingerprintKey) }
         books.removeAll { removed.contains($0.fingerprintKey) }
+        for key in removed {
+            BookOpenCache.shared.removeForced(for: key)
+            FoliateWebSessionCache.shared.remove(for: key)
+        }
         errorMessage = firstError.map { ErrorMessageAuditor.sanitize($0) }
         return keys.count
     }

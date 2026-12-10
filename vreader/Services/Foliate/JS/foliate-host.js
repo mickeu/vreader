@@ -63,9 +63,13 @@ function bilingualLeafBlockElements(doc) {
 
 // --- Event Forwarding ---
 
+// The last relocate payload, kept so a reader that re-enters a book already
+// laid out can replay it: the event itself never fires twice for the same page.
+let lastRelocate = null
+
 view.addEventListener('relocate', e => {
     const d = e.detail
-    post('relocate', {
+    lastRelocate = {
         cfi: d.cfi,
         fraction: d.fraction,
         sectionIndex: d.section?.current ?? 0,
@@ -76,7 +80,8 @@ view.addEventListener('relocate', e => {
         tocHref: d.tocItem?.href ?? null,
         timeSection: d.time?.section ?? null,
         timeTotal: d.time?.total ?? null,
-    })
+    }
+    post('relocate', lastRelocate)
 })
 
 view.addEventListener('load', e => {
@@ -844,6 +849,7 @@ window.readerAPI = {
         return {
             bookReady,
             lastLocation: view.lastLocation,
+            lastRelocate: lastRelocate,
             sections: currentBook?.sections?.length ?? 0,
         }
     },

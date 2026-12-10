@@ -7035,9 +7035,10 @@ ${doc.querySelector("parsererror").innerText}`);
     }
     return out;
   }
+  var lastRelocate = null;
   view.addEventListener("relocate", (e3) => {
     const d2 = e3.detail;
-    post("relocate", {
+    lastRelocate = {
       cfi: d2.cfi,
       fraction: d2.fraction,
       sectionIndex: d2.section?.current ?? 0,
@@ -7048,7 +7049,8 @@ ${doc.querySelector("parsererror").innerText}`);
       tocHref: d2.tocItem?.href ?? null,
       timeSection: d2.time?.section ?? null,
       timeTotal: d2.time?.total ?? null
-    });
+    };
+    post("relocate", lastRelocate);
   });
   view.addEventListener("load", (e3) => {
     post("section-load", {
@@ -7660,6 +7662,7 @@ ${doc.querySelector("parsererror").innerText}`);
       return {
         bookReady,
         lastLocation: view.lastLocation,
+        lastRelocate,
         sections: currentBook?.sections?.length ?? 0
       };
     }

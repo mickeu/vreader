@@ -32,9 +32,8 @@ struct MDReaderContainerView: View {
     var ttsService: TTSService?
 
     @Environment(\.scenePhase) private var scenePhase
-    /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
-    @State var isChromeVisible = true
     @Environment(ReaderChromeState.self) private var chrome
+    @Environment(\.colorScheme) private var colorScheme
 
     /// Captured scroll position for one-shot restore. Set once after file opens.
     @State private var initialRestoreOffset: Int?
@@ -99,8 +98,7 @@ struct MDReaderContainerView: View {
 
             // Bottom overlay for progress, scrubber, and session time (WI-004b)
             // Hidden when TTS is active to avoid overlap (bug #97)
-            if viewModel.renderedText != nil && !viewModel.isLoading && isChromeVisible
-                && chrome.bottomBarVisible
+            if viewModel.renderedText != nil && !viewModel.isLoading && chrome.bottomBarVisible
                 && (ttsService?.state ?? .idle) == .idle {
                 // Feature #60 WI-6b: shared bottom chrome (scrubber +
                 // labels + Contents/Notes/Display/AI toolbar) replaces
@@ -279,7 +277,6 @@ struct MDReaderContainerView: View {
             )
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            isChromeVisible.toggle()
             uiState.autoPageTurner?.pause()
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
@@ -431,13 +428,13 @@ struct MDReaderContainerView: View {
                     navigator: navigator,
                     fullText: attributedString.string,
                     fullAttributedText: attributedString,
-                    config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
+                    config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                     currentPage: uiState.pagedCurrentPage,
                     pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
                     layout: settingsStore?.epubLayout
                 )
 
-                if navigator.totalPages > 0 && !isChromeVisible {
+                if navigator.totalPages > 0 && !chrome.bottomBarVisible {
                     Text(String(format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
                         .font(.caption)
                         .foregroundStyle(.secondary.opacity(0.6))
@@ -445,18 +442,18 @@ struct MDReaderContainerView: View {
                         .accessibilityIdentifier("mdPageIndicator")
                 }
             }
-            .padding(.bottom, Self.pagedBottomPadding(chromeVisible: isChromeVisible))
+            .padding(.bottom, Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible))
             .onAppear {
                 updatePaginationIfNeeded(
                     viewportSize: Self.paginatorViewportSize(
-                        proxy: proxy.size, chromeVisible: isChromeVisible
+                        proxy: proxy.size, chromeVisible: chrome.bottomBarVisible
                     )
                 )
             }
             .onChange(of: proxy.size) { _, newSize in
                 updatePaginationIfNeeded(
                     viewportSize: Self.paginatorViewportSize(
-                        proxy: newSize, chromeVisible: isChromeVisible
+                        proxy: newSize, chromeVisible: chrome.bottomBarVisible
                     )
                 )
             }
@@ -466,7 +463,7 @@ struct MDReaderContainerView: View {
             // Re-paginate when chrome visibility flips so the page
             // boundaries stay in sync with what the renderer actually
             // displays.
-            .onChange(of: isChromeVisible) { _, newValue in
+            .onChange(of: chrome.bottomBarVisible) { _, newValue in
                 updatePaginationIfNeeded(
                     viewportSize: Self.paginatorViewportSize(
                         proxy: proxy.size, chromeVisible: newValue
@@ -492,7 +489,7 @@ struct MDReaderContainerView: View {
     /// indicatorReserved - 2 × textInset`. `indicatorReserved` is 24pt
     /// when chrome is hidden (the indicator's font.caption text + 4pt
     /// bottom padding, ≈20pt total, rounded to 24 for safety) and 0pt
-    /// when chrome is visible (the indicator is hidden by `if !isChromeVisible`).
+    /// when chrome is visible (the indicator is hidden by `if !chrome.bottomBarVisible`).
     /// Clamped to a positive minimum so the paginator never receives a
     /// degenerate size.
     static func paginatorViewportSize(
@@ -551,7 +548,7 @@ struct MDReaderContainerView: View {
             TXTTextViewBridge(
                 text: attributedString.string,
                 attributedText: attributedString,
-                config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
+                config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 restoreOffset: initialRestoreOffset,
                 scrollToOffset: uiState.scrollToOffset,
                 highlightRange: uiState.highlightRange,

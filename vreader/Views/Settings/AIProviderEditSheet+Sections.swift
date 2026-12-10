@@ -148,7 +148,7 @@ extension AIProviderEditSheet {
                     .accessibilityIdentifier("editProviderTemperature")
             }
             Stepper(
-                "Max Tokens: \(maxTokens)",
+                String(format: L10n.text("settings.provider.max.tokens"), maxTokens),
                 value: $maxTokens,
                 in: 1...128_000,
                 step: 256

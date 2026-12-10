@@ -181,15 +181,24 @@ struct SettingsView: View {
     /// bar so the back button works.
     private var settingsStack: some View {
         NavigationStack {
-            Form {
-                profileCardSection
-                cloudAndSyncSection
-                languageSection
-                aiSection
-                readingSection
-                supportSection
+            // A plain scroll view, not a `Form`: a `List` row is a single hit
+            // target, so every control inside one glass card (two language
+            // options, or a toggle plus a link) shared one tap region and only
+            // the first control ever responded. The cards keep the grouped
+            // appearance; the rows inside them are now individually tappable.
+            ScrollView {
+                VStack(spacing: 18) {
+                    profileCardSection
+                    cloudAndSyncSection
+                    languageSection
+                    aiSection
+                    readingSection
+                    supportSection
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
-            // Native Liquid Glass: keep the Form's system grouped glass.
+            .scrollContentBackground(.hidden)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
         }

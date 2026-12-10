@@ -32,19 +32,32 @@ struct TXTReaderHost: View {
         }
         .task {
             guard viewModel == nil else { return }
-            let persistence = PersistenceActor(modelContainer: modelContainer)
-            let tracker = ReadingSessionTracker(
-                clock: SystemClock(),
-                store: SwiftDataSessionStore(modelContainer: modelContainer),
-                deviceId: ReaderContainerView.deviceId
-            )
-            viewModel = TXTReaderViewModel(
-                bookFingerprint: fingerprint,
-                txtService: TXTService(),
-                positionStore: persistence,
-                sessionTracker: tracker,
-                deviceId: ReaderContainerView.deviceId
-            )
+            // A book already opened in this session is reused as-is: reopening
+            // must show content immediately instead of re-parsing the file.
+            let cacheKey = fingerprint.canonicalKey
+            BookOpenCache.shared.setActiveBook(cacheKey)
+            if let cached = BookOpenCache.shared.value(for: cacheKey, as: TXTReaderViewModel.self) {
+                viewModel = cached
+                return
+            }
+            // Single-flight with the prewarmer: if the library is already
+            // loading this book, wait for that load instead of building a
+            // second model that would then replace it.
+            let loaded = await BookOpenCache.shared.loadIfNeeded(cacheKey) {
+                let created = ReaderModelFactory.makeTXT(
+                    fingerprint: fingerprint,
+                    modelContainer: modelContainer
+                )
+                BookOpenCache.shared.store(created, for: cacheKey)
+                return created
+            }
+            viewModel = loaded as? TXTReaderViewModel
+        }
+        .onDisappear {
+            // Release the "on screen" pin so memory pressure can reclaim this
+            // book once the reader is gone.
+            BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
+            BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
         }
     }
 }
@@ -72,18 +85,27 @@ struct PDFReaderHost: View {
         }
         .task {
             guard viewModel == nil else { return }
-            let persistence = PersistenceActor(modelContainer: modelContainer)
-            let tracker = ReadingSessionTracker(
-                clock: SystemClock(),
-                store: SwiftDataSessionStore(modelContainer: modelContainer),
-                deviceId: ReaderContainerView.deviceId
-            )
-            viewModel = PDFReaderViewModel(
-                bookFingerprint: fingerprint,
-                positionStore: persistence,
-                sessionTracker: tracker,
-                deviceId: ReaderContainerView.deviceId
-            )
+            // Reopening a book in this session reuses the loaded model instead
+            // of parsing the file again.
+            let cacheKey = fingerprint.canonicalKey
+            BookOpenCache.shared.setActiveBook(cacheKey)
+            if let cached = BookOpenCache.shared.value(for: cacheKey, as: PDFReaderViewModel.self) {
+                viewModel = cached
+                return
+            }
+            let loaded = await BookOpenCache.shared.loadIfNeeded(cacheKey) {
+                let created = ReaderModelFactory.makePDF(
+                    fingerprint: fingerprint,
+                    modelContainer: modelContainer
+                )
+                BookOpenCache.shared.store(created, for: cacheKey)
+                return created
+            }
+            viewModel = loaded as? PDFReaderViewModel
+        }
+        .onDisappear {
+            BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
+            BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
         }
     }
 }
@@ -108,19 +130,27 @@ struct MDReaderHost: View {
         }
         .task {
             guard viewModel == nil else { return }
-            let persistence = PersistenceActor(modelContainer: modelContainer)
-            let tracker = ReadingSessionTracker(
-                clock: SystemClock(),
-                store: SwiftDataSessionStore(modelContainer: modelContainer),
-                deviceId: ReaderContainerView.deviceId
-            )
-            viewModel = MDReaderViewModel(
-                bookFingerprint: fingerprint,
-                parser: MDParser(),
-                positionStore: persistence,
-                sessionTracker: tracker,
-                deviceId: ReaderContainerView.deviceId
-            )
+            // Reopening a book in this session reuses the loaded model instead
+            // of parsing the file again.
+            let cacheKey = fingerprint.canonicalKey
+            BookOpenCache.shared.setActiveBook(cacheKey)
+            if let cached = BookOpenCache.shared.value(for: cacheKey, as: MDReaderViewModel.self) {
+                viewModel = cached
+                return
+            }
+            let loaded = await BookOpenCache.shared.loadIfNeeded(cacheKey) {
+                let created = ReaderModelFactory.makeMD(
+                    fingerprint: fingerprint,
+                    modelContainer: modelContainer
+                )
+                BookOpenCache.shared.store(created, for: cacheKey)
+                return created
+            }
+            viewModel = loaded as? MDReaderViewModel
+        }
+        .onDisappear {
+            BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
+            BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
         }
     }
 }
@@ -149,6 +179,9 @@ struct EPUBReaderHost: View {
 
     @State private var viewModel: EPUBReaderViewModel?
     @State private var parser: EPUBParser?
+    /// The cached session that owns this book's parser. Kept so the host can
+    /// close it once when the book has left the cache.
+    @State private var session: EPUBReaderSession?
 
     var body: some View {
         Group {
@@ -169,43 +202,84 @@ struct EPUBReaderHost: View {
         }
         .task {
             guard viewModel == nil else { return }
-            let persistence = PersistenceActor(modelContainer: modelContainer)
-            let tracker = ReadingSessionTracker(
-                clock: SystemClock(),
-                store: SwiftDataSessionStore(modelContainer: modelContainer),
-                deviceId: ReaderContainerView.deviceId
-            )
-            let epubParser = EPUBParser()
-            parser = epubParser
-            viewModel = EPUBReaderViewModel(
-                bookFingerprint: fingerprint,
-                parser: epubParser,
-                positionStore: persistence,
-                sessionTracker: tracker,
-                deviceId: ReaderContainerView.deviceId
-            )
+            // Reopening a book in this session reuses the loaded model instead
+            // of parsing the file again.
+            let cacheKey = fingerprint.canonicalKey
+            BookOpenCache.shared.setActiveBook(cacheKey)
+            if let cached = BookOpenCache.shared.value(
+                for: cacheKey, as: EPUBReaderSession.self
+            ) {
+                parser = cached.parser
+                viewModel = cached.viewModel
+                session = cached
+                return
+            }
+            let loaded = await BookOpenCache.shared.loadIfNeeded(cacheKey) {
+                let newSession = ReaderModelFactory.makeEPUB(
+                    fingerprint: fingerprint,
+                    modelContainer: modelContainer
+                )
+                BookOpenCache.shared.store(
+                    newSession,
+                    for: cacheKey,
+                    onEvict: { await newSession.close() }
+                )
+                return newSession
+            }
+            guard let newSession = loaded as? EPUBReaderSession else { return }
+            parser = newSession.parser
+            viewModel = newSession.viewModel
+            session = newSession
         }
         .onDisappear {
-            // Bug #252 / GH #1089: host-level close lifecycle. The
-            // inner `EPUBReaderContainerView.onDisappear` only cancels
-            // its in-flight `openTask`; the parser/viewModel close
-            // happens here so a transient inner re-mount does not
-            // close the shared parser out from under the next mount.
-            // Fires only when this host leaves the hierarchy (nav
-            // pop) — exactly when ending the reading session +
-            // closing the parser is the right behavior.
-            guard let viewModel else { return }
+            // Bug #252 / GH #1089: a cached book stays open so a re-entry
+            // renders immediately. `EPUBReaderSession.close()` is idempotent,
+            // so this is safe even when the cache already evicted the entry.
+            guard let session else { return }
+            let stillCached = BookOpenCache.shared.contains(fingerprint.canonicalKey)
+            guard !stillCached else { return }
             let bgTaskID = UIApplication.shared.beginBackgroundTask(
                 expirationHandler: nil
             )
             Task {
-                await viewModel.close()
+                await session.close()
                 if bgTaskID != .invalid {
                     UIApplication.shared.endBackgroundTask(bgTaskID)
                 }
             }
         }
+        .onDisappear {
+            BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
+            BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
+        }
     }
+}
+
+/// Keeps an EPUB book's parser and view model paired for `BookOpenCache`.
+/// The parser has to stay open for the cached model to be reusable, so both
+/// are cached (and closed) as one unit.
+@MainActor
+final class EPUBReaderSession {
+    let viewModel: EPUBReaderViewModel
+    let parser: EPUBParser
+    private var closed = false
+
+    init(viewModel: EPUBReaderViewModel, parser: EPUBParser) {
+        self.viewModel = viewModel
+        self.parser = parser
+    }
+
+    /// Ends the reading session and closes the parser, at most once. Both the
+    /// cache eviction and the host's `onDisappear` call this, so it has to be
+    /// idempotent: closing a parser twice throws `.notOpen`.
+    func close() async {
+        guard !closed else { return }
+        closed = true
+        await viewModel.close()
+    }
+
+    /// Whether this session has already been closed.
+    var isClosed: Bool { closed }
 }
 
 /// Owns FoliateReaderViewModel lifecycle for AZW3/MOBI books.
@@ -238,12 +312,21 @@ struct FoliateReaderHost: View {
         }
         .task {
             guard viewModel == nil else { return }
+            // Reopening a book in this session reuses the loaded model instead
+            // of parsing the file again.
+            let cacheKey = fingerprint.canonicalKey
+            BookOpenCache.shared.setActiveBook(cacheKey)
+            if let cached = BookOpenCache.shared.value(
+                for: cacheKey, as: FoliateReaderSession.self
+            ) {
+                viewModel = cached.viewModel
+                // A fresh WebView is created on every mount and needs a CFI to
+                // position itself, so the last known location travels with the
+                // cached model.
+                lastLocationCFI = cached.lastLocationCFI ?? cached.viewModel.currentCFI
+                return
+            }
             let persistence = PersistenceActor(modelContainer: modelContainer)
-            let tracker = ReadingSessionTracker(
-                clock: SystemClock(),
-                store: SwiftDataSessionStore(modelContainer: modelContainer),
-                deviceId: ReaderContainerView.deviceId
-            )
 
             // Load saved position before creating ViewModel.
             if let savedPosition = try? await persistence.loadPosition(
@@ -252,13 +335,35 @@ struct FoliateReaderHost: View {
                 lastLocationCFI = savedPosition.cfi
             }
 
-            viewModel = FoliateReaderViewModel(
-                bookFingerprint: fingerprint,
-                positionStore: persistence,
-                sessionTracker: tracker,
-                deviceId: ReaderContainerView.deviceId
-            )
+            let loaded = await BookOpenCache.shared.loadIfNeeded(cacheKey) {
+                let session = ReaderModelFactory.makeFoliate(
+                    fingerprint: fingerprint,
+                    modelContainer: modelContainer,
+                    lastLocationCFI: lastLocationCFI
+                )
+                BookOpenCache.shared.store(session, for: cacheKey)
+                return session
+            }
+            guard let cached = loaded as? FoliateReaderSession else { return }
+            viewModel = cached.viewModel
         }
+        .onDisappear {
+            BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
+            BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
+        }
+    }
+}
+/// Keeps an AZW3/MOBI book's model and last known position together for
+/// `BookOpenCache`. A fresh WebView needs a CFI to position itself, so the
+/// position has to survive alongside the model.
+@MainActor
+final class FoliateReaderSession {
+    let viewModel: FoliateReaderViewModel
+    var lastLocationCFI: String?
+
+    init(viewModel: FoliateReaderViewModel, lastLocationCFI: String?) {
+        self.viewModel = viewModel
+        self.lastLocationCFI = lastLocationCFI
     }
 }
 #endif

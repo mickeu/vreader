@@ -34,7 +34,8 @@ struct HTTPTTSSettingsView: View {
     }
 
     var body: some View {
-        Form {
+        ScrollView {
+            VStack(spacing: 18) {
             GlassSettingsSection(title: L10n.text("settings.provider")) {
                 Picker(L10n.text("booksource.type"), selection: $providerType) {
                     ForEach(ProviderSelection.allCases, id: \.self) { type in
@@ -105,7 +106,11 @@ struct HTTPTTSSettingsView: View {
                     .glassSettingsRow()
                 }
             }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
+        .scrollContentBackground(.hidden)
         .navigationTitle(Text(L10n.text("settings.http.tts.settings")))
         .onAppear { loadConfig() }
     }

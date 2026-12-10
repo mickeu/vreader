@@ -89,6 +89,20 @@ struct FoliateViewBridge: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        // A warm WebView for this book already holds the parsed book, the
+        // foliate runtime and the current page. Reuse it instead of loading
+        // the file again — that reload is the cost being avoided.
+        if let key = fingerprintKey,
+           let warm = FoliateWebSessionCache.shared.webView(for: key) {
+            FoliateWebSessionCache.shared.setActiveBook(key)
+            warm.removeFromSuperview()
+            // The warm WebView still reports to the coordinator that built it,
+            // which is gone. Point its callbacks at this mount's coordinator,
+            // otherwise paging, selection and position updates all go nowhere.
+            rewireWarmWebView(warm, to: context.coordinator, locationCFI: lastLocationCFI)
+            return warm
+        }
+
         let config = WKWebViewConfiguration()
 
         let prefs = WKWebpagePreferences()
@@ -146,7 +160,47 @@ struct FoliateViewBridge: UIViewRepresentable {
             ] as [String: Any])
         }
 
+        if let key = fingerprintKey {
+            // Mark active first: storing runs the memory-budget trim, which
+            // must never pick this book.
+            FoliateWebSessionCache.shared.setActiveBook(key)
+            FoliateWebSessionCache.shared.store(webView, for: key)
+        }
         return webView
+    }
+
+    /// Re-points a warm WebView at the coordinator of the mount that just
+    /// reused it. Message handlers are replaced (same names, new proxy) so no
+    /// duplicates accumulate, and the JS evaluator follows the new mount.
+    private func rewireWarmWebView(
+        _ webView: WKWebView,
+        to coordinator: FoliateViewCoordinator,
+        locationCFI: String?
+    ) {
+        let controller = webView.configuration.userContentController
+        for name in FoliateViewCoordinator.messageNames {
+            controller.removeScriptMessageHandler(forName: name)
+        }
+        let weakHandler = WeakScriptMessageHandler(coordinator)
+        for name in FoliateViewCoordinator.messageNames {
+            controller.add(weakHandler, name: name)
+        }
+        webView.navigationDelegate = coordinator
+        coordinator.lastLocationCFI = locationCFI
+        // The book inside this WebView is already open, so the new coordinator
+        // starts ready. `updateUIView` then compares against these cached
+        // values and re-pushes a theme or layout that changed while the book
+        // was cached.
+        coordinator.isReaderReady = true
+        coordinator.currentThemeCSS = nil
+        coordinator.currentLayoutFlow = nil
+        coordinator.jsEvaluator = { [weak webView] js in
+            webView?.evaluateJavaScript(js) { _, error in
+                if let error {
+                    AppLogger.foliate.error("JS eval error: \(error.localizedDescription)")
+                }
+            }
+        }
     }
 
     /// Builds the reader HTML with the IIFE JS bundle inlined AND book data embedded.

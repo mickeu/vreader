@@ -45,7 +45,7 @@ struct TXTReaderContainerView: View {
     /// can read it for the chrome-aware paged viewport + indicator de-dup.
     /// Top chrome belongs to ReaderContainerView and is always retained. This
     /// local flag controls only the TXT bottom reading-settings chrome.
-    @State var isChromeVisible = false
+    @State var isChromeVisible = true
     @Environment(ReaderChromeState.self) private var chrome
 
     /// Files with more UTF-16 code units than this use chunked rendering.
@@ -176,7 +176,7 @@ struct TXTReaderContainerView: View {
     /// translation-count nonce so a bilingual toggle or fresh translation
     /// landing fires a rebuild of the chapter attrString.
     private var attrStringKey: String {
-        let cfg = settingsStore?.txtViewConfig ?? TXTViewConfig()
+        let cfg = settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig()
         return Self.makeAttrStringKey(
             hasText: viewModel.textContent != nil,
             textLen: viewModel.totalTextLengthUTF16,
@@ -225,11 +225,9 @@ struct TXTReaderContainerView: View {
         bilingualNonce: String = "off",
         appearance: String = "light"
     ) -> String {
-        let textColorHash = config.textColor.hash
-        let bgColorHash = config.backgroundColor.hash
-        let accentColorHash = config.accentColor.hash
-        let headingColorHash = config.chapterHeadingColor.hash
-        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.letterSpacing)-\(textColorHash)-\(bgColorHash)-\(accentColorHash)-\(headingColorHash)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)"
+        // Palette identity comes from the already-resolved SwiftUI appearance,
+        // not UIColor.hash (which is not a stable render identity).
+        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.letterSpacing)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)"
     }
 
     var body: some View {
@@ -376,10 +374,15 @@ struct TXTReaderContainerView: View {
         let wantContinuous = Self.shouldOpenContinuous(epubLayout: newLayout)
         guard wantContinuous != viewModel.isContinuousMode else { return }
 
+        // A layout change must happen, so wait for any open already running
+        // instead of having the request dropped by the open guard.
+        await viewModel.awaitCurrentOpen()
+
         // Capture where the user was before re-opening.
         let continuousOffset = viewModel.currentOffsetUTF16
         let chapterOffset = viewModel.currentChapterLocalUTF16
 
+        viewModel.resetOpenFallbackBudget()
         if wantContinuous {
             await viewModel.openContinuous(url: url)
             initialRestoreOffset = continuousOffset
@@ -639,8 +642,13 @@ struct TXTReaderContainerView: View {
         }
         // PERF: open already called by TXTReaderHost — skip if content loaded.
         if viewModel.textContent == nil && viewModel.currentChapterText == nil {
+            // A book reopened while its first load is still running shares the
+            // cached model. Waiting here keeps the second reader from driving
+            // a second open against the same instance.
+            guard !viewModel.isOpening else { return }
             // Bug #180: Scroll layout opens continuous; Paged keeps the legacy
             // single-chapter open path (now wired for cross-chapter paging).
+            viewModel.resetOpenFallbackBudget()
             if Self.shouldOpenContinuous(epubLayout: settingsStore?.epubLayout) {
                 await viewModel.openContinuous(url: fileURL)
             } else {
@@ -700,7 +708,7 @@ struct TXTReaderContainerView: View {
             return
         }
 
-        let config = settingsStore?.txtViewConfig ?? TXTViewConfig()
+        let config = settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig()
         let conversion = settingsStore?.chineseConversion ?? .none
 
         // Chapter-based path (WI-6): build attributed string for current chapter only.
@@ -986,7 +994,7 @@ struct TXTReaderContainerView: View {
             TXTTextViewBridge(
                 text: text,
                 attributedText: attributedText,
-                config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
+                config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 restoreOffset: bilingualRestore,
                 scrollToOffset: bilingualScroll,
                 snapToTop: uiState.scrollSnapToTop,
@@ -1085,7 +1093,7 @@ struct TXTReaderContainerView: View {
             TXTTextViewBridge(
                 text: text,
                 attributedText: attributedText,
-                config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
+                config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 restoreOffset: bilingualRestore,
                 scrollToOffset: bilingualScroll,
                 snapToTop: uiState.scrollSnapToTop,
@@ -1142,7 +1150,7 @@ struct TXTReaderContainerView: View {
         GeometryReader { proxy in
             TXTChunkedReaderBridge(
                 chunks: chunks,
-                config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
+                config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 restoreChunkIndex: chunkIdx,
                 restoreIntraChunkOffset: intraFraction,
                 delegate: viewModel,
@@ -1188,7 +1196,7 @@ struct TXTReaderContainerView: View {
         GeometryReader { proxy in
             TXTChunkedReaderBridge(
                 chunks: chunks,
-                config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
+                config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 // Bug #1230 / GH #1230: the scroll-layout / continuous chaptered
                 // path is the DEFAULT reading experience — convert the rendered
                 // text here so Simplified→Traditional applies (Feature #28).

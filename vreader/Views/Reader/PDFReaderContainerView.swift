@@ -185,15 +185,28 @@ struct PDFReaderContainerView: View {
         )
         .task {
             viewModel.beginLoading()
+            BookOpenCache.shared.setActiveBook(viewModel.bookFingerprintKey)
         }
         .onDisappear {
+            // A cached book stays loaded so re-entry renders immediately.
+            // Only close when the cache no longer holds this book; the cache
+            // closes it on eviction.
+            let isCached = BookOpenCache.shared.contains(viewModel.bookFingerprintKey)
+            guard !isCached else { return }
             let bgTaskID = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
             Task {
                 await viewModel.close()
+                // `close()` releases the reader's document; a cached book has
+                // to keep it, or re-entry pays the parse again.
+                if !isCached { viewModel.dropCachedDocument() }
                 if bgTaskID != .invalid {
                     UIApplication.shared.endBackgroundTask(bgTaskID)
                 }
             }
+        }
+        .onDisappear {
+            BookOpenCache.shared.clearActiveBook(ifMatching: viewModel.bookFingerprintKey)
+            BookOpenCache.shared.releaseDeferred(for: viewModel.bookFingerprintKey)
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {

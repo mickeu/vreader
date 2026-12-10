@@ -26,7 +26,41 @@ enum PageTurnAnimation: String, Codable, Sendable, CaseIterable {
 }
 
 /// Performs page turn transitions between views.
+@MainActor
 enum PageTurnAnimator {
+
+    /// A second page request while a snapshot/curl is active must not mutate
+    /// the backing renderer immediately. Keep only the latest request and run
+    /// it after cleanup so the visual source and logical target stay aligned.
+    /// The values are `@MainActor` closures: they call `perform`, which is
+    /// main-actor isolated, so an untyped `() -> Void` would not compile under
+    /// Swift 6 complete concurrency.
+    private static var pendingChanges: [ObjectIdentifier: [@MainActor () -> Void]] = [:]
+    /// Live containers, so a request cannot outlive the view it targets.
+    private static var liveContainers = NSHashTable<UIView>.weakObjects()
+
+    /// Drops a container's in-flight request. Call from the container's
+    /// teardown so a torn-down reader never runs a stale page turn.
+    static func discardPending(for container: UIView) {
+        pendingChanges.removeValue(forKey: ObjectIdentifier(container))
+        liveContainers.remove(container)
+    }
+
+    private static func queueOrRunPending(for container: UIView) {
+        let key = ObjectIdentifier(container)
+        guard var queue = pendingChanges[key], !queue.isEmpty else { return }
+        guard liveContainers.contains(container) else {
+            pendingChanges.removeValue(forKey: key)
+            return
+        }
+        let next = queue.removeFirst()
+        if queue.isEmpty {
+            pendingChanges.removeValue(forKey: key)
+        } else {
+            pendingChanges[key] = queue
+        }
+        Task { @MainActor in next() }
+    }
 
     // MARK: - Types
 
@@ -81,6 +115,27 @@ enum PageTurnAnimator {
         waitForRender: (@escaping () -> Void) -> Void = { $0() },
         change: @escaping () -> Void
     ) {
+        liveContainers.add(container)
+        let snapshotActive = container.subviews.contains {
+            $0.accessibilityIdentifier == "pageTurnSnapshot"
+        }
+        if snapshotActive {
+            // Queue, do not overwrite: a fast tap-tap-tap has to play through
+            // every page it asked for. Replacing the pending entry would show
+            // page 1 then page 4, skipping the ones in between.
+            let key = ObjectIdentifier(container)
+            pendingChanges[key, default: []].append { @MainActor in
+                perform(
+                    container: container,
+                    animation: animation,
+                    direction: direction,
+                    waitForRender: waitForRender,
+                    change: change
+                )
+            }
+            return
+        }
+
         // Curl is delegated to the system transition, which needs both pages as
         // images. It also has to capture them in the right order: the outgoing
         // image before the change, the incoming image after — with the covering
@@ -91,6 +146,7 @@ enum PageTurnAnimator {
             guard let oldImage = image(of: container),
                   let cover = container.snapshotView(afterScreenUpdates: false) else {
                 change()
+                queueOrRunPending(for: container)
                 return
             }
             cover.accessibilityIdentifier = "pageTurnSnapshot"
@@ -114,9 +170,15 @@ enum PageTurnAnimator {
                           to: newImage,
                           forward: direction == .forward,
                           in: container,
-                          completion: { Task { @MainActor in cover.removeFromSuperview() } }
+                          completion: {
+                              Task { @MainActor in
+                                  cover.removeFromSuperview()
+                                  queueOrRunPending(for: container)
+                              }
+                          }
                       ) else {
                     cover.removeFromSuperview()
+                    queueOrRunPending(for: container)
                     return
                 }
             }
@@ -129,10 +191,12 @@ enum PageTurnAnimator {
               container.subviews.contains(where: { $0.accessibilityIdentifier == "pageTurnSnapshot" }) == false
         else {
             change()
+            queueOrRunPending(for: container)
             return
         }
         guard let snapshot = container.snapshotView(afterScreenUpdates: false) else {
             change()
+            queueOrRunPending(for: container)
             return
         }
         snapshot.accessibilityIdentifier = "pageTurnSnapshot"
@@ -141,7 +205,10 @@ enum PageTurnAnimator {
         change()
 
         let finish = { @Sendable in
-            Task { @MainActor in snapshot.removeFromSuperview() }
+            Task { @MainActor in
+                snapshot.removeFromSuperview()
+                queueOrRunPending(for: container)
+            }
         }
         switch animation {
         case .slide:

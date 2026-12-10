@@ -29,21 +29,25 @@ struct GlassSettingsSection<Content: View>: View {
             VStack(spacing: 0) {
                 content
             }
-            .glassEffect(
-                .regular,
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
+            // The glass sits behind the rows, not over them: a glass layer
+            // placed above would swallow taps and route every hit in the card
+            // to the first control, so one card could only ever select its
+            // first option.
+            .background {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(.clear)
+                    .glassEffect(
+                        .regular,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    )
+            }
 
             if let footer, !footer.isEmpty {
                 Text(footer)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 16)
             }
         }
-        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
     }
 
     @Environment(\.colorScheme) private var colorScheme
@@ -53,19 +57,26 @@ struct GlassSettingsSection<Content: View>: View {
     }
 }
 
-/// Gives a child row the shared insets, hit target, and separator used inside a
+/// Gives a child row the shared insets and separator used inside a
 /// `GlassSettingsSection`. The separator is intentionally owned by the group,
 /// so the card remains a single glass surface.
+///
+/// The row deliberately does not widen its own hit area: a row that swallows
+/// the whole card width would make every control in the card share one hit
+/// region, which is why two buttons in one card used to select the first one
+/// no matter where they were tapped.
 private struct GlassSettingsRowModifier: ViewModifier {
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
             content
                 .frame(minHeight: 44)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
             Rectangle()
                 .fill(Color.primary.opacity(0.22))
                 .frame(height: 1 / UIScreen.main.scale)
                 .padding(.leading, 16)
+                .allowsHitTesting(false)
         }
     }
 }

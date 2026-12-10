@@ -292,6 +292,21 @@ struct PDFViewBridge: UIViewRepresentable {
         let restorePage = restorePage
         let viewModel = viewModel
 
+        // A reader re-entering a cached book gets the already-parsed document:
+        // PDFKit's open/parse is the slow part, and doing it again on every
+        // visit is exactly the reload this cache exists to avoid.
+        if let existing = viewModel.cachedDocument {
+            pdfView.document = existing
+            if let restorePage, restorePage < existing.pageCount,
+               let page = existing.page(at: restorePage) {
+                pdfView.go(to: page)
+            }
+            // The document never left memory, so this reader is loaded again
+            // without the loading state the fresh-open path would set.
+            viewModel.documentDidLoad(totalPages: existing.pageCount)
+            return
+        }
+
         Task.detached {
             guard let document = PDFDocument(url: fileURL) else {
                 await MainActor.run {
@@ -302,6 +317,7 @@ struct PDFViewBridge: UIViewRepresentable {
 
             await MainActor.run {
                 pdfView.document = document
+                viewModel.adoptDocument(document)
 
                 if document.isLocked {
                     if let pwd, document.unlock(withPassword: pwd) {

@@ -105,8 +105,10 @@ struct DiagnosticsLogView: View {
                             .glassSettingsRow()
                         }
                     }
+                    .padding(.horizontal, 16)
                 }
             }
+            .padding(.vertical, 12)
         }
     }
 

@@ -132,12 +132,29 @@ struct FoliateSpikeView: View {
                 onBookReady: { title in
                     isBookReady = true
                     bookTitle = title
+                    // Remember it for the next mount: a warm WebView never
+                    // reports this again, and the reader would reopen untitled.
+                    if let key = fingerprintKey {
+                        FoliateWebSessionCache.shared.setBookTitle(title, for: key)
+                    }
                 },
                 onError: { msg in errorMessage = msg }
             )
 
             if !isBookReady && errorMessage == nil {
-                ProgressView(L10n.text("reader.opening.book"))
+                // A warm WebView is already showing the book, so the reader
+                // must not sit on a spinner while waiting for an open event
+                // that already happened.
+                if let key = fingerprintKey,
+                   let warmTitle = FoliateWebSessionCache.shared.bookTitle(for: key) {
+                    Color.clear
+                        .onAppear {
+                            isBookReady = true
+                            bookTitle = warmTitle
+                        }
+                } else {
+                    ProgressView(L10n.text("reader.opening.book"))
+                }
             }
 
             if let errorMessage {
@@ -264,6 +281,17 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        // A warm WebView for this book still holds the parsed book, the
+        // foliate runtime and the page the user left on. Reuse it instead of
+        // reading and paginating the file again.
+        if let key = fingerprintKey,
+           let warm = FoliateWebSessionCache.shared.webView(for: key) {
+            FoliateWebSessionCache.shared.setActiveBook(key)
+            warm.removeFromSuperview()
+            rewireWarmWebView(warm, to: context.coordinator)
+            return warm
+        }
+
         let config = WKWebViewConfiguration()
         let prefs = WKWebpagePreferences()
         prefs.allowsContentJavaScript = true
@@ -320,6 +348,9 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
         let webView = SelectionMenuSuppressingWebView(frame: .zero, configuration: config)
         webView.isInspectable = true
         webView.navigationDelegate = coordinator
+        // The coordinator needs this reference to publish the WebView into the
+        // warm cache once the page is laid out, and for TTS / overlay calls.
+        coordinator.bindWarmWebView(webView)
         // Feature #93: defensive host-shell theming. With `isOpaque = false`,
         // the WebView's backgroundColor shows behind any area Foliate does not
         // itself repaint (the iframe `setStyles` CSS themes the column). `nil`
@@ -378,7 +409,67 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
         """
 
         webView.loadHTMLString(html, baseURL: nil)
+        // Not cached here: the page is still loading, and a half-open WebView
+        // would be handed to the next entry as-is. It is cached from the
+        // `book-ready` branch, once the book is actually open.
         return webView
+    }
+
+    /// Re-points a warm WebView at the coordinator of the mount that reused
+    /// it. The old coordinator is gone, so its message handlers, navigation
+    /// delegate and JS evaluator all have to follow the new one.
+    private func rewireWarmWebView(_ webView: WKWebView, to coordinator: Coordinator) {
+        let controller = webView.configuration.userContentController
+        let names = [
+            "bridge-ready", "book-ready", "relocate", "selection",
+            "tap", "annotation-show", "create-overlay", "section-load",
+            "external-link", "tts-ssml", "search-result", "search-done",
+            "search-progress", "error", "layout-ready", "bilingualEnumerate"
+        ]
+        for name in names {
+            controller.removeScriptMessageHandler(forName: name)
+        }
+        for name in names {
+            controller.add(WeakScriptMessageHandler(coordinator), name: name)
+        }
+        webView.navigationDelegate = coordinator
+        coordinator.bindWarmWebView(webView)
+        // The book inside this WebView is already open. Tell the coordinator
+        // so layout and theme changes are applied immediately instead of
+        // being held back until an open event that will never arrive again.
+        coordinator.isBookReady = true
+        // Force the next `updateUIView` to push the current theme and layout:
+        // both are compared against these, so clearing them makes the current
+        // settings win over whatever the warm page was last styled with.
+        coordinator.currentThemeCSS = nil
+        // `currentLayoutFlow` is non-optional; an empty flow never matches a
+        // real one, so the next update pushes the current layout.
+        coordinator.currentLayoutFlow = ""
+        // The outer scroll switch is a UIKit property on the reused WebView;
+        // it has to match this mount's layout right away.
+        webView.scrollView.isScrollEnabled = (layoutFlow == "scrolled")
+        // The page is already laid out, so the open event that normally
+        // publishes position and section never fires again. Ask the renderer
+        // where it is and replay it, otherwise the bottom chrome, the
+        // bilingual pass and the AI position all start out empty.
+        replayWarmSessionState(webView: webView, coordinator: coordinator)
+    }
+
+    /// Asks a warm WebView for its live position and feeds it back through the
+    /// normal relocate path.
+    private func replayWarmSessionState(
+        webView: WKWebView,
+        coordinator: Coordinator
+    ) {
+        // `parseRelocate` reads a dictionary, so the state comes back as an
+        // object rather than a string.
+        webView.evaluateJavaScript(ReaderLocateReplayScript.js) { result, _ in
+            guard let location = result as? [String: Any],
+                  location["cfi"] is String else { return }
+            Task { @MainActor in
+                coordinator.requestRelocateReplay(location: location)
+            }
+        }
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: FoliateSpikeView.Coordinator) {
@@ -393,7 +484,9 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
         ] {
             webView.configuration.userContentController.removeScriptMessageHandler(forName: name)
         }
-        webView.stopLoading()
+        // A warm WebView keeps running: tearing it down here would discard the
+        // parsed book and force a reload on the next visit. Only the delegate
+        // is detached, so a stale callback cannot reach this mount.
         webView.navigationDelegate = nil
     }
 
@@ -481,6 +574,26 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
 extension FoliateSpikeView {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, UIScrollViewDelegate {
         weak var webView: WKWebView?
+
+        /// Points the coordinator at a WebView that was kept warm for this
+        /// book, so its JS calls and page-state reads reach the live view.
+        func bindWarmWebView(_ webView: WKWebView) {
+            self.webView = webView
+        }
+
+        /// Replays a warm session's live position through the same path a
+        /// real `relocate` message takes, so the chrome, the bilingual pass
+        /// and the AI position all see where the book actually is.
+        @MainActor
+        func requestRelocateReplay(location: [String: Any]) {
+            // Marked so the replay refreshes what is on screen without being
+            // treated as a fresh reading position: it describes where the page
+            // already is, and the real relocate that follows a relayout must
+            // win over it.
+            var body = location
+            body["isWarmReplay"] = true
+            Task { await handleMessage(name: "relocate", body: body) }
+        }
         #if DEBUG
         // Feature #73 WI-0 spike: instrument the OUTER WKWebView scrollView to
         // measure whether it is the actual scroller in scrolled mode, or whether
@@ -823,6 +936,13 @@ extension FoliateSpikeView {
                 openBook()
 
             case "book-ready":
+                // The book is parsed and open — the only moment a WebView is
+                // worth keeping. Caching earlier would hand the next entry a
+                // page still mid-load that never resumes.
+                if let key = fingerprintKey, let webView = self.webView {
+                    FoliateWebSessionCache.shared.setActiveBook(key)
+                    FoliateWebSessionCache.shared.store(webView, for: key)
+                }
                 if let dict = body as? [String: Any] {
                     let title = dict["title"] as? String ?? "Unknown"
                     onBookReady(title)
@@ -1071,6 +1191,7 @@ extension FoliateSpikeView {
                 // could target a stale section after the user
                 // page-turned into a new section that was already
                 // pre-loaded in paginated mode.
+                let isWarmReplay = (body as? [String: Any])?["isWarmReplay"] as? Bool ?? false
                 if let key = self.fingerprintKey,
                    let parsed = FoliateMessageParser.parseRelocate(body) {
                     var userInfo: [AnyHashable: Any] = [
@@ -1115,10 +1236,16 @@ extension FoliateSpikeView {
                         cfi: parsed.cfi,
                         fraction: parsed.fraction
                     ) {
-                        NotificationCenter.default.post(
-                            name: .readerPositionDidChange,
-                            object: locator
-                        )
+                        // A warm replay describes the page that is already on
+                        // screen; publishing it as the reading position would
+                        // race the real relocate that follows a relayout and
+                        // could persist a stale one.
+                        if !isWarmReplay {
+                            NotificationCenter.default.post(
+                                name: .readerPositionDidChange,
+                                object: locator
+                            )
+                        }
                     }
                 }
 
@@ -1186,6 +1313,17 @@ extension FoliateSpikeView {
                 DebugReaderRegistry.shared.setActiveFoliateWebView(webView, for: key, token: token)
             }
             #endif
+        }
+
+        /// iOS can kill a WebView's content process while the app idles in the
+        /// background. The object survives but renders nothing, so the book it
+        /// held is gone: drop it from the cache and let the next entry reload
+        /// instead of showing a blank page forever.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            if let key = fingerprintKey {
+                FoliateWebSessionCache.shared.discardDeadSession(for: key)
+            }
+            isBookReady = false
         }
 
         func webView(_ webView: WKWebView,

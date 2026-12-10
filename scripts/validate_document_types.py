@@ -19,7 +19,7 @@ plist_bytes = plistlib.dumps(props, fmt=plistlib.FMT_XML, sort_keys=False)
 built = plistlib.loads(plist_bytes)
 
 expected = {
-    "EPUB Book": ("org.idpf.epub-container", "Owner", ["epub"]),
+    "EPUB Book": ("org.idpf.epub-container", "Alternate", ["epub"]),
     "PDF Document": ("com.adobe.pdf", "Alternate", ["pdf"]),
     "Plain Text": ("public.plain-text", "Alternate", ["txt", "text"]),
     "Markdown Document": ("net.daringfireball.markdown", "Alternate", ["md", "markdown"]),

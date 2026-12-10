@@ -982,9 +982,7 @@
 "library.info.date.added" = "Date Added";
 "library.info.last.read" = "Last Read";
 "library.info.reading.time" = "Reading Time";
-"stats.custom.range" = "Custom range";
 "reader.bookmarks.empty.body" = "Tap the bookmark icon in the top bar to save your place. Bookmarks let you jump back instantly.";
-"reader.delete.this.highlight" = "Delete this highlight?";
 "reader.highlight.delete.warning" = "The color, the note, and the underline come off the page. Can't be undone.";
 "reader.couldn.t.delete.highlight.tap.retry" = "Couldn't delete. Tap retry.";
 "reader.summary.translation.failed.body" = "The summary was generated, but the translation failed. Show the original summary, or try the translation again.";
@@ -1128,6 +1126,25 @@
 "reader.style" = "Style";
 "reader.granularity" = "Granularity";
 "booksource.new.source" = "New Source";
-"opds.edit.catalog" = "Edit Catalog";
 "settings.edit.provider" = "Edit Provider";
 "settings.edit.webdav.server" = "Edit WebDAV Server";
+"settings.delete.active.webdav.server.warning" = "\"%@\" is currently the active backup server. Deleting it leaves no active server until you switch to another or add one.";
+"settings.diagnostics.entry.count.scope" = "%d entries · %@";
+"settings.diagnostics.showing.filtered.count" = "Showing %d of %d%@";
+
+/* Book source rule field labels */
+"booksource.field.book.list" = "Book List";
+"booksource.field.name" = "Name";
+"booksource.field.author" = "Author";
+"booksource.field.book.url" = "Book URL";
+"booksource.field.cover.url" = "Cover URL";
+"booksource.field.introduction" = "Introduction";
+"booksource.field.toc.url" = "TOC URL";
+"booksource.field.chapter.list" = "Chapter List";
+"booksource.field.chapter.name" = "Chapter Name";
+"booksource.field.chapter.url" = "Chapter URL";
+"booksource.field.next.toc.url" = "Next TOC URL";
+"booksource.field.content" = "Content";
+"booksource.field.next.content.url" = "Next Content URL";
+"booksource.field.replace.regex" = "Replace Regex";
+"settings.provider.max.tokens" = "Max Tokens: %d";

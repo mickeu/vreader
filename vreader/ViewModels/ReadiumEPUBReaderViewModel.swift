@@ -237,6 +237,31 @@ final class ReadiumEPUBReaderViewModel {
         await lifecycle?.close(locator: nil)
     }
 
+    /// Restarts the reading session for a book that stayed cached. Leaving
+    /// ended the session row (so the time read is recorded); entering again
+    /// has to open a fresh one, otherwise the next stay records no time and
+    /// the session-time label stays stale.
+    func resumeSessionAfterReturning() {
+        guard !isClosed else { return }
+        _ = lifecycle?.onForeground()
+    }
+
+    /// Flushes the pending position and ends this reading session without
+    /// tearing the parser down. A book kept warm in `BookOpenCache` uses this
+    /// on leave: the reader still records where the user stopped and closes
+    /// the session row, but stays ready to render again immediately.
+    func flushAndEndSession() async {
+        saveVersion &+= 1
+        let inFlight = saveTask
+        saveTask?.cancel()
+        saveTask = nil
+        let pending = pendingReadiumLocator
+        pendingReadiumLocator = nil
+        if let pending { await persist(pending) }
+        await inFlight?.value
+        await lifecycle?.close(locator: nil)
+    }
+
     /// Bug #345 (Codex round-1 High): pause the reading session when the app
     /// backgrounds — `ReaderLifecycleHelper` only excludes background time when
     /// told. The VM also flushes its own pending debounced position save (the

@@ -191,7 +191,8 @@ private struct ReplacementRuleEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ScrollView {
+                VStack(spacing: 18) {
                 GlassSettingsSection(title: L10n.text("settings.pattern")) {
                     TextField(L10n.text("settings.search.pattern"), text: $pattern)
                         .font(.system(.body, design: .monospaced))
@@ -212,7 +213,11 @@ private struct ReplacementRuleEditSheet: View {
                     Toggle(L10n.text("settings.enabled"), isOn: $enabled)
                         .glassSettingsRow()
                 }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(rule == nil ? L10n.text("settings.add.rule") : L10n.text("settings.edit.rule"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

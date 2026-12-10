@@ -15,6 +15,9 @@
 //   LocatorFactory.swift, PDFViewBridge.swift
 
 import Foundation
+#if canImport(PDFKit)
+import PDFKit
+#endif
 
 /// ViewModel for the PDF reader screen.
 @Observable
@@ -31,6 +34,27 @@ final class PDFReaderViewModel {
 
     /// Whether the PDF document has been loaded.
     private(set) var isDocumentLoaded: Bool = false
+
+    /// The opened document, kept so a reader re-entering this book can hand
+    /// the same `PDFDocument` back to a fresh `PDFView` instead of re-reading
+    /// and re-parsing the file. PDFKit documents are expensive; this is the
+    /// difference between "reopens instantly" and "reloads".
+    #if canImport(PDFKit)
+    private(set) var cachedDocument: PDFDocument?
+    #endif
+
+    /// Stores the document this reader opened, for reuse on re-entry.
+    #if canImport(PDFKit)
+    func adoptDocument(_ document: PDFDocument) {
+        cachedDocument = document
+    }
+
+    /// Releases the held document. Called when the book leaves the cache, so
+    /// PDFKit can free the parsed file.
+    func dropCachedDocument() {
+        cachedDocument = nil
+    }
+    #endif
 
     /// Whether the document requires a password to open.
     private(set) var needsPassword: Bool = false
@@ -155,6 +179,20 @@ final class PDFReaderViewModel {
 
     /// Marks the document as loading (called before bridge starts).
     func beginLoading() {
+        // A cached document loads on the next layout pass, so showing the
+        // loading state here would flash a spinner for a book that is
+        // already ready.
+        #if canImport(PDFKit)
+        if let cachedDocument {
+            // Re-entering a cached book: the document is already parsed, so
+            // leave the loading state instead of leaving it set from a
+            // previous load.
+            isLoading = false
+            errorMessage = nil
+            documentDidLoad(totalPages: cachedDocument.pageCount)
+            return
+        }
+        #endif
         isLoading = true
         errorMessage = nil
     }
