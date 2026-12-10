@@ -228,7 +228,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vreader.app
-        CURRENT_PROJECT_VERSION: 1050
+        CURRENT_PROJECT_VERSION: 1051
         MARKETING_VERSION: 3.67.7
         # Feature #42 Phase-2 WI-1b: compile + link the vendored libmobi C.
         # USE_LIBXML2 turns on libmobi's OPF/XML writer (KF8→EPUB needs it);
@@ -294,31 +294,30 @@ targets:
         # Document types must live here or the share sheet stops offering
         # vreader and `.onOpenURL` never fires.
         LSSupportsOpeningDocumentsInPlace: true
-        UISupportsDocumentBrowser: true
         CFBundleDocumentTypes:
           - CFBundleTypeName: EPUB Book
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Owner
             LSItemContentTypes:
               - org.idpf.epub-container
           - CFBundleTypeName: PDF Document
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Owner
             LSItemContentTypes:
               - com.adobe.pdf
           - CFBundleTypeName: Plain Text
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Owner
             LSItemContentTypes:
               - public.plain-text
           - CFBundleTypeName: Markdown Document
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Owner
             LSItemContentTypes:
               - net.daringfireball.markdown
           - CFBundleTypeName: Kindle Book
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
+            LSHandlerRank: Owner
             LSItemContentTypes:
               - com.amazon.azw3
               - com.amazon.mobi-pocket

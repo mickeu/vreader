@@ -307,7 +307,7 @@ struct ReaderSettingsPanel: View {
                 accessibilityLabel: L10n.text("reader.epub.layout")
             )
         } footer: {
-            sectionFooter("ui.scroll.uses.continuous.vertical.scrolling.paged.uses.horizon")
+            sectionFooter(L10n.text("ui.scroll.uses.continuous.vertical.scrolling.paged.uses.horizon"))
         }
     }
 
@@ -356,7 +356,7 @@ struct ReaderSettingsPanel: View {
                 }
             }
         } footer: {
-            sectionFooter("ui.automatically.turn.pages.at.the.set.interval.pauses.on.user.")
+            sectionFooter(L10n.text("ui.automatically.turn.pages.at.the.set.interval.pauses.on.user."))
         }
     }
 
@@ -386,7 +386,7 @@ struct ReaderSettingsPanel: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
-            sectionHeader("ui.font.size")
+            sectionHeader(L10n.text("ui.font.size"))
         }
     }
 
@@ -417,7 +417,7 @@ struct ReaderSettingsPanel: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
-            sectionHeader("ui.line.spacing")
+            sectionHeader(L10n.text("ui.line.spacing"))
         }
     }
 
@@ -439,7 +439,7 @@ struct ReaderSettingsPanel: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: {
-            sectionHeader("ui.font")
+            sectionHeader(L10n.text("ui.font"))
         }
     }
 
@@ -451,7 +451,7 @@ struct ReaderSettingsPanel: View {
             Toggle("reader.cjk.character.spacing", isOn: $store.typography.cjkSpacing)
                 .accessibilityLabel(Text(L10n.text("reader.cjk.character.spacing.f76bb")))
         } footer: {
-            sectionFooter("ui.adds.extra.spacing.between.cjk.characters.for.improved.reada")
+            sectionFooter(L10n.text("ui.adds.extra.spacing.between.cjk.characters.for.improved.reada"))
         }
     }
 
@@ -502,8 +502,8 @@ struct ReaderSettingsPanel: View {
         Section {
             ThemedSegmentedPicker(
                 options: [(L10n.text("reader.conversion.none"), ChineseConversionDirection.none),
-                          ("Simp \u{2192} Trad", ChineseConversionDirection.simpToTrad),
-                          ("Trad \u{2192} Simp", ChineseConversionDirection.tradToSimp)],
+                          (L10n.text("reader.conversion.simp.to.trad"), ChineseConversionDirection.simpToTrad),
+                          (L10n.text("reader.conversion.trad.to.simp"), ChineseConversionDirection.tradToSimp)],
                 selection: $store.chineseConversion,
                 theme: sheetTheme,
                 accessibilityLabel: L10n.text("reader.chinese.text.conversion"),
@@ -531,11 +531,11 @@ struct ReaderSettingsPanel: View {
     private var chineseConversionFooter: some View {
         switch chineseConversionDisableReason {
         case nil:
-            sectionFooter("ui.convert.chinese.text.between.simplified.and.traditional.scri")
+            sectionFooter(L10n.text("ui.convert.chinese.text.between.simplified.and.traditional.scri"))
         case .nativeMode:
-            sectionFooter("ui.chinese.text.conversion.is.not.yet.available.for.this.book.s")
+            sectionFooter(L10n.text("ui.chinese.text.conversion.is.not.yet.available.for.this.book.s"))
         case .formatUnsupported:
-            sectionFooter("ui.not.supported.for.this.book.s.format")
+            sectionFooter(L10n.text("ui.not.supported.for.this.book.s.format"))
         }
     }
 
@@ -606,7 +606,7 @@ struct ReaderSettingsPanel: View {
                 .background(Color(store.uiBackgroundColor))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         } header: {
-            sectionHeader("ui.preview")
+            sectionHeader(L10n.text("ui.preview"))
         }
     }
 

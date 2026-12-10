@@ -1118,3 +1118,5 @@
 "library.clean.up.missing.done" = "已清理 %d 个文件丢失的条目。";
 "library.clean.up.missing.none" = "没有文件已丢失的条目。";
 "import.picker.unavailable" = "无法打开文件选择器，请重试。";
+"reader.conversion.simp.to.trad" = "简 → 繁";
+"reader.conversion.trad.to.simp" = "繁 → 简";

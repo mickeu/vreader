@@ -1118,3 +1118,5 @@
 "library.clean.up.missing.done" = "Removed %d book(s) whose files were missing.";
 "library.clean.up.missing.none" = "No books are missing their files.";
 "import.picker.unavailable" = "Could not open the file picker. Try again.";
+"reader.conversion.simp.to.trad" = "Simp → Trad";
+"reader.conversion.trad.to.simp" = "Trad → Simp";
