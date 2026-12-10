@@ -35,7 +35,7 @@ struct ContentView: View {
                 isRouterReady = true
                 consumePendingFileURLs()
             }
-            .onOpenURL(handleIncomingURL)
+            .onOpenURL(perform: handleIncomingURL)
     }
 
     /// A URL can arrive while SwiftUI is still constructing the root view.

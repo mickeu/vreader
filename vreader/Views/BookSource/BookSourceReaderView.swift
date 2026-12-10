@@ -207,7 +207,7 @@ struct BookSourceReaderView: View {
 }
 
 private struct RemoteReaderParagraphPositionKey: PreferenceKey {
-    static var defaultValue: [Int: CGFloat] = [:]
+    static let defaultValue: [Int: CGFloat] = [:]
     static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
         value = nextValue()
     }

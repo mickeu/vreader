@@ -29,6 +29,7 @@
 //   ReaderContainerView.swift
 
 import SwiftUI
+import SwiftData
 import OSLog
 
 private let log = Logger(subsystem: "com.vreader.app", category: "LibraryView")

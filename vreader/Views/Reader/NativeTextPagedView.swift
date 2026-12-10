@@ -139,6 +139,7 @@ struct NativeTextPagedView: UIViewRepresentable {
             }
         }
 
+        @MainActor
         func attributedPage(
             currentPage: Int,
             navigator: NativeTextPageNavigator,

@@ -67,15 +67,16 @@ struct RemoteBookDetailView: View {
             } else if chapters.isEmpty {
                 ContentUnavailableView("booksource.no.chapters.found", systemImage: "list.bullet")
             } else {
-                List(chapters.indices, id: \.self) { index in
-                    let chapter = chapters[index]
-                    NavigationLink {
-                        BookSourceReaderView(source: source, bookURL: bookURL, chapterURL: chapter.url,
-                                             chapterName: chapter.name, chapterIndex: index)
-                    } label: {
-                        Text(chapter.name)
-                            .lineLimit(2)
-                            .truncationMode(.tail)
+                List {
+                    ForEach(Array(chapters.enumerated()), id: \.offset) { index, chapter in
+                        NavigationLink {
+                            BookSourceReaderView(source: source, bookURL: bookURL, chapterURL: chapter.url,
+                                                 chapterName: chapter.name, chapterIndex: index)
+                        } label: {
+                            Text(chapter.name)
+                                .lineLimit(2)
+                                .truncationMode(.tail)
+                        }
                     }
                 }
             }

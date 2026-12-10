@@ -11,15 +11,11 @@ final class LibraryImportFeedback {
     private var pendingTitles: [String] = []
     private var dismissTask: Task<Void, Never>?
 
-    deinit {
-        dismissTask?.cancel()
-    }
-
     func dismiss() {
         dismissTask?.cancel()
         dismissTask = nil
         message = nil
-        presentPendingBatchIfNeeded()
+        presentPendingBatch()
     }
 
     func enqueue(title: String) {

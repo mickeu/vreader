@@ -49,8 +49,8 @@ enum ModelContainerFactory {
             logger.error("V12 store open/migration failed: \(String(describing: error), privacy: .public)")
 
             // In-memory tests and fresh stores have nothing useful to preserve.
-            guard let storeURL = configuration.url,
-                  fileManager.fileExists(atPath: storeURL.path) else {
+            let storeURL = configuration.url
+            guard fileManager.fileExists(atPath: storeURL.path) else {
                 throw primaryError
             }
 
