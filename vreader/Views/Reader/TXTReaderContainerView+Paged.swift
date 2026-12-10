@@ -47,7 +47,12 @@ extension TXTReaderContainerView {
                             nav.totalPages
                         ))
                             .font(.caption)
-                            .foregroundStyle(.secondary.opacity(0.6))
+                            // Same ink as the page text, not a system grey: the
+                            // readout sits on the reader's own background and a
+                            // grey caption read as a different surface.
+                            .foregroundStyle(
+                                Color(settingsStore?.txtViewConfig.textColor ?? .label)
+                            )
                             .padding(.bottom, 4)
                             .accessibilityIdentifier("txtPageIndicator")
                     }
@@ -58,6 +63,9 @@ extension TXTReaderContainerView {
             }
             .padding(.top, Self.pagedTopPadding(chromeVisible: isChromeVisible))
             .padding(.bottom, Self.pagedBottomPadding(chromeVisible: isChromeVisible))
+            // The readout band must be the reader's own page colour, otherwise
+            // the page number sits on a black strip while the text sits on paper.
+            .background(Color(settingsStore?.txtViewConfig.backgroundColor ?? .systemBackground))
             .onAppear {
                 schedulePagedRepagination(
                     attributedText: attributedText,

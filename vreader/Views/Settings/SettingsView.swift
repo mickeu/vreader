@@ -204,16 +204,14 @@ struct SettingsView: View {
     /// 14pt edge.
     @ViewBuilder
     private var profileCardSection: some View {
-        Section {
+        GlassSettingsSection {
             SettingsProfileCard(
                 theme: theme,
                 bookCount: headerViewModel.bookCount,
                 monthReadingSeconds: headerViewModel.monthReadingSeconds,
                 onOpenStats: statsHandoffActionForTesting
             )
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 16, leading: 18, bottom: 18, trailing: 18))
-            .listRowSeparator(.hidden)
+            .glassSettingsRow()
         }
     }
 
