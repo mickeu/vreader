@@ -8,6 +8,22 @@ import UIKit
 
 extension TXTReaderContainerView {
 
+    /// Builds the paged surface with the appearance passed in explicitly.
+    /// Inside this extension the `colorScheme` member resolves to a
+    /// view-builder overload, so callers hand the value in instead.
+    @ViewBuilder
+    func pagedChapterReaderContent(
+        text: String,
+        attributedText: NSAttributedString,
+        scheme: ColorScheme
+    ) -> some View {
+        pagedChapterReaderContentImpl(
+            text: text,
+            attributedText: attributedText,
+            scheme: scheme
+        )
+    }
+
     /// Real TXT pagination is chapter-based. A chapterless document deliberately
     /// stays in continuous scroll; it must not display an inert paged surface.
     var isPagedChapterMode: Bool {
@@ -18,15 +34,12 @@ extension TXTReaderContainerView {
         viewModel.chapterIndex != nil && viewModel.currentChapterText != nil
     }
 
-    func pagedChapterReaderContent(
+    private func pagedChapterReaderContentImpl(
         text: String,
-        attributedText: NSAttributedString
+        attributedText: NSAttributedString,
+        scheme: ColorScheme
     ) -> some View {
-        // Read the appearance straight from the environment instead of the
-        // `colorScheme` member: inside this extension Swift resolves that name
-        // to a view-builder overload and the argument fails to type-check.
-        let scheme: ColorScheme = environment(\.colorScheme)
-        return GeometryReader { proxy in
+        GeometryReader { proxy in
             VStack(spacing: 0) {
                 if let nav = uiState.pageNavigator {
                     NativeTextPagedView(

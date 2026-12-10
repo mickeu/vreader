@@ -473,7 +473,7 @@ struct TXTReaderContainerView: View {
             // chapter boundaries (design §2.2). Before this, paged TXT fell
             // through to the scrollable chapterReaderContent below and could
             // not advance past a chapter except via the TOC.
-            pagedChapterReaderContent(text: chapterText, attributedText: attrStr)
+            pagedChapterReaderContent(text: chapterText, attributedText: attrStr, scheme: colorScheme)
         } else if let chapterText = viewModel.currentChapterText,
                   let attrStr = chapterAttrString {
             // Chapter-based display (WI-6) — scroll single-chapter path.
