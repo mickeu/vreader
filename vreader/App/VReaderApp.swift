@@ -445,6 +445,7 @@ struct VReaderApp: App {
             self.modelContainer = nil
             self.migrationRecoveryMessage = nil
             self.remoteBooksUnavailable = false
+            self.containerMode = .normal
             // Sanitize: don't expose raw file paths or internal details to the user.
             self.initError = Self.sanitizedErrorMessage(error)
             self.contentView = nil
