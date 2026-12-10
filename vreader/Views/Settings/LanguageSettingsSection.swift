@@ -10,7 +10,10 @@ struct LanguageSettingsSection: View {
     }
 
     var body: some View {
-        Section {
+        GlassSettingsSection(
+            title: L10n.text("settings.language"),
+            footer: L10n.text("settings.language.detail")
+        ) {
             ForEach(LanguagePreference.allCases) { option in
                 Button {
                     storedPreference = option.rawValue
@@ -27,11 +30,8 @@ struct LanguageSettingsSection: View {
                 }
                 .accessibilityIdentifier("settingsLanguage\(option.rawValue)")
                 .accessibilityAddTraits(preference == option ? .isSelected : [])
+                .glassSettingsRow()
             }
-        } header: {
-            Text(L10n.text("settings.language"))
-        } footer: {
-            Text(L10n.text("settings.language.detail"))
         }
     }
 }

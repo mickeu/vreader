@@ -300,6 +300,7 @@
 		2ACDD49C29110C6459556A71 /* SheetSectionContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 529E7234A3FC73811D573A6C /* SheetSectionContract.swift */; };
 		2AD43547691478569AA638EB /* AIConfigurationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8038AAB18412F30C09CBDD9 /* AIConfigurationStore.swift */; };
 		2ADFD1412F7B843F92463C57 /* SettingsSectionHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EEC4C32DD9D914F5F5B623 /* SettingsSectionHeader.swift */; };
+		F2A0B2C3D4E5F60718293A4B /* GlassSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A0B2C3D4E5F60718293A4B /* GlassSettingsSection.swift */; };
 		2B0B44B591B5F61E1AC6DB83 /* BilingualReadingViewModel+Prefetch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662756B2F0105F6DDB1E0241 /* BilingualReadingViewModel+Prefetch.swift */; };
 		2B11272F445BEE99A51EA0A6 /* BackupReadingHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A97DEE6FFCAE4CC96DFEDC24 /* BackupReadingHistory.swift */; };
 		2B2BB1E5BCB1E74F360BE9F2 /* SearchTextExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30D00221E111683E9FF0260A /* SearchTextExtractor.swift */; };
@@ -1857,6 +1858,7 @@
 		13404BD286B135797ECF391A /* AccentColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccentColor.swift; sourceTree = "<group>"; };
 		1351525282D8D0C13B726F85 /* DebugReaderRegistry+WebViewWait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DebugReaderRegistry+WebViewWait.swift"; sourceTree = "<group>"; };
 		138AEC5BBAD52B075096E5C8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		F1A0B2C3D4E5F60718293A4B /* GlassSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSettingsSection.swift; sourceTree = "<group>"; };
 		13A1A428419630E618721E37 /* UnifiedTextRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedTextRenderer.swift; sourceTree = "<group>"; };
 		13A2D7FB245763F97CA6050C /* AIAssistantViewModelBilingualSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAssistantViewModelBilingualSummaryTests.swift; sourceTree = "<group>"; };
 		13D1E2EE401D4C3053FB687A /* MockURLSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockURLSession.swift; sourceTree = "<group>"; };
@@ -5007,6 +5009,7 @@
 				0B9584B44764B8D11C7CC9F6 /* ReplacementRulesView.swift */,
 				0F181A4B41B6349FB9A8F4F7 /* SettingsProfileCard.swift */,
 				1C10EE670AC6E2320DF231D2 /* SettingsRowStyle.swift */,
+				F1A0B2C3D4E5F60718293A4B /* GlassSettingsSection.swift */,
 				21EEC4C32DD9D914F5F5B623 /* SettingsSectionHeader.swift */,
 				DB8220CC5FF3C114CFA6B6E3 /* SettingsToggleRow.swift */,
 				138AEC5BBAD52B075096E5C8 /* SettingsView.swift */,
@@ -7845,6 +7848,7 @@
 				7860CAF3CC0C1A47AD25F2A2 /* SettingsRowPalette.swift in Sources */,
 				ECC3926B3DAC2A8B8C857CA1 /* SettingsRowStyle.swift in Sources */,
 				2ADFD1412F7B843F92463C57 /* SettingsSectionHeader.swift in Sources */,
+				F2A0B2C3D4E5F60718293A4B /* GlassSettingsSection.swift in Sources */,
 				B8FEB54CE43F9108DB15F66E /* SettingsSliderRow.swift in Sources */,
 				89F6E6A39DB88435F76F7D72 /* SettingsToggleRow.swift in Sources */,
 				F7D805E3B1E665F5E7DD1676 /* SettingsView+StatsSheet.swift in Sources */,

@@ -35,64 +35,74 @@ struct HTTPTTSSettingsView: View {
 
     var body: some View {
         Form {
-            Section(L10n.text("settings.provider")) {
+            GlassSettingsSection(title: L10n.text("settings.provider")) {
                 Picker(L10n.text("booksource.type"), selection: $providerType) {
                     ForEach(ProviderSelection.allCases, id: \.self) { type in
                         Text(type.rawValue).tag(type)
                     }
                 }
+                .glassSettingsRow()
 
                 TextField(L10n.text("settings.api.endpoint"), text: $endpoint)
                     .textContentType(.URL)
                     .autocapitalization(.none)
                     .accessibilityIdentifier("httpTTSEndpoint")
+                    .glassSettingsRow()
 
                 SecureField(L10n.text("settings.api.key"), text: $apiKey)
                     .textContentType(.password)
                     .accessibilityIdentifier("httpTTSApiKey")
+                    .glassSettingsRow()
 
                 TextField(L10n.text("settings.voice.id"), text: $voice)
                     .autocapitalization(.none)
                     .accessibilityIdentifier("httpTTSVoice")
+                    .glassSettingsRow()
             }
 
             if providerType == .azure {
-                Section(L10n.text("settings.azure.settings")) {
+                GlassSettingsSection(title: L10n.text("settings.azure.settings")) {
                     TextField(L10n.text("settings.region"), text: $azureRegion)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSAzureRegion")
+                        .glassSettingsRow()
                 }
             }
 
             if providerType == .custom {
-                Section(L10n.text("settings.custom.api.settings")) {
+                GlassSettingsSection(title: L10n.text("settings.custom.api.settings")) {
                     TextField(L10n.text("booksource.custom.headers.json"), text: $customHeaders)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSCustomHeaders")
+                        .glassSettingsRow()
 
                     TextField(L10n.text("settings.body.template"), text: $customBodyTemplate)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSCustomBody")
+                        .glassSettingsRow()
 
                     Text(L10n.text("settings.use.text.and.voice.as.placeholders"))
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
+                        .glassSettingsRow()
                 }
             }
 
-            Section {
+            GlassSettingsSection {
                 Button(L10n.text("settings.validate.save")) {
                     validateAndSave()
                 }
                 .accessibilityIdentifier("httpTTSSaveButton")
+                .glassSettingsRow()
 
                 if let message = validationMessage {
                     Label(
                         message,
                         systemImage: isValid == true ? "checkmark.circle.fill" : "xmark.circle.fill"
                     )
-                    .foregroundColor(isValid == true ? .green : .red)
+                    .foregroundStyle(isValid == true ? .green : .red)
                     .font(.caption)
+                    .glassSettingsRow()
                 }
             }
         }

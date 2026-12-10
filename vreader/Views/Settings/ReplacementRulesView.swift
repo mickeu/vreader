@@ -45,7 +45,7 @@ struct ReplacementRulesView: View {
             // `MDFileLoader` through `ReplacementTransform`); EPUB / AZW3 /
             // TXT support is pending Phase D / feature #42; PDF is not
             // supported.
-            Section {
+            GlassSettingsSection {
                 Label {
                     Text(Self.nativeModeBannerText)
                         .font(.footnote)
@@ -54,6 +54,7 @@ struct ReplacementRulesView: View {
                     Image(systemName: "info.circle")
                         .foregroundStyle(.secondary)
                 }
+                .glassSettingsRow()
             }
 
             if rules.isEmpty {
@@ -63,14 +64,18 @@ struct ReplacementRulesView: View {
                     description: Text(L10n.text("settings.add.rules.to.fix.ocr.errors.or.customize.display"))
                 )
             } else {
-                ForEach(rules) { rule in
-                    ReplacementRuleRow(rule: rule)
-                        .onTapGesture { editingRule = rule }
+                GlassSettingsSection {
+                    ForEach(rules) { rule in
+                        ReplacementRuleRow(rule: rule)
+                            .onTapGesture { editingRule = rule }
+                            .glassSettingsRow()
+                    }
                 }
                 .onDelete(perform: deleteRules)
                 .onMove(perform: moveRules)
             }
         }
+        .scrollContentBackground(.hidden)
         .navigationTitle(Text(L10n.text("settings.replacement.rules")))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -185,20 +190,25 @@ private struct ReplacementRuleEditSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(L10n.text("settings.pattern")) {
+                GlassSettingsSection(title: L10n.text("settings.pattern")) {
                     TextField(L10n.text("settings.search.pattern"), text: $pattern)
                         .font(.system(.body, design: .monospaced))
+                        .glassSettingsRow()
                     Toggle("settings.regular.expression", isOn: $isRegex)
+                        .glassSettingsRow()
                 }
 
-                Section(L10n.text("settings.replacement")) {
+                GlassSettingsSection(title: L10n.text("settings.replacement")) {
                     TextField(L10n.text("settings.replace.with"), text: $replacement)
                         .font(.system(.body, design: .monospaced))
+                        .glassSettingsRow()
                 }
 
-                Section(L10n.text("settings.options")) {
+                GlassSettingsSection(title: L10n.text("settings.options")) {
                     TextField(L10n.text("settings.label.optional"), text: $label)
+                        .glassSettingsRow()
                     Toggle("settings.enabled", isOn: $enabled)
+                        .glassSettingsRow()
                 }
             }
             .navigationTitle(rule == nil ? L10n.text("settings.add.rule") : "Edit Rule")

@@ -93,7 +93,7 @@ struct DiagnosticsLogView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 ForEach(viewModel.daySections(now: Date())) { section in
-                    Section {
+                    GlassSettingsSection(title: section.header.uppercased()) {
                         ForEach(section.entries) { item in
                             DiagnosticsLogRow(
                                 theme: theme,
@@ -102,10 +102,8 @@ struct DiagnosticsLogView: View {
                                 onTap: { toggle(item.id) },
                                 onCopy: { copy(item.entry) }
                             )
-                            Divider().overlay(Color(theme.ruleColor))
+                            .glassSettingsRow()
                         }
-                    } header: {
-                        dayHeader(section.header)
                     }
                 }
             }

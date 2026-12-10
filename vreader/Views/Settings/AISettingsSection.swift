@@ -59,7 +59,7 @@ struct AISettingsSection: View {
     }
 
     var body: some View {
-        Section {
+        GlassSettingsSection(title: L10n.text("settings.ai.section")) {
             // Master gate — always visible (Variant A). The
             // `aiToggle` identifier lands on the underlying `Toggle`
             // (the actionable switch), not the row container.
@@ -72,6 +72,7 @@ struct AISettingsSection: View {
                 isOn: $viewModel.isAIEnabled,
                 toggleAccessibilityIdentifier: "aiToggle"
             )
+            .glassSettingsRow()
 
             if viewModel.isAIEnabled {
                 NavigationLink {
@@ -80,6 +81,7 @@ struct AISettingsSection: View {
                     providerRowForTesting
                 }
                 .accessibilityIdentifier("aiProvidersNavLink")
+                .glassSettingsRow()
 
                 SettingsToggleRow(
                     theme: theme,
@@ -90,11 +92,9 @@ struct AISettingsSection: View {
                     isOn: $viewModel.hasConsent,
                     toggleAccessibilityIdentifier: "consentToggle"
                 )
+                .glassSettingsRow()
             }
-        } header: {
-            SettingsSectionHeader(theme: theme, title: L10n.text("settings.ai.section"))
         }
-        .listRowBackground(Color.clear)
     }
 
     // MARK: - Restyled provider row (feature #67 WI-5)
