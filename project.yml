@@ -297,22 +297,27 @@ targets:
         UISupportsDocumentBrowser: true
         CFBundleDocumentTypes:
           - CFBundleTypeName: EPUB Book
+            CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - org.idpf.epub-container
           - CFBundleTypeName: PDF Document
+            CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - com.adobe.pdf
           - CFBundleTypeName: Plain Text
+            CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - public.plain-text
           - CFBundleTypeName: Markdown Document
+            CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - net.daringfireball.markdown
           - CFBundleTypeName: Kindle Book
+            CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - com.amazon.azw3

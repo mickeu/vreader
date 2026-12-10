@@ -216,6 +216,7 @@ struct LibraryView: View {
                 coverPickCoordinator: coverPickCoordinator,
                 resolvedGeneralChatVM: resolvedGeneralChatVM
             ))
+            .background(LibraryImportPresenter(isPresented: $isShowingImporter, viewModel: viewModel))
         }
     }
 
