@@ -22,11 +22,10 @@ extension TXTReaderContainerView {
         text: String,
         attributedText: NSAttributedString
     ) -> some View {
-        // Resolve the appearance once, outside the expression tree: inside a
-        // deeply nested `GeometryReader`/`VStack`, Swift's overload resolution
-        // picks the SwiftUI builder overload of this collection instead of the
-        // stored environment value.
-        let scheme: ColorScheme = colorScheme
+        // Read the appearance straight from the environment instead of the
+        // `colorScheme` member: inside this extension Swift resolves that name
+        // to a view-builder overload and the argument fails to type-check.
+        let scheme: ColorScheme = environment(\.colorScheme)
         return GeometryReader { proxy in
             VStack(spacing: 0) {
                 if let nav = uiState.pageNavigator {
