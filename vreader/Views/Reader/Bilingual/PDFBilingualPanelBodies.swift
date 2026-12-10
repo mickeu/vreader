@@ -122,7 +122,7 @@ struct PDFBilingualOfflineBody: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
             }
-            Text("reader.this.page.hasn.t.been.translated.yet.connect.to."
+            Text(L10n.text("reader.this.page.hasn.t.been.translated.yet.connect.to.")
             )
             .font(.system(size: 12))
             .lineSpacing(2)

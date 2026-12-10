@@ -332,7 +332,7 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var autoPageTurnSection: some View {
         Section {
-            Toggle("reader.auto.page.turn", isOn: $store.autoPageTurn)
+            Toggle(L10n.text("reader.auto.page.turn"), isOn: $store.autoPageTurn)
                 .accessibilityLabel(Text(L10n.text("reader.auto.page.turn.f462a")))
                 .accessibilityIdentifier("autoPageTurnToggle")
 
@@ -448,7 +448,7 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var cjkSection: some View {
         Section {
-            Toggle("reader.cjk.character.spacing", isOn: $store.typography.cjkSpacing)
+            Toggle(L10n.text("reader.cjk.character.spacing"), isOn: $store.typography.cjkSpacing)
                 .accessibilityLabel(Text(L10n.text("reader.cjk.character.spacing.f76bb")))
         } footer: {
             sectionFooter(L10n.text("ui.adds.extra.spacing.between.cjk.characters.for.improved.reada"))
@@ -544,7 +544,7 @@ struct ReaderSettingsPanel: View {
     @ViewBuilder
     private var perBookSection: some View {
         Section {
-            Toggle("reader.custom.settings.for.this.book", isOn: $isPerBookEnabled)
+            Toggle(L10n.text("reader.custom.settings.for.this.book"), isOn: $isPerBookEnabled)
                 .accessibilityLabel(Text(L10n.text("reader.custom.settings.for.this.book")))
                 .onChange(of: isPerBookEnabled) { _, newValue in
                     if newValue { savePerBookSnapshot() } else { deletePerBookOverride() }

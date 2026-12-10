@@ -112,7 +112,7 @@ struct ChatSourcesMenu: View {
             Image(systemName: "info.circle")
                 .font(.system(size: 12))
                 .foregroundStyle(Color(theme.subColor))
-            Text("ai.included.alongside.the.book.text.so.answers.can.")
+            Text(L10n.text("ai.included.alongside.the.book.text.so.answers.can."))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
                 .fixedSize(horizontal: false, vertical: true)

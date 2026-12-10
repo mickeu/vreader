@@ -227,7 +227,7 @@ struct AIProviderEditSheet: View {
                 apiKeySection
                 testConnectionSection
             }
-            .navigationTitle(existing == nil ? L10n.text("settings.add.provider") : "Edit Provider")
+            .navigationTitle(existing == nil ? L10n.text("settings.add.provider") : L10n.text("settings.edit.provider"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

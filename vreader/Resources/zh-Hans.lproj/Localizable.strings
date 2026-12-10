@@ -1121,3 +1121,13 @@
 "reader.conversion.simp.to.trad" = "简 → 繁";
 "reader.conversion.trad.to.simp" = "繁 → 简";
 "reader.hide.settings" = "收起设置";
+
+/* 替换规则编辑器。 */
+"settings.edit.rule" = "编辑规则";
+
+"reader.style" = "风格";
+"reader.granularity" = "粒度";
+"booksource.new.source" = "新建书源";
+"opds.edit.catalog" = "编辑目录";
+"settings.edit.provider" = "编辑服务商";
+"settings.edit.webdav.server" = "编辑 WebDAV 服务器";

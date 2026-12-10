@@ -297,27 +297,45 @@ targets:
         CFBundleDocumentTypes:
           - CFBundleTypeName: EPUB Book
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Owner
+            # Alternate, like the formats that already show up in the share
+            # sheet. Owner collides with the system Books app, which keeps
+            # vreader out of the list.
+            LSHandlerRank: Alternate
+            CFBundleTypeExtensions:
+              - epub
             LSItemContentTypes:
               - org.idpf.epub-container
           - CFBundleTypeName: PDF Document
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Owner
+            LSHandlerRank: Alternate
+            CFBundleTypeExtensions:
+              - pdf
             LSItemContentTypes:
               - com.adobe.pdf
           - CFBundleTypeName: Plain Text
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Owner
+            LSHandlerRank: Alternate
+            CFBundleTypeExtensions:
+              - txt
+              - text
             LSItemContentTypes:
               - public.plain-text
           - CFBundleTypeName: Markdown Document
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Owner
+            LSHandlerRank: Alternate
+            CFBundleTypeExtensions:
+              - md
+              - markdown
             LSItemContentTypes:
               - net.daringfireball.markdown
           - CFBundleTypeName: Kindle Book
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Owner
+            LSHandlerRank: Alternate
+            CFBundleTypeExtensions:
+              - azw3
+              - azw
+              - mobi
+              - prc
             LSItemContentTypes:
               - com.amazon.azw3
               - com.amazon.mobi-pocket

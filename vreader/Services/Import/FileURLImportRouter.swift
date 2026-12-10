@@ -49,15 +49,17 @@ final class FileURLImportRouter {
     /// are the meaningful outcomes.
     @discardableResult
     func dispatch(_ url: URL) -> Bool {
+        DiagLog.write("openURL \(url.lastPathComponent) file=\(url.isFileURL)")
         guard url.isFileURL else {
             logger.debug("Ignoring non-file URL scheme: \(url.scheme ?? "<nil>", privacy: .public)")
             return false
         }
 
         let pathExtension = url.pathExtension
-        DiagLog.write("dispatch ext=\(pathExtension) supported=\(BookFormat.isSupportedExtension(pathExtension))")
-        guard BookFormat.isSupportedExtension(pathExtension) else {
-            logger.info("Unsupported extension '\(pathExtension, privacy: .public)' for incoming file URL; reporting to user")
+        let format = BookFormat.resolve(fileURL: url)
+        DiagLog.write("dispatch ext=\(pathExtension) resolved=\(format.map { $0.rawValue } ?? "none")")
+        guard format != nil else {
+            logger.info("Unsupported file URL (extension '\(pathExtension, privacy: .public)' and no supported content type); reporting to user")
             reportUnknownExtension(pathExtension)
             return true
         }

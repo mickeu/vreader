@@ -130,7 +130,7 @@ struct ConversationsEmptyState: View {
             Text(L10n.text("ai.no.past.conversations"))
                 .font(.system(size: 16, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
-            Text("ai.this.is.your.first.chat.about.this.book.start.a.")
+            Text(L10n.text("ai.this.is.your.first.chat.about.this.book.start.a."))
                 .font(.system(size: 13))
                 .foregroundStyle(Color(theme.subColor))
                 .multilineTextAlignment(.center)

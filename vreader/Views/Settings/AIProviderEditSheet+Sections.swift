@@ -200,7 +200,7 @@ extension AIProviderEditSheet {
             } else {
                 // Feature #80: the key can be TESTED before Save now, so the
                 // note points at the Connection section instead of "save first".
-                Text("settings.saved.to.the.keychain.when.you.tap.save.but.you.")
+                Text(L10n.text("settings.saved.to.the.keychain.when.you.tap.save.but.you."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("editProviderSaveKeyNote")

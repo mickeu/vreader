@@ -15,7 +15,7 @@ struct RemoteShelfReaderEntryView: View {
                                      initialCoverURL: remoteBook.coverURL,
                                      opensLastReadChapter: true)
             } else {
-                ContentUnavailableView("booksource.source.unavailable", systemImage: "exclamationmark.triangle")
+                ContentUnavailableView(L10n.text("booksource.source.unavailable"), systemImage: "exclamationmark.triangle")
             }
         }
     }

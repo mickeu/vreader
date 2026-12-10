@@ -138,7 +138,7 @@ struct BookSourceListView: View {
                 .font(.title3)
                 .fontWeight(.semibold)
 
-            Text("booksource.add.a.book.source.to.search.and.read.web.novels.")
+            Text(L10n.text("booksource.add.a.book.source.to.search.and.read.web.novels."))
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

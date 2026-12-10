@@ -41,7 +41,7 @@ struct ReTranslateProviderList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ReTranslateSectionLabel(theme: theme, text: "Provider")
+            ReTranslateSectionLabel(theme: theme, text: L10n.text("settings.provider"))
             if profiles.isEmpty {
                 emptyState
             } else {
@@ -159,7 +159,7 @@ struct ReTranslateModelChips: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ReTranslateSectionLabel(theme: theme, text: "Model")
+            ReTranslateSectionLabel(theme: theme, text: L10n.text("settings.model"))
             ReTranslateFlowLayout(spacing: 6) {
                 ForEach(models, id: \.self) { model in
                     chip(model)
@@ -215,7 +215,7 @@ struct ReTranslateStyleSegmented: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ReTranslateSectionLabel(theme: theme, text: "Style")
+            ReTranslateSectionLabel(theme: theme, text: L10n.text("reader.style"))
             HStack(spacing: 0) {
                 ForEach(styles, id: \.style) { entry in
                     button(for: entry)

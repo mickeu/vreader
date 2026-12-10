@@ -149,7 +149,7 @@ struct WebDAVSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .webdavProfilesDidChange)) { _ in
             Task { await refreshBackupVMIfNeeded() }
         }
-        .confirmationDialog("ui.restore.from.this.backup",
+        .confirmationDialog(L10n.text("ui.restore.from.this.backup"),
             isPresented: $showRestoreConfirm,
             titleVisibility: .visible
         ) {
@@ -164,7 +164,7 @@ struct WebDAVSettingsView: View {
                 Text(String(format: L10n.text("settings.this.merges.backup.data.for.candidate.bookcount.", comment: ""), candidate.bookCount))
             }
         }
-        .confirmationDialog("ui.delete.this.backup",
+        .confirmationDialog(L10n.text("ui.delete.this.backup"),
             isPresented: $showDeleteConfirm,
             titleVisibility: .visible
         ) {
@@ -227,7 +227,7 @@ struct WebDAVSettingsView: View {
             } header: {
                 Text(L10n.text("settings.backup"))
             } footer: {
-                Text("settings.backs.up.annotations.reading.positions.settings.")
+                Text(L10n.text("settings.backs.up.annotations.reading.positions.settings."))
             }
 
             Section {

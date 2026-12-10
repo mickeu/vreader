@@ -293,6 +293,11 @@ extension EPUBWebViewBridge {
                 return;
             }
             if (e.target.closest('a')) return;
+            // A previous gesture may have left the selection latch set (word
+            // selected, then dismissed). Clear it once the selection is gone,
+            // otherwise double tap stays dead after the chrome is closed.
+            var liveSelection = window.getSelection && window.getSelection();
+            if (!liveSelection || liveSelection.isCollapsed) selectionGestureActive = false;
             var now = Date.now();
             // Double tap is checked BEFORE the selection guard: WebKit selects a
             // word on the second click, so testing the selection first would

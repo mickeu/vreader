@@ -119,7 +119,7 @@ struct FoliateReaderContainerView: View {
                 break
             }
         }
-        .confirmationDialog("ui.text.selection",
+        .confirmationDialog(L10n.text("ui.text.selection"),
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {

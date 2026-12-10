@@ -41,7 +41,7 @@ extension EPUBReaderContainerView {
             timeTrailingLabel: viewModel.timeReadoutDisplay,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
-                onClose: { isBottomChromeVisible = false }
+                onClose: { chrome.closeBottomBar() }
         )
     }
 

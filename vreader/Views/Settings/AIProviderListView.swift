@@ -187,7 +187,7 @@ struct AIProviderListView: View {
             Text(L10n.text("settings.no.ai.providers"))
                 .font(.headline)
 
-            Text("settings.add.an.ai.provider.to.use.the.assistant.you.can.")
+            Text(L10n.text("settings.add.an.ai.provider.to.use.the.assistant.you.can."))
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

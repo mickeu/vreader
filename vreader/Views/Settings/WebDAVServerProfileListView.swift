@@ -233,7 +233,7 @@ struct WebDAVServerProfileListView: View {
             Text(L10n.text("settings.no.webdav.servers"))
                 .font(.headline)
 
-            Text("settings.add.a.webdav.server.to.back.up.and.restore.your.")
+            Text(L10n.text("settings.add.a.webdav.server.to.back.up.and.restore.your."))
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -27,7 +27,7 @@ struct BookSourceChapterListView: View {
                     Button(L10n.text("backup.retry")) { loadChapters() }
                 }
             } else if chapters.isEmpty {
-                ContentUnavailableView("booksource.no.chapters.found", systemImage: "list.bullet")
+                ContentUnavailableView(L10n.text("booksource.no.chapters.found"), systemImage: "list.bullet")
             } else {
                 List(Array(chapters.enumerated()), id: \.element.url) { index, chapter in
                     NavigationLink {

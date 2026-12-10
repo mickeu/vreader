@@ -46,8 +46,7 @@ struct TXTReaderContainerView: View {
     /// Top chrome belongs to ReaderContainerView and is always retained. This
     /// local flag controls only the TXT bottom reading-settings chrome.
     @State var isChromeVisible = false
-    /// Bottom readout + toolbar band — hidden until the reader double-taps.
-    @State var isBottomChromeVisible = false
+    @Environment(ReaderChromeState.self) private var chrome
 
     /// Files with more UTF-16 code units than this use chunked rendering.
     static let largeFileThreshold = 500_000
@@ -332,12 +331,6 @@ struct TXTReaderContainerView: View {
                 // turns) and must not independently toggle TXT bottom chrome.
                 uiState.autoPageTurner?.pause()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
-                // The paged UIKit renderer emits this too. Keep double tap
-                // exclusively for the bottom reading-settings chrome.
-                isBottomChromeVisible.toggle()
-                uiState.autoPageTurner?.pause()
-            }
             .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
                 // Bug #284 / GH #1261: in paged chapter mode the turn may cross
                 // a chapter boundary — route through the cross-chapter handler
@@ -547,7 +540,7 @@ struct TXTReaderContainerView: View {
     @ViewBuilder
     private var bottomChromeOverlay: some View {
         if (viewModel.textContent != nil || viewModel.currentChapterText != nil)
-            && !viewModel.isLoading && isBottomChromeVisible
+            && !viewModel.isLoading && chrome.bottomBarVisible
             && (ttsService?.state ?? .idle) == .idle {
             if hasChapterDisplay {
                 ReaderBottomChrome(
@@ -576,7 +569,7 @@ struct TXTReaderContainerView: View {
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
-                onClose: { isBottomChromeVisible = false }
+                onClose: { chrome.closeBottomBar() }
                 )
             } else {
                 ReaderBottomChrome(
@@ -609,7 +602,7 @@ struct TXTReaderContainerView: View {
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
-                onClose: { isBottomChromeVisible = false }
+                onClose: { chrome.closeBottomBar() }
                 )
             }
         }

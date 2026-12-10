@@ -48,9 +48,7 @@ struct PDFReaderContainerView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
-    /// Double-tap only toggles this reader's bottom settings chrome; the parent
-    /// ReaderContainerView owns and keeps the top chrome visible.
-    @State var isBottomChromeVisible = true
+    @Environment(ReaderChromeState.self) private var chrome
     /// Pending PDF text selection event for highlight action menu.
     @State var pendingSelectionEvent: ReaderSelectionEvent?
     /// Whether the highlight action sheet is visible.
@@ -169,7 +167,7 @@ struct PDFReaderContainerView: View {
             // Feature #60 WI-6b: shared bottom chrome (scrubber +
             // labels + toolbar). Hidden when TTS is active to avoid
             // overlap (bug #97).
-            if viewModel.isDocumentLoaded && isBottomChromeVisible
+            if viewModel.isDocumentLoaded && chrome.bottomBarVisible
                 && (ttsService?.state ?? .idle) == .idle {
                 bottomOverlay
             }
@@ -257,11 +255,6 @@ struct PDFReaderContainerView: View {
                 } catch {}
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
-            // Keep the parent top chrome untouched; double tap is exclusively
-            // the bottom settings chrome gesture for all reader formats.
-            isBottomChromeVisible.toggle()
-        }
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
             guard viewModel.isDocumentLoaded else { return }
             pageNavigator.nextPage()
@@ -323,7 +316,7 @@ struct PDFReaderContainerView: View {
             }
             savedHighlightRecords?.removeAll { $0.highlightId == highlightId }
         }
-        .confirmationDialog("ui.text.selection",
+        .confirmationDialog(L10n.text("ui.text.selection"),
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {

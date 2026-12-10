@@ -576,6 +576,7 @@
 		50837395A5CDCDFC14CF2B64 /* PDFPasswordPromptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 425829C48779CD64EB0C5A05 /* PDFPasswordPromptView.swift */; };
 		5088375DABF1823ED1BA0CC8 /* FoliateVerticalContainerLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8EE09BCDCB14CCFAA6A943D /* FoliateVerticalContainerLayoutTests.swift */; };
 		50CB24522FC7CCD97EE58224 /* ReaderBottomChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = C76B2024F008B3A41C030585 /* ReaderBottomChrome.swift */; };
+		A1C0A0010000000000000001 /* ReaderChromeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0A0020000000000000002 /* ReaderChromeState.swift */; };
 		50CE60AB8A7F591C45CEB976 /* AIProviderEditSheetSaveSuccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC28561AAB3419704BA1B57 /* AIProviderEditSheetSaveSuccessTests.swift */; };
 		50D3F5B291DB7188E2BB0442 /* BackupBookProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFABA0F5E3E749CC8108947C /* BackupBookProjectionTests.swift */; };
 		51099F95B7DD54CD3D90C23B /* LazyDownloadFinalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E2A8F2AD957F6A16BC7C4F /* LazyDownloadFinalizer.swift */; };
@@ -3046,6 +3047,7 @@
 		C74A4D9FF0F23D7D38DC185F /* WebDAVBlobStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDAVBlobStoreTests.swift; sourceTree = "<group>"; };
 		C758F02F43A58CA4A2A8382D /* NotesDeleteRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesDeleteRow.swift; sourceTree = "<group>"; };
 		C76B2024F008B3A41C030585 /* ReaderBottomChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderBottomChrome.swift; sourceTree = "<group>"; };
+		A1C0A0020000000000000002 /* ReaderChromeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderChromeState.swift; sourceTree = "<group>"; };
 		C775619D3C0E4641505CE2B8 /* Highlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Highlight.swift; sourceTree = "<group>"; };
 		C780DC4B823286F5AD97E044 /* RealDebugBridgeContext+Page.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RealDebugBridgeContext+Page.swift"; sourceTree = "<group>"; };
 		C78DF73C0577F734E90ACB70 /* FoliateBottomChromeSeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoliateBottomChromeSeek.swift; sourceTree = "<group>"; };
@@ -4825,6 +4827,7 @@
 				17E7FD8CD67F19A2213DB6F5 /* PDFViewBridge.swift */,
 				14088AEC6B083B2C049AB25C /* ReaderAICoordinator.swift */,
 				C76B2024F008B3A41C030585 /* ReaderBottomChrome.swift */,
+		A1C0A0020000000000000002 /* ReaderChromeState.swift */,
 				A983D06F916C51795A2223E7 /* ReaderBottomOverlay.swift */,
 				0C0C8195ADBA3397CECBC2D5 /* ReaderChromeButton.swift */,
 				EAB42EEEFFCAD8D654D57AE7 /* ReaderContainerView.swift */,
@@ -7683,6 +7686,7 @@
 				B4BE4D742D25DD7D487AF697 /* ReaderAIReadinessSheet.swift in Sources */,
 				8E140846AE562243B7CEFA0F /* ReaderAIReadinessView.swift in Sources */,
 				50CB24522FC7CCD97EE58224 /* ReaderBottomChrome.swift in Sources */,
+				A1C0A0010000000000000001 /* ReaderChromeState.swift in Sources */,
 				252CB71020888B6952C2F69E /* ReaderBottomOverlay.swift in Sources */,
 				CBE295FC158459AEF2736190 /* ReaderChromeButton.swift in Sources */,
 				8F98C1581F9B02108A5960DE /* ReaderContainerView+DebugBridgeLandingBloom.swift in Sources */,

@@ -196,7 +196,7 @@ private struct ReplacementRuleEditSheet: View {
                     TextField(L10n.text("settings.search.pattern"), text: $pattern)
                         .font(.system(.body, design: .monospaced))
                         .glassSettingsRow()
-                    Toggle("settings.regular.expression", isOn: $isRegex)
+                    Toggle(L10n.text("settings.regular.expression"), isOn: $isRegex)
                         .glassSettingsRow()
                 }
 
@@ -209,11 +209,11 @@ private struct ReplacementRuleEditSheet: View {
                 GlassSettingsSection(title: L10n.text("settings.options")) {
                     TextField(L10n.text("settings.label.optional"), text: $label)
                         .glassSettingsRow()
-                    Toggle("settings.enabled", isOn: $enabled)
+                    Toggle(L10n.text("settings.enabled"), isOn: $enabled)
                         .glassSettingsRow()
                 }
             }
-            .navigationTitle(rule == nil ? L10n.text("settings.add.rule") : "Edit Rule")
+            .navigationTitle(rule == nil ? L10n.text("settings.add.rule") : L10n.text("settings.edit.rule"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -215,11 +215,15 @@ struct LibraryView: View {
         if let md = UTType("net.daringfireball.markdown") {
             types.append(md)
         }
-        // AZW3/MOBI — no system UTType, use generic binary data.
-        if let mobi = UTType("com.amazon.mobi8-ebook") {
+        // Kindle types are declared in Info.plist by project.yml.
+        if let azw3 = UTType("com.amazon.azw3") {
+            types.append(azw3)
+        }
+        if let mobi = UTType("com.amazon.mobi-pocket") {
             types.append(mobi)
         }
-        // Accept generic data so .azw3/.mobi/.azw aren't filtered out
+        // Accept generic data so document providers that do not surface the
+        // custom UTI still allow .azw3/.mobi/.azw/.prc to reach the importer.
         types.append(.data)
         return types
     }()
@@ -409,8 +413,8 @@ struct LibraryView: View {
             } label: {
                 Label(
                     viewModel.viewMode == .grid
-                        ? "app.switch.to.list.view"
-                        : "app.switch.to.grid.view",
+                        ? L10n.text("app.switch.to.list.view")
+                        : L10n.text("app.switch.to.grid.view"),
                     systemImage: viewModel.viewMode == .grid
                         ? "list.bullet"
                         : "square.grid.2x2")

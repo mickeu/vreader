@@ -1121,3 +1121,13 @@
 "reader.conversion.simp.to.trad" = "Simp → Trad";
 "reader.conversion.trad.to.simp" = "Trad → Simp";
 "reader.hide.settings" = "Hide settings";
+
+/* Replacement rules editor. */
+"settings.edit.rule" = "Edit Rule";
+
+"reader.style" = "Style";
+"reader.granularity" = "Granularity";
+"booksource.new.source" = "New Source";
+"opds.edit.catalog" = "Edit Catalog";
+"settings.edit.provider" = "Edit Provider";
+"settings.edit.webdav.server" = "Edit WebDAV Server";

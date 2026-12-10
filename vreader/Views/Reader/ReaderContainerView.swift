@@ -52,6 +52,7 @@ struct ReaderContainerView: View {
     // mirror in `+Sheets.swift` fetches per-book stats through it.
     @Environment(\.persistenceActor) var persistenceActor
     @State var settingsStore = ReaderSettingsStore()
+    @State var chrome = ReaderChromeState()
     @State var showSettings = false
     /// Feature #61 WI-3: whether the reader Book Details sheet is
     /// presented — driven by the More-menu's "Book details" row,
@@ -333,10 +334,13 @@ struct ReaderContainerView: View {
                     .transition(.opacity)
             }
         }
+        .environment(chrome)
+        .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
+            chrome.openBottomBar()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            // The top chrome remains visible while reading. Format hosts use
-            // `.readerContentDoubleTapped` to toggle only their bottom settings
-            // chrome; an ordinary content tap may still dismiss this popover.
+            // The top chrome remains visible while reading; ordinary content
+            // taps may still dismiss this popover.
             if showMorePopover {
                 showMorePopover = false
             }

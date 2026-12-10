@@ -179,7 +179,7 @@ struct BilingualSetupSheet: View {
 
     var granularitySection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            BilingualSectionLabel(theme: theme, text: "Granularity")
+            BilingualSectionLabel(theme: theme, text: L10n.text("reader.granularity"))
             HStack(spacing: 0) {
                 ForEach(BilingualSetupSheetState.availableGranularities, id: \.self) { option in
                     Button(action: {

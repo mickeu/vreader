@@ -111,7 +111,7 @@ struct WebDAVServerProfileEditSheet: View {
                 passwordSection
                 testConnectionSection
             }
-            .navigationTitle(existing == nil ? L10n.text("settings.add.webdav.server") : "Edit WebDAV Server")
+            .navigationTitle(existing == nil ? L10n.text("settings.add.webdav.server") : L10n.text("settings.edit.webdav.server"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

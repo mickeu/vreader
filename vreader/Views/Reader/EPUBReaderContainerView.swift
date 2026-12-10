@@ -49,9 +49,7 @@ struct EPUBReaderContainerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
-    /// Double-tap only toggles this reader's bottom settings chrome; the parent
-    /// ReaderContainerView owns and keeps the top chrome visible.
-    @State var isBottomChromeVisible = true
+    @Environment(ReaderChromeState.self) private var chrome
     /// Overall reading progress (0.0-1.0) computed from spine index + scroll fraction.
     @State var readingProgress: Double = 0
     /// Scroll fraction to pass to EPUBWebViewBridge for intra-chapter seeking.
@@ -173,7 +171,7 @@ struct EPUBReaderContainerView: View {
 
             // Bottom navigation overlay (Issue 9: spacing: 0 to match PDF/TXT containers)
             // Hidden when TTS is active to avoid overlap (bug #97)
-            if viewModel.metadata != nil, !viewModel.isLoading, isBottomChromeVisible,
+            if viewModel.metadata != nil, !viewModel.isLoading, chrome.bottomBarVisible,
                (ttsService?.state ?? .idle) == .idle {
                 VStack(spacing: 0) {
                     Spacer()
@@ -281,11 +279,6 @@ struct EPUBReaderContainerView: View {
                     HapticFeedbackProvider().triggerLightImpact()
                 } catch {}
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
-            // Keep the parent top chrome untouched; double tap is exclusively
-            // the bottom settings chrome gesture for all reader formats.
-            isBottomChromeVisible.toggle()
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
             guard isPaged else { return }

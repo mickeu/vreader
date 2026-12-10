@@ -42,7 +42,7 @@ extension TXTReaderContainerView {
                         )
                     )
 
-                    if nav.totalPages > 0 && !isChromeVisible {
+                    if nav.totalPages > 0 && !chrome.bottomBarVisible {
                         Text(String(
                             format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
                             uiState.pagedCurrentPage + 1,

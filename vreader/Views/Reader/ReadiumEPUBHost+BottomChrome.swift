@@ -73,13 +73,13 @@ extension ReadiumEPUBHost {
             timeTrailingLabel: viewModel?.timeReadoutDisplay,
             bookFingerprintKey: fingerprint.canonicalKey,
             perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
-                onClose: { onRequestHideChrome?() }
+                onClose: { chrome.closeBottomBar() }
         )
     }
 
     /// Whether the bottom chrome should be shown — ready + chrome-visible + TTS
     /// idle, matching every other host's `bottomOverlay` gate (Codex Gate-4 M2).
-    var isBottomChromeVisible: Bool {
+    var shouldShowBottomChrome: Bool {
         let isReady: Bool = { if case .ready = viewModel?.state { return true } else { return false } }()
         let ttsIsIdle = (ttsService?.state ?? .idle) == .idle
         return ReadiumBottomChromeSeek.shouldShow(

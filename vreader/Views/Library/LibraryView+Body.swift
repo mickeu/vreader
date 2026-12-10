@@ -152,7 +152,7 @@ extension LibraryView {
                 .fontWeight(.semibold)
                 .foregroundStyle(LibraryCardTokens.ink)
 
-            Text("library.import.books.to.start.reading.supports.epub.pdf.")
+            Text(L10n.text("library.import.books.to.start.reading.supports.epub.pdf."))
                 .font(.body)
                 .foregroundStyle(LibraryCardTokens.subText)
                 .multilineTextAlignment(.center)

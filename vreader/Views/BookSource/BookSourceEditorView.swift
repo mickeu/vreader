@@ -67,7 +67,7 @@ struct BookSourceEditorView: View {
             tocRuleSection
             contentRuleSection
         }
-        .navigationTitle(isEditing ? L10n.text("booksource.edit.source") : "New Source")
+        .navigationTitle(isEditing ? L10n.text("booksource.edit.source") : L10n.text("booksource.new.source"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

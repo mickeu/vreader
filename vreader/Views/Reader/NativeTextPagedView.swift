@@ -53,7 +53,6 @@ struct NativeTextPagedView: UIViewRepresentable {
         container.applyConfig(config)
         container.pagedLayout = layout
         container.applyContentInsets(contentInsets)
-        container.applyContentInsets(contentInsets)
         applyContent(to: container.textView, coordinator: context.coordinator)
         context.coordinator.recordRenderedState(
             currentPage: currentPage,
@@ -69,6 +68,7 @@ struct NativeTextPagedView: UIViewRepresentable {
 
         container.applyConfig(config)
         container.pagedLayout = layout
+        container.applyContentInsets(contentInsets)
 
         // Record before beginning an asynchronous page animation. UIKit can
         // re-enter updateUIView while the transition is in flight; recording
@@ -341,7 +341,6 @@ final class NativePagedContainer: UIView {
         direction: PageTurnAnimator.Direction,
         applyContent: () -> Void
     ) {
-        DiagLog.write("pageTurn animation=\(animation.rawValue) dir=\(direction == .forward ? "fwd" : "back")")
         guard animation != .none else {
             applyContent()
             return

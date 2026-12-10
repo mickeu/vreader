@@ -450,17 +450,13 @@ final class BookImporter: BookImporting, Sendable {
 
     // MARK: - Private
 
-    /// Resolves the BookFormat from the file extension.
+    /// Resolves a BookFormat from the extension, then the document provider's
+    /// UTI when Share Sheet hands us a temporary URL without a useful name.
     private func resolveFormat(fileURL: URL) throws -> BookFormat {
-        let ext = fileURL.pathExtension.lowercased()
-
-        for format in BookFormat.allCases where format.isImportableV1 {
-            if format.fileExtensions.contains(ext) {
-                return format
-            }
+        if let format = BookFormat.resolve(fileURL: fileURL), format.isImportableV1 {
+            return format
         }
-
-        throw ImportError.unsupportedFormat(ext)
+        throw ImportError.unsupportedFormat(fileURL.pathExtension.lowercased())
     }
 
     /// Reads a sample of file data for encoding detection.

@@ -34,6 +34,7 @@ struct MDReaderContainerView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     @State var isChromeVisible = true
+    @Environment(ReaderChromeState.self) private var chrome
 
     /// Captured scroll position for one-shot restore. Set once after file opens.
     @State private var initialRestoreOffset: Int?
@@ -99,6 +100,7 @@ struct MDReaderContainerView: View {
             // Bottom overlay for progress, scrubber, and session time (WI-004b)
             // Hidden when TTS is active to avoid overlap (bug #97)
             if viewModel.renderedText != nil && !viewModel.isLoading && isChromeVisible
+                && chrome.bottomBarVisible
                 && (ttsService?.state ?? .idle) == .idle {
                 // Feature #60 WI-6b: shared bottom chrome (scrubber +
                 // labels + Contents/Notes/Display/AI toolbar) replaces
@@ -126,7 +128,7 @@ struct MDReaderContainerView: View {
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
-                onClose: { isChromeVisible = false }
+                    onClose: { chrome.closeBottomBar() }
                 )
             }
         }

@@ -157,7 +157,7 @@ extension WebDAVServerProfileEditSheet {
                         .accessibilityIdentifier("webdavProfileEditTestResult")
                 }
             } else {
-                Text("settings.save.the.profile.first.then.return.here.to.test.")
+                Text(L10n.text("settings.save.the.profile.first.then.return.here.to.test."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("webdavProfileEditTestConnectionNote")
