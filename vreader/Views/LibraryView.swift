@@ -49,7 +49,7 @@ struct LibraryView: View {
     @State var bookToDelete: LibraryBookItem?
     /// The sole SwiftUI sheet route for Library. Keeping one presentation
     /// host avoids iOS 27 dropping sheets when modifiers are stacked.
-    @State private var activeSheet: LibrarySheetRoute?
+    @State var activeSheet: LibrarySheetRoute?
     @State var isShowingImporter = false
     /// Bug #93: cache the general-chat VM across sheet open/close cycles
     /// so multi-turn history is preserved when the user dismisses and
