@@ -56,62 +56,13 @@ struct RemoteBookDetailView: View {
     private var coverURL: String? { detail?.coverUrl?.nonEmpty ?? initialCoverURL }
 
     var body: some View {
-        Group {
-            if isLoading {
-                ProgressView(L10n.text("booksource.loading.chapters"))
-            } else if let errorMessage {
-                VStack {
-                    Text(errorMessage).foregroundStyle(.secondary)
-                    Button(L10n.text("backup.retry")) { load() }
-                }
-            } else if chapters.isEmpty {
-                ContentUnavailableView("booksource.no.chapters.found", systemImage: "list.bullet")
-            } else {
-                List {
-                    ForEach(Array(chapters.enumerated()), id: \.offset) { index, chapter in
-                        NavigationLink {
-                            BookSourceReaderView(source: source, bookURL: bookURL, chapterURL: chapter.url,
-                                                 chapterName: chapter.name, chapterIndex: index)
-                        } label: {
-                            Text(chapter.name)
-                                .lineLimit(2)
-                                .truncationMode(.tail)
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle(title)
+        content
+            .navigationTitle(title)
         .navigationDestination(item: $resumedChapter) { destination in
             BookSourceReaderView(source: source, bookURL: bookURL, chapterURL: destination.url,
                                  chapterName: destination.name, chapterIndex: destination.index)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { startDownload() } label: {
-                    if let downloadProgress {
-                        HStack(spacing: 4) {
-                            ProgressView()
-                                .controlSize(.small)
-                            Label(
-                                String(format: L10n.text("booksource.download.progress"), downloadProgress.completed, downloadProgress.total),
-                                systemImage: "xmark.circle"
-                            )
-                        }
-                    } else {
-                        Label(L10n.text("booksource.download"), systemImage: "arrow.down.circle")
-                    }
-                }
-                .disabled(chapters.isEmpty)
-                .accessibilityIdentifier("remoteBookDownloadButton")
-
-                Button { toggleShelf() } label: {
-                    Label(shelfBook == nil ? "booksource.add.to.shelf" : "booksource.remove.from.shelf",
-                          systemImage: shelfBook == nil ? "books.vertical.badge.plus" : "books.vertical.fill")
-                }
-                .accessibilityIdentifier("remoteBookShelfButton")
-            }
-        }
+        .toolbar { topBar }
         .alert(L10n.text("booksource.resume.chapter.unavailable"), isPresented: $isShowingResumeNotice) {
             Button(L10n.text("booksource.resume.notice.ok")) { isShowingResumeNotice = false }
         } message: {
@@ -137,6 +88,80 @@ struct RemoteBookDetailView: View {
             Button(L10n.text("ui.ok")) { shelfSaveError = nil }
         } message: {
             Text(shelfSaveError ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if isLoading {
+            ProgressView(L10n.text("booksource.loading.chapters"))
+        } else if let errorMessage {
+            VStack {
+                Text(errorMessage).foregroundStyle(.secondary)
+                Button(L10n.text("backup.retry")) { load() }
+            }
+        } else if chapters.isEmpty {
+            ContentUnavailableView(L10n.text("booksource.no.chapters.found"), systemImage: "list.bullet")
+        } else {
+            chapterList
+        }
+    }
+
+    private var chapterList: some View {
+        List {
+            ForEach(Array(chapters.enumerated()), id: \.offset) { index, chapter in
+                NavigationLink {
+                    BookSourceReaderView(
+                        source: source,
+                        bookURL: bookURL,
+                        chapterURL: chapter.url,
+                        chapterName: chapter.name,
+                        chapterIndex: index
+                    )
+                } label: {
+                    Text(chapter.name)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                }
+            }
+        }
+    }
+
+    private var downloadButtonLabel: some View {
+        Group {
+            if let downloadProgress {
+                HStack(spacing: 4) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Label(
+                        String(
+                            format: L10n.text("booksource.download.progress"),
+                            downloadProgress.completed,
+                            downloadProgress.total
+                        ),
+                        systemImage: "xmark.circle"
+                    )
+                }
+            } else {
+                Label(L10n.text("booksource.download"), systemImage: "arrow.down.circle")
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var topBar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { startDownload() } label: { downloadButtonLabel }
+                .disabled(chapters.isEmpty)
+                .accessibilityIdentifier("remoteBookDownloadButton")
+
+            Button { toggleShelf() } label: {
+                Label(
+                    L10n.text(shelfBook == nil ? "booksource.add.to.shelf" : "booksource.remove.from.shelf"),
+                    systemImage: shelfBook == nil ? "books.vertical.badge.plus" : "books.vertical.fill"
+                )
+            }
+            .accessibilityIdentifier("remoteBookShelfButton")
         }
     }
 
