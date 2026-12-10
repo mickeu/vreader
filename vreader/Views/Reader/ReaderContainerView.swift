@@ -1210,7 +1210,6 @@ struct ReaderContainerView: View {
                     modelContainer: modelContext.container,
                     settingsStore: settingsStore,
                     ttsService: ttsService,
-                    onRequestHideChrome: { isChromeVisible = false },
                     readerToken: readerToken
                 )
             }

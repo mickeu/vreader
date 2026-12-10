@@ -22,7 +22,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     private let forward: Bool
     private let completion: () -> Void
     private var pageController: UIPageViewController?
-    private weak var host: UIViewController?
+    private weak var presenterHost: UIViewController?
     private var finished = false
     /// Keeps the presenter alive for the duration of the animation; UIKit does
     /// not retain a page controller's delegate chain beyond its own lifetime.
@@ -39,7 +39,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     ///   just switch pages without animation.
     @MainActor
     @discardableResult
-    static func present(
+    static func presentCurl(
         from oldImage: UIImage,
         to newImage: UIImage,
         forward: Bool,
@@ -56,14 +56,14 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
             forward: forward,
             completion: completion
         )
-        presenter.host = host
+        presenter.presenterHost = host
         active.append(presenter)
         presenter.start()
         return true
     }
 
     private func start() {
-        guard let host else { finish() }
+        guard let presenterHost else { finish() }
 
         let controller = UIPageViewController(
             transitionStyle: .pageCurl,
@@ -81,8 +81,8 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
         let first = viewController(for: pages[0])
         controller.setViewControllers([first], direction: .forward, animated: false) { [weak self] _ in
-            guard let self, let host = self.host, let controller = self.pageController else { return }
-            host.present(controller, animated: false) {
+            guard let self, let presenterHost = self.presenterHost, let controller = self.pageController else { return }
+            presenterHost.present(controller, animated: false) {
                 self.animate()
             }
         }

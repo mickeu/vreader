@@ -109,7 +109,7 @@ enum PageTurnAnimator {
                 cover.isHidden = false
 
                 guard let newImage,
-                      SystemPageCurlPresenter.present(
+                      SystemPageCurlPresenter.presentCurl(
                           from: oldImage,
                           to: newImage,
                           forward: direction == .forward,

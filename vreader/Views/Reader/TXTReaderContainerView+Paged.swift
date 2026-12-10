@@ -37,13 +37,13 @@ extension TXTReaderContainerView {
                             DiagLog.write("paged build animation=\(value.rawValue)")
                             return value
                         }(),
+                        layout: settingsStore?.epubLayout,
                         contentInsets: EdgeInsets(
                             top: Self.pagedTopPadding(chromeVisible: isChromeVisible),
                             leading: 0,
                             bottom: Self.pagedBottomPadding(chromeVisible: isChromeVisible),
                             trailing: 0
-                        ),
-                        layout: settingsStore?.epubLayout
+                        )
                     )
 
                     if nav.totalPages > 0 && !isChromeVisible {
