@@ -63,7 +63,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     }
 
     private func start() {
-        guard let host = presenterHost else {
+        guard presenterHost != nil else {
             finish()
             return
         }
@@ -82,7 +82,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         controller.modalTransitionStyle = .crossDissolve
         pageController = controller
 
-        let first = viewController(for: pages[0])
+        let first = makePageViewController(for: pages[0])
         controller.setViewControllers([first], direction: .forward, animated: false) { [weak self] _ in
             guard let self, let host = self.presenterHost, let controller = self.pageController else { return }
             host.present(controller, animated: false) {
@@ -117,7 +117,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
     // MARK: Images
 
-    private func viewController(for page: Page) -> UIViewController {
+    private func makePageViewController(for page: Page) -> UIViewController {
         let controller = UIViewController()
         controller.view.backgroundColor = .clear
         let imageView = UIImageView(image: page.image)
@@ -140,14 +140,14 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        forward ? viewController(for: pages[0]) : nil
+        forward ? makePageViewController(for: pages[0]) : nil
     }
 
     func pageViewController(
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        forward ? nil : viewController(for: pages[0])
+        forward ? nil : makePageViewController(for: pages[0])
     }
 
     // MARK: Delegate
