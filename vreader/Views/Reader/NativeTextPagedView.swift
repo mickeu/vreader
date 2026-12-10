@@ -267,7 +267,7 @@ struct NativeTextPagedView: UIViewRepresentable {
 
 /// Container UIView that holds a UITextView and supports page turn animations.
 @MainActor
-final class NativePagedContainer: UIView {
+final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// Drops an in-flight page turn when this view leaves the hierarchy, so a
     /// queued page never runs against detached geometry.
     override func didMoveToWindow() {
@@ -367,6 +367,37 @@ final class NativePagedContainer: UIView {
                   builtIn.numberOfTapsRequired == 2 else { continue }
             builtIn.require(toFail: doubleTap)
         }
+
+        // The text view owns long-press selection and the selection menu.
+        // Without a delegate saying otherwise, our taps fight its internal
+        // recognisers and a long press can end up cancelling both, leaving the
+        // reader with no card and no chrome. Let them run together and drop
+        // our taps as soon as a long press begins.
+        longPressWatch = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPressWatch(_:)))
+        longPressWatch.cancelsTouchesInView = false
+        longPressWatch.delegate = self
+        addGestureRecognizer(longPressWatch)
+    }
+
+    /// Tracks long-press starts so a tap recogniser still waiting for its
+    /// second tap can be cancelled, instead of swallowing the gesture.
+    private var longPressWatch: UILongPressGestureRecognizer?
+
+    @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        for case let tap as UITapGestureRecognizer in gestureRecognizers ?? []
+        where tap !== gesture {
+            tap.isEnabled = false
+            tap.isEnabled = true
+        }
+    }
+
+    override func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        // Selection and paging share this surface; neither may block the other.
+        true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
