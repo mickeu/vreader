@@ -49,7 +49,7 @@ struct FoliateReaderContainerView: View {
             if viewModel.isLoading {
                 loadingView
             } else if viewModel.errorMessage != nil {
-                errorView(message: viewModel.errorMessage ?? "Unknown error")
+                errorView(message: viewModel.errorMessage ?? L10n.text("error.unexpected"))
             } else {
                 readerContent
             }
@@ -63,10 +63,10 @@ struct FoliateReaderContainerView: View {
                 }
             }
         }
-        .alert("ui.error", isPresented: $showError) {
-            Button("ui.ok") { }
+        .alert(L10n.text("ui.error"), isPresented: $showError) {
+            Button(L10n.text("ui.ok")) { }
         } message: {
-            Text(viewModel.errorMessage ?? "Unknown error")
+            Text(viewModel.errorMessage ?? L10n.text("error.unexpected"))
         }
         .onChange(of: viewModel.errorMessage) { _, newValue in
             showError = newValue != nil
@@ -123,19 +123,19 @@ struct FoliateReaderContainerView: View {
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {
-            Button("reader.highlight") {
+            Button(L10n.text("reader.highlight")) {
                 guard let event = pendingSelectionEvent else { return }
                 // Create highlight using CFI anchor
                 let js = FoliateHighlightRenderer.addAnnotationJS(cfi: event.cfi, color: "yellow")
                 // TODO: persist highlight to SwiftData + inject JS via bridge
                 pendingSelectionEvent = nil
             }
-            Button("reader.copy") {
+            Button(L10n.text("reader.copy")) {
                 guard let event = pendingSelectionEvent else { return }
                 UIPasteboard.general.string = event.text
                 pendingSelectionEvent = nil
             }
-            Button("backup.cancel", role: .cancel) {
+            Button(L10n.text("backup.cancel"), role: .cancel) {
                 pendingSelectionEvent = nil
             }
         }
@@ -149,7 +149,7 @@ struct FoliateReaderContainerView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text("reader.opening.book.u.2026")
+            Text(L10n.text("reader.opening.book.u.2026"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

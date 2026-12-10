@@ -73,7 +73,7 @@ final class BackupViewModel {
             backups = try await provider.listBackups()
         } catch {
             log.error("listBackups failed: \(String(describing: error), privacy: .public)")
-            errorMessage = userMessage(for: error, action: "Failed to load backups")
+            errorMessage = userMessage(for: error, action: L10n.text("backup.action.load"))
         }
     }
 
@@ -95,7 +95,7 @@ final class BackupViewModel {
             await loadBackups()
         } catch {
             log.error("backup failed: \(String(describing: error), privacy: .public)")
-            errorMessage = userMessage(for: error, action: "Backup failed")
+            errorMessage = userMessage(for: error, action: L10n.text("backup.action.backup"))
         }
     }
 
@@ -122,7 +122,7 @@ final class BackupViewModel {
     /// `errorMessage`.
     func loadManifest(for backupId: UUID) async {
         guard let webdav = provider as? WebDAVProvider else {
-            errorMessage = "Selective restore requires a WebDAV backup."
+            errorMessage = L10n.text("error.restore.requires.webdav")
             return
         }
         isLoadingManifest = true
@@ -132,11 +132,11 @@ final class BackupViewModel {
         do {
             loadedManifest = try await webdav.loadManifest(backupId: backupId)
             if loadedManifest == nil {
-                errorMessage = "This backup has no recoverable book files (older format)."
+                errorMessage = L10n.text("error.restore.no.recoverable.books")
             }
         } catch {
             log.error("loadManifest failed: \(String(describing: error), privacy: .public)")
-            errorMessage = userMessage(for: error, action: "Failed to load backup manifest")
+            errorMessage = userMessage(for: error, action: L10n.text("backup.action.load.manifest"))
         }
     }
 
@@ -149,7 +149,7 @@ final class BackupViewModel {
         persistence: PersistenceActor
     ) async {
         guard let webdav = provider as? WebDAVProvider else {
-            errorMessage = "Selective restore requires a WebDAV backup."
+            errorMessage = L10n.text("error.restore.requires.webdav")
             return
         }
         isRestoringSelectively = true
@@ -170,7 +170,7 @@ final class BackupViewModel {
             lastSelectiveRestoreSummary = summary
         } catch {
             log.error("restoreSelectively failed: \(String(describing: error), privacy: .public)")
-            errorMessage = userMessage(for: error, action: "Selective restore failed")
+            errorMessage = userMessage(for: error, action: L10n.text("backup.action.selective.restore"))
         }
     }
 
@@ -189,7 +189,7 @@ final class BackupViewModel {
             }
         } catch {
             log.error("restore failed: \(String(describing: error), privacy: .public)")
-            errorMessage = userMessage(for: error, action: "Restore failed")
+            errorMessage = userMessage(for: error, action: L10n.text("backup.action.restore"))
         }
     }
 
@@ -201,20 +201,22 @@ final class BackupViewModel {
             await loadBackups()
         } catch {
             log.error("deleteBackup failed: \(String(describing: error), privacy: .public)")
-            errorMessage = userMessage(for: error, action: "Failed to delete backup")
+            errorMessage = userMessage(for: error, action: L10n.text("backup.action.delete"))
         }
     }
 
     // MARK: - Helpers
 
     private func userMessage(for error: Error, action: String) -> String {
+        let details: String
         if let backupError = error as? BackupError {
-            return "\(action): \(backupError.userMessage)"
+            details = backupError.userMessage
+        } else if let restoreError = error as? BackupRestoreError {
+            details = restoreError.userMessage
+        } else {
+            details = ErrorMessageAuditor.sanitize(error)
         }
-        if let restoreError = error as? BackupRestoreError {
-            return "\(action): \(restoreError.userMessage)"
-        }
-        return "\(action): \(error.localizedDescription)"
+        return String(format: L10n.text("backup.error.with.action"), action, details)
     }
 }
 
@@ -222,9 +224,9 @@ extension BackupRestoreError {
     var userMessage: String {
         switch self {
         case .unsupportedSchemaVersion(let section, let actual, let supported):
-            return String(format: NSLocalizedString("backupviewmodel.swift.backup.section.section.uses.schema.v.actual.this", comment: ""), section, actual, supported)
+            return String(format: L10n.text("backupviewmodel.swift.backup.section.section.uses.schema.v.actual.this", comment: ""), section, actual, supported)
         case .partialFailure(let section, let failed, let total):
-            return "\(failed) of \(total) entries in section '\(section)' failed to restore."
+            return String(format: L10n.text("backup.restore.partial.failure"), failed, total, section)
         }
     }
 }
@@ -235,13 +237,13 @@ extension BackupError {
     /// User-visible explanation; never includes paths or stack details.
     var userMessage: String {
         switch self {
-        case .archiveCorrupted: return String(localized: "backupviewmodel.swift.the.backup.archive.is.corrupted")
-        case .archiveCreationFailed: return String(localized: "backupviewmodel.swift.could.not.create.the.backup.archive")
-        case .backupNotFound: return String(localized: "backupviewmodel.swift.backup.not.found.on.the.server")
-        case .storageUnavailable(let msg): return String(format: NSLocalizedString("backupviewmodel.swift.server.unavailable.msg", comment: ""), msg)
-        case .cancelled: return "Cancelled."
+        case .archiveCorrupted: return L10n.text("backupviewmodel.swift.the.backup.archive.is.corrupted")
+        case .archiveCreationFailed: return L10n.text("backupviewmodel.swift.could.not.create.the.backup.archive")
+        case .backupNotFound: return L10n.text("backupviewmodel.swift.backup.not.found.on.the.server")
+        case .storageUnavailable(let msg): return String(format: L10n.text("backupviewmodel.swift.server.unavailable.msg", comment: ""), msg)
+        case .cancelled: return L10n.text("backup.cancelled")
         case .restorePartiallyFailed(let sections):
-            return String(format: NSLocalizedString("backupviewmodel.swift.these.sections.didn.t.restore.sections.other.sec", comment: ""), sections)
+            return String(format: L10n.text("backupviewmodel.swift.these.sections.didn.t.restore.sections.other.sec", comment: ""), sections)
         }
     }
 }

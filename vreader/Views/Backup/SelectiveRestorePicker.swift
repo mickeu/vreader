@@ -23,32 +23,32 @@ struct SelectiveRestorePicker: View {
     var body: some View {
         Group {
             if viewModel.isLoadingManifest {
-                ProgressView("Loading manifest…")
+                ProgressView(L10n.text("backup.loading.manifest"))
                     .padding()
             } else if let manifest = viewModel.loadedManifest {
                 manifestList(manifest: manifest)
             } else if let message = viewModel.errorMessage {
                 ContentUnavailableView(
-                    "Cannot load picker",
+                    L10n.text("backup.cannot.load.picker"),
                     systemImage: "exclamationmark.icloud",
                     description: Text(message)
                 )
             } else {
                 ContentUnavailableView(
-                    "No manifest",
+                    L10n.text("backup.no.manifest"),
                     systemImage: "questionmark.folder",
-                    description: Text("backup.this.backup.doesn.t.carry.a.recoverable.book.lis")
+                    description: Text(L10n.text("backup.this.backup.doesn.t.carry.a.recoverable.book.lis"))
                 )
             }
         }
-        .navigationTitle(Text("backup.restore.selectively"))
+        .navigationTitle(Text(L10n.text("backup.restore.selectively")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("backup.cancel") { dismiss() }
+                Button(L10n.text("backup.cancel")) { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(String(format: NSLocalizedString("backup.restore.selectedkeys.count", comment: ""), String(selectedKeys.count))) {
+                Button(String(format: L10n.text("backup.restore.selectedkeys.count", comment: ""), String(selectedKeys.count))) {
                     Task {
                         await viewModel.performSelectiveRestore(
                             backupId: backup.id,
@@ -78,11 +78,11 @@ struct SelectiveRestorePicker: View {
         List {
             Section {
                 HStack {
-                    Button("backup.select.all") {
+                    Button(L10n.text("backup.select.all")) {
                         selectedKeys = Set(manifest.map(\.fingerprintKey))
                     }
                     Spacer()
-                    Button("backup.clear") {
+                    Button(L10n.text("backup.clear")) {
                         selectedKeys = []
                     }
                 }
@@ -94,7 +94,7 @@ struct SelectiveRestorePicker: View {
                     row(entry: entry)
                 }
             } header: {
-                Text(String(format: NSLocalizedString("backup.manifest.count.books.in.backup.ticked.download.n", comment: ""), String(manifest.count)))
+                Text(String(format: L10n.text("backup.manifest.count.books.in.backup.ticked.download.n", comment: ""), String(manifest.count)))
                     .font(.caption)
             }
         }
@@ -113,7 +113,7 @@ struct SelectiveRestorePicker: View {
         )
         return Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title ?? "Untitled")
+                Text(entry.title ?? L10n.text("book.untitled"))
                     .font(.body)
                     .lineLimit(1)
                 if let author = entry.author {
@@ -122,7 +122,7 @@ struct SelectiveRestorePicker: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Text(String(format: NSLocalizedString("backup.entry.format.uppercased.bytecountformatter.strin", comment: ""), entry.format.uppercased(), byteCountFormatter.string(fromByteCount: entry.byteCount)))
+                Text(String(format: L10n.text("backup.entry.format.uppercased.bytecountformatter.strin", comment: ""), entry.format.uppercased(), byteCountFormatter.string(fromByteCount: entry.byteCount)))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -135,7 +135,7 @@ struct SelectiveRestorePicker: View {
             VStack(spacing: 12) {
                 ProgressView(value: viewModel.restoreProgress)
                     .frame(width: 220)
-                Text(String(format: NSLocalizedString("backup.restoring.selectedkeys.count.book.s.and.viewmode", comment: ""), String(selectedKeys.count), String((viewModel.loadedManifest?.count ?? 0) - selectedKeys.count)))
+                Text(String(format: L10n.text("backup.restoring.selectedkeys.count.book.s.and.viewmode", comment: ""), String(selectedKeys.count), String((viewModel.loadedManifest?.count ?? 0) - selectedKeys.count)))
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)

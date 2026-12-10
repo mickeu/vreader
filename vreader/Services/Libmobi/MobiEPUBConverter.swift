@@ -29,7 +29,7 @@ enum MobiEPUBConverter {
     /// Fallback EPUB title when the source has no embedded title. A FIXED string
     /// (not the filename) so the output stays a deterministic function of the
     /// source CONTENT, not its path.
-    static let fallbackTitle = "Untitled"
+    static let fallbackTitle = L10n.text("book.untitled")
 
     /// Convert the Kindle file at `mobiPath` (AZW3/MOBI/KF8/PRC) into EPUB bytes:
     /// decode via libmobi → lay out a self-describing EPUB → package as a Stored

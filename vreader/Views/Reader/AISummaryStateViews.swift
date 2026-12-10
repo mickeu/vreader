@@ -46,7 +46,7 @@ struct AISummarySkeleton: View {
                     .progressViewStyle(.circular)
                     .scaleEffect(0.7)
                     .tint(Color(theme.accentColor))
-                Text("reader.summarizing.translating.u.2026")
+                Text(L10n.text("reader.summarizing.translating.u.2026"))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -80,7 +80,7 @@ struct AISummarySkeleton: View {
         )
         .onPreferenceChange(SummarySkeletonWidthKey.self) { availableWidth = $0 }
         .accessibilityIdentifier("aiSummaryTranslationLoading")
-        .accessibilityLabel(Text("reader.translating.summary"))
+        .accessibilityLabel(Text(L10n.text("reader.translating.summary")))
     }
 
     /// One skeleton bar — height 9, rounded, a faint fill (design `bar`). The
@@ -125,12 +125,11 @@ struct AISummaryErrorCard: View {
         HStack(alignment: .top, spacing: 10) {
             alertCircle
             VStack(alignment: .leading, spacing: 0) {
-                Text(String(format: NSLocalizedString("reader.couldn.u.2019.t.translate.to.targetlanguage.key", comment: ""), targetLanguage.key))
+                Text(String(format: L10n.text("reader.couldn.u.2019.t.translate.to.targetlanguage.key", comment: ""), targetLanguage.key))
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("reader.the.summary.was.generated.but.the.translation.st"
-                    + "Show the original summary, or try the translation again.")
+                Text(L10n.text("reader.summary.translation.failed.body"))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Color(theme.subColor))
                     .lineSpacing(2)
@@ -163,7 +162,7 @@ struct AISummaryErrorCard: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             Button(action: onRetryTranslation) {
-                Text("reader.retry.translation")
+                Text(L10n.text("reader.retry.translation"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 13)
@@ -173,7 +172,7 @@ struct AISummaryErrorCard: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("aiSummaryRetryTranslationButton")
             Button(action: onKeepOriginal) {
-                Text("reader.keep.original")
+                Text(L10n.text("reader.keep.original"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .padding(.horizontal, 13)

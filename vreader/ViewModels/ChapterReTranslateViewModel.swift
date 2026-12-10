@@ -325,7 +325,7 @@ final class ChapterReTranslateViewModel {
             return
         } catch {
             log.error("sourceText(for:) failed: \(String(describing: error), privacy: .public)")
-            lastError = "Couldn't read the chapter text. Try again."
+            lastError = L10n.text("error.chapter.text.read")
             sheetState = .picker
             return
         }
@@ -438,17 +438,17 @@ final class ChapterReTranslateViewModel {
         if let translationError = error as? ChapterTranslationError {
             switch translationError {
             case .offline:
-                return String(localized: "chapterretranslateviewmodel.swift.you.appear.to.be.offline.try.again.when.you.have")
+                return L10n.text("chapterretranslateviewmodel.swift.you.appear.to.be.offline.try.again.when.you.have")
             case .timedOut:
                 // Bug #333: a timeout is NOT an offline state — it's usually a
                 // chapter too large for the provider's latency budget.
-                return String(localized: "chapterretranslateviewmodel.swift.the.translation.request.timed.out.the.chapter.ma")
+                return L10n.text("chapterretranslateviewmodel.swift.the.translation.request.timed.out.the.chapter.ma")
             case .providerFailed(let message):
-                return String(format: NSLocalizedString("chapterretranslateviewmodel.swift.translation.failed.message", comment: ""), message)
+                return String(format: L10n.text("chapterretranslateviewmodel.swift.translation.failed.message", comment: ""), ErrorMessageAuditor.genericMessage)
             case .cancelled:
-                return String(localized: "chapterretranslateviewmodel.swift.translation.was.cancelled")
+                return L10n.text("chapterretranslateviewmodel.swift.translation.was.cancelled")
             }
         }
-        return String(format: NSLocalizedString("chapterretranslateviewmodel.swift.translation.failed.error.localizeddescription", comment: ""), error.localizedDescription)
+        return String(format: L10n.text("chapterretranslateviewmodel.swift.translation.failed.error.localizeddescription", comment: ""), ErrorMessageAuditor.sanitize(error))
     }
 }

@@ -20,19 +20,19 @@ struct AIAssistantView: View {
         VStack(spacing: 16) {
             switch viewModel.state {
             case .idle:
-                Text("ai.select.an.action.to.get.ai.assistance")
+                Text(L10n.text("ai.select.an.action.to.get.ai.assistance"))
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("ai.ai.assistant.ready.select.an.action.to.get.ai.as"))
+                    .accessibilityLabel(Text(L10n.text("ai.ai.assistant.ready.select.an.action.to.get.ai.as")))
 
             case .loading:
-                ProgressView("Processing...")
-                    .accessibilityLabel(Text("ai.ai.is.processing.your.request"))
+                ProgressView(L10n.text("ai.processing"))
+                    .accessibilityLabel(Text(L10n.text("ai.ai.is.processing.your.request")))
 
             case .streaming:
                 ScrollView {
                     Text(viewModel.responseText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel(Text(String(format: NSLocalizedString("ai.ai.response.viewmodel.responsetext", comment: ""), viewModel.responseText)))
+                        .accessibilityLabel(Text(String(format: L10n.text("ai.ai.response.viewmodel.responsetext", comment: ""), viewModel.responseText)))
                 }
 
             case .complete:
@@ -40,7 +40,7 @@ struct AIAssistantView: View {
                     Text(viewModel.responseText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                        .accessibilityLabel(Text(String(format: NSLocalizedString("ai.ai.response.complete.viewmodel.responsetext", comment: ""), viewModel.responseText)))
+                        .accessibilityLabel(Text(String(format: L10n.text("ai.ai.response.complete.viewmodel.responsetext", comment: ""), viewModel.responseText)))
                 }
 
             case .error(let message):
@@ -52,7 +52,7 @@ struct AIAssistantView: View {
                         .multilineTextAlignment(.center)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(String(format: NSLocalizedString("ai.ai.error.message", comment: ""), message)))
+                .accessibilityLabel(Text(String(format: L10n.text("ai.ai.error.message", comment: ""), message)))
 
             case .consentRequired:
                 AIConsentView {
@@ -63,11 +63,11 @@ struct AIAssistantView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "wand.and.stars.inverse")
                         .foregroundStyle(.secondary)
-                    Text("ai.ai.features.are.currently.disabled")
+                    Text(L10n.text("ai.ai.features.are.currently.disabled"))
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text("ai.ai.features.are.currently.disabled"))
+                .accessibilityLabel(Text(L10n.text("ai.ai.features.are.currently.disabled")))
             }
         }
         .padding()

@@ -112,6 +112,9 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         // any pending/in-flight locate bloom when the reader tears down, so a
         // queued work item doesn't fire against a detached table / cell.
         coordinator.cancelLandingBloom()
+        // Release non-visible TextKit storage and stop notification delivery
+        // while the representable is detached.
+        coordinator.stopMemoryWarningObservation()
         // Bug #350 (Codex round 1, Medium): drop any pending fallback card
         // post + dedup state so nothing fires against a detached cell.
         coordinator.selectionCardFallback.cancel()
@@ -254,6 +257,7 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         // Bug #232 / GH #960: hand the coordinator a table-view handle so its
         // `.searchHighlightClear` observer can route the clear.
         context.coordinator.tableView = tableView
+        context.coordinator.startMemoryWarningObservation(for: tableView)
 
         // Tap gesture for toolbar toggle
         let tapRecognizer = UITapGestureRecognizer(
@@ -545,6 +549,11 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         var attrStringCache: [Int: NSAttributedString] = [:]
         private static let maxCacheSize = 20
 
+        /// UIKit memory-warning observer. Kept by the coordinator so it can be
+        /// explicitly removed in `dismantleUIView`, rather than surviving a
+        /// SwiftUI view identity change.
+        nonisolated(unsafe) var memoryWarningObserver: NSObjectProtocol?
+
         /// Throttle scroll callbacks.
         private var lastScrollTime: CFTimeInterval = 0
         private static let scrollThrottleInterval: CFTimeInterval = 0.1
@@ -676,9 +685,36 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
                 if let observer = highlightClearObserver {
                     NotificationCenter.default.removeObserver(observer)
                 }
+                stopMemoryWarningObservation()
                 highlightClearTimer?.invalidate()
                 highlightClearTimer = nil
             }
+        }
+
+        /// On memory pressure, retain only TextKit storage for cells currently
+        /// visible to the reader. Off-screen chunks are cheap to rebuild lazily.
+        func startMemoryWarningObservation(for tableView: UITableView) {
+            guard memoryWarningObserver == nil else { return }
+            memoryWarningObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self, weak tableView] _ in
+                guard let self, let tableView else { return }
+                self.trimAttributedStringCache(keepingVisibleChunksIn: tableView)
+            }
+        }
+
+        func stopMemoryWarningObservation() {
+            if let observer = memoryWarningObserver {
+                NotificationCenter.default.removeObserver(observer)
+                memoryWarningObserver = nil
+            }
+        }
+
+        private func trimAttributedStringCache(keepingVisibleChunksIn tableView: UITableView) {
+            let visibleIndices = Set(tableView.indexPathsForVisibleRows?.map(\.row) ?? [])
+            attrStringCache = attrStringCache.filter { visibleIndices.contains($0.key) }
         }
 
 

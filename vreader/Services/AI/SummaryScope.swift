@@ -32,9 +32,9 @@ enum SummaryScope: String, CaseIterable, Sendable, Equatable {
     /// in `vreader-panels.jsx` exactly.
     var displayName: String {
         switch self {
-        case .section:   return String(localized: "ai.section")
-        case .chapter:   return String(localized: "ai.chapter")
-        case .bookSoFar: return String(localized: "ai.book.so.far")
+        case .section:   return L10n.text("ai.section")
+        case .chapter:   return L10n.text("ai.chapter")
+        case .bookSoFar: return L10n.text("ai.book.so.far")
         }
     }
 }

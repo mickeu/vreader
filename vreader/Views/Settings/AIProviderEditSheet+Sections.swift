@@ -15,8 +15,8 @@ extension AIProviderEditSheet {
     // MARK: - Provider kind picker
 
     var kindSection: some View {
-        Section("settings.provider.type") {
-            Picker("settings.kind", selection: $kind) {
+        Section(L10n.text("settings.provider.type")) {
+            Picker(L10n.text("settings.kind"), selection: $kind) {
                 ForEach(ProviderKind.allCases, id: \.self) { k in
                     Text(k.displayName).tag(k)
                 }
@@ -50,8 +50,8 @@ extension AIProviderEditSheet {
     // MARK: - Name
 
     var nameSection: some View {
-        Section("settings.name") {
-            TextField("settings.e.g.chatgpt.or.local.llama", text: $name)
+        Section(L10n.text("settings.name")) {
+            TextField(L10n.text("settings.e.g.chatgpt.or.local.llama"), text: $name)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("editProviderName")
         }
@@ -63,7 +63,7 @@ extension AIProviderEditSheet {
     /// field (committed design `vreader-ai-provider-fields.jsx`). Signals the
     /// kind default will be used if left blank — no text to delete.
     var defaultTag: some View {
-        Text("settings.default")
+        Text(L10n.text("settings.default"))
             .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
@@ -75,7 +75,7 @@ extension AIProviderEditSheet {
     var providerSection: some View {
         Section {
             HStack {
-                Text("settings.base.url")
+                Text(L10n.text("settings.base.url"))
                     .foregroundStyle(.secondary)
                 Spacer()
                 // Feature #79: "Default" tag shown only in add-mode while the
@@ -110,7 +110,7 @@ extension AIProviderEditSheet {
             }
 
             HStack {
-                Text("settings.model")
+                Text(L10n.text("settings.model"))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if isAddMode && model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -126,7 +126,7 @@ extension AIProviderEditSheet {
                     .onChange(of: model) { _, _ in resetTestResult() }  // Feature #80
             }
         } header: {
-            Text("settings.endpoint")
+            Text(L10n.text("settings.endpoint"))
         } footer: {
             // Bug #185: per-kind hint explaining what path the app appends.
             // Without this, users entering full endpoint URLs get silent
@@ -135,10 +135,10 @@ extension AIProviderEditSheet {
                 .accessibilityIdentifier("editProviderBaseURLHint")
         }
 
-        Section("settings.sampling") {
+        Section(L10n.text("settings.sampling")) {
             VStack(alignment: .leading) {
                 HStack {
-                    Text("settings.temperature")
+                    Text(L10n.text("settings.temperature"))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(String(format: "%.1f", temperature))
@@ -162,9 +162,9 @@ extension AIProviderEditSheet {
 
     @ViewBuilder
     var apiKeySection: some View {
-        Section("settings.api.key") {
+        Section(L10n.text("settings.api.key")) {
             HStack {
-                SecureField("ui.enter.api.key", text: $apiKey)
+                SecureField(L10n.text("ui.enter.api.key"), text: $apiKey)
                     .textContentType(.password)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("editProviderAPIKey")
@@ -172,7 +172,7 @@ extension AIProviderEditSheet {
                 if isAPIKeySaved {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
-                        .accessibilityLabel(Text("settings.api.key.saved"))
+                        .accessibilityLabel(Text(L10n.text("settings.api.key.saved")))
                 }
             }
 
@@ -184,14 +184,14 @@ extension AIProviderEditSheet {
             // next action is unambiguous: "tap Save at the top".
             if let _ = existing {
                 HStack {
-                    Button("settings.save.key") {
+                    Button(L10n.text("settings.save.key")) {
                         Task { await saveKey() }
                     }
                     .disabled(apiKey.isEmpty)
                     .accessibilityIdentifier("editProviderSaveKeyButton")
 
                     if isAPIKeySaved {
-                        Button("settings.delete.key", role: .destructive) {
+                        Button(L10n.text("settings.delete.key"), role: .destructive) {
                             Task { await deleteKey() }
                         }
                         .accessibilityIdentifier("editProviderDeleteKeyButton")
@@ -212,7 +212,7 @@ extension AIProviderEditSheet {
 
     @ViewBuilder
     var testConnectionSection: some View {
-        Section("settings.connection") {
+        Section(L10n.text("settings.connection")) {
             // Feature #80: Test Connection is available in BOTH modes, gated on
             // input completeness (`hasTestableKey` = a typed key OR a saved key),
             // running against the live form + the typed in-memory key — no
@@ -224,7 +224,7 @@ extension AIProviderEditSheet {
                     if testInFlight {
                         ProgressView().padding(.trailing, 8)
                     }
-                    Text("settings.test.connection")
+                    Text(L10n.text("settings.test.connection"))
                 }
             }
             .disabled(testInFlight || !hasTestableKey)
@@ -232,7 +232,7 @@ extension AIProviderEditSheet {
 
             if !hasTestableKey {
                 // No key yet → the button is disabled; tell the user what unlocks it.
-                Text("settings.enter.an.api.key.above.to.test.no.need.to.save.f")
+                Text(L10n.text("settings.enter.an.api.key.above.to.test.no.need.to.save.f"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("editProviderTestConnectionNote")
@@ -264,12 +264,12 @@ extension AIProviderEditSheet {
                 Task { await refreshModels() }
             } label: {
                 HStack {
-                    Text(String(localized: "models.refresh"))
+                    Text(L10n.text("models.refresh"))
                     Spacer()
                     if isRefreshingModels {
                         ProgressView()
                     } else if models.isEmpty {
-                        Text(String(localized: "models.refresh.hint"))
+                        Text(L10n.text("models.refresh.hint"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -293,7 +293,7 @@ extension AIProviderEditSheet {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(m.resolvedDisplayName)
                             if m.contextWindow > 0 {
-                                Text("\(m.contextWindow) tokens")
+                                Text(String(format: L10n.text("settings.context.window.tokens", comment: ""), m.contextWindow))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -304,7 +304,7 @@ extension AIProviderEditSheet {
                                 .foregroundStyle(.tint)
                         }
                         if m.isCustom {
-                            Text(String(localized: "models.custom"))
+                            Text(L10n.text("models.custom"))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -315,12 +315,12 @@ extension AIProviderEditSheet {
                     Button(role: .destructive) {
                         Task { await removeModel(m) }
                     } label: {
-                        Label(String(localized: "models.delete"), systemImage: "trash")
+                        Label(L10n.text("models.delete"), systemImage: "trash")
                     }
                     Button {
                         Task { await toggleHidden(m) }
                     } label: {
-                        Label(String(localized: "models.hide"), systemImage: "eye.slash")
+                        Label(L10n.text("models.hide"), systemImage: "eye.slash")
                     }
                     .tint(.orange)
                 }
@@ -329,18 +329,18 @@ extension AIProviderEditSheet {
             Button {
                 showAddModel = true
             } label: {
-                Label(String(localized: "models.add"), systemImage: "plus.circle")
+                Label(L10n.text("models.add"), systemImage: "plus.circle")
             }
             .accessibilityIdentifier("editProviderAddModel")
 
             if !hiddenModels.isEmpty {
-                DisclosureGroup(String(localized: "models.hidden.header")) {
+                DisclosureGroup(L10n.text("models.hidden.header")) {
                     ForEach(hiddenModels) { m in
                         HStack {
                             Text(m.resolvedDisplayName)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Button(String(localized: "models.unhide")) {
+                            Button(L10n.text("models.unhide")) {
                                 Task { await toggleHidden(m) }
                             }
                             .buttonStyle(.borderless)
@@ -350,7 +350,7 @@ extension AIProviderEditSheet {
                 }
             }
         } header: {
-            Text(String(localized: "models.header"))
+            Text(L10n.text("models.header"))
         }
         .sheet(isPresented: $showAddModel) {
             addModelSheet
@@ -360,26 +360,26 @@ extension AIProviderEditSheet {
     private var addModelSheet: some View {
         NavigationStack {
             Form {
-                Section(String(localized: "models.add")) {
-                    TextField(String(localized: "models.id"), text: $newModelID)
+                Section(L10n.text("models.add")) {
+                    TextField(L10n.text("models.id"), text: $newModelID)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    TextField(String(localized: "models.display.name"), text: $newModelDisplayName)
-                    TextField(String(localized: "models.context.window"), text: $newModelContextWindow)
+                    TextField(L10n.text("models.display.name"), text: $newModelDisplayName)
+                    TextField(L10n.text("models.context.window"), text: $newModelContextWindow)
                         .keyboardType(.numberPad)
-                    TextField(String(localized: "models.max.output"), text: $newModelMaxTokens)
+                    TextField(L10n.text("models.max.output"), text: $newModelMaxTokens)
                         .keyboardType(.numberPad)
-                    Toggle(String(localized: "models.reasoning"), isOn: $newModelReasoning)
+                    Toggle(L10n.text("models.reasoning"), isOn: $newModelReasoning)
                 }
             }
-            .navigationTitle(String(localized: "models.add"))
+            .navigationTitle(L10n.text("models.add"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "annotations.cancel")) { showAddModel = false }
+                    Button(L10n.text("annotations.cancel")) { showAddModel = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "booksource.save")) { addModel() }
+                    Button(L10n.text("booksource.save")) { addModel() }
                         .disabled(newModelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -396,12 +396,12 @@ extension AIProviderEditSheet {
         if isAddMode {
             guard let url = URL(string: Self.effectiveBaseURLText(
                 isAddMode: true, typed: baseURLText, kind: kind)) else {
-                modelRefreshMessage = String(localized: "models.fetch.failed")
+                modelRefreshMessage = L10n.text("models.fetch.failed")
                 return
             }
             let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !key.isEmpty else {
-                modelRefreshMessage = String(localized: "models.no.api.key")
+                modelRefreshMessage = L10n.text("models.no.api.key")
                 return
             }
             let tmp = ProviderProfile(
@@ -411,10 +411,10 @@ extension AIProviderEditSheet {
                 let ids = try await ModelListService.fetchModelIDs(profile: tmp, apiKey: key)
                 models = ModelListService.mergedModels(existing: models, fetchedIDs: ids)
                 modelRefreshMessage = String(
-                    format: NSLocalizedString("models.refresh.done", comment: ""),
+                    format: L10n.text("models.refresh.done", comment: ""),
                     ids.count, 0)
             } catch {
-                modelRefreshMessage = String(localized: "models.fetch.failed")
+                modelRefreshMessage = L10n.text("models.fetch.failed")
             }
             return
         }
@@ -423,7 +423,7 @@ extension AIProviderEditSheet {
         switch await viewModel.refreshModels(for: profileID) {
         case .success(let added, let removed):
             modelRefreshMessage = String(
-                format: NSLocalizedString("models.refresh.done", comment: ""),
+                format: L10n.text("models.refresh.done", comment: ""),
                 added, removed)
             models = viewModel.profiles.first(where: { $0.id == profileID })?.models ?? models
         case .keptExisting(let reason):

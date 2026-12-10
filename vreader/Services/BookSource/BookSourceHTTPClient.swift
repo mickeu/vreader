@@ -102,6 +102,8 @@ actor BookSourceHTTPClient {
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await session.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw HTTPClientError.networkError(error.localizedDescription)
         }

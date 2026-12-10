@@ -163,6 +163,10 @@ extension EPUBWebViewBridge {
             didReceive message: WKScriptMessage
         ) {
             if message.name == "contentTapHandler" {
+                if let body = message.body as? String, body == "doubleTap" {
+                    NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+                    return
+                }
                 // Bug #239 — the JS `contentTapTrackingJS` now sends either a
                 // bare `'tap'` (synthetic clicks without coordinates) or a
                 // `{x, w}` dict carrying the click's viewport-x and the
@@ -427,7 +431,7 @@ extension EPUBWebViewBridge {
             // container) instead of a false-positive success.
             cancelEarlySettleFallback()
             #endif
-            let message = "Failed to load chapter: \(error.localizedDescription)"
+            let message = String(format: L10n.text("error.chapter.load.with.description", comment: ""), error.localizedDescription)
             Task { @MainActor in
                 onLoadError(message)
             }
@@ -452,7 +456,7 @@ extension EPUBWebViewBridge {
             // doesn't get false-positive-settled by the timer.
             cancelEarlySettleFallback()
             #endif
-            let message = "Chapter loading error: \(error.localizedDescription)"
+            let message = String(format: L10n.text("error.chapter.load.with.description", comment: ""), error.localizedDescription)
             Task { @MainActor in
                 onLoadError(message)
             }

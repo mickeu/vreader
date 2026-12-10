@@ -39,15 +39,15 @@ struct BookDetailsMetadataRow: View {
             /// VoiceOver label for the mini-button.
             var accessibilityLabel: String {
                 switch self {
-                case .copy:   return String(localized: "reader.copy.fingerprint")
-                case .reveal: return String(localized: "reader.reveal.file.location")
+                case .copy:   return L10n.text("reader.copy.fingerprint")
+                case .reveal: return L10n.text("reader.reveal.file.location")
                 }
             }
         }
 
         /// Stable identity — row labels are unique within the card.
         var id: String { label }
-        /// Fixed-width leading label ("Format", String(localized: "ui.size"), …).
+        /// Fixed-width leading label ("Format", L10n.text("ui.size"), …).
         let label: String
         /// The monospaced value text.
         let value: String

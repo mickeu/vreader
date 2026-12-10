@@ -1,12 +1,5 @@
 // Purpose: Search UI for BookSource — allows users to search for books
 // using a configured BookSource and view results.
-//
-// Key decisions:
-// - Uses BookSourcePipeline for search operations.
-// - Displays results in a list with book name, author, and cover.
-// - Navigation to BookSourceChapterListView on book selection.
-//
-// @coordinates-with: BookSourcePipeline.swift, BookSourceChapterListView.swift
 
 import SwiftUI
 
@@ -19,105 +12,64 @@ struct BookSourceSearchView: View {
     @State private var isSearching = false
     @State private var errorMessage: String?
     @State private var currentStage: PipelineStage?
+    @State private var searchTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
             searchBar
-            if isSearching {
-                ProgressView("Searching...")
-                    .padding()
-                Spacer()
-            } else if let error = errorMessage {
-                Text(error)
-                    .foregroundStyle(.secondary)
-                    .padding()
-                Spacer()
-            } else if results.isEmpty && !keyword.isEmpty {
-                Text("booksource.no.results.found")
-                    .foregroundStyle(.secondary)
-                    .padding()
-                Spacer()
-            } else {
-                resultsList
-            }
+            if isSearching { ProgressView(L10n.text("booksource.searching")).padding(); Spacer() }
+            else if let errorMessage { Text(errorMessage).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(); Spacer() }
+            else if results.isEmpty && !keyword.isEmpty { Text(L10n.text("booksource.no.results.found")).foregroundStyle(.secondary).padding(); Spacer() }
+            else { resultsList }
         }
-        .navigationTitle(Text("booksource.search"))
+        .navigationTitle(Text(L10n.text("booksource.search")))
+        .onDisappear { searchTask?.cancel() }
     }
 
     private var searchBar: some View {
         HStack {
-            TextField("booksource.search.books.75dd7", text: $keyword)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { performSearch() }
-            Button("booksource.search") { performSearch() }
-                .disabled(keyword.trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                ).isEmpty || isSearching)
-        }
-        .padding()
+            TextField(L10n.text("booksource.search.books.75dd7"), text: $keyword).textFieldStyle(.roundedBorder).onSubmit { performSearch() }
+            Button(L10n.text("booksource.search")) { performSearch() }.disabled(keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSearching)
+        }.padding()
     }
 
     private var resultsList: some View {
-        List(results.indices, id: \.self) { index in
-            let result = results[index]
-            NavigationLink {
-                if let bookUrl = result.bookUrl {
-                    BookSourceChapterListView(
-                        source: source,
-                        bookUrl: bookUrl,
-                        bookName: result.name ?? "Unknown"
-                    )
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(result.name ?? "Unknown Title")
-                        .font(.headline)
-                    if let author = result.author {
-                        Text(author)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+        List(Array(results.enumerated()), id: \.element.stableID) { _, result in
+            if let bookURL = result.bookUrl, !bookURL.isEmpty {
+                NavigationLink {
+                    RemoteBookDetailView(source: source, bookURL: bookURL,
+                                         initialTitle: result.name ?? L10n.text("booksource.unknown.title"),
+                                         initialAuthor: result.author, initialCoverURL: result.coverUrl)
+                } label: { resultRow(result) }
+            } else { resultRow(result) }
+        }
+    }
+
+    private func resultRow(_ result: BookSearchResult) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(result.name ?? L10n.text("booksource.unknown.title")).font(.headline)
+            if let author = result.author, !author.isEmpty {
+                Text(author)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
         }
     }
 
     private func performSearch() {
-        let trimmed = keyword.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-        guard !trimmed.isEmpty else { return }
-
-        isSearching = true
-        errorMessage = nil
-        results = []
-
-        Task {
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines); guard !trimmed.isEmpty else { return }
+        searchTask?.cancel(); isSearching = true; errorMessage = nil; results = []
+        searchTask = Task {
             do {
-                let httpClient = BookSourceHTTPClient()
-                let pipeline = BookSourcePipeline(
-                    fetchHTML: { url, headers in
-                        try await httpClient.fetchPage(
-                            url: url, headers: headers
-                        )
-                    }
-                )
-                let searchResults = try await pipeline.search(
-                    source: source,
-                    keyword: trimmed
-                ) { stage in
-                    Task { @MainActor in currentStage = stage }
-                }
-                await MainActor.run {
-                    results = searchResults
-                    isSearching = false
-                }
-            } catch {
-                await MainActor.run {
-                    errorMessage = error.localizedDescription
-                    isSearching = false
-                }
-            }
+                let client = BookSourceHTTPClient()
+                let pipeline = BookSourcePipeline(fetchHTML: { url, headers in try await client.fetchPage(url: url, headers: headers) })
+                let searchResults = try await pipeline.search(source: source, keyword: trimmed) { stage in Task { @MainActor in currentStage = stage } }
+                try Task.checkCancellation()
+                await MainActor.run { results = searchResults; isSearching = false; searchTask = nil }
+            } catch is CancellationError { await MainActor.run { isSearching = false; searchTask = nil } }
+            catch { await MainActor.run { errorMessage = ErrorMessageAuditor.sanitize(error); isSearching = false; searchTask = nil } }
         }
     }
 }

@@ -68,11 +68,11 @@ struct AIReaderPanelHeader: View {
     /// The "AI Assistant" + "with this book's context" title stack.
     private var titles: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("ai.ai.assistant")
+            Text(L10n.text("ai.ai.assistant"))
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 17)))
                 .fontWeight(.semibold)
                 .foregroundStyle(Color(theme.inkColor))
-            Text("reader.with.this.book.s.context")
+            Text(L10n.text("reader.with.this.book.s.context"))
                 .font(.system(size: 11))
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -94,7 +94,7 @@ struct AIReaderPanelHeader: View {
                     )
                 )
         }
-        .accessibilityLabel(Text("reader.close"))
+        .accessibilityLabel(Text(L10n.text("reader.close")))
         .accessibilityIdentifier("aiPanelDoneButton")
     }
 }

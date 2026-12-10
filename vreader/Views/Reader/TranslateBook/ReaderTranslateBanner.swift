@@ -86,7 +86,7 @@ struct ReaderTranslateBanner: View {
                 .glassEffect(.regular.interactive(), in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("reader.cancel.translation"))
+        .accessibilityLabel(Text(L10n.text("reader.cancel.translation")))
         .accessibilityIdentifier("readerTranslateBannerCancel")
     }
 

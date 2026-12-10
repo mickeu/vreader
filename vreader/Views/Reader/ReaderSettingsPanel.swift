@@ -166,18 +166,18 @@ struct ReaderSettingsPanel: View {
                 let data: Data
                 do {
                     guard let loaded = try await item.loadTransferable(type: Data.self) else {
-                        backgroundErrorMessage = "Selected image returned no data."
+                        backgroundErrorMessage = L10n.text("reader.selected.image.no.data")
                         backgroundPickerItem = nil
                         return
                     }
                     data = loaded
                 } catch {
-                    backgroundErrorMessage = "Could not load image: \(error.localizedDescription)"
+                    backgroundErrorMessage = L10n.text("error.image.load")
                     backgroundPickerItem = nil
                     return
                 }
                 guard let image = UIImage(data: data) else {
-                    backgroundErrorMessage = "Could not decode image — unsupported format?"
+                    backgroundErrorMessage = L10n.text("error.image.decode")
                     backgroundPickerItem = nil
                     return
                 }
@@ -190,18 +190,18 @@ struct ReaderSettingsPanel: View {
                     // unchanged on a re-pick, so they need this nudge.
                     store.customBackgroundRevision += 1
                 } catch {
-                    backgroundErrorMessage = "Could not save background: \(error.localizedDescription)"
+                    backgroundErrorMessage = L10n.text("error.background.save")
                 }
                 backgroundPickerItem = nil
             }
         }
-        .alert("ui.background",
+        .alert(L10n.text("ui.background"),
             isPresented: .init(
                 get: { backgroundErrorMessage != nil },
                 set: { if !$0 { backgroundErrorMessage = nil } }
             )
         ) {
-            Button("ui.ok") { backgroundErrorMessage = nil }
+            Button(L10n.text("ui.ok")) { backgroundErrorMessage = nil }
         } message: {
             Text(backgroundErrorMessage ?? "")
         }
@@ -226,11 +226,11 @@ struct ReaderSettingsPanel: View {
     /// bundle's `name` field (`vreader-themes.jsx`).
     static func themeDisplayName(_ theme: ReaderThemeV2) -> String {
         switch theme {
-        case .paper: return String(localized: "reader.paper")
-        case .sepia: return String(localized: "reader.sepia")
-        case .dark:  return String(localized: "reader.dark")
-        case .oled:  return "OLED"
-        case .photo: return String(localized: "reader.photo")
+        case .paper: return L10n.text("reader.paper")
+        case .sepia: return L10n.text("reader.sepia")
+        case .dark:  return L10n.text("reader.dark")
+        case .oled:  return L10n.text("reader.oled")
+        case .photo: return L10n.text("reader.photo")
         }
     }
 
@@ -300,11 +300,11 @@ struct ReaderSettingsPanel: View {
     private var epubLayoutSection: some View {
         Section {
             ThemedSegmentedPicker(
-                options: [(String(localized: "reader.epub.scroll"), EPUBLayoutPreference.scroll),
-                          (String(localized: "reader.epub.paged"), EPUBLayoutPreference.paged)],
+                options: [(L10n.text("reader.epub.scroll"), EPUBLayoutPreference.scroll),
+                          (L10n.text("reader.epub.paged"), EPUBLayoutPreference.paged)],
                 selection: $store.epubLayout,
                 theme: sheetTheme,
-                accessibilityLabel: "EPUB layout"
+                accessibilityLabel: L10n.text("reader.epub.layout")
             )
         } footer: {
             sectionFooter("ui.scroll.uses.continuous.vertical.scrolling.paged.uses.horizon")
@@ -317,12 +317,12 @@ struct ReaderSettingsPanel: View {
     private var pageTurnAnimationSection: some View {
         Section {
             ThemedSegmentedPicker(
-                options: [(String(localized: "reader.animation.none"), PageTurnAnimation.none),
-                          (String(localized: "reader.animation.slide"), PageTurnAnimation.slide),
-                          (String(localized: "reader.animation.curl"), PageTurnAnimation.curl)],
+                options: [(L10n.text("reader.animation.none"), PageTurnAnimation.none),
+                          (L10n.text("reader.animation.slide"), PageTurnAnimation.slide),
+                          (L10n.text("reader.animation.curl"), PageTurnAnimation.curl)],
                 selection: $store.pageTurnAnimation,
                 theme: sheetTheme,
-                accessibilityLabel: String(localized: "reader.animation.a11y")
+                accessibilityLabel: L10n.text("reader.animation.a11y")
             )
         }
     }
@@ -333,12 +333,12 @@ struct ReaderSettingsPanel: View {
     private var autoPageTurnSection: some View {
         Section {
             Toggle("reader.auto.page.turn", isOn: $store.autoPageTurn)
-                .accessibilityLabel(Text("reader.auto.page.turn.f462a"))
+                .accessibilityLabel(Text(L10n.text("reader.auto.page.turn.f462a")))
                 .accessibilityIdentifier("autoPageTurnToggle")
 
             if store.autoPageTurn {
                 HStack {
-                    Text("reader.interval")
+                    Text(L10n.text("reader.interval"))
                     Spacer()
                     Slider(
                         value: $store.autoPageTurnInterval,
@@ -346,9 +346,9 @@ struct ReaderSettingsPanel: View {
                         step: 1
                     )
                     .frame(maxWidth: 160)
-                    .accessibilityLabel(Text("reader.auto.page.turn.interval"))
+                    .accessibilityLabel(Text(L10n.text("reader.auto.page.turn.interval")))
                     .accessibilityIdentifier("autoPageTurnIntervalSlider")
-                    Text(String(format: NSLocalizedString("reader.int.store.autopageturninterval.s", comment: ""), String(Int(store.autoPageTurnInterval))))
+                    Text(String(format: L10n.text("reader.int.store.autopageturninterval.s", comment: ""), String(Int(store.autoPageTurnInterval))))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(secondaryLabelColor)
@@ -378,7 +378,7 @@ struct ReaderSettingsPanel: View {
                     step: 1,
                     leading: .text("Aa", size: 12),
                     trailing: .text("Aa", size: 22),
-                    accessibilityLabel: "Font size",
+                    accessibilityLabel: L10n.text("ui.font.size"),
                     theme: sheetTheme
                 )
                 GlassStepButton(systemImage: "plus", action: stepFontSize(1))
@@ -409,7 +409,7 @@ struct ReaderSettingsPanel: View {
                     step: 0.1,
                     leading: .symbol("text.justify"),
                     trailing: .symbol("line.3.horizontal"),
-                    accessibilityLabel: String(localized: "ui.line.spacing"),
+                    accessibilityLabel: L10n.text("ui.line.spacing"),
                     theme: sheetTheme
                 )
                 GlassStepButton(systemImage: "plus", action: stepLineSpacing(1))
@@ -433,7 +433,7 @@ struct ReaderSettingsPanel: View {
         Section {
             TypefacePillToggle(
                 selection: $store.typography.fontFamily,
-                accessibilityLabel: "Font family",
+                accessibilityLabel: L10n.text("ui.font"),
                 theme: sheetTheme
             )
             .listRowInsets(EdgeInsets())
@@ -449,7 +449,7 @@ struct ReaderSettingsPanel: View {
     private var cjkSection: some View {
         Section {
             Toggle("reader.cjk.character.spacing", isOn: $store.typography.cjkSpacing)
-                .accessibilityLabel(Text("reader.cjk.character.spacing.f76bb"))
+                .accessibilityLabel(Text(L10n.text("reader.cjk.character.spacing.f76bb")))
         } footer: {
             sectionFooter("ui.adds.extra.spacing.between.cjk.characters.for.improved.reada")
         }
@@ -501,12 +501,12 @@ struct ReaderSettingsPanel: View {
     private var chineseConversionSection: some View {
         Section {
             ThemedSegmentedPicker(
-                options: [(String(localized: "reader.conversion.none"), ChineseConversionDirection.none),
+                options: [(L10n.text("reader.conversion.none"), ChineseConversionDirection.none),
                           ("Simp \u{2192} Trad", ChineseConversionDirection.simpToTrad),
                           ("Trad \u{2192} Simp", ChineseConversionDirection.tradToSimp)],
                 selection: $store.chineseConversion,
                 theme: sheetTheme,
-                accessibilityLabel: "Chinese text conversion",
+                accessibilityLabel: L10n.text("reader.chinese.text.conversion"),
                 accessibilityIdentifier: "chineseTextPicker"
             )
             .disabled(chineseConversionDisableReason != nil)
@@ -519,11 +519,11 @@ struct ReaderSettingsPanel: View {
     private var chineseConversionAccessibilityHint: String {
         switch chineseConversionDisableReason {
         case nil:
-            return String(localized: "reader.choose.conversion.direction.between.simplified.a")
+            return L10n.text("reader.choose.conversion.direction.between.simplified.a")
         case .nativeMode:
-            return String(localized: "reader.disabled.chinese.conversion.is.not.yet.available")
+            return L10n.text("reader.disabled.chinese.conversion.is.not.yet.available")
         case .formatUnsupported:
-            return String(localized: "reader.disabled.this.book.s.format.does.not.support.tex")
+            return L10n.text("reader.disabled.this.book.s.format.does.not.support.tex")
         }
     }
 
@@ -545,14 +545,14 @@ struct ReaderSettingsPanel: View {
     private var perBookSection: some View {
         Section {
             Toggle("reader.custom.settings.for.this.book", isOn: $isPerBookEnabled)
-                .accessibilityLabel(Text("reader.custom.settings.for.this.book"))
+                .accessibilityLabel(Text(L10n.text("reader.custom.settings.for.this.book")))
                 .onChange(of: isPerBookEnabled) { _, newValue in
                     if newValue { savePerBookSnapshot() } else { deletePerBookOverride() }
                 }
         } footer: {
             sectionFooter(isPerBookEnabled
-                ? String(localized: "reader.font.spacing.and.theme.changes.apply.only.to.thi")
-                : "All books share the same settings.")
+                ? L10n.text("reader.font.spacing.and.theme.changes.apply.only.to.thi")
+                : L10n.text("reader.all.books.share.same.settings"))
         }
     }
 
@@ -614,7 +614,7 @@ struct ReaderSettingsPanel: View {
         if store.typography.cjkSpacing {
             return "The quick brown fox jumps over the lazy dog.\n\u{6587}\u{5B57}\u{306E}\u{8868}\u{793A}\u{30B5}\u{30F3}\u{30D7}\u{30EB}\u{3067}\u{3059}\u{3002}"
         }
-        return String(localized: "reader.the.quick.brown.fox.jumps.over.the.lazy.dog.typo")
+        return L10n.text("reader.the.quick.brown.fox.jumps.over.the.lazy.dog.typo")
     }
 
     /// SwiftUI Font preview for the settings panel's typography preview.

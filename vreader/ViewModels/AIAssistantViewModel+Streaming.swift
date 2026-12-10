@@ -175,12 +175,12 @@ extension AIAssistantViewModel {
             case .consentRequired:
                 state = .consentRequired
             default:
-                state = .error(error.localizedDescription)
+                state = .error(ErrorMessageAuditor.sanitize(error))
             }
         } catch {
             guard !Task.isCancelled, opId == opCounter else { return }
             priorCompletedSummary = nil
-            state = .error(error.localizedDescription)
+            state = .error(ErrorMessageAuditor.sanitize(error))
         }
     }
 }

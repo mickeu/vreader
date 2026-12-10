@@ -30,6 +30,13 @@ struct ModelContainerFactoryTests {
         #expect(ModelContainerFactory.shouldApplyMigrationPlan(storeURL: url) == true)
     }
 
+    @Test("container modes retain distinct recovery semantics")
+    func containerModesDistinguishDurability() {
+        #expect(ContainerMode.normal != .recoveredPersistent)
+        #expect(ContainerMode.recoveredPersistent != .recoveredInMemory)
+        #expect(ContainerMode.recoveredInMemory != .normal)
+    }
+
     @Test("makeContainer builds a usable container for an in-memory store")
     func makeContainerInMemoryStore() throws {
         let schema = Schema(SchemaV6.models)

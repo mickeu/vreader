@@ -2,7 +2,7 @@
 // split: the All / Highlights / Notes / Bookmarks unified card stream.
 //
 // `HighlightsSheet` is the "revisit reading" sheet. It wraps the shared
-// `ReaderSheetChrome` with `title: String(localized: "sheetsectioncontract.swift.annotations")` and a single designed
+// `ReaderSheetChrome` with `title: L10n.text("sheetsectioncontract.swift.annotations")` and a single designed
 // Share/export button in the trailing slot (the #860 `HighlightsSheetV3`
 // design — see the import-deferral note below). A horizontally-scrolling
 // filter-chip row with per-filter count badges sits over a unified card
@@ -85,7 +85,7 @@ struct HighlightsSheet: View {
     var body: some View {
         ReaderSheetChrome(
             theme: theme,
-            title: String(localized: "sheetsectioncontract.swift.annotations"),
+            title: L10n.text("sheetsectioncontract.swift.annotations"),
             onClose: onDismiss,
             trailing: { exportButton }
         ) {
@@ -120,13 +120,13 @@ struct HighlightsSheet: View {
                     .ignoresSafeArea()
             }
         }
-        .alert("ui.export",
+        .alert(L10n.text("ui.export"),
             isPresented: Binding(
                 get: { exportMessage != nil },
                 set: { if !$0 { exportMessage = nil } }
             )
         ) {
-            Button("ui.ok", role: .cancel) { exportMessage = nil }
+            Button(L10n.text("ui.ok"), role: .cancel) { exportMessage = nil }
         } message: {
             Text(exportMessage ?? "")
         }
@@ -155,7 +155,7 @@ struct HighlightsSheet: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text("reader.share.annotations"))
+        .accessibilityLabel(Text(L10n.text("reader.share.annotations")))
         .accessibilityIdentifier("annotationsExportButton")
     }
 
@@ -184,7 +184,7 @@ struct HighlightsSheet: View {
             HStack(spacing: 6) {
                 Text(filter.rawValue)
                     .font(.system(size: 12, weight: .medium))
-                Text(String(format: NSLocalizedString("reader.filtercounts.filter.0", comment: ""), String(filterCounts[filter] ?? 0)))
+                Text(String(format: L10n.text("reader.filtercounts.filter.0", comment: ""), String(filterCounts[filter] ?? 0)))
                     .font(.system(size: 10.5))
                     .opacity(0.7)
                     .padding(.horizontal, 5)

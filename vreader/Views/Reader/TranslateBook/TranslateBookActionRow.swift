@@ -37,7 +37,7 @@ struct TranslateBookActionRow: View {
             HStack(spacing: 12) {
                 iconChip
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("reader.translate.entire.book.u.2026")
+                    Text(L10n.text("reader.translate.entire.book.u.2026"))
                         .font(.system(size: 14.5, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
                         .lineLimit(1)
@@ -102,15 +102,15 @@ struct TranslateBookActionRow: View {
     private var sublabel: String {
         switch progress.phase {
         case .running:
-            return String(format: NSLocalizedString("reader.translating.to.targetlanguagelabel.u.00b7.progre", comment: ""), targetLanguageLabel, progress.completed, progress.total)
+            return String(format: L10n.text("reader.translating.to.targetlanguagelabel.u.00b7.progre", comment: ""), targetLanguageLabel, progress.completed, progress.total)
         case .completed:
-            return String(format: NSLocalizedString("reader.translated.to.targetlanguagelabel.u.00b7.progres", comment: ""), targetLanguageLabel, progress.completed, progress.total)
+            return String(format: L10n.text("reader.translated.to.targetlanguagelabel.u.00b7.progres", comment: ""), targetLanguageLabel, progress.completed, progress.total)
         case .failed:
-            return String(format: NSLocalizedString("reader.paused.at.progress.completed.of.progress.total", comment: ""), progress.completed, progress.total)
+            return String(format: L10n.text("reader.paused.at.progress.completed.of.progress.total", comment: ""), progress.completed, progress.total)
         case .cancelled:
-            return String(format: NSLocalizedString("reader.cancelled.u.00b7.progress.completed.of.progress.", comment: ""), progress.completed, progress.total)
+            return String(format: L10n.text("reader.cancelled.u.00b7.progress.completed.of.progress.", comment: ""), progress.completed, progress.total)
         case .idle:
-            return String(format: NSLocalizedString("reader.pre.translate.every.chapter.to.targetlanguagelab", comment: ""), targetLanguageLabel)
+            return String(format: L10n.text("reader.pre.translate.every.chapter.to.targetlanguagelab", comment: ""), targetLanguageLabel)
         }
     }
 }

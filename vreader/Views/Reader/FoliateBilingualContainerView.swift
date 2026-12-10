@@ -77,14 +77,9 @@ struct FoliateBilingualContainerView: View {
 
     // MARK: - Bottom chrome state (Bug #260)
 
-    /// Bug #260: mirrors the shared chrome-visibility toggle. The live
-    /// AZW3/MOBI spike posts `.readerContentTapped` on a center tap;
-    /// `ReaderContainerView` toggles the *top* chrome on it, and this
-    /// container toggles the *bottom* chrome in lockstep — the same
-    /// per-container pattern the four native containers use (each owns
-    /// its own `isChromeVisible`). Defaults visible so the bar shows on
-    /// first open, matching the native containers.
-    @State private var isChromeVisible = true
+    /// Double-tap controls only this format's bottom settings chrome. The
+    /// parent `ReaderContainerView` keeps its top chrome visible.
+    @State private var isBottomChromeVisible = true
 
     /// Bug #260: reading progress (0...1) for the bottom-chrome
     /// scrubber, fed from the Foliate relocate `fraction`. Two-way so
@@ -187,19 +182,20 @@ struct FoliateBilingualContainerView: View {
             // buttons post `.readerOpen*` notifications that
             // `ReaderContainerView` already observes — no closure
             // plumbing is needed here.
-            if isChromeVisible, (ttsService?.state ?? .idle) == .idle {
+            if isBottomChromeVisible, (ttsService?.state ?? .idle) == .idle {
                 VStack(spacing: 0) {
                     Spacer()
                     bottomChromeOverlay
                 }
             }
         }
-        // Bug #260: mirror the chrome toggle. The spike posts
-        // `.readerContentTapped` on a center tap; toggling here keeps
-        // the bottom bar in lockstep with the top chrome.
         .onReceive(
-            NotificationCenter.default.publisher(for: .readerContentTapped)
-        ) { _ in isChromeVisible.toggle() }
+            NotificationCenter.default.publisher(for: .readerContentDoubleTapped)
+        ) { _ in
+            // Ordinary taps no longer hide either chrome. Double tap controls
+            // only this container's bottom settings chrome.
+            isBottomChromeVisible.toggle()
+        }
         // Feature #77 — DebugBridge bilingual-driver observer (enable/disable/
         // status CU-free for the Foliate AZW3/MOBI loading-shimmer verification).
         // Attached at the short `body` level (not the near-budget spike chain).

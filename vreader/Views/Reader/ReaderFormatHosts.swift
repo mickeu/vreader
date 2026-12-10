@@ -233,7 +233,7 @@ struct FoliateReaderHost: View {
                     lastLocationCFI: lastLocationCFI
                 )
             } else {
-                ProgressView("Opening book...")
+                ProgressView(L10n.text("reader.opening.book"))
             }
         }
         .task {

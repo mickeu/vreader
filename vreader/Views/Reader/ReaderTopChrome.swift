@@ -143,7 +143,7 @@ struct ReaderTopChrome: View {
     @ViewBuilder
     private var chromeBackground: some View {
         if theme.usesBackgroundImage {
-            Color.black.opacity(0.55)
+            Color.black.opacity(0.55) // semantic-contrast: allow photo image scrim
         } else {
             // Native Liquid Glass: the system samples what scrolls behind
             // it, so the bar picks up the reader's own page colour.
@@ -158,7 +158,7 @@ struct ReaderTopChrome: View {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 17, weight: .semibold))
-                Text("views.library")
+                Text(L10n.text("views.library"))
                     .font(.system(size: 15, weight: .medium))
             }
             .foregroundStyle(Color(theme.accentColor))
@@ -166,7 +166,7 @@ struct ReaderTopChrome: View {
             .padding(.trailing, 8)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text("reader.back.to.library"))
+        .accessibilityLabel(Text(L10n.text("reader.back.to.library")))
         .accessibilityIdentifier(ReaderTopChromeSlot.back.accessibilityIdentifier)
     }
 
@@ -218,7 +218,7 @@ struct ReaderTopChrome: View {
                 systemName: "magnifyingglass",
                 size: 18,
                 tint: Color(theme.inkColor),
-                label: "ui.search",
+                label: L10n.text("ui.search"),
                 slot: .search,
                 action: onSearch
             )
@@ -226,7 +226,7 @@ struct ReaderTopChrome: View {
                 systemName: bookmarked ? "bookmark.fill" : "bookmark",
                 size: 18,
                 tint: bookmarked ? Color(theme.accentColor) : Color(theme.inkColor),
-                label: bookmarked ? String(localized: "reader.remove.bookmark") : String(localized: "reader.add.bookmark"),
+                label: bookmarked ? L10n.text("reader.remove.bookmark") : L10n.text("reader.add.bookmark"),
                 slot: .bookmark,
                 action: onBookmark
             )
@@ -234,7 +234,7 @@ struct ReaderTopChrome: View {
                 systemName: "ellipsis",
                 size: 20,
                 tint: Color(theme.inkColor),
-                label: "ui.more",
+                label: L10n.text("ui.more"),
                 slot: .more,
                 action: onMore,
                 activeBackground: moreActive

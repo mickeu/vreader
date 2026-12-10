@@ -33,7 +33,8 @@ struct ReaderAIReadinessView: View {
     private var brand: Color { Color(red: 0.549, green: 0.184, blue: 0.184) }
 
     private var activeProviderName: String {
-        flow.viewModel.profiles.first(where: { $0.id == flow.viewModel.activeID })?.name ?? "Your provider"
+        flow.viewModel.profiles.first(where: { $0.id == flow.viewModel.activeID })?.name
+            ?? L10n.text("reader.your.provider")
     }
 
     var body: some View {
@@ -49,13 +50,13 @@ struct ReaderAIReadinessView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 10)
 
-                stepLabel("1 · Assistant")
+                stepLabel(L10n.text("reader.setup.step.assistant"))
                 SettingsToggleRow(
                     theme: theme,
                     icon: Image(systemName: "sparkles"),
                     iconBackground: brand,
-                    title: String(localized: "reader.turn.on.ai.assistant"),
-                    detail: "Off everywhere by default. Turn it on to grant consent and connect a provider.",
+                    title: L10n.text("reader.turn.on.ai.assistant"),
+                    detail: L10n.text("reader.ai.readiness.enable.detail"),
                     isOn: $vm.isAIEnabled,
                     toggleAccessibilityIdentifier: "readinessAIToggle"
                 )
@@ -66,7 +67,7 @@ struct ReaderAIReadinessView: View {
                 )
 
                 if vm.isAIEnabled {
-                    stepLabel(String(localized: "reader.2.data.sharing"))
+                    stepLabel(L10n.text("reader.2.data.sharing"))
                     // `hasConsent` is a computed UserDefaults pass-through, NOT
                     // observed storage — `.onChange(of: vm.hasConsent)` would not
                     // reliably fire. Use an explicit binding whose setter writes
@@ -80,7 +81,7 @@ struct ReaderAIReadinessView: View {
                         }
                     ))
 
-                    stepLabel("3 · Provider")
+                    stepLabel(L10n.text("reader.setup.step.provider"))
                     ReadinessProviderBlock(
                         theme: theme,
                         viewModel: vm,
@@ -97,7 +98,7 @@ struct ReaderAIReadinessView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 28)
         }
-        .navigationTitle(Text("reader.set.up.translation"))
+        .navigationTitle(Text(L10n.text("reader.set.up.translation")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .accessibilityIdentifier(Self.accessibilityIdentifier)

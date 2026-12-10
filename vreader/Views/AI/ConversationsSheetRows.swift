@@ -47,7 +47,9 @@ struct SessionRow: View {
         .contentShape(Rectangle())
         .accessibilityIdentifier("conversationRow-\(summary.id.uuidString)")
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(isActive ? "\(summary.title), active conversation" : summary.title)
+        .accessibilityLabel(isActive
+            ? String(format: L10n.text("ai.conversation.active", comment: ""), summary.title)
+            : summary.title)
     }
 
     @ViewBuilder
@@ -59,7 +61,7 @@ struct SessionRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             if isActive {
-                Text("ai.active")
+                Text(L10n.text("ai.active"))
                     .font(.system(size: 9.5, weight: .bold))
                     .textCase(.uppercase)
                     .tracking(0.4)
@@ -74,7 +76,7 @@ struct SessionRow: View {
 
     @ViewBuilder
     private var footer: some View {
-        Text(String(format: NSLocalizedString("ui.conversation.meta", comment: ""), String(summary.messageCount), relativeSessionTime(summary.updatedAt)))
+        Text(String(format: L10n.text("ui.conversation.meta", comment: ""), String(summary.messageCount), relativeSessionTime(summary.updatedAt)))
             .font(.system(size: 11))
             .foregroundStyle(Color(theme.subColor))
             .padding(.top, 2)
@@ -125,7 +127,7 @@ struct ConversationsEmptyState: View {
                         .fill(Color(glyphFill))
                 )
                 .padding(.bottom, 14)
-            Text("ai.no.past.conversations")
+            Text(L10n.text("ai.no.past.conversations"))
                 .font(.system(size: 16, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
             Text("ai.this.is.your.first.chat.about.this.book.start.a.")
@@ -186,7 +188,7 @@ struct RenameRow: View {
                 )
                 .accessibilityIdentifier("conversationRenameField")
             Button(action: onDone) {
-                Text("ai.done")
+                Text(L10n.text("ai.done"))
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color(theme.accentColor))
             }
@@ -217,12 +219,12 @@ struct RenameRow: View {
 /// Yesterday / Apr 18 / Apr 18, 2023"). Idiomatic + locale-aware.
 func relativeSessionTime(_ date: Date, now: Date = Date()) -> String {
     let seconds = now.timeIntervalSince(date)
-    if seconds < 60 { return String(localized: "ai.now") }
+    if seconds < 60 { return L10n.text("ai.now") }
     if seconds < 3600 { return "\(Int(seconds / 60))m ago" }
     if seconds < 86_400 { return "\(Int(seconds / 3600))h ago" }
 
     let calendar = Calendar.current
-    if calendar.isDateInYesterday(date) { return String(localized: "readingtimeformatter.swift.yesterday") }
+    if calendar.isDateInYesterday(date) { return L10n.text("readingtimeformatter.swift.yesterday") }
 
     let formatter = DateFormatter()
     if calendar.isDate(date, equalTo: now, toGranularity: .year) {

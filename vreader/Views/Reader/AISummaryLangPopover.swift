@@ -68,10 +68,10 @@ struct AISummaryLangPopover: View {
     @ViewBuilder
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("reader.summary.language")
+            Text(L10n.text("reader.summary.language"))
                 .font(.system(size: 13.5, weight: .semibold))
                 .foregroundStyle(Color(theme.inkColor))
-            Text("reader.the.summary.is.written.in.this.language")
+            Text(L10n.text("reader.the.summary.is.written.in.this.language"))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -86,7 +86,7 @@ struct AISummaryLangPopover: View {
             Image(systemName: "globe")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Color(theme.subColor))
-            Text("reader.translation.uses.your.configured.ai.provider.lon")
+            Text(L10n.text("reader.translation.uses.your.configured.ai.provider.lon"))
                 .font(.system(size: 11))
                 .foregroundStyle(Color(theme.subColor))
                 .fixedSize(horizontal: false, vertical: true)

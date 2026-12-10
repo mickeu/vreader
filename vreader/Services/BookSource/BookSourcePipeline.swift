@@ -70,9 +70,12 @@ actor BookSourcePipeline {
             throw PipelineError.missingSearchURL
         }
 
-        let encoded = keyword.addingPercentEncoding(
-            withAllowedCharacters: .urlQueryAllowed
-        ) ?? keyword
+        // URL query values must encode separators too; `.urlQueryAllowed` leaves
+        // `&`, `+` and `=` unescaped, which can split Chinese search terms.
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=?#")
+        let encoded = keyword.addingPercentEncoding(withAllowedCharacters: allowed)
+            ?? keyword
         let urlString = searchURLTemplate.replacingOccurrences(
             of: "{{key}}", with: encoded
         )
@@ -91,13 +94,18 @@ actor BookSourcePipeline {
         )
         guard !bookElements.isEmpty else { return [] }
 
-        return bookElements.map { elementHTML in
-            BookSearchResult(
+        var seen = Set<String>()
+        return bookElements.compactMap { elementHTML in
+            let result = BookSearchResult(
                 name: extractField(searchRule.name, html: elementHTML, baseURL: url),
                 author: extractField(searchRule.author, html: elementHTML, baseURL: url),
                 bookUrl: extractField(searchRule.bookUrl, html: elementHTML, baseURL: url),
                 coverUrl: extractField(searchRule.coverUrl, html: elementHTML, baseURL: url)
             )
+            let identity = result.bookUrl?.trimmingCharacters(in: .whitespacesAndNewlines)
+                ?? "\(result.name ?? "")|\(result.author ?? "")"
+            guard !identity.isEmpty, seen.insert(identity).inserted else { return nil }
+            return result
         }
     }
 
@@ -149,6 +157,8 @@ actor BookSourcePipeline {
         }
 
         var allChapters: [ChapterInfo] = []
+        var seenChapterURLs = Set<String>()
+        var visitedPageURLs = Set<String>()
         var currentUrlString: String? = tocUrl
         var pagesFollowed = 0
 
@@ -157,7 +167,8 @@ actor BookSourcePipeline {
             try Task.checkCancellation()
 
             let resolved = resolveURL(urlStr, against: source.sourceURL)
-            guard let url = URL(string: resolved) else { break }
+            guard let url = URL(string: resolved),
+                  visitedPageURLs.insert(url.absoluteString).inserted else { break }
 
             let html = try await fetchHTML(url, source.parsedHeaders)
 
@@ -178,9 +189,12 @@ actor BookSourcePipeline {
                     tocRule.chapterUrl, html: elementHTML, baseURL: url
                 ) ?? ""
 
-                if !name.isEmpty || !chapterUrl.isEmpty {
+                let identity = chapterUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .isEmpty ? name : chapterUrl
+                if (!name.isEmpty || !chapterUrl.isEmpty),
+                   seenChapterURLs.insert(identity).inserted {
                     allChapters.append(ChapterInfo(
-                        name: name.isEmpty ? String(localized: "metadataextractor.swift.untitled") : name,
+                        name: name.isEmpty ? L10n.text("metadataextractor.swift.untitled") : name,
                         url: chapterUrl
                     ))
                 }
@@ -231,6 +245,7 @@ actor BookSourcePipeline {
         }
 
         var allText: [String] = []
+        var visitedPageURLs = Set<String>()
         var currentUrlString: String? = chapterUrl
         var pagesFollowed = 0
 
@@ -239,7 +254,8 @@ actor BookSourcePipeline {
             try Task.checkCancellation()
 
             let resolved = resolveURL(urlStr, against: source.sourceURL)
-            guard let url = URL(string: resolved) else { break }
+            guard let url = URL(string: resolved),
+                  visitedPageURLs.insert(url.absoluteString).inserted else { break }
 
             let html = try await fetchHTML(url, source.parsedHeaders)
 

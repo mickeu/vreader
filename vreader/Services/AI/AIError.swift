@@ -50,28 +50,28 @@ enum AIError: Error, LocalizedError, Sendable, Equatable {
     var errorDescription: String? {
         switch self {
         case .featureDisabled:
-            return String(localized: "ai.ai.features.are.currently.disabled")
+            return L10n.text("ai.ai.features.are.currently.disabled")
         case .consentRequired:
-            return String(localized: "ai.please.grant.consent.to.use.ai.features")
+            return L10n.text("ai.please.grant.consent.to.use.ai.features")
         case .apiKeyMissing:
-            return String(localized: "ai.no.api.key.configured.add.one.in.settings")
+            return L10n.text("ai.no.api.key.configured.add.one.in.settings")
         case .providerError(let message):
-            return String(format: NSLocalizedString("ai.ai.provider.error.message", comment: ""), message)
+            return String(format: L10n.text("ai.ai.provider.error.message", comment: ""), message)
         case .networkError(let message):
-            return String(format: NSLocalizedString("ai.network.error.message", comment: ""), message)
+            return String(format: L10n.text("ai.network.error.message", comment: ""), message)
         case .rateLimited(let retryAfter):
             if let seconds = retryAfter {
-                return String(format: NSLocalizedString("ai.rate.limited.try.again.in.seconds.seconds", comment: ""), seconds)
+                return String(format: L10n.text("ai.rate.limited.try.again.in.seconds.seconds", comment: ""), seconds)
             }
-            return String(localized: "ai.rate.limited.please.try.again.later")
+            return L10n.text("ai.rate.limited.please.try.again.later")
         case .contextExtractionFailed:
-            return String(localized: "ai.could.not.extract.text.context.for.ai")
+            return L10n.text("ai.could.not.extract.text.context.for.ai")
         case .invalidResponse:
-            return String(localized: "ai.received.an.invalid.response.from.the.ai.provide")
+            return L10n.text("ai.received.an.invalid.response.from.the.ai.provide")
         case .cacheMiss:
-            return String(localized: "ai.no.cached.response.available")
+            return L10n.text("ai.no.cached.response.available")
         case .toolUseUnsupported:
-            return String(localized: "ai.this.ai.provider.does.not.support.tool.calling")
+            return L10n.text("ai.this.ai.provider.does.not.support.tool.calling")
         }
     }
 }

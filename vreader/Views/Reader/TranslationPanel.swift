@@ -130,7 +130,7 @@ struct TranslationPanel: View {
                 .foregroundStyle(Color(theme.subColor))
                 .accessibilityHidden(true)
 
-            Text("reader.tap.a.language.to.translate.this.passage")
+            Text(L10n.text("reader.tap.a.language.to.translate.this.passage"))
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 15)))
                 .foregroundStyle(Color(theme.subColor))
                 .multilineTextAlignment(.center)
@@ -154,7 +154,7 @@ struct TranslationPanel: View {
                 .controlSize(.large)
                 .tint(Color(theme.accentColor))
 
-            Text("reader.translating.u.2026.tap.the.active.language.to.st")
+            Text(L10n.text("reader.translating.u.2026.tap.the.active.language.to.st"))
                 .font(.system(size: 13))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Color(theme.subColor))
@@ -180,7 +180,7 @@ struct TranslationPanel: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
-            Button("reader.try.again") {
+            Button(L10n.text("reader.try.again")) {
                 requestTranslation(viewModel.targetLanguage)
             }
             .font(.system(size: 13, weight: .medium))

@@ -104,9 +104,9 @@ struct NotesActionMenu: View {
     let onCopy: () -> Void
     let onDelete: () -> Void
 
-    private var editLabel: String { kind == .standalone ? String(localized: "reader.edit.note") : "Edit note…" }
-    private var copyLabel: String { kind == .standalone ? String(localized: "reader.copy.note") : "Copy quote" }
-    private var deleteLabel: String { kind == .standalone ? String(localized: "reader.delete.note") : "Delete highlight" }
+    private var editLabel: String { kind == .standalone ? L10n.text("reader.edit.note") : "Edit note…" }
+    private var copyLabel: String { kind == .standalone ? L10n.text("reader.copy.note") : "Copy quote" }
+    private var deleteLabel: String { kind == .standalone ? L10n.text("reader.delete.note") : "Delete highlight" }
 
     var body: some View {
         VStack(spacing: 0) {

@@ -3,6 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -61,17 +62,20 @@ jobs:
       - name: Package unsigned IPA
         run: |
           set -e
-          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$APP" || { echo "error: no .app product found"; exit 1; }
           echo "app: $APP"
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          test -n "$EXECUTABLE" || { echo "error: CFBundleExecutable is empty"; exit 1; }
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -qry vreader-unsigned.ipa Payload
           ls -lh vreader-unsigned.ipa
           # A real app binary is tens of MB; a smaller IPA means the target
-          # produced resource bundles only. Fail loudly instead of shipping it.
-          APP_NAME=$(basename "$APP")          # vreader.app
-          BIN="Payload/$APP_NAME/$APP_NAME"    # Payload/vreader.app/vreader
-          BIN="${BIN%.app}"                    # Payload/vreader.app/vreader
+          # produced resource bundles only. Use the bundle's declared executable
+          # instead of assuming that its filename matches the .app directory.
+          APP_NAME=$(basename "$APP")
+          BIN="Payload/$APP_NAME/$EXECUTABLE"
           test -f "$BIN" || { echo "error: no executable at $BIN"; ls -la "Payload/$APP_NAME" | head -20; exit 1; }
           SIZE=$(stat -f%z "$BIN")
           echo "binary: $BIN ($SIZE bytes)"

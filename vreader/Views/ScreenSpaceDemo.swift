@@ -10,7 +10,7 @@ struct ScreenSpaceDemo: View {
                 Color.black
                     .ignoresSafeArea()
                     .overlay(alignment: .top) {
-                        Text(String(format: NSLocalizedString("views.full.screen.fmt.fullscreen.size", comment: ""), fmt(fullScreen.size)))
+                        Text(String(format: L10n.text("views.full.screen.fmt.fullscreen.size", comment: ""), fmt(fullScreen.size)))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.5))
                             .padding(.top, 4)
@@ -24,7 +24,7 @@ struct ScreenSpaceDemo: View {
                     VStack(spacing: 0) {
                         // Top inset indicator
                         insetBar(
-                            label: "ui.debug.top.inset",
+                            label: L10n.text("ui.debug.top.inset"),
                             height: insets.top,
                             color: .red.opacity(0.3)
                         )
@@ -36,10 +36,10 @@ struct ScreenSpaceDemo: View {
                             Color.blue.opacity(0.08)
 
                             VStack(spacing: 16) {
-                                Text("views.usable.content.area")
+                                Text(L10n.text("views.usable.content.area"))
                                     .font(.title2.bold())
 
-                                Text(String(format: NSLocalizedString("views.fmt.safearea.size", comment: ""), fmt(safeArea.size)))
+                                Text(String(format: L10n.text("views.fmt.safearea.size", comment: ""), fmt(safeArea.size)))
                                     .font(.title3.monospacedDigit())
                                     .foregroundStyle(.secondary)
 
@@ -58,13 +58,13 @@ struct ScreenSpaceDemo: View {
                                 Divider().frame(width: 200)
 
                                 VStack(spacing: 4) {
-                                    Text("views.usable.ratio")
+                                    Text(L10n.text("views.usable.ratio"))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                     let ratio = fullScreen.size.height > 0
                                         ? (safeArea.size.height / fullScreen.size.height) * 100
                                         : 0
-                                    Text(String(format: NSLocalizedString("views.fmt1.ratio", comment: ""), fmt1(ratio)))
+                                    Text(String(format: L10n.text("views.fmt1.ratio", comment: ""), fmt1(ratio)))
                                         .font(.title.bold())
                                         .foregroundStyle(.blue)
                                 }
@@ -74,7 +74,7 @@ struct ScreenSpaceDemo: View {
 
                         // Bottom inset indicator
                         insetBar(
-                            label: "ui.debug.bottom.inset",
+                            label: L10n.text("ui.debug.bottom.inset"),
                             height: insets.bottom,
                             color: .red.opacity(0.3)
                         )

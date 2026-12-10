@@ -86,7 +86,7 @@ struct OPDSEntryView: View {
                 }
 
                 if downloadSuccess {
-                    Label("opds.downloaded.book.added.to.library", systemImage: "checkmark.circle.fill")
+                    Label(L10n.text("opds.downloaded.book.added.to.library"), systemImage: "checkmark.circle.fill")
                         .font(.callout)
                         .foregroundStyle(.green)
                         .padding(.top, 4)
@@ -113,7 +113,7 @@ struct OPDSEntryView: View {
                 } else {
                     Image(systemName: "arrow.down.circle.fill")
                 }
-                Text(String(format: NSLocalizedString("opds.download.link.formatlabel", comment: ""), link.formatLabel ?? "Book"))
+                Text(String(format: L10n.text("opds.download.link.formatlabel", comment: ""), link.formatLabel ?? L10n.text("library.book")))
             }
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)
@@ -125,7 +125,7 @@ struct OPDSEntryView: View {
 
     private func download(link: OPDSLink) async {
         guard let downloadURL = link.resolvedHref(against: baseURL) else {
-            downloadError = "Invalid download URL."
+            downloadError = L10n.text("opds.invalid.download.url")
             return
         }
 
@@ -157,7 +157,7 @@ struct OPDSEntryView: View {
 
             downloadSuccess = true
         } catch {
-            downloadError = error.localizedDescription
+            downloadError = ErrorMessageAuditor.sanitize(error)
         }
 
         isDownloading = false
@@ -170,7 +170,7 @@ struct OPDSEntryView: View {
         }
         // Fall back to URL extension
         let pathExt = URL(string: link.href)?.pathExtension
-        return pathExt?.isEmpty == false ? pathExt! : "epub"
+        return pathExt?.isEmpty == false ? pathExt ?? "epub" : "epub"
     }
 }
 

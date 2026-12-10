@@ -30,12 +30,12 @@ struct UnifiedEPUBLoadResult {
     /// Warning message for partial loading, or nil if no chapters were skipped.
     var warningMessage: String? {
         guard hasSkippedChapters, !allChaptersFailed else { return nil }
-        return "\(skippedChapterCount) of \(totalChapterCount) chapters could not be loaded"
+        return String(format: L10n.text("unifiedepubloadresult.partial.chapters.failed.to.load", comment: ""), skippedChapterCount, totalChapterCount)
     }
 
     /// Error message when all chapters failed, or nil otherwise.
     var errorMessage: String? {
         guard allChaptersFailed, totalChapterCount > 0 else { return nil }
-        return String(format: NSLocalizedString("unifiedepubloadresult.swift.all.totalchaptercount.chapters.failed.to.load", comment: ""), totalChapterCount)
+        return String(format: L10n.text("unifiedepubloadresult.swift.all.totalchaptercount.chapters.failed.to.load", comment: ""), totalChapterCount)
     }
 }

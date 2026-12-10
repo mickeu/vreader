@@ -139,15 +139,28 @@ final class NativeTextPaginator {
 
     /// Returns the page index containing the given UTF-16 offset, or nil if out of range.
     func pageContaining(offsetUTF16: Int) -> Int? {
-        guard offsetUTF16 >= 0 else { return nil }
-        for page in pages {
-            let start = page.charRange.location
-            let end = start + page.charRange.length
-            if offsetUTF16 >= start && offsetUTF16 < end {
-                return page.pageIndex
+        guard offsetUTF16 >= 0, !pages.isEmpty else { return nil }
+
+        // `charRange.location` is monotonically increasing. Find the last
+        // page whose start does not exceed the offset, then retain the
+        // original half-open range check so all boundary behavior is unchanged.
+        var lowerBound = 0
+        var upperBound = pages.count
+        while lowerBound < upperBound {
+            let middle = lowerBound + (upperBound - lowerBound) / 2
+            if pages[middle].charRange.location <= offsetUTF16 {
+                lowerBound = middle + 1
+            } else {
+                upperBound = middle
             }
         }
-        return nil
+
+        let candidateIndex = lowerBound - 1
+        guard candidateIndex >= 0 else { return nil }
+        let page = pages[candidateIndex]
+        let start = page.charRange.location
+        let end = start + page.charRange.length
+        return offsetUTF16 >= start && offsetUTF16 < end ? page.pageIndex : nil
     }
 }
 #endif

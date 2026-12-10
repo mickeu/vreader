@@ -89,7 +89,7 @@ struct WebDAVServerProfileListView: View {
                 profileList
             }
         }
-        .navigationTitle(Text("settings.webdav.servers"))
+        .navigationTitle(Text(L10n.text("settings.webdav.servers")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -99,7 +99,7 @@ struct WebDAVServerProfileListView: View {
                     Image(systemName: "plus")
                 }
                 .accessibilityIdentifier("addWebDAVProfileButton")
-                .accessibilityLabel(Text("settings.add.server.37a46"))
+                .accessibilityLabel(Text(L10n.text("settings.add.server.37a46")))
             }
         }
         .task {
@@ -163,8 +163,8 @@ struct WebDAVServerProfileListView: View {
 
     private func alertTitle(for item: WebDAVListAlertItem?) -> String {
         switch item {
-        case .listError: return String(localized: "settings.profile.error")
-        case .confirmDeleteActive: return String(localized: "settings.delete.active.server")
+        case .listError: return L10n.text("settings.profile.error")
+        case .confirmDeleteActive: return L10n.text("settings.delete.active.server")
         case .none: return ""
         }
     }
@@ -173,7 +173,7 @@ struct WebDAVServerProfileListView: View {
     private func alertButtons(for item: WebDAVListAlertItem) -> some View {
         switch item {
         case .listError:
-            Button("ui.ok", role: .cancel) {
+            Button(L10n.text("ui.ok"), role: .cancel) {
                 // Codex round-3 Medium fix: clear BOTH the local alert
                 // slot and the underlying viewModel.listError. Direct
                 // button taps don't drive the `alertIsPresentedBinding`
@@ -185,7 +185,7 @@ struct WebDAVServerProfileListView: View {
             }
             .accessibilityIdentifier("listErrorOKButton")
         case .confirmDeleteActive(let target):
-            Button("ai.delete", role: .destructive) {
+            Button(L10n.text("ai.delete"), role: .destructive) {
                 let id = target.id
                 alertItem = nil
                 Task { await viewModel.deleteProfile(id) }
@@ -194,7 +194,7 @@ struct WebDAVServerProfileListView: View {
                 promoteDeferredListErrorIfAny()
             }
             .accessibilityIdentifier("confirmDeleteActiveWebDAVProfile")
-            Button("backup.cancel", role: .cancel) {
+            Button(L10n.text("backup.cancel"), role: .cancel) {
                 alertItem = nil
                 promoteDeferredListErrorIfAny()
             }
@@ -230,7 +230,7 @@ struct WebDAVServerProfileListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text("settings.no.webdav.servers")
+            Text(L10n.text("settings.no.webdav.servers"))
                 .font(.headline)
 
             Text("settings.add.a.webdav.server.to.back.up.and.restore.your.")
@@ -242,7 +242,7 @@ struct WebDAVServerProfileListView: View {
             Button {
                 editorContext = .add()
             } label: {
-                Label("settings.add.server", systemImage: "plus.circle.fill")
+                Label(L10n.text("settings.add.server"), systemImage: "plus.circle.fill")
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("emptyAddWebDAVServerButton")
@@ -301,9 +301,9 @@ struct WebDAVServerProfileListView: View {
             .buttonStyle(.borderless)
             .accessibilityIdentifier("webdavProfileRow_\(profile.id.uuidString)")
             .accessibilityLabel(rowAccessibilityLabel(for: profile))
-            .accessibilityValue(viewModel.activeID == profile.id ? String(localized: "ai.active") : "Not active")
+            .accessibilityValue(viewModel.activeID == profile.id ? L10n.text("ai.active") : L10n.text("accessibility.not.active"))
             .accessibilityAddTraits(viewModel.activeID == profile.id ? [.isSelected, .isButton] : .isButton)
-            .accessibilityHint(viewModel.activeID == profile.id ? "" : "Double-tap to make active.")
+            .accessibilityHint(viewModel.activeID == profile.id ? "" : L10n.text("accessibility.double.tap.to.make.active"))
 
             // Discoverable edit affordance (bug #174 precedent — leading-
             // edge swipe alone is not discoverable enough).
@@ -318,8 +318,8 @@ struct WebDAVServerProfileListView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("editWebDAVProfileButton_\(profile.id.uuidString)")
-            .accessibilityLabel(Text(String(format: NSLocalizedString("settings.edit.profile.displayname", comment: ""), profile.displayName)))
-            .accessibilityHint(Text("settings.opens.the.editor.for.this.server"))
+            .accessibilityLabel(Text(String(format: L10n.text("settings.edit.profile.displayname", comment: ""), profile.displayName)))
+            .accessibilityHint(Text(L10n.text("settings.opens.the.editor.for.this.server")))
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
@@ -332,7 +332,7 @@ struct WebDAVServerProfileListView: View {
                     Task { await viewModel.deleteProfile(profile.id) }
                 }
             } label: {
-                Label("ai.delete", systemImage: "trash")
+                Label(L10n.text("ai.delete"), systemImage: "trash")
             }
             .accessibilityIdentifier("deleteWebDAVProfile_\(profile.id.uuidString)")
         }
@@ -342,7 +342,7 @@ struct WebDAVServerProfileListView: View {
             Button {
                 editorContext = .edit(profile)
             } label: {
-                Label("settings.edit", systemImage: "pencil")
+                Label(L10n.text("settings.edit"), systemImage: "pencil")
             }
             .tint(.blue)
             .accessibilityIdentifier("editWebDAVProfile_\(profile.id.uuidString)")

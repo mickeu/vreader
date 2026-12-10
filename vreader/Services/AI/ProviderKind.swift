@@ -52,7 +52,7 @@ enum ProviderKind: String, Codable, Sendable, CaseIterable {
         case .openAICompatible:
             return "OpenAI-compatible"
         case .anthropicNative:
-            return String(localized: "ai.anthropic")
+            return L10n.text("ai.anthropic")
         }
     }
 
@@ -63,9 +63,9 @@ enum ProviderKind: String, Codable, Sendable, CaseIterable {
     var endpointPathHint: String {
         switch self {
         case .openAICompatible:
-            return String(localized: "ai.enter.the.base.url.only.the.app.appends.chat.com")
+            return L10n.text("ai.enter.the.base.url.only.the.app.appends.chat.com")
         case .anthropicNative:
-            return String(localized: "ai.enter.the.base.url.only.the.app.appends.v1.messa")
+            return L10n.text("ai.enter.the.base.url.only.the.app.appends.v1.messa")
         }
     }
 }

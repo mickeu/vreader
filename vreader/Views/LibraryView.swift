@@ -42,6 +42,8 @@ struct LibraryView: View {
     // menu) can read them. This mirrors `ReaderContainerView`'s split
     // with `ReaderContainerView+Sheets.swift`.
     @Environment(\.modelContext) var modelContext
+    @Environment(\.remoteBooksUnavailable) private var remoteBooksUnavailable
+    @Environment(\.containerMode) private var containerMode
     @State var viewModel: LibraryViewModel
     @State var bookToDelete: LibraryBookItem?
     @State var bookForInfo: LibraryBookItem?
@@ -74,6 +76,9 @@ struct LibraryView: View {
     /// picker state plus a coverVersion counter the card / row / rail
     /// views observe. Not `private` — `LibraryView+Body.swift` reads it.
     @State var coverPickCoordinator = CoverPickCoordinator()
+    /// Coalesces successful Files / Share Sheet imports into one visible confirmation.
+    @State var importFeedback = LibraryImportFeedback()
+    @State private var isShowingImportFeedback = false
     /// Feature #56 WI-14 — per-book translate-entire-book progress
     /// snapshots mirrored from `BookTranslationCoordinator.shared` via
     /// `.readerBookTranslationProgressDidChange`. Drives the optional
@@ -84,6 +89,10 @@ struct LibraryView: View {
     @State var translationProgressByBook: [String: BookTranslationProgress] = [:]
     /// Tracks NavigationStack path so the library chrome can hide during push transitions.
     @State private var navigationPath = NavigationPath()
+    /// This query must remain valid even when the migration-recovery store is
+    /// fresh: SchemaV12 includes RemoteBook, so SwiftData creates an empty
+    /// entity table and the query returns an empty array.
+    @Query private var remoteShelfBooks: [RemoteBook]
     /// Set before appending to navigationPath so the chrome hides before the push animation starts (bug #72).
     @State private var isPushingReader = false
     let syncMonitor: SyncStatusMonitor?
@@ -106,11 +115,14 @@ struct LibraryView: View {
             }
             // Liquid Glass: no painted shell and no custom nav bar — the
             // system draws the toolbar glass over the library content.
-            .navigationTitle(Text("app.library"))
+            .navigationTitle(Text(L10n.text("app.library")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { libraryToolbar }
             .navigationDestination(for: LibraryBookItem.self) { book in
                 ReaderContainerView(book: book)
+            }
+            .navigationDestination(for: RemoteBook.self) { remoteBook in
+                RemoteShelfReaderEntryView(remoteBook: remoteBook)
             }
             .refreshable {
                 await viewModel.refresh()
@@ -157,7 +169,9 @@ struct LibraryView: View {
                 viewModel: viewModel,
                 bookForDownloadSheet: $bookForDownloadSheet,
                 isPushingReader: $isPushingReader,
-                navigationPath: $navigationPath
+                navigationPath: $navigationPath,
+                importFeedback: importFeedback,
+                isShowingImportFeedback: $isShowingImportFeedback
             ))
             .modifier(LibraryViewSheets(
                 viewModel: viewModel,
@@ -214,9 +228,28 @@ struct LibraryView: View {
             // counts line stays in content.
             titleBlock
 
-            if viewModel.isEmpty {
+            if containerMode == .recoveredInMemory {
+                Section {
+                    Label(L10n.text("app.library.temporary.storage.notice"), systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, LibraryCardTokens.shellContentPadding)
+                .padding(.vertical, 8)
+            } else if remoteBooksUnavailable {
+                Text(L10n.text("app.library.remote.books.unavailable"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, LibraryCardTokens.shellContentPadding)
+                    .padding(.vertical, 8)
+            }
+
+            if viewModel.isEmpty && (remoteBooksUnavailable || remoteShelfBooks.filter(\.isInShelf).isEmpty) {
                 emptyState
             } else {
+                if !remoteBooksUnavailable && !remoteShelfBooks.filter(\.isInShelf).isEmpty {
+                    remoteShelfSection
+                }
                 if isSearchVisible {
                     LibrarySearchBar(query: $searchQuery)
                         .padding(.bottom, 12)
@@ -230,6 +263,30 @@ struct LibraryView: View {
                 scrollableBody
             }
         }
+    }
+
+    private var remoteShelfSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.text("booksource.remote.books"))
+                .font(.headline)
+                .padding(.horizontal, LibraryCardTokens.shellContentPadding)
+            ForEach(remoteShelfBooks.filter(\.isInShelf)) { remoteBook in
+                NavigationLink(value: remoteBook) {
+                    HStack(spacing: 12) {
+                        RemoteBookCoverThumbnail(coverURL: remoteBook.coverURL, title: remoteBook.title)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(remoteBook.title).font(.headline)
+                            if let author = remoteBook.author { Text(author).font(.subheadline).foregroundStyle(.secondary) }
+                            Text(L10n.text("booksource.remote.badge")).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, LibraryCardTokens.shellContentPadding)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.bottom, 12)
     }
 
     /// Pure derivation layer for the current search + filter state.
@@ -268,7 +325,7 @@ struct LibraryView: View {
     ) -> String {
         // One templated string per language — English needs the plural, and
         // Chinese does not, so neither language's grammar leaks into code.
-        return String(format: String(localized: "app.books.reading.counts"),
+        return String(format: L10n.text("app.books.reading.counts"),
                       counts.total, counts.reading)
     }
 
@@ -281,7 +338,7 @@ struct LibraryView: View {
             Button {
                 isShowingSettings = true
             } label: {
-                Label("app.settings", systemImage: "gearshape")
+                Label(L10n.text("app.settings"), systemImage: "gearshape")
             }
             .accessibilityIdentifier("settingsToolbarButton")
         }
@@ -290,7 +347,7 @@ struct LibraryView: View {
             Button {
                 isShowingImporter = true
             } label: {
-                Label("app.import.books", systemImage: "plus")
+                Label(L10n.text("app.import.books"), systemImage: "plus")
             }
             .accessibilityIdentifier("importBooksToolbarButton")
         }
@@ -299,7 +356,7 @@ struct LibraryView: View {
             Menu {
                 libraryMenuItems
             } label: {
-                Label("app.more", systemImage: "ellipsis.circle")
+                Label(L10n.text("app.more"), systemImage: "ellipsis.circle")
             }
             .accessibilityIdentifier("libraryMoreMenuButton")
         }
@@ -327,7 +384,7 @@ struct LibraryView: View {
             isSearchVisible.toggle()
             if !isSearchVisible { searchQuery = "" }
         } label: {
-            Label("library.search.title.author.content", systemImage: "magnifyingglass")
+            Label(L10n.text("library.search.title.author.content"), systemImage: "magnifyingglass")
         }
         .disabled(viewModel.isEmpty)
         .accessibilityIdentifier("librarySearchToggleButton")
@@ -335,14 +392,14 @@ struct LibraryView: View {
         Button {
             openCollections()
         } label: {
-            Label("library.collections", systemImage: "folder")
+            Label(L10n.text("library.collections"), systemImage: "folder")
         }
         .accessibilityIdentifier("collectionsToolbarButton")
 
         Button {
             isShowingOPDSCatalogs = true
         } label: {
-            Label("library.opds.catalogs", systemImage: "globe")
+            Label(L10n.text("library.opds.catalogs"), systemImage: "globe")
         }
         .accessibilityIdentifier("opdsCatalogsToolbarButton")
 
@@ -350,7 +407,7 @@ struct LibraryView: View {
             Button {
                 isShowingAIChat = true
             } label: {
-                Label("library.ai.chat", systemImage: "bubble.left.and.bubble.right")
+                Label(L10n.text("library.ai.chat"), systemImage: "bubble.left.and.bubble.right")
             }
             .accessibilityIdentifier("aiChatToolbarButton")
         }

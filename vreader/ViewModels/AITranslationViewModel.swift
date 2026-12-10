@@ -182,7 +182,7 @@ final class AITranslationViewModel {
             translatedText = response.content
             isLoading = false
         } catch {
-            applyFailure(error.localizedDescription)
+            applyFailure(ErrorMessageAuditor.sanitize(error))
         }
     }
 

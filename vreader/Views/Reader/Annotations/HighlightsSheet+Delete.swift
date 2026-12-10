@@ -210,7 +210,7 @@ extension HighlightsSheet {
         case .deleting:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("reader.deleting")
+                Text(L10n.text("reader.deleting"))
                     .font(.system(size: 11))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -244,8 +244,8 @@ extension HighlightsSheet {
             NotesRowError(
                 theme: theme,
                 message: actionKind(for: item) == .standalone
-                    ? String(localized: "reader.couldn.t.delete.the.note.tap.retry")
-                    : "Couldn't delete. Tap retry.",
+                    ? L10n.text("reader.couldn.t.delete.the.note.tap.retry")
+                    : L10n.text("reader.couldn.t.delete.highlight.tap.retry"),
                 onRetry: { Task { await retryDelete(item) } },
                 onUndo: { dismissRowState() }
             )
@@ -258,11 +258,11 @@ extension HighlightsSheet {
     func moreButtonLabel(for item: AnnotationStreamItem) -> String {
         switch item {
         case .highlight(let r):
-            let chapter = chapterTitle(for: r.locator) ?? "this position"
-            return String(format: NSLocalizedString("reader.actions.for.highlight.on.chapter", comment: ""), chapter)
+            let chapter = chapterTitle(for: r.locator) ?? L10n.text("reader.this.position")
+            return String(format: L10n.text("reader.actions.for.highlight.on.chapter", comment: ""), chapter)
         case .standalone(let r):
-            let chapter = chapterTitle(for: r.locator) ?? "this position"
-            return String(format: NSLocalizedString("reader.actions.for.note.on.chapter", comment: ""), chapter)
+            let chapter = chapterTitle(for: r.locator) ?? L10n.text("reader.this.position")
+            return String(format: L10n.text("reader.actions.for.note.on.chapter", comment: ""), chapter)
         }
     }
 }

@@ -46,7 +46,7 @@ final class ReaderAICoordinator {
     /// using AIContextExtractor, instead of sending the entire book.
     var currentTextContent: String {
         guard let loaded = loadedTextContent, !loaded.isEmpty else {
-            return fallbackTitle.isEmpty ? String(localized: "reader.no.content.available") : fallbackTitle
+            return fallbackTitle.isEmpty ? L10n.text("reader.no.content.available") : fallbackTitle
         }
         let extractor = AIContextExtractor()
         if let locator = currentLocator {

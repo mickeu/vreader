@@ -33,7 +33,7 @@ struct LibraryFilterChips: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: LibraryCardTokens.filterChipSpacing) {
-                chip(for: .allBooks, label: "ui.all.books")
+                chip(for: .allBooks, label: L10n.text("ui.all.books"))
                 ForEach(collections, id: \.name) { collection in
                     chip(
                         for: .collection(collection.name),

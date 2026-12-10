@@ -161,7 +161,7 @@ final class FoliateViewCoordinator: NSObject, WKScriptMessageHandler, WKNavigati
             if let parsed = FoliateMessageParser.parseError(body) {
                 onError("\(parsed.type): \(parsed.message)")
             } else {
-                onError("Unknown error from reader")
+                onError(L10n.text("error.reader.unknown"))
             }
 
         case "create-overlay":

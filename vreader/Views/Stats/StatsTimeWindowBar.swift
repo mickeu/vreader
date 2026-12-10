@@ -81,9 +81,9 @@ struct StatsTimeWindowBar: View {
     /// The label rendered on the Custom pill. Plain "Custom" when no range
     /// is applied; "Custom · <summary>" when one is.
     func customPillLabelForTesting(calendar: Calendar = .current) -> String {
-        guard let range = customRange else { return String(localized: "stats.custom") }
+        guard let range = customRange else { return L10n.text("stats.custom") }
         let label = range.summaryLabel(calendar: calendar)
-        return label.isEmpty ? String(localized: "stats.custom") : "Custom · \(label)"
+        return label.isEmpty ? L10n.text("stats.custom") : "Custom · \(label)"
     }
 
     /// Simulate an enum-pill tap.
@@ -158,7 +158,7 @@ struct StatsTimeWindowBar: View {
                     .foregroundStyle(active
                         ? Color(theme.paperColor)
                         : Color(theme.subColor))
-                Text("stats.custom")
+                Text(L10n.text("stats.custom"))
                     .font(.system(size: 12.5, weight: .semibold))
                 if active && !summary.isEmpty {
                     Text("·")
@@ -180,7 +180,7 @@ struct StatsTimeWindowBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("statsTimeWindowPill-custom")
-        .accessibilityLabel(active && !summary.isEmpty ? String(format: NSLocalizedString("stats.custom.range.summary", comment: ""), summary) : "Custom range")
+        .accessibilityLabel(active && !summary.isEmpty ? String(format: L10n.text("stats.custom.range.summary", comment: ""), summary) : L10n.text("stats.custom.range"))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

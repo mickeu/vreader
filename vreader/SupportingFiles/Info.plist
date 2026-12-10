@@ -12,7 +12,7 @@
 			<key>CFBundleTypeName</key>
 			<string>EPUB Book</string>
 			<key>LSHandlerRank</key>
-			<string>Owner</string>
+			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>org.idpf.epub-container</string>
@@ -22,7 +22,7 @@
 			<key>CFBundleTypeName</key>
 			<string>PDF Document</string>
 			<key>LSHandlerRank</key>
-			<string>Owner</string>
+			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.adobe.pdf</string>
@@ -32,7 +32,7 @@
 			<key>CFBundleTypeName</key>
 			<string>Plain Text</string>
 			<key>LSHandlerRank</key>
-			<string>Owner</string>
+			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.plain-text</string>
@@ -42,7 +42,7 @@
 			<key>CFBundleTypeName</key>
 			<string>Markdown Document</string>
 			<key>LSHandlerRank</key>
-			<string>Owner</string>
+			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>net.daringfireball.markdown</string>
@@ -52,7 +52,7 @@
 			<key>CFBundleTypeName</key>
 			<string>Kindle Book</string>
 			<key>LSHandlerRank</key>
-			<string>Owner</string>
+			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.amazon.azw3</string>

@@ -96,11 +96,11 @@ struct PDFBilingualPanel: View {
         case .off, .translated:
             return nil
         case .loading:
-            return "translating…"
+            return L10n.text("reader.pdf.bilingual.translating")
         case .offline:
-            return "offline"
+            return L10n.text("reader.pdf.bilingual.offline")
         case .empty:
-            return "no text on page"
+            return L10n.text("reader.pdf.bilingual.no.text.on.page")
         }
     }
 
@@ -151,7 +151,7 @@ struct PDFBilingualPanel: View {
     private var languageChip: some View {
         let glyph = Self.glyph(forLanguage: targetLanguage)
         HStack(spacing: 4) {
-            Text("ui.en")
+            Text(L10n.text("ui.en"))
                 .font(.system(size: 8.5, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 15, height: 15)
@@ -182,7 +182,7 @@ struct PDFBilingualPanel: View {
                 .foregroundStyle(Color(theme.subColor))
                 .kerning(0.3)
             if let suffix {
-                Text(String(format: NSLocalizedString("reader.suffix", comment: ""), suffix))
+                Text(String(format: L10n.text("reader.suffix", comment: ""), suffix))
                     .font(.system(size: 11.5, weight: .regular))
                     .foregroundStyle(
                         state == .loading
@@ -204,7 +204,7 @@ struct PDFBilingualPanel: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isCollapsed ? String(localized: "reader.expand.translation") : "Collapse translation")
+        .accessibilityLabel(isCollapsed ? L10n.text("reader.expand.translation") : L10n.text("reader.collapse.translation"))
         .accessibilityIdentifier(Self.chevronButtonIdentifier)
     }
 

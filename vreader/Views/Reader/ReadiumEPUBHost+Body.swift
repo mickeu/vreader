@@ -36,7 +36,7 @@ extension ReadiumEPUBHost {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.system(size: 48))
                         .foregroundStyle(.secondary)
-                    Text("reader.unable.to.open.this.book")
+                    Text(L10n.text("reader.unable.to.open.this.book"))
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }

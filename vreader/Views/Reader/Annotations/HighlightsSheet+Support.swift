@@ -78,10 +78,10 @@ extension HighlightsSheet {
     /// Empty-state heading for a filter — pinned to `HighlightsSheetV3`.
     func emptyTitle(_ filter: HighlightsSheetFilter) -> String {
         switch filter {
-        case .all:        return String(localized: "reader.no.highlights.or.notes.yet")
-        case .highlights: return String(localized: "reader.no.highlights.yet")
-        case .notes:      return String(localized: "reader.no.notes.yet")
-        case .bookmarks:  return String(localized: "reader.no.bookmarks.yet")
+        case .all:        return L10n.text("reader.no.highlights.or.notes.yet")
+        case .highlights: return L10n.text("reader.no.highlights.yet")
+        case .notes:      return L10n.text("reader.no.notes.yet")
+        case .bookmarks:  return L10n.text("reader.no.bookmarks.yet")
         }
     }
 
@@ -89,13 +89,13 @@ extension HighlightsSheet {
     func emptyBody(_ filter: HighlightsSheetFilter) -> String {
         switch filter {
         case .all:
-            return String(localized: "reader.long.press.any.passage.to.highlight.or.add.a.not")
+            return L10n.text("reader.long.press.any.passage.to.highlight.or.add.a.not")
         case .highlights:
-            return String(localized: "reader.long.press.any.passage.to.highlight.it.pick.a.co")
+            return L10n.text("reader.long.press.any.passage.to.highlight.it.pick.a.co")
         case .notes:
-            return String(localized: "reader.add.a.note.to.any.highlight.or.leave.a.standalon")
+            return L10n.text("reader.add.a.note.to.any.highlight.or.leave.a.standalon")
         case .bookmarks:
-            return String(localized: "reader.tap.the.bookmark.icon.in.the.top.bar.to.save.you")
+            return L10n.text("reader.tap.the.bookmark.icon.in.the.top.bar.to.save.you")
         }
     }
 

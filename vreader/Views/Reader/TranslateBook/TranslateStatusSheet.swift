@@ -37,7 +37,7 @@ struct TranslateStatusSheet: View {
     let onCancelAll: () -> Void
 
     var body: some View {
-        ReaderSheetChrome(theme: theme, title: String(format: NSLocalizedString("reader.translating.to.targetlanguagelabel", comment: ""), targetLanguageLabel)) {
+        ReaderSheetChrome(theme: theme, title: String(format: L10n.text("reader.translating.to.targetlanguagelabel", comment: ""), targetLanguageLabel)) {
             VStack(spacing: 0) {
                 hero
                 Divider().overlay(Color(theme.ruleColor)).padding(.top, 18)
@@ -53,10 +53,10 @@ struct TranslateStatusSheet: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(String(format: NSLocalizedString("reader.progress.completed", comment: ""), String(progress.completed)))
+                Text(String(format: L10n.text("reader.progress.completed", comment: ""), String(progress.completed)))
                     .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(String(format: NSLocalizedString("reader.progress.total", comment: ""), String(progress.total)))
+                Text(String(format: L10n.text("reader.progress.total", comment: ""), String(progress.total)))
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                 Spacer(minLength: 0)
@@ -97,10 +97,10 @@ struct TranslateStatusSheet: View {
 
     private var phaseLabel: String {
         switch progress.phase {
-        case .running: return "TRANSLATING"
-        case .completed: return "DONE"
-        case .cancelled: return "CANCELLED"
-        case .failed: return "PAUSED"
+        case .running: return L10n.text("translatestatussheet.phase.translating")
+        case .completed: return L10n.text("translatestatussheet.phase.done")
+        case .cancelled: return L10n.text("translatestatussheet.phase.cancelled")
+        case .failed: return L10n.text("translatestatussheet.phase.paused")
         case .idle: return ""
         }
     }
@@ -135,7 +135,7 @@ struct TranslateStatusSheet: View {
         VStack(spacing: 0) {
             Divider().overlay(Color(theme.ruleColor))
             Button(action: onCancelAll) {
-                Text("reader.cancel.translation")
+                Text(L10n.text("reader.cancel.translation"))
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(Color(red: 0xc4 / 255, green: 0x44 / 255, blue: 0x44 / 255))
                     .frame(maxWidth: .infinity)
@@ -171,7 +171,7 @@ struct ChapterStatusRow: View {
     var body: some View {
         HStack(spacing: 12) {
             iconChip
-            Text(String(format: NSLocalizedString("reader.ch.chapternumber", comment: ""), String(chapterNumber)))
+            Text(String(format: L10n.text("reader.ch.chapternumber", comment: ""), String(chapterNumber)))
                 .font(.system(size: 13.5, weight: state == .running ? .semibold : .medium))
                 .foregroundStyle(state == .queued ? Color(theme.subColor) : Color(theme.inkColor))
                 .lineLimit(1)
@@ -213,7 +213,7 @@ struct ChapterStatusRow: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Color(red: 0xc4 / 255, green: 0x44 / 255, blue: 0x44 / 255))
         case .queued:
-            Text(String(format: NSLocalizedString("reader.chapternumber", comment: ""), String(chapterNumber)))
+            Text(String(format: L10n.text("reader.chapternumber", comment: ""), String(chapterNumber)))
                 .font(.system(size: 10, weight: .medium).monospaced())
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -240,9 +240,9 @@ struct ChapterStatusRow: View {
     private var label: String {
         switch state {
         case .done: return ""
-        case .running: return "NOW"
-        case .failed: return "FAILED"
-        case .queued: return "QUEUED"
+        case .running: return L10n.text("translatestatussheet.row.now")
+        case .failed: return L10n.text("translatestatussheet.row.failed")
+        case .queued: return L10n.text("translatestatussheet.row.queued")
         }
     }
 

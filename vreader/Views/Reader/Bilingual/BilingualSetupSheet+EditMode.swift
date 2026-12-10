@@ -23,7 +23,7 @@ extension BilingualSetupSheet {
 
     /// "Bilingual mode" (first enable) / "Translation settings" (edit).
     var displayTitle: String {
-        isEditMode ? String(localized: "reader.translation.settings") : "Bilingual mode"
+        isEditMode ? L10n.text("reader.translation.settings") : "Bilingual mode"
     }
 
     /// The edit frame shows a leading Cancel text button; first-enable
@@ -35,8 +35,8 @@ extension BilingualSetupSheet {
     /// as a separate italic-serif run (design `BSSettingsSheet`).
     var contextStripText: String? {
         guard let editBookTitle else { return nil }
-        guard !editBookTitle.isEmpty else { return String(localized: "reader.bilingual.mode.is.on") }
-        return String(format: NSLocalizedString("reader.bilingual.mode.is.on.u.b7.editbooktitle", comment: ""), editBookTitle ?? "")
+        guard !editBookTitle.isEmpty else { return L10n.text("reader.bilingual.mode.is.on") }
+        return String(format: L10n.text("reader.bilingual.mode.is.on.u.b7.editbooktitle", comment: ""), editBookTitle ?? "")
     }
 
     /// The edit frame's book title — nil in first-enable mode.
@@ -108,7 +108,7 @@ extension BilingualSetupSheet {
     var cancelButton: some View {
         if showsCancelButton {
             Button(action: onCancel) {
-                Text("backup.cancel")
+                Text(L10n.text("backup.cancel"))
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
             }
@@ -128,7 +128,7 @@ extension BilingualSetupSheet {
                     .font(.system(size: 12))
                     .foregroundStyle(Color(theme.subColor))
                 (Text(title.isEmpty
-                        ? String(localized: "reader.bilingual.mode.is.on") : "Bilingual mode is on \u{B7} ")
+                        ? L10n.text("reader.bilingual.mode.is.on") : "Bilingual mode is on \u{B7} ")
                     .font(.system(size: 11.5))
                     + Text(title)
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 11.5)))
@@ -154,7 +154,7 @@ extension BilingualSetupSheet {
                         .font(.system(size: 6, weight: .heavy))
                         .foregroundStyle(.white)
                 )
-            Text("reader.already.translated.u.2014.switching.back.is.inst")
+            Text(L10n.text("reader.already.translated.u.2014.switching.back.is.inst"))
                 .font(.system(size: 10.5))
                 .foregroundStyle(Color(theme.subColor))
         }

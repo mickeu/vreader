@@ -124,7 +124,7 @@ struct AIProviderListView: View {
                 profileList
             }
         }
-        .navigationTitle(Text("settings.ai.providers"))
+        .navigationTitle(Text(L10n.text("settings.ai.providers")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -133,6 +133,7 @@ struct AIProviderListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel(Text(L10n.text("accessibility.add.ai.provider")))
                 .accessibilityIdentifier("addProviderProfileButton")
             }
         }
@@ -160,13 +161,13 @@ struct AIProviderListView: View {
                 }
             )
         }
-        .alert("ui.profile.error",
+        .alert(L10n.text("ui.profile.error"),
             isPresented: Binding(
                 get: { viewModel.listError != nil },
                 set: { if !$0 { viewModel.listError = nil } }
             )
         ) {
-            Button("ui.ok", role: .cancel) {}
+            Button(L10n.text("ui.ok"), role: .cancel) {}
         } message: {
             Text(viewModel.listError ?? "")
         }
@@ -183,7 +184,7 @@ struct AIProviderListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text("settings.no.ai.providers")
+            Text(L10n.text("settings.no.ai.providers"))
                 .font(.headline)
 
             Text("settings.add.an.ai.provider.to.use.the.assistant.you.can.")
@@ -195,7 +196,7 @@ struct AIProviderListView: View {
             Button {
                 editorContext = .add()
             } label: {
-                Label("settings.add.provider", systemImage: "plus.circle.fill")
+                Label(L10n.text("settings.add.provider"), systemImage: "plus.circle.fill")
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("emptyAddProviderButton")

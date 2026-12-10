@@ -38,20 +38,20 @@ struct NotesDeleteConfirm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(isStandalone ? String(localized: "reader.delete.this.note") : "Delete this highlight?")
+            Text(isStandalone ? L10n.text("reader.delete.this.note") : L10n.text("reader.delete.this.highlight"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color(theme.inkColor))
                 .padding(.bottom, 2)
             Text(isStandalone
-                 ? String(localized: "reader.the.note.comes.off.the.chapter.can.t.be.undone")
-                 : "The color, the note, and the underline come off the page. Can't be undone.")
+                 ? L10n.text("reader.the.note.comes.off.the.chapter.can.t.be.undone")
+                 : L10n.text("reader.highlight.delete.warning"))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 10)
             HStack(spacing: 8) {
                 Button(action: onCancel) {
-                    Text("backup.cancel")
+                    Text(L10n.text("backup.cancel"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
                         .frame(maxWidth: .infinity)
@@ -74,7 +74,7 @@ struct NotesDeleteConfirm: View {
                                 .controlSize(.mini)
                                 .tint(.white)
                         }
-                        Text(isBusy ? String(localized: "reader.deleting") : "ui.delete")
+                        Text(isBusy ? L10n.text("reader.deleting") : "ui.delete")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                     }
@@ -136,7 +136,7 @@ struct NotesRowError: View {
                 .foregroundStyle(Color(theme.inkColor))
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onRetry) {
-                Text("backup.retry")
+                Text(L10n.text("backup.retry"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .padding(.horizontal, 10).padding(.vertical, 4)
@@ -146,7 +146,7 @@ struct NotesRowError: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("notesRowErrorRetry")
             Button(action: onUndo) {
-                Text("reader.undo")
+                Text(L10n.text("reader.undo"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                     .padding(.horizontal, 10).padding(.vertical, 4)
@@ -192,7 +192,7 @@ struct NotesSwipeActions: View {
             cell(systemImage: "pencil", label: "Edit",
                  background: NotesDeleteInk.amber(theme), action: onEdit,
                  identifier: "notesSwipeEdit")
-            cell(systemImage: "trash", label: "ui.delete",
+            cell(systemImage: "trash", label: L10n.text("ui.delete"),
                  background: NotesDeleteInk.danger(theme), action: onDelete,
                  identifier: "notesSwipeDelete")
         }

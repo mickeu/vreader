@@ -74,10 +74,10 @@ enum BilingualSettingsEditModel {
     /// The footer CTA label (design CTA table).
     static func ctaLabel(dirty: DirtyKind, draftLanguageDisplay: String) -> String {
         switch dirty {
-        case .none:           return String(localized: "ai.done")
-        case .cachedLanguage: return String(format: NSLocalizedString("reader.switch.to.draftlanguagedisplay", comment: ""), draftLanguageDisplay)
+        case .none:           return L10n.text("ai.done")
+        case .cachedLanguage: return String(format: L10n.text("reader.switch.to.draftlanguagedisplay", comment: ""), draftLanguageDisplay)
         case .newLanguage, .granularityOnly:
-            return String(localized: "reader.apply.u.b7.re.translate.as.you.read")
+            return L10n.text("reader.apply.u.b7.re.translate.as.you.read")
         }
     }
 

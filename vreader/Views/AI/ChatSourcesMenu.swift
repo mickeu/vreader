@@ -28,9 +28,9 @@ struct ChatSourcesMenu: View {
             header
             Divider().overlay(Color(theme.ruleColor))
             VStack(spacing: 0) {
-                row(.notes, label: "ui.notes", icon: "note.text", count: counts.notes, isOn: selection.notes)
-                row(.highlights, label: "ui.highlights", icon: "highlighter", count: counts.highlights, isOn: selection.highlights)
-                row(.bookmarks, label: "ui.bookmarks", icon: "bookmark", count: counts.bookmarks, isOn: selection.bookmarks)
+                row(.notes, label: L10n.text("ui.notes"), icon: "note.text", count: counts.notes, isOn: selection.notes)
+                row(.highlights, label: L10n.text("ui.highlights"), icon: "highlighter", count: counts.highlights, isOn: selection.highlights)
+                row(.bookmarks, label: L10n.text("ui.bookmarks"), icon: "bookmark", count: counts.bookmarks, isOn: selection.bookmarks)
             }
             .padding(.vertical, 4)
             Divider().overlay(Color(theme.ruleColor))
@@ -49,10 +49,10 @@ struct ChatSourcesMenu: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("ai.your.annotations")
+            Text(L10n.text("ai.your.annotations"))
                 .font(.system(size: 15, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
-            Text("ai.add.what.you.ve.marked.to.the.context")
+            Text(L10n.text("ai.add.what.you.ve.marked.to.the.context"))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -71,7 +71,7 @@ struct ChatSourcesMenu: View {
                     Text(label)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
-                    Text(String(format: NSLocalizedString("ai.count.in.this.book", comment: ""), String(count)))
+                    Text(String(format: L10n.text("ai.count.in.this.book", comment: ""), String(count)))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Color(theme.subColor))
                 }

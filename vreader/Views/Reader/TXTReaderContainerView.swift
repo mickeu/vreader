@@ -43,8 +43,8 @@ struct TXTReaderContainerView: View {
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
     /// Bug #284: `internal` (was `private`) so `TXTReaderContainerView+Paged.swift`
     /// can read it for the chrome-aware paged viewport + indicator de-dup.
-    /// Bottom chrome starts hidden — a double tap on the text reveals it.
-    /// (The chapter-title overlay above never consults this flag.)
+    /// Top chrome belongs to ReaderContainerView and is always retained. This
+    /// local flag controls only the TXT bottom reading-settings chrome.
     @State var isChromeVisible = false
     /// Bottom readout + toolbar band — hidden until the reader double-taps.
     @State var isBottomChromeVisible = false
@@ -57,6 +57,9 @@ struct TXTReaderContainerView: View {
     /// True while the attributed string is being built for the first time.
     /// Subsequent rebuilds (e.g., settings changes) keep old content visible.
     @State private var isBuildingInitialAttrString = false
+    /// Owns background construction started by this container. A superseding
+    /// rebuild and view disappearance both cancel it before new work begins.
+    @State private var attributedRebuildTask: Task<Void, Never>?
     /// Pre-split chunks for large files.
     @State private var textChunks: [String]?
     /// Cumulative UTF-16 start offsets per chunk.
@@ -141,6 +144,13 @@ struct TXTReaderContainerView: View {
     /// Whether the ViewModel has chapter-based display data available.
     private var hasChapterDisplay: Bool {
         viewModel.chapterIndex != nil && viewModel.currentChapterText != nil
+    }
+
+    /// A chapter index is the currently implemented unit for genuine TXT page
+    /// turns. When it is absent, even with Paged selected, rendering remains
+    /// continuous rather than pretending a page navigator exists.
+    private var isChapterlessPagedFallback: Bool {
+        settingsStore?.epubLayout == .paged && viewModel.chapterIndex == nil
     }
 
     /// Whether the ViewModel is rendering chaptered TXT as one continuous
@@ -266,9 +276,25 @@ struct TXTReaderContainerView: View {
                 await openAndWireOnAppear()
             }
             .task(id: attrStringKey) {
-                await rebuildAttributedStringForCurrentKey()
+                attributedRebuildTask?.cancel()
+                let task = Task { @MainActor in
+                    await rebuildAttributedStringForCurrentKey()
+                }
+                attributedRebuildTask = task
+                await task.value
             }
             .onDisappear {
+                attributedRebuildTask?.cancel()
+                attributedRebuildTask = nil
+                // Invalidate any queued 150 ms paged-layout request. A delayed
+                // closure must not paginate a detached reader after navigation.
+                uiState.scheduledPaginationRequest = nil
+                // The turner's Task is not SwiftUI-owned. Stop it explicitly
+                // before this container can leave the hierarchy, otherwise its
+                // timer may continue advancing/persisting a no-longer-visible
+                // reader until the asynchronous ViewModel close completes.
+                uiState.autoPageTurner?.stop()
+                uiState.onAutoAdvancePersist = nil
                 let bgTaskID = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
                 Task {
                     await viewModel.close()
@@ -300,16 +326,16 @@ struct TXTReaderContainerView: View {
                     break
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
-                // Bottom chrome is opt-in: double tap shows/hides it without
-                // touching the always-on top bar.
-                isBottomChromeVisible.toggle()
+            .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
+                // The parent owns the always-visible top bar. Ordinary taps
+                // retain their normal routing (center chrome handling or page
+                // turns) and must not independently toggle TXT bottom chrome.
                 uiState.autoPageTurner?.pause()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-                // Bug #131: pause auto-page-turner on tap so the user has time
-                // to read the chrome they just summoned.
-                isChromeVisible.toggle()
+            .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
+                // The paged UIKit renderer emits this too. Keep double tap
+                // exclusively for the bottom reading-settings chrome.
+                isBottomChromeVisible.toggle()
                 uiState.autoPageTurner?.pause()
             }
             .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
@@ -387,6 +413,7 @@ struct TXTReaderContainerView: View {
             readerContentGroup
                 .accessibilityIdentifier("txtReaderContainer")
                 .accessibilityValue(readerAccessibilityValue)
+                .accessibilityHint(chapterlessPagedFallbackAccessibilityHint ?? "")
 
             chapterTitleOverlay
             bottomChromeOverlay
@@ -438,6 +465,10 @@ struct TXTReaderContainerView: View {
             // TXTChapterOffsetIndex; chapter boundaries are invisible in the
             // scroll flow.
             continuousChapteredReaderContent(chunks: chunks, offsets: offsets)
+        } else if isChapterlessPagedFallback {
+            // Paged TXT needs a chapter index for a real navigator. Preserve
+            // readable continuous content until chapterless pagination exists.
+            chapterlessPagedFallbackView
         } else if isPagedChapterMode,
                   let chapterText = viewModel.currentChapterText,
                   let attrStr = chapterAttrString {
@@ -468,6 +499,28 @@ struct TXTReaderContainerView: View {
             loadingView
         } else {
             Color.clear
+        }
+    }
+
+    /// Chapterless TXT has no safe page-boundary model yet. Keep its existing
+    /// continuous reader visible and explain the fallback instead of yielding a
+    /// blank/inert paged canvas.
+    @ViewBuilder
+    private var chapterlessPagedFallbackView: some View {
+        VStack(spacing: 0) {
+            Text(L10n.text("reader.txt.no.chapters.continuous.notice"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 6)
+                .accessibilityIdentifier("txtPagedFallbackNotice")
+            if viewModel.textContent != nil && isLargeFile,
+               let chunks = textChunks, let offsets = chunkStartOffsets {
+                chunkedReaderContent(chunks: chunks, offsets: offsets)
+            } else if let text = viewModel.textContent, let attrStr = preparedAttrString {
+                readerContent(text: text, attributedText: attrStr)
+            } else {
+                loadingView
+            }
         }
     }
 
@@ -511,8 +564,11 @@ struct TXTReaderContainerView: View {
                             seekValue: seekValue, chapter: chapter
                         )
                     },
-                    leadingLabel: "Chapter \(viewModel.currentChapterIdx + 1)"
-                        + " of \(viewModel.totalChapterCount)",
+                    leadingLabel: String(
+                        format: L10n.text("reader.txt.chapter.progress %lld %lld", comment: ""),
+                        viewModel.currentChapterIdx + 1,
+                        viewModel.totalChapterCount
+                    ),
                     // Feature #101: the trailing slot is the pages readout
                     // (chapter-local page in paged mode, scroll percent
                     // otherwise); session time lives inside the time readout.
@@ -543,11 +599,11 @@ struct TXTReaderContainerView: View {
                             uiState.scrollToOffset = charOffset
                         }
                     },
-                    leadingLabel: ScrollProgressHelper.percentageLabel(chapterScrollFraction),
+                    leadingLabel: ScrollProgressHelper.readingProgressLabel(chapterScrollFraction),
                     // Feature #101: book-level percent as the pages readout
                     // (the leading shows the TOC-chapter fraction when TOC
                     // entries exist); session time moved into the time readout.
-                    trailingLabel: ScrollProgressHelper.percentageLabel(
+                    trailingLabel: ScrollProgressHelper.readingProgressLabel(
                         viewModel.totalProgression ?? 0),
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
@@ -557,16 +613,18 @@ struct TXTReaderContainerView: View {
         }
     }
 
-    /// Feature #101: the chapter-mode pages readout for the trailing chrome
-    /// slot. Paged TXT (bug #284) shows the chapter-local page position;
-    /// scroll-within-chapter shows the in-chapter percent. Falls back to the
-    /// percent across the first-render transition (zero total pages), the
-    /// same guard as MD's `pagedLeadingLabel()`.
+    /// Feature #101: the chapter-mode readout for the trailing chrome slot.
+    /// Paged TXT shows the chapter-local page position; scrolling TXT shows a
+    /// human-readable read percentage (or the completed state).
     private var chapterPagesReadout: String {
         if isPagedMode, let nav = uiState.pageNavigator, nav.totalPages > 0 {
-            return "Page \(uiState.pagedCurrentPage + 1) of \(nav.totalPages)"
+            return String(
+                format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
+                uiState.pagedCurrentPage + 1,
+                nav.totalPages
+            )
         }
-        return ScrollProgressHelper.percentageLabel(chapterScrollFraction)
+        return ScrollProgressHelper.readingProgressLabel(chapterScrollFraction)
     }
 
     // MARK: - On-Appear Open + Wiring
@@ -630,6 +688,7 @@ struct TXTReaderContainerView: View {
     /// within the Swift type-checker's complexity budget. Behavior is unchanged.
     @MainActor
     private func rebuildAttributedStringForCurrentKey() async {
+        guard !Task.isCancelled else { return }
         // Bug #180: in continuous mode the chunked UITableView builds per-cell
         // attributed strings lazily; no whole-document or per-chapter
         // NSAttributedString is built here.
@@ -676,17 +735,19 @@ struct TXTReaderContainerView: View {
                 // The detached closure returns the converted display text
                 // alongside the typography result so the #1218 debug post can
                 // run on the main actor after the cancel check.
-                let result = await Task.detached(priority: .userInitiated) { () -> (wrapped: SendableAttributedString, displayText: String) in
+                let result = await Task.detached(priority: .userInitiated) { () -> (wrapped: SendableAttributedString, displayText: String)? in
+                    guard !Task.isCancelled else { return nil }
                     let displayText = conversion != .none
                         ? TextMapper.apply(transforms: [SimpTradTransform(direction: conversion)], to: chapterText).text
                         : chapterText
+                    guard !Task.isCancelled else { return nil }
                     let wrapped = TXTAttributedStringBuilder.buildChapterStartSendable(
                         text: displayText, config: config,
                         headingLineLength: headingLineLength
                     )
-                    return (wrapped, displayText)
+                    return Task.isCancelled ? nil : (wrapped, displayText)
                 }.value
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, let result else { return }
                 typographedAttrString = result.wrapped.value
                 #if DEBUG
                 postRenderedTextForDebug(result.displayText)
@@ -721,21 +782,24 @@ struct TXTReaderContainerView: View {
             if isInitial { isBuildingInitialAttrString = true }
             defer { if isInitial { isBuildingInitialAttrString = false } }
 
-            let splitResult = await Task.detached(priority: .userInitiated) {
+            let splitResult = await Task.detached(priority: .userInitiated) { () -> ([String], [Int])? in
+                guard !Task.isCancelled else { return nil }
                 let text = conversion != .none
                     ? TextMapper.apply(transforms: [SimpTradTransform(direction: conversion)], to: rawText).text
                     : rawText
+                guard !Task.isCancelled else { return nil }
                 let chunks = TXTTextChunker.split(text: text, targetChunkSize: 16384)
                 var offsets: [Int] = []
                 offsets.reserveCapacity(chunks.count)
                 var cumulative = 0
                 for chunk in chunks {
+                    guard !Task.isCancelled else { return nil }
                     offsets.append(cumulative)
                     cumulative += chunk.utf16.count
                 }
                 return (chunks, offsets)
             }.value
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let splitResult else { return }
             textChunks = splitResult.0
             chunkStartOffsets = splitResult.1
             #if DEBUG
@@ -747,13 +811,16 @@ struct TXTReaderContainerView: View {
             if isInitial { isBuildingInitialAttrString = true }
             defer { if isInitial { isBuildingInitialAttrString = false } }
 
-            let built = await Task.detached(priority: .userInitiated) { () -> (wrapped: SendableAttributedString, text: String) in
+            let built = await Task.detached(priority: .userInitiated) { () -> (wrapped: SendableAttributedString, text: String)? in
+                guard !Task.isCancelled else { return nil }
                 let text = conversion != .none
                     ? TextMapper.apply(transforms: [SimpTradTransform(direction: conversion)], to: rawText).text
                     : rawText
-                return (TXTAttributedStringBuilder.buildSendable(text: text, config: config), text)
+                guard !Task.isCancelled else { return nil }
+                let wrapped = TXTAttributedStringBuilder.buildSendable(text: text, config: config)
+                return Task.isCancelled ? nil : (wrapped, text)
             }.value
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let built else { return }
             let wrapped = built.wrapped
             #if DEBUG
             postRenderedTextForDebug(built.text)
@@ -866,7 +933,7 @@ struct TXTReaderContainerView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text("reader.loading.u.2026")
+            Text(L10n.text("reader.loading.u.2026"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -1305,10 +1372,19 @@ struct TXTReaderContainerView: View {
     /// `updatePaginationIfNeeded()` stub (never called — see bug #157) was
     /// removed when the real renderer was wired.
     var isPagedMode: Bool {
-        // Paged layout needs a loaded chapter to page through. A chaptered
-        // book pages chapter-by-chapter regardless of size; a chapterless
-        // large file keeps its chunked scroll path (hasChapterDisplay is false).
+        // A chapter index is the current real pagination model. If detection
+        // yields no chapters, keep the existing continuous reader instead of
+        // presenting a non-functional paged surface.
         settingsStore?.epubLayout == .paged && hasChapterDisplay
+    }
+
+    /// User-visible explanation for the explicit chapterless fallback. The
+    /// value is wired into the accessibility contract so VoiceOver users are
+    /// never told a page turn is available when it is not.
+    private var chapterlessPagedFallbackAccessibilityHint: String? {
+        settingsStore?.epubLayout == .paged && viewModel.chapterIndex == nil
+            ? L10n.text("reader.txt.no.chapters.continuous.accessibility.hint")
+            : nil
     }
 
     // MARK: - Chapter Progress (Bug #31)

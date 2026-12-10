@@ -297,7 +297,10 @@ final class BookImporter: BookImporting, Sendable {
             NotificationCenter.default.post(
                 name: .bookDidImport,
                 object: nil,
-                userInfo: ["fingerprintKey": existing.fingerprintKey]
+                userInfo: [
+                    "fingerprintKey": existing.fingerprintKey,
+                    "title": resolvedTitle
+                ]
             )
 
             // Return persisted metadata. For an identical file (same SHA-256 + size),
@@ -420,7 +423,10 @@ final class BookImporter: BookImporting, Sendable {
         NotificationCenter.default.post(
             name: .bookDidImport,
             object: nil,
-            userInfo: ["fingerprintKey": persisted.fingerprintKey]
+            userInfo: [
+                "fingerprintKey": persisted.fingerprintKey,
+                "title": persisted.title
+            ]
         )
 
         // Step 13: EPUB pre-extraction for instant open (WI-8)

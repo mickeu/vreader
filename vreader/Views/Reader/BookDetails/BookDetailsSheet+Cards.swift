@@ -83,7 +83,8 @@ extension BookDetailsSheet {
                 .tracking(0.8)
                 .foregroundStyle(Color(theme.subColor))
             VStack(spacing: 0) { content() }
-                .background(cardBackground)
+                // Leave the system sheet's grouped Liquid Glass visible;
+                // text contrast comes from the appearance-matched theme.
                 .clipShape(RoundedRectangle(cornerRadius: 14))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -94,9 +95,5 @@ extension BookDetailsSheet {
         Color(theme.ruleColor).frame(height: 0.5)
     }
 
-    /// Card surface fill — design `t.isDark ? rgba(255,255,255,0.04) : #fff`.
-    var cardBackground: Color {
-        theme.isDark ? Color.white.opacity(0.04) : Color.white
-    }
 }
 #endif

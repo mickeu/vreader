@@ -35,17 +35,17 @@ enum ReadingTimeFormatter {
         let totalMinutes = totalSeconds / 60
 
         if totalMinutes < 1 {
-            return "<1m read"
+            return L10n.text("readingtimeformatter.reading.less.than.one.minute")
         }
 
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
 
         if hours == 0 {
-            return "\(minutes)m read"
+            return String(format: L10n.text("readingtimeformatter.reading.minutes", comment: ""), minutes)
         }
 
-        return "\(hours)h \(minutes)m read"
+        return String(format: L10n.text("readingtimeformatter.reading.hours.minutes", comment: ""), hours, minutes)
     }
 
     /// Formats total reading seconds as a bare duration — no " read" suffix.
@@ -71,9 +71,9 @@ enum ReadingTimeFormatter {
         let minutes = totalMinutes % 60
 
         if hours == 0 {
-            return "\(minutes)m"
+            return String(format: L10n.text("readingtimeformatter.duration.minutes", comment: ""), minutes)
         }
-        return "\(hours)h \(minutes)m"
+        return String(format: L10n.text("readingtimeformatter.duration.hours.minutes", comment: ""), hours, minutes)
     }
 
     /// Formats total reading seconds as whole hours only — the compact
@@ -95,10 +95,10 @@ enum ReadingTimeFormatter {
     /// - negative -> "0h"
     static func formatCompactHours(totalSeconds: Int) -> String {
         let clamped = max(0, totalSeconds)
-        if clamped == 0 { return "0h" }
+        if clamped == 0 { return L10n.text("readingtimeformatter.compact.zero.hours") }
         let hours = clamped / 3_600
-        if hours == 0 { return "<1h" }
-        return "\(hours)h"
+        if hours == 0 { return L10n.text("readingtimeformatter.compact.less.than.one.hour") }
+        return String(format: L10n.text("readingtimeformatter.compact.hours", comment: ""), hours)
     }
 
     /// Feature #101: the TOTAL-time display for the combined readout and the
@@ -114,7 +114,7 @@ enum ReadingTimeFormatter {
     static func totalDisplay(totalSeconds: Int) -> String {
         let clamped = max(0, totalSeconds)
         let hours = clamped / 3_600
-        if hours >= 10 { return "\(hours)h" }
+        if hours >= 10 { return String(format: L10n.text("readingtimeformatter.compact.hours", comment: ""), hours) }
         return formatDuration(totalSeconds: clamped)
     }
 
@@ -133,8 +133,10 @@ enum ReadingTimeFormatter {
         sessionSeconds: Int, liveTotalSeconds: Int, isFirstSession: Bool
     ) -> String? {
         guard let session = formatReadingTime(totalSeconds: sessionSeconds) else { return nil }
-        if isFirstSession { return "\(session) \u{B7} first session" }
-        return "\(session) \u{B7} \(totalDisplay(totalSeconds: liveTotalSeconds)) total"
+        if isFirstSession {
+            return String(format: L10n.text("readingtimeformatter.combined.first.session", comment: ""), session)
+        }
+        return String(format: L10n.text("readingtimeformatter.combined.total", comment: ""), session, totalDisplay(totalSeconds: liveTotalSeconds))
     }
 
     // MARK: - Speed
@@ -158,14 +160,14 @@ enum ReadingTimeFormatter {
         if let pph = averagePagesPerHour {
             let rounded = Int(pph.rounded())
             if rounded > 0 {
-                return "~\(rounded) pages/hr"
+                return String(format: L10n.text("readingtimeformatter.speed.pages.per.hour", comment: ""), rounded)
             }
         }
 
         if let wpm = averageWordsPerMinute {
             let rounded = Int((wpm / 10.0).rounded()) * 10
             if rounded > 0 {
-                return "~\(rounded) wpm"
+                return String(format: L10n.text("readingtimeformatter.speed.words.per.minute", comment: ""), rounded)
             }
         }
 
@@ -207,24 +209,34 @@ enum ReadingTimeFormatter {
         relativeTo now: Date = Date()
     ) -> String {
         let elapsed = now.timeIntervalSince(date)
-        if elapsed < 60 { return String(localized: "readingtimeformatter.swift.just.now") }
+        if elapsed < 60 { return L10n.text("readingtimeformatter.swift.just.now") }
 
         let minutes = Int(elapsed / 60)
-        if minutes < 60 { return "\(minutes)m ago" }
+        if minutes < 60 {
+            return String(format: L10n.text("readingtimeformatter.relative.minutes.ago", comment: ""), minutes)
+        }
 
         let hours = Int(elapsed / 3_600)
-        if hours < 24 { return "\(hours)h ago" }
+        if hours < 24 {
+            return String(format: L10n.text("readingtimeformatter.relative.hours.ago", comment: ""), hours)
+        }
 
         let days = Int(elapsed / 86_400)
-        if days == 1 { return String(localized: "readingtimeformatter.swift.yesterday") }
-        if days < 7 { return "\(days)d ago" }
+        if days == 1 { return L10n.text("readingtimeformatter.swift.yesterday") }
+        if days < 7 {
+            return String(format: L10n.text("readingtimeformatter.relative.days.ago", comment: ""), days)
+        }
 
         let weeks = days / 7
-        if weeks < 5 { return "\(weeks)w ago" }
+        if weeks < 5 {
+            return String(format: L10n.text("readingtimeformatter.relative.weeks.ago", comment: ""), weeks)
+        }
 
         let months = days / 30
-        if months < 12 { return "\(months)mo ago" }
+        if months < 12 {
+            return String(format: L10n.text("readingtimeformatter.relative.months.ago", comment: ""), months)
+        }
 
-        return "\(days / 365)y ago"
+        return String(format: L10n.text("readingtimeformatter.relative.years.ago", comment: ""), days / 365)
     }
 }

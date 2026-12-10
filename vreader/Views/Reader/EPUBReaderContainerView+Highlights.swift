@@ -78,18 +78,18 @@ extension EPUBReaderContainerView {
                 Spacer()
             }
             .padding(.top)
-            .navigationTitle(Text("annotations.add.note"))
+            .navigationTitle(Text(L10n.text("annotations.add.note")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("backup.cancel") {
+                    Button(L10n.text("backup.cancel")) {
                         showNoteSheet = false
                         pendingSelectionEvent = nil
                     }
                     .accessibilityIdentifier("epubNoteCancelButton")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("booksource.save") {
+                    Button(L10n.text("booksource.save")) {
                         guard let event = pendingSelectionEvent,
                               let container = modelContainer else {
                             showNoteSheet = false

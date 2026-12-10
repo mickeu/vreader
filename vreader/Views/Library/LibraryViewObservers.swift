@@ -29,6 +29,8 @@ struct LibraryViewObservers: ViewModifier {
     @Binding var bookForDownloadSheet: LibraryBookItem?
     @Binding var isPushingReader: Bool
     @Binding var navigationPath: NavigationPath
+    let importFeedback: LibraryImportFeedback
+    @Binding var isShowingImportFeedback: Bool
 
     func body(content: Content) -> some View {
         content
@@ -58,8 +60,29 @@ struct LibraryViewObservers: ViewModifier {
             // import. The Share-Sheet / system-Open-in path does not
             // call `loadBooks()` directly, so this keeps the library in
             // sync without a cold launch.
-            .onReceive(NotificationCenter.default.publisher(for: .bookDidImport)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .bookDidImport)) { notification in
                 Task { await viewModel.refresh(force: true) }
+                if let title = notification.userInfo?["title"] as? String {
+                    importFeedback.enqueue(title: title)
+                    // `enqueue` debounces presentation. Setting this binding
+                    // here would present an empty alert before `message` is
+                    // populated; the onChange observer below presents it only
+                    // once the localized message is ready.
+                }
+            }
+            .alert(
+                Text(L10n.text("library.import.added.title")),
+                isPresented: $isShowingImportFeedback
+            ) {
+                Button(L10n.text("ui.ok")) {
+                    importFeedback.dismiss()
+                    isShowingImportFeedback = false
+                }
+            } message: {
+                Text(importFeedback.message ?? "")
+            }
+            .onChange(of: importFeedback.message) { _, message in
+                isShowingImportFeedback = message != nil
             }
             // Bug #254: the DebugBridge observers attach ONLY in DEBUG. Both
             // this call site AND the `LibraryDebugBridgeObservers` struct are
@@ -120,7 +143,7 @@ struct LibraryViewObservers: ViewModifier {
                     profileStore: WebDAVServerProfileStore.shared
                 )
             } catch {
-                viewModel.setError("Cannot start download: \(error.localizedDescription)")
+                viewModel.setError(String(format: L10n.text("library.download.start.failed"), error.localizedDescription))
                 return
             }
             let result = coordinator.enqueue(
@@ -134,11 +157,11 @@ struct LibraryViewObservers: ViewModifier {
             )
             switch result {
             case .deferredWiFi:
-                viewModel.setError("Wi-Fi only — turn on the toggle in Backup settings to allow cellular.")
+                viewModel.setError(L10n.text("library.download.wifi.only"))
             case .notReady:
-                viewModel.setError("Lazy-download coordinator unavailable.")
+                viewModel.setError(L10n.text("library.download.coordinator.unavailable"))
             case .taskDescriptionEncodeFailed:
-                viewModel.setError("Internal error encoding download task.")
+                viewModel.setError(L10n.text("library.download.task.encode.failed"))
             case .started:
                 bookForDownloadSheet = book
             }

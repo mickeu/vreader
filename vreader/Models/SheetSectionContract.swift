@@ -49,11 +49,11 @@ enum ReaderSheetKind: String, CaseIterable, Sendable {
     /// chrome title is `nil`.
     var designTitle: String? {
         switch self {
-        case .display:         return String(localized: "sheetsectioncontract.swift.display")
+        case .display:         return L10n.text("sheetsectioncontract.swift.display")
         case .tableOfContents: return nil    // runtime: the book title
-        case .annotations:     return String(localized: "sheetsectioncontract.swift.annotations")
+        case .annotations:     return L10n.text("sheetsectioncontract.swift.annotations")
         case .aiAssistant:     return nil    // custom sparkle header
-        case .appSettings:     return String(localized: "app.settings")
+        case .appSettings:     return L10n.text("app.settings")
         }
     }
 
@@ -66,18 +66,18 @@ enum ReaderSheetKind: String, CaseIterable, Sendable {
             // `ReaderSettingsSheet`: a brightness slider, then the
             // labelled Theme / Font / Size / Line spacing / Margin
             // sections (`SectionLabel`s).
-            return ["ui.brightness", String(localized: "ui.theme"), String(localized: "ui.font"), String(localized: "ui.size"),
-                    "ui.line.spacing", String(localized: "ui.margin")]
+            return [L10n.text("ui.brightness"), L10n.text("ui.theme"), L10n.text("ui.font"), L10n.text("ui.size"),
+                    L10n.text("ui.line.spacing"), L10n.text("ui.margin")]
         case .tableOfContents:
             // `TOCSheet`: a Contents / Bookmarks tab pair.
-            return ["ui.contents", String(localized: "ui.bookmarks")]
+            return [L10n.text("ui.contents"), L10n.text("ui.bookmarks")]
         case .annotations:
             // `HighlightsSheet`: the All / Highlights / Notes /
             // Bookmarks filter-chip row.
-            return ["ui.all", String(localized: "ui.highlights"), String(localized: "ui.notes"), String(localized: "ui.bookmarks")]
+            return [L10n.text("ui.all"), L10n.text("ui.highlights"), L10n.text("ui.notes"), L10n.text("ui.bookmarks")]
         case .aiAssistant:
             // `AISheet`: the Summarize / Chat / Translate tab triple.
-            return ["ui.summarize", String(localized: "ui.chat"), String(localized: "ui.translate")]
+            return [L10n.text("ui.summarize"), L10n.text("ui.chat"), L10n.text("ui.translate")]
         case .appSettings:
             // `SettingsSheet`: the grouped `SectionLabel`s. Note —
             // the app's `SettingsView` declares Cloud & Sync / Reading
@@ -88,7 +88,7 @@ enum ReaderSheetKind: String, CaseIterable, Sendable {
             // directly-declared groups. The #1597 design (feature #96
             // WI-2) REGROUPED the former "About" group under "Support"
             // (Diagnostics entry + the retained About rows).
-            return ["Cloud & Sync", "AI", String(localized: "ui.reading"), String(localized: "ui.support")]
+            return [L10n.text("settings.cloud.sync"), L10n.text("settings.ai.section"), L10n.text("ui.reading"), L10n.text("ui.support")]
         }
     }
 }

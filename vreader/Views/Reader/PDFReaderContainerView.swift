@@ -48,8 +48,9 @@ struct PDFReaderContainerView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
-    /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
-    @State private var isChromeVisible = true
+    /// Double-tap only toggles this reader's bottom settings chrome; the parent
+    /// ReaderContainerView owns and keeps the top chrome visible.
+    @State private var isBottomChromeVisible = true
     /// Pending PDF text selection event for highlight action menu.
     @State var pendingSelectionEvent: ReaderSelectionEvent?
     /// Whether the highlight action sheet is visible.
@@ -167,7 +168,7 @@ struct PDFReaderContainerView: View {
             // Feature #60 WI-6b: shared bottom chrome (scrubber +
             // labels + toolbar). Hidden when TTS is active to avoid
             // overlap (bug #97).
-            if viewModel.isDocumentLoaded && isChromeVisible
+            if viewModel.isDocumentLoaded && isBottomChromeVisible
                 && (ttsService?.state ?? .idle) == .idle {
                 bottomOverlay
             }
@@ -255,8 +256,10 @@ struct PDFReaderContainerView: View {
                 } catch {}
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            isChromeVisible.toggle()
+        .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
+            // Keep the parent top chrome untouched; double tap is exclusively
+            // the bottom settings chrome gesture for all reader formats.
+            isBottomChromeVisible.toggle()
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
             guard viewModel.isDocumentLoaded else { return }
@@ -323,20 +326,20 @@ struct PDFReaderContainerView: View {
             isPresented: $showHighlightSheet,
             titleVisibility: .visible
         ) {
-            Button("reader.highlight") {
+            Button(L10n.text("reader.highlight")) {
                 guard let event = pendingSelectionEvent,
                       let container = modelContainer else { return }
                 handleHighlightAction(event: event, container: container)
             }
-            Button("annotations.add.note") {
+            Button(L10n.text("annotations.add.note")) {
                 noteText = ""
                 showNoteSheet = true
             }
-            Button("reader.copy") {
+            Button(L10n.text("reader.copy")) {
                 guard let event = pendingSelectionEvent else { return }
                 UIPasteboard.general.string = event.selectedText
             }
-            Button("backup.cancel", role: .cancel) {
+            Button(L10n.text("backup.cancel"), role: .cancel) {
                 pendingSelectionEvent = nil
             }
         }

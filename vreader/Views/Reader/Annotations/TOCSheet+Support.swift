@@ -31,7 +31,7 @@ extension TOCSheet {
     func bookmarkPreview(_ bookmark: BookmarkRecord) -> String {
         if let title = bookmark.title, !title.isEmpty { return title }
         if let quote = bookmark.locator.textQuote, !quote.isEmpty { return quote }
-        return String(localized: "reader.bookmark")
+        return L10n.text("reader.bookmark")
     }
 
     /// The `chapter · p. N · date` sub-line per the `TOCSheetV2` design.
@@ -43,7 +43,7 @@ extension TOCSheet {
     func bookmarkSubtitle(_ bookmark: BookmarkRecord) -> String {
         var parts: [String] = []
         if let chapter = chapterTitle(for: bookmark.locator) { parts.append(chapter) }
-        if let page = Self.displayPage(bookmark.locator.page) { parts.append(String(format: NSLocalizedString("reader.p.page", comment: ""), String(page))) }
+        if let page = Self.displayPage(bookmark.locator.page) { parts.append(String(format: L10n.text("reader.p.page", comment: ""), String(page))) }
         parts.append(Self.bookmarkDateFormatter.string(from: bookmark.createdAt))
         return parts.joined(separator: " · ")
     }

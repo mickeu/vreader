@@ -2,7 +2,7 @@
 // Uses Foundation's ByteCountFormatter for locale-aware display.
 //
 // Key decisions:
-// - Zero and negative byte counts return String(localized: "filesizeformatter.swift.unknown") or "Zero KB".
+// - Zero and negative byte counts return L10n.text("filesizeformatter.swift.unknown") or "Zero KB".
 // - Uses ByteCountFormatter with file count style for standard output.
 //
 // @coordinates-with: BookInfoSheet.swift, LibraryBookItem.swift
@@ -22,7 +22,7 @@ enum FileSizeFormatter {
     /// - 2_516_582 -> "2.4 MB"
     /// - 1_073_741_824 -> "1 GB"
     static func format(byteCount: Int64) -> String {
-        guard byteCount > 0 else { return String(localized: "filesizeformatter.swift.zero.kb") }
+        guard byteCount > 0 else { return L10n.text("filesizeformatter.swift.zero.kb") }
 
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file

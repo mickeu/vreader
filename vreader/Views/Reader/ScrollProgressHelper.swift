@@ -73,4 +73,12 @@ enum ScrollProgressHelper {
         let clamped = min(max(progress, 0.0), 1.0)
         return "\(Int(clamped * 100))%"
     }
+
+    /// Human-readable continuous-reading progress for the TXT bottom chrome.
+    /// A completed document must not look like an unfinished page fraction.
+    static func readingProgressLabel(_ progress: Double) -> String {
+        let clamped = min(max(progress, 0.0), 1.0)
+        if clamped >= 0.999 { return L10n.text("reader.txt.progress.finished") }
+        return String(format: L10n.text("reader.txt.progress.read %lld", comment: ""), Int(clamped * 100))
+    }
 }

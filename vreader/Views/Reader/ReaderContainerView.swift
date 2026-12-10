@@ -334,13 +334,11 @@ struct ReaderContainerView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            // A content tap toggles the chrome. If the More popover is
-            // open, the tap should dismiss it rather than (also)
-            // flipping the chrome out from under it.
+            // The top chrome remains visible while reading. Format hosts use
+            // `.readerContentDoubleTapped` to toggle only their bottom settings
+            // chrome; an ordinary content tap may still dismiss this popover.
             if showMorePopover {
                 showMorePopover = false
-            } else {
-                toggleChrome()
             }
         }
         // Feature #60 WI-6b: the shared `ReaderBottomChrome` toolbar
@@ -384,7 +382,7 @@ struct ReaderContainerView: View {
         // Page turn from tap zones — handled by unified renderer directly.
         // Native mode bridges handle taps internally (center=chrome toggle).
         // Left/right zones only functional in unified paged mode. (bug #81)
-        .accessibilityAction(named: isChromeVisible ? String(localized: "reader.hide.toolbar") : "Show toolbar") {
+        .accessibilityAction(named: isChromeVisible ? L10n.text("reader.hide.toolbar") : "Show toolbar") {
             toggleChrome()
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -1272,7 +1270,7 @@ struct ReaderContainerView: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
-            Text("reader.unable.to.open.this.book")
+            Text(L10n.text("reader.unable.to.open.this.book"))
                 .font(.title3)
                 .foregroundStyle(.secondary)
         }
@@ -1285,7 +1283,7 @@ struct ReaderContainerView: View {
             Image(systemName: "doc.questionmark")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
-            Text(String(format: NSLocalizedString("reader.format.reader.coming.soon", comment: ""), format))
+            Text(String(format: L10n.text("reader.format.reader.coming.soon", comment: ""), format))
                 .font(.title3)
                 .foregroundStyle(.secondary)
         }

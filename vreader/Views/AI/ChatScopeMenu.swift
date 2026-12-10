@@ -61,10 +61,10 @@ struct ChatScopeMenu: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("ai.chat.context")
+            Text(L10n.text("ai.chat.context"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color(theme.inkColor))
-            Text("ai.how.much.of.the.book.the.assistant.reads")
+            Text(L10n.text("ai.how.much.of.the.book.the.assistant.reads"))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -85,7 +85,7 @@ struct ChatScopeMenu: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Color(theme.inkColor))
                         if scope.isOnDemand {
-                            Text("ai.on.demand")
+                            Text(L10n.text("ai.on.demand"))
                                 .font(.system(size: 9.5, weight: .bold))
                                 .tracking(0.4)
                                 .foregroundStyle(Color(theme.accentColor))

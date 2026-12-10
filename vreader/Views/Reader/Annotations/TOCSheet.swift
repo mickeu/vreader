@@ -161,7 +161,7 @@ struct TOCSheet: View {
                 Text(tab.rawValue)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(String(format: NSLocalizedString("reader.badgecount.tab", comment: ""), String(badgeCount(tab))))
+                Text(String(format: L10n.text("reader.badgecount.tab", comment: ""), String(badgeCount(tab))))
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
                     .padding(.horizontal, 6)
@@ -239,9 +239,9 @@ struct TOCSheet: View {
                 theme: theme,
                 accessibilityIdentifier: "tocEmptyState",
                 art: AnyView(EmptyTOCArt(theme: theme)),
-                title: String(localized: "reader.no.table.of.contents"),
-                body: "This book doesn't ship a TOC. Use the scrubber to flip pages, or Search to jump to a passage.",
-                ctaLabel: "Open Search",
+                title: L10n.text("reader.no.table.of.contents"),
+                body: L10n.text("reader.toc.empty.body"),
+                ctaLabel: L10n.text("reader.open.search"),
                 ctaSystemImage: "magnifyingglass",
                 onCTA: { onDismiss(); onOpenSearch() }
             )
@@ -284,8 +284,8 @@ struct TOCSheet: View {
                 theme: theme,
                 accessibilityIdentifier: "bookmarkEmptyState",
                 art: AnyView(EmptyBookmarkArt(theme: theme)),
-                title: String(localized: "reader.no.bookmarks.yet"),
-                body: "Tap the bookmark icon in the top bar to save your place. Bookmarks let you jump back instantly."
+                title: L10n.text("reader.no.bookmarks.yet"),
+                body: L10n.text("reader.bookmarks.empty.body")
             )
         } else {
             // Pre-load neutral body — no empty state, no spinner (the

@@ -69,7 +69,7 @@ extension HighlightsSheet {
         do {
             data = try AnnotationExporter.export(payload: payload, format: .json)
         } catch {
-            exportMessage = "Export failed: \(error.localizedDescription)"
+            exportMessage = String(format: L10n.text("error.export.with.description", comment: ""), ErrorMessageAuditor.sanitize(error))
             return
         }
 
@@ -78,13 +78,13 @@ extension HighlightsSheet {
         do {
             try data.write(to: tempURL, options: .atomic)
         } catch {
-            exportMessage = "Export failed: could not write temp file (\(error.localizedDescription))."
+            exportMessage = String(format: L10n.text("error.export.temp.file.with.description", comment: ""), ErrorMessageAuditor.sanitize(error))
             return
         }
 
         exportedFileURL = tempURL
         if !fetchErrors.isEmpty {
-            exportMessage = "Exported with warnings: skipped \(fetchErrors.joined(separator: ", ")) (fetch failed)."
+            exportMessage = String(format: L10n.text("warning.export.skipped.items", comment: ""), fetchErrors.joined(separator: ", "))
         }
         isShowingExportShare = true
     }
@@ -103,12 +103,12 @@ extension HighlightsSheet {
     @MainActor
     func importAnnotationsFrom(url: URL) async -> String {
         guard url.startAccessingSecurityScopedResource() else {
-            return String(localized: "reader.could.not.access.the.file")
+            return L10n.text("reader.could.not.access.the.file")
         }
         defer { url.stopAccessingSecurityScopedResource() }
 
         guard let data = try? Data(contentsOf: url) else {
-            return String(localized: "reader.could.not.read.file")
+            return L10n.text("reader.could.not.read.file")
         }
 
         let persistence = PersistenceActor(modelContainer: modelContainer)
@@ -126,9 +126,9 @@ extension HighlightsSheet {
             if result.importedCount > 0 {
                 NotificationCenter.default.post(name: .readerHighlightsDidImport, object: nil)
             }
-            return "Imported \(result.importedCount), skipped \(result.skippedCount)."
+            return String(format: L10n.text("highlightssheet.import.result", comment: ""), result.importedCount, result.skippedCount)
         } catch {
-            return String(format: NSLocalizedString("reader.import.failed.error.localizeddescription", comment: ""), error.localizedDescription)
+            return String(format: L10n.text("reader.import.failed.error.localizeddescription", comment: ""), error.localizedDescription)
         }
     }
 }

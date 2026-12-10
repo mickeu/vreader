@@ -36,7 +36,7 @@ struct LibrarySearchBar: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(LibraryCardTokens.subText)
 
-            TextField("library.search.title.author.content", text: $query)
+            TextField(L10n.text("library.search.title.author.content"), text: $query)
                 .font(.system(size: LibraryCardTokens.searchFieldFontSize))
                 .foregroundStyle(LibraryCardTokens.ink)
                 .textInputAutocapitalization(.never)
@@ -53,7 +53,7 @@ struct LibrarySearchBar: View {
                         .foregroundStyle(LibraryCardTokens.subText)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("search.clear.search"))
+                .accessibilityLabel(Text(L10n.text("search.clear.search")))
                 .accessibilityIdentifier("librarySearchClearButton")
             }
         }

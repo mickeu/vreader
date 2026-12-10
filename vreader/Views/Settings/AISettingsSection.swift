@@ -50,10 +50,13 @@ import SwiftUI
 struct AISettingsSection: View {
     @Bindable var viewModel: AISettingsViewModel
 
-    /// The sheet theme — Settings is always `.paper`. Held as a
-    /// constant so the rows carry the same theme `SettingsView` uses;
-    /// matches the WI-4 precedent of `SettingsView.paperTheme`.
-    private let theme: ReaderThemeV2 = .paper
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Keep the custom rows' text and switch-track tokens aligned with the
+    /// system appearance used by the native Liquid Glass Form.
+    private var theme: ReaderThemeV2 {
+        colorScheme == .dark ? .dark : .paper
+    }
 
     var body: some View {
         Section {
@@ -64,8 +67,8 @@ struct AISettingsSection: View {
                 theme: theme,
                 icon: Image(systemName: SettingsRowPalette.aiAssistant.symbolName),
                 iconBackground: SettingsRowPalette.aiAssistant.background.color,
-                title: String(localized: "settings.enable.ai.assistant"),
-                detail: "Translation, summarize, ask about the text",
+                title: L10n.text("settings.enable.ai.assistant"),
+                detail: L10n.text("settings.ai.assistant.detail"),
                 isOn: $viewModel.isAIEnabled,
                 toggleAccessibilityIdentifier: "aiToggle"
             )
@@ -82,14 +85,14 @@ struct AISettingsSection: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.aiDataSharing.symbolName),
                     iconBackground: SettingsRowPalette.aiDataSharing.background.color,
-                    title: String(localized: "settings.allow.ai.data.sharing"),
-                    detail: "Send passages and chat history for better answers",
+                    title: L10n.text("settings.allow.ai.data.sharing"),
+                    detail: L10n.text("settings.ai.data.sharing.detail"),
                     isOn: $viewModel.hasConsent,
                     toggleAccessibilityIdentifier: "consentToggle"
                 )
             }
         } header: {
-            SettingsSectionHeader(theme: theme, title: "AI")
+            SettingsSectionHeader(theme: theme, title: L10n.text("settings.ai.section"))
         }
         .listRowBackground(Color.clear)
     }
@@ -104,7 +107,7 @@ struct AISettingsSection: View {
         AISettingsProviderRow(
             theme: theme,
             spec: SettingsRowPalette.aiProvider,
-            title: String(localized: "settings.ai.providers"),
+            title: L10n.text("settings.ai.providers"),
             trailingValue: activeProfileSummary
         )
     }
@@ -135,7 +138,7 @@ struct AISettingsSection: View {
         if let active = viewModel.profiles.first(where: { $0.id == viewModel.activeID }) {
             return active.name
         }
-        return String(localized: "settings.none")
+        return L10n.text("settings.none")
     }
 }
 

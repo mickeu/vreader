@@ -58,7 +58,7 @@ enum WebDAVProfileMigrator {
     )!
 
     /// Display name used for the auto-migrated profile.
-    static let migratedProfileName = "Default"
+    static let migratedProfileName = L10n.text("settings.default")
 
     nonisolated private static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "vreader",

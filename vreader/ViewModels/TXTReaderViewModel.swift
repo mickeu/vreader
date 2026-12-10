@@ -144,10 +144,29 @@ final class TXTReaderViewModel {
     /// `currentChapterIdx` is DERIVED from scroll position, not a render state.
     var isContinuousMode: Bool { chapterOffsetIndex != nil }
 
-    /// Current chapter title (WI-6 overlay).
+    /// User-facing chapter title for the TXT chrome. The chapter ordinal is
+    /// always retained; a suspicious match is discarded rather than exposing
+    /// a body sentence as a chapter name.
     var currentChapterTitle: String? {
-        guard let idx = chapterIndex, currentChapterIdx < idx.count else { return nil }
-        return idx.chapters[currentChapterIdx].title
+        guard let idx = chapterIndex, currentChapterIdx >= 0, currentChapterIdx < idx.count else {
+            return nil
+        }
+        let ordinal = currentChapterIdx + 1
+        let rawTitle = idx.chapters[currentChapterIdx].title
+        guard Self.isTrustworthyChapterTitle(rawTitle) else {
+            return String(format: L10n.text("reader.txt.chapter.fallback %lld", comment: ""), ordinal)
+        }
+        return String(format: L10n.text("reader.txt.chapter.titled %lld %@", comment: ""), ordinal, rawTitle)
+    }
+
+    /// Reject broad-regex matches that look like body dialogue or prose. A
+    /// valid TXT heading is deliberately short and must carry a heading cue;
+    /// this leaves the ordinal-only fallback for uncertain input.
+    private static func isTrustworthyChapterTitle(_ title: String) -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 40 else { return false }
+        let cue = #"^(?:第\s*[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+\s*(?:章|节|卷|集|部|篇|回|话)|(?:[Cc]hapter|[Ss]ection|[Pp]art|[Ee]pisode|[Vv]ol(?:ume)?|[Bb]ook)\s*\d+|(?:序章|楔子|正文|终章|后记|尾声|番外|前言|Prologue|Epilogue|Interlude|Preface|Foreword|Afterword|Introduction|Conclusion))"#
+        return trimmed.range(of: cue, options: .regularExpression) != nil
     }
 
     /// Total chapter count (WI-6 overlay).
@@ -296,7 +315,7 @@ final class TXTReaderViewModel {
             resetState()
             isLoading = false
             errorMessage = (error as? TXTServiceError).map(describeServiceError)
-                ?? "Failed to open file."
+                ?? L10n.text("error.file.open")
             return
         }
 
@@ -589,7 +608,7 @@ final class TXTReaderViewModel {
             // successful-load path so a failed `loadChapter` doesn't emit
             // a bogus position-change event.
             broadcastPosition(makeLocator())
-        } catch { errorMessage = "Failed to load chapter \(index + 1)." }
+        } catch { errorMessage = String(format: L10n.text("error.chapter.load", comment: ""), index + 1) }
         let chapters = chIdx.chapters
         Task.detached { [index] in
             await loader.preloadAdjacent(currentIndex: index, chapters: chapters)
@@ -840,11 +859,11 @@ final class TXTReaderViewModel {
 
     private func describeServiceError(_ error: TXTServiceError) -> String {
         switch error {
-        case .fileNotFound: return String(localized: "txtreaderviewmodel.swift.the.file.could.not.be.found")
-        case .encodingDetectionFailed: return String(localized: "txtreaderviewmodel.swift.could.not.detect.file.encoding")
-        case .decodingFailed: return String(localized: "txtreaderviewmodel.swift.the.file.could.not.be.decoded")
-        case .notOpen: return String(localized: "txtreaderviewmodel.swift.no.file.is.currently.open")
-        case .alreadyOpen: return String(localized: "txtreaderviewmodel.swift.a.file.is.already.open")
+        case .fileNotFound: return L10n.text("txtreaderviewmodel.swift.the.file.could.not.be.found")
+        case .encodingDetectionFailed: return L10n.text("txtreaderviewmodel.swift.could.not.detect.file.encoding")
+        case .decodingFailed: return L10n.text("txtreaderviewmodel.swift.the.file.could.not.be.decoded")
+        case .notOpen: return L10n.text("txtreaderviewmodel.swift.no.file.is.currently.open")
+        case .alreadyOpen: return L10n.text("txtreaderviewmodel.swift.a.file.is.already.open")
         }
     }
 }

@@ -13,10 +13,10 @@ extension ChatContextScope {
     /// The one-line descriptor under the scope's name in the menu.
     var menuDescription: String {
         switch self {
-        case .section:   return String(localized: "ai.just.the.passage.you.re.reading")
-        case .chapter:   return String(localized: "ai.the.whole.current.chapter")
-        case .bookSoFar: return String(localized: "ai.everything.up.to.your.page")
-        case .wholeBook: return String(localized: "ai.reads.the.entire.book.on.demand")
+        case .section:   return L10n.text("ai.just.the.passage.you.re.reading")
+        case .chapter:   return L10n.text("ai.the.whole.current.chapter")
+        case .bookSoFar: return L10n.text("ai.everything.up.to.your.page")
+        case .wholeBook: return L10n.text("ai.reads.the.entire.book.on.demand")
         }
     }
 
@@ -36,7 +36,7 @@ extension ChatContextScope {
     /// gets the cost caption.
     static func menuFooter(forSelected scope: ChatContextScope) -> String {
         scope.spoilerAware
-            ? String(localized: "ai.whole.book.can.reference.pages.ahead.of.you.answ")
+            ? L10n.text("ai.whole.book.can.reference.pages.ahead.of.you.answ")
             : "Larger scopes give fuller answers but cost more per message."
     }
 }

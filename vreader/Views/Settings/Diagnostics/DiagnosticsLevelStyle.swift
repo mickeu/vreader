@@ -58,10 +58,10 @@ enum DiagnosticsLevelFilter: String, CaseIterable, Equatable, Sendable {
     /// The chip's display label.
     var label: String {
         switch self {
-        case .all:    return String(localized: "stats.all")
-        case .errors: return String(localized: "settings.errors")
-        case .debug:  return String(localized: "settings.debug")
-        case .info:   return String(localized: "library.info")
+        case .all:    return L10n.text("stats.all")
+        case .errors: return L10n.text("settings.errors")
+        case .debug:  return L10n.text("settings.debug")
+        case .info:   return L10n.text("library.info")
         }
     }
 

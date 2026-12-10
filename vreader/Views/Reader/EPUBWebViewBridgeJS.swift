@@ -221,6 +221,19 @@ extension EPUBWebViewBridge {
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: "continuousScrollHandler"
         )
+        // The continuous-scroll bootstrap registers this lifecycle channel so
+        // appended sections can restore their highlights. It is optional at
+        // creation time, but removal is a safe no-op and must stay symmetric
+        // with `EPUBWebViewBridge.makeUIView` to release the handler proxy.
+        webView.configuration.userContentController.removeScriptMessageHandler(
+            forName: "sectionMaterialized"
+        )
+        // Registered for every EPUB bridge to return translated block
+        // enumeration. Omitting it keeps a user-content-controller handler
+        // alive after the WebView is dismantled.
+        webView.configuration.userContentController.removeScriptMessageHandler(
+            forName: EPUBBilingualJS.enumerateMessageHandlerName
+        )
     }
 
     // MARK: - JavaScript
@@ -237,6 +250,22 @@ extension EPUBWebViewBridge {
     /// (synthetic click events from a11y, for example).
     static let contentTapTrackingJS = """
     (function() {
+        var lastTapAt = 0;
+        // Track native text-selection initiation independently from clicks.
+        // A browser double-click normally selects a word; it must never be
+        // reinterpreted as the reader's chrome gesture.
+        var selectionGestureActive = false;
+        document.addEventListener('selectstart', function() {
+            selectionGestureActive = true;
+            lastTapAt = 0;
+        }, true);
+        document.addEventListener('selectionchange', function() {
+            var selection = window.getSelection && window.getSelection();
+            if (selection && !selection.isCollapsed) {
+                selectionGestureActive = true;
+                lastTapAt = 0;
+            }
+        }, true);
         document.addEventListener('click', function(e) {
             // Bug #281 / GH #1258: when a horizontal swipe was just detected
             // (paged-mode swipe-to-turn), WebKit still fires a synthetic click
@@ -264,6 +293,19 @@ extension EPUBWebViewBridge {
                 return;
             }
             if (e.target.closest('a')) return;
+            var selection = window.getSelection && window.getSelection();
+            if (selectionGestureActive || (selection && !selection.isCollapsed)) {
+                selectionGestureActive = false;
+                lastTapAt = 0;
+                return;
+            }
+            var now = Date.now();
+            if (now - lastTapAt < 300) {
+                lastTapAt = 0;
+                window.webkit.messageHandlers.contentTapHandler.postMessage('doubleTap');
+                return;
+            }
+            lastTapAt = now;
             var x = (typeof e.clientX === 'number') ? e.clientX : null;
             var w = document.documentElement.clientWidth || window.innerWidth || 0;
             if (x === null || !isFinite(x) || w <= 0) {

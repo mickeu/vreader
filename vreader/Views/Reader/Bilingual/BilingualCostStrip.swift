@@ -26,9 +26,10 @@ struct BilingualCostStrip: View {
         for kind: BilingualSettingsEditModel.StripKind, languageDisplay: String
     ) -> String {
         switch kind {
-        case .newLanguage:     return "\(languageDisplay) is new for this book"
-        case .cachedLanguage:  return String(localized: "reader.cached.u.2014.switches.instantly")
-        case .granularityOnly: return String(localized: "reader.granularity.change.re.translates")
+        case .newLanguage:
+            return String(format: L10n.text("reader.new.language.for.this.book %@", comment: "Bilingual cost strip: head copy for a language not yet translated."), languageDisplay)
+        case .cachedLanguage:  return L10n.text("reader.cached.u.2014.switches.instantly")
+        case .granularityOnly: return L10n.text("reader.granularity.change.re.translates")
         }
     }
 
@@ -37,11 +38,11 @@ struct BilingualCostStrip: View {
     static func sub(for kind: BilingualSettingsEditModel.StripKind) -> String {
         switch kind {
         case .newLanguage:
-            return String(localized: "reader.pages.re.translate.as.you.read")
+            return L10n.text("reader.pages.re.translate.as.you.read")
         case .cachedLanguage:
-            return String(localized: "reader.this.language.was.translated.before.nothing.is.r")
+            return L10n.text("reader.this.language.was.translated.before.nothing.is.r")
         case .granularityOnly:
-            return String(localized: "reader.cached.rows.are.per.granularity.u.b7.starts.from")
+            return L10n.text("reader.cached.rows.are.per.granularity.u.b7.starts.from")
         }
     }
 

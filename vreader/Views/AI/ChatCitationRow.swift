@@ -18,7 +18,7 @@ struct ChatCitationRow: View {
 
     var body: some View {
         FlowRow(spacing: 6) {
-            Text("ai.drew.on")
+            Text(L10n.text("ai.drew.on"))
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.4)
                 .textCase(.uppercase)
@@ -31,7 +31,7 @@ struct ChatCitationRow: View {
         .accessibilityElement(children: .combine)
         // Gate-4 WI-6: announce the spoiler ("ahead") state to VoiceOver, not just
         // the label — otherwise a spoiler chip sounds the same as a safe one.
-        .accessibilityLabel(String(localized: "ai.drew.on.263cd") + citations.map {
+        .accessibilityLabel(L10n.text("ai.drew.on.263cd") + citations.map {
             $0.aheadOfReader ? "\($0.label), ahead" : $0.label
         }.joined(separator: ", "))
     }

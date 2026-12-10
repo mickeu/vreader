@@ -111,28 +111,28 @@ struct WebDAVServerProfileEditSheet: View {
                 passwordSection
                 testConnectionSection
             }
-            .navigationTitle(existing == nil ? String(localized: "settings.add.webdav.server") : "Edit WebDAV Server")
+            .navigationTitle(existing == nil ? L10n.text("settings.add.webdav.server") : "Edit WebDAV Server")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("backup.cancel") { dismiss() }
+                    Button(L10n.text("backup.cancel")) { dismiss() }
                         .accessibilityIdentifier("webdavProfileEditCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? String(localized: "library.add") : "Save") {
+                    Button(existing == nil ? L10n.text("library.add") : "Save") {
                         Task { await save() }
                     }
                     .disabled(!canSave || saveInFlight)
                     .accessibilityIdentifier("webdavProfileEditSave")
                 }
             }
-            .alert("ui.profile.error",
+            .alert(L10n.text("ui.profile.error"),
                 isPresented: Binding(
                     get: { viewModel.editorError != nil },
                     set: { if !$0 { viewModel.editorError = nil } }
                 )
             ) {
-                Button("ui.ok", role: .cancel) {}
+                Button(L10n.text("ui.ok"), role: .cancel) {}
             } message: {
                 Text(viewModel.editorError ?? "")
             }
@@ -186,7 +186,7 @@ struct WebDAVServerProfileEditSheet: View {
         // Codex round-1 High fix [1]: shared validator (require scheme +
         // host + http/https). Save MUST agree with canSave gating.
         guard let url = WebDAVProfileListViewModel.validatedServerURL(from: trimmedURL) else {
-            serverURLError = "URL must use http:// or https:// and include a host."
+            serverURLError = L10n.text("error.webdav.url.invalid")
             return
         }
         // Codex round-1 Medium fix [5]: when name is blank, auto-fill
@@ -259,9 +259,9 @@ struct WebDAVServerProfileEditSheet: View {
         )
         switch result {
         case .success:
-            testResultText = "Connected — the WebDAV server responded successfully."
+            testResultText = L10n.text("settings.webdav.connection.success")
         case .failure(let error):
-            testResultText = "Failed: \(error.localizedDescription)"
+            testResultText = String(format: L10n.text("error.operation.with.description", comment: ""), ErrorMessageAuditor.sanitize(error))
         }
     }
 }

@@ -75,7 +75,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
         lock.unlock()
 
         guard let url = urlSchemeTask.request.url else {
-            failTask(urlSchemeTask, taskID: taskID, status: 400, message: String(localized: "foliate.missing.url"))
+            failTask(urlSchemeTask, taskID: taskID, status: 400, message: L10n.text("foliate.missing.url"))
             return
         }
 
@@ -108,7 +108,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
                 serveFile(task, taskID: taskID, fileURL: url, mimeType: "text/html")
                 return
             }
-            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.foliate.reader.html.not.found.in.bundle"))
+            failTask(task, taskID: taskID, status: 404, message: L10n.text("foliate.foliate.reader.html.not.found.in.bundle"))
             return
         }
         serveFile(task, taskID: taskID, fileURL: url, mimeType: "text/html")
@@ -116,7 +116,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
 
     private func serveBundleResource(_ task: any WKURLSchemeTask, taskID: ObjectIdentifier, path: String) {
         guard let parsed = Self.parseBundleResourcePath(path) else {
-            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.empty.path"))
+            failTask(task, taskID: taskID, status: 404, message: L10n.text("foliate.empty.path"))
             return
         }
 
@@ -125,17 +125,17 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
             serveFile(task, taskID: taskID, fileURL: url, mimeType: mimeType)
         } else {
             let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
-            failTask(task, taskID: taskID, status: 404, message: String(format: NSLocalizedString("foliate.not.found.cleanpath", comment: ""), cleanPath))
+            failTask(task, taskID: taskID, status: 404, message: String(format: L10n.text("foliate.not.found.cleanpath", comment: ""), cleanPath))
         }
     }
 
     private func serveBookFile(_ task: any WKURLSchemeTask, taskID: ObjectIdentifier) {
         guard let bookURL = bookFileURL else {
-            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.no.book.file.url.set"))
+            failTask(task, taskID: taskID, status: 404, message: L10n.text("foliate.no.book.file.url.set"))
             return
         }
         guard FileManager.default.fileExists(atPath: bookURL.path) else {
-            failTask(task, taskID: taskID, status: 404, message: String(localized: "foliate.book.file.not.found"))
+            failTask(task, taskID: taskID, status: 404, message: L10n.text("foliate.book.file.not.found"))
             return
         }
         let ext = bookURL.pathExtension.lowercased()
@@ -154,7 +154,7 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
             data = try Data(contentsOf: fileURL, options: .mappedIfSafe)
         } catch {
             failTask(task, taskID: taskID, status: 500,
-                     message: String(format: NSLocalizedString("foliate.failed.to.read.error.localizeddescription", comment: ""), error.localizedDescription))
+                     message: String(format: L10n.text("foliate.failed.to.read.error.localizeddescription", comment: ""), error.localizedDescription))
             return
         }
 
@@ -167,12 +167,17 @@ final class FoliateURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Se
             "Cache-Control": "no-cache",
         ]
 
-        let response = HTTPURLResponse(
-            url: task.request.url!,
-            statusCode: 200,
-            httpVersion: "HTTP/1.1",
-            headerFields: headers
-        )!
+        guard let requestURL = task.request.url,
+              let response = HTTPURLResponse(
+                url: requestURL,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: headers
+              ) else {
+            failTask(task, taskID: taskID, status: 400,
+                     message: L10n.text("foliate.missing.url"))
+            return
+        }
 
         task.didReceive(response)
         task.didReceive(data)

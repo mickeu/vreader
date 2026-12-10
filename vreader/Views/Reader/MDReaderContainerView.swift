@@ -49,6 +49,8 @@ struct MDReaderContainerView: View {
     @State var highlightCoordinator: HighlightCoordinator?
     /// TTS sentence highlighting + auto-scroll coordinator (features #40, #41).
     @State private var ttsHighlightCoordinator: TTSHighlightCoordinator?
+    /// Coalesces continuous typography-slider updates before synchronous TextKit pagination.
+    @State private var paginationDebounceTask: Task<Void, Never>?
 
     // MARK: - Feature #56 WI-12: bilingual reading state
     //
@@ -235,6 +237,12 @@ struct MDReaderContainerView: View {
             }
         }
         .onDisappear {
+            // The turner's Task is not SwiftUI-owned. Stop it explicitly
+            // before this container can leave the hierarchy, otherwise its
+            // timer may continue advancing/persisting a no-longer-visible
+            // reader until the asynchronous ViewModel close completes.
+            uiState.autoPageTurner?.stop()
+            uiState.onAutoAdvancePersist = nil
             let bgTaskID = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
             Task {
                 await viewModel.close()
@@ -291,7 +299,10 @@ struct MDReaderContainerView: View {
             updatePaginationIfNeeded()
         }
         .onChange(of: settingsStore?.typography.fontSize) { _, _ in
-            updatePaginationIfNeeded()
+            schedulePaginationUpdate()
+        }
+        .onChange(of: settingsStore?.typography.lineSpacing) { _, _ in
+            schedulePaginationUpdate()
         }
         .onChange(of: settingsStore?.autoPageTurn) { _, newValue in
             uiState.updateAutoPageTurner(
@@ -361,7 +372,7 @@ struct MDReaderContainerView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text("reader.loading.u.2026")
+            Text(L10n.text("reader.loading.u.2026"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -424,7 +435,7 @@ struct MDReaderContainerView: View {
                 )
 
                 if navigator.totalPages > 0 && !isChromeVisible {
-                    Text(String(format: NSLocalizedString("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
+                    Text(String(format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
                         .font(.caption)
                         .foregroundStyle(.secondary.opacity(0.6))
                         .padding(.bottom, 4)
@@ -587,6 +598,16 @@ struct MDReaderContainerView: View {
     /// `pagedReaderContent`'s `.onAppear` / `.onChange(of: proxy.size)`
     /// the moment the GeometryReader measures, so the wrong-size paginate
     /// is corrected within the same render cycle.
+    /// Defers synchronous TextKit pagination until a typography slider pauses.
+    private func schedulePaginationUpdate() {
+        paginationDebounceTask?.cancel()
+        paginationDebounceTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            updatePaginationIfNeeded()
+        }
+    }
+
     private func updatePaginationIfNeeded(viewportSize: CGSize? = nil) {
         if let viewportSize {
             uiState.updatePagination(

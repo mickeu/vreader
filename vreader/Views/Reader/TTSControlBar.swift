@@ -35,7 +35,7 @@ struct TTSControlBar: View {
                 Image(systemName: ttsService.state == .speaking ? "pause.fill" : "play.fill")
                     .font(.title3)
             }
-            .accessibilityLabel(ttsService.state == .speaking ? String(localized: "reader.pause") : "Resume")
+            .accessibilityLabel(ttsService.state == .speaking ? L10n.text("reader.pause") : L10n.text("reader.resume"))
             .accessibilityIdentifier("ttsPlayPauseButton")
 
             // Stop button
@@ -45,7 +45,7 @@ struct TTSControlBar: View {
                 Image(systemName: "stop.fill")
                     .font(.title3)
             }
-            .accessibilityLabel(Text("reader.stop.reading"))
+            .accessibilityLabel(Text(L10n.text("reader.stop.reading")))
             .accessibilityIdentifier("ttsStopButton")
 
             Spacer()
@@ -60,7 +60,7 @@ struct TTSControlBar: View {
             // Speed slider
             Slider(value: $ttsService.rate, in: 0.0...1.0, step: 0.05)
                 .frame(width: 100)
-                .accessibilityLabel(Text("reader.speech.speed"))
+                .accessibilityLabel(Text(L10n.text("reader.speech.speed")))
                 .accessibilityIdentifier("ttsSpeedSlider")
         }
         .padding(.horizontal, 16)

@@ -150,7 +150,7 @@ final class PDFReaderViewModel {
 
     /// Called when the submitted password is rejected.
     func passwordRejected() {
-        errorMessage = "Incorrect password. Please try again."
+        errorMessage = L10n.text("error.password.incorrect")
     }
 
     /// Marks the document as loading (called before bridge starts).

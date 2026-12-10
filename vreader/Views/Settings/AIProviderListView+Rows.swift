@@ -78,14 +78,14 @@ extension AIProviderListView {
             .buttonStyle(.borderless)
             .accessibilityIdentifier("providerProfileRow_\(profile.id.uuidString)")
             .accessibilityLabel(profile.name)
-            .accessibilityValue(viewModel.activeID == profile.id ? String(localized: "ai.active") : "Not active")
+            .accessibilityValue(viewModel.activeID == profile.id ? L10n.text("ai.active") : L10n.text("accessibility.not.active"))
             // Round-1 audit finding [4]: surface the radio-style selection
             // semantically. Without `.isSelected`, VoiceOver reports the row
             // as a regular button and the active state is only carried in the
             // accessibilityValue string, which is weaker than the visual UI
             // suggests.
             .accessibilityAddTraits(viewModel.activeID == profile.id ? [.isSelected, .isButton] : .isButton)
-            .accessibilityHint(viewModel.activeID == profile.id ? "" : "Double-tap to make active.")
+            .accessibilityHint(viewModel.activeID == profile.id ? "" : L10n.text("accessibility.double.tap.to.make.active"))
 
             // Bug #174 fix: discoverable Edit affordance. The leading-edge
             // swipe (kept below) was the only edit entry pre-fix.
@@ -100,14 +100,14 @@ extension AIProviderListView {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("editProviderProfileButton_\(profile.id.uuidString)")
-            .accessibilityLabel(Text(String(format: NSLocalizedString("settings.edit.profile.name", comment: ""), profile.name)))
-            .accessibilityHint(Text("settings.opens.the.editor.for.this.provider"))
+            .accessibilityLabel(Text(String(format: L10n.text("settings.edit.profile.name", comment: ""), profile.name)))
+            .accessibilityHint(Text(L10n.text("settings.opens.the.editor.for.this.provider")))
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 Task { await viewModel.deleteProfile(profile.id) }
             } label: {
-                Label("ai.delete", systemImage: "trash")
+                Label(L10n.text("ai.delete"), systemImage: "trash")
             }
             .accessibilityIdentifier("deleteProviderProfile_\(profile.id.uuidString)")
         }
@@ -117,7 +117,7 @@ extension AIProviderListView {
             Button {
                 editorContext = .edit(profile)
             } label: {
-                Label("settings.edit", systemImage: "pencil")
+                Label(L10n.text("settings.edit"), systemImage: "pencil")
             }
             .tint(.blue)
             .accessibilityIdentifier("editProviderProfile_\(profile.id.uuidString)")

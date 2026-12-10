@@ -91,7 +91,7 @@ struct TOCContentsRow: View {
                 // 有章节名就只显示名字；没有名字时才用「第 N 章」占位，
                 // 省掉一列纯数字，目录读起来更清爽。
                 if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(String(format: NSLocalizedString("reader.chapterordinal", comment: ""), String(chapterOrdinal)))
+                    Text(String(format: L10n.text("reader.chapterordinal", comment: ""), String(chapterOrdinal)))
                         .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12)))
                         .fontWeight(.medium)
                         .foregroundStyle(Color(theme.subColor))
@@ -102,10 +102,12 @@ struct TOCContentsRow: View {
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
                     .fontWeight(style.titleWeight)
                     .foregroundStyle(Color(style.titleColor))
+                    .lineLimit(2)
+                    .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if let page {
-                    Text("reader.p.page")
+                    Text(L10n.text("reader.p.page"))
                         .font(.system(size: 12))
                         .foregroundStyle(Color(theme.subColor))
                 }
@@ -127,7 +129,7 @@ struct TOCContentsRow: View {
     /// (background + underline) composes UNDER them (Feature #94 design).
     /// 「第 N 章」占位，仅在章节名为空时使用。
     private var ordinalFallback: String {
-        String(format: NSLocalizedString("reader.chapterordinal", comment: ""), String(chapterOrdinal))
+        String(format: L10n.text("reader.chapterordinal", comment: ""), String(chapterOrdinal))
     }
 
     @ViewBuilder
@@ -260,7 +262,7 @@ struct PinnedCurrentRow: View {
         Button(action: onTap) {
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("reader.reading")
+                    Text(L10n.text("reader.reading"))
                         .font(.system(size: 9.5, weight: .bold))
                         .tracking(0.6)
                         .foregroundStyle(Color(theme.accentColor))
@@ -271,7 +273,7 @@ struct PinnedCurrentRow: View {
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let page {
-                        Text(String(format: NSLocalizedString("reader.p.page.d2363", comment: ""), String(page)))
+                        Text(String(format: L10n.text("reader.p.page.d2363", comment: ""), String(page)))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Color(theme.accentColor).opacity(0.8))
                     }
@@ -292,6 +294,6 @@ struct PinnedCurrentRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("tocPinnedCurrentRow")
-        .accessibilityLabel(Text(String(format: NSLocalizedString("reader.reading.title", comment: ""), title)))
+        .accessibilityLabel(Text(String(format: L10n.text("reader.reading.title", comment: ""), title)))
     }
 }

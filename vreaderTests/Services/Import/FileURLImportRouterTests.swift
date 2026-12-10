@@ -147,26 +147,24 @@ struct FileURLImportRouterTests {
         #expect(urls.isEmpty)
     }
 
-    // MARK: - Importer errors are swallowed (router logs only)
+    // MARK: - Importer errors are reported to the UI layer
 
-    @Test("Importer throws → router does not crash; the @discardableResult still reports consumed")
-    func dispatch_importerThrows_swallowsError() async throws {
-        let (router, importer, spy) = makeRouter()
+    @Test("Importer throws → router reports the error for user-visible UI")
+    func dispatch_importerThrows_reportsError() async throws {
+        let importer = MockBookImporter()
+        let reporter = ExtensionReporterSpy()
+        let router = FileURLImportRouter(
+            bookImporter: importer,
+            reportImportError: { _ in reporter.record("import-error") }
+        )
         await importer.setDefaultError(NSError(domain: "Test", code: 1))
         let url = fileURL(extension: "epub")
 
-        let consumed = router.dispatch(url)
-        #expect(consumed == true)
-        #expect(spy.calls.isEmpty, "Importer errors are NOT reported via reportUnknownExtension")
-
-        // Give the async Task time to attempt the import and log the error.
+        #expect(router.dispatch(url) == true)
         for _ in 0..<50 {
-            let urls = await importer.importedURLs
-            if urls.contains(url) { break }
+            if reporter.calls.contains("import-error") { break }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-
-        let urls = await importer.importedURLs
-        #expect(urls.contains(url), "Importer was called (it threw, but the call was made)")
+        #expect(reporter.calls.contains("import-error"))
     }
 }

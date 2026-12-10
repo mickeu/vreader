@@ -32,8 +32,9 @@ struct ReplacementRulesView: View {
     /// `ReplacementRulesViewBannerTests` can regression-guard the copy
     /// without inspecting the view tree. Update the test in lockstep with
     /// any copy change.
-    static let nativeModeBannerText =
-        "Rules apply automatically when reading Markdown and EPUB files. Support for AZW3 and TXT is coming in a later update; PDF is not supported."
+    static var nativeModeBannerText: String {
+        L10n.text("settings.replacement.rules.availability")
+    }
 
     var body: some View {
         List {
@@ -57,9 +58,9 @@ struct ReplacementRulesView: View {
 
             if rules.isEmpty {
                 ContentUnavailableView(
-                    "No Replacement Rules",
+                    L10n.text("settings.no.replacement.rules"),
                     systemImage: "text.magnifyingglass",
-                    description: Text("settings.add.rules.to.fix.ocr.errors.or.customize.display")
+                    description: Text(L10n.text("settings.add.rules.to.fix.ocr.errors.or.customize.display"))
                 )
             } else {
                 ForEach(rules) { rule in
@@ -70,7 +71,7 @@ struct ReplacementRulesView: View {
                 .onMove(perform: moveRules)
             }
         }
-        .navigationTitle(Text("settings.replacement.rules"))
+        .navigationTitle(Text(L10n.text("settings.replacement.rules")))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -78,6 +79,7 @@ struct ReplacementRulesView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel(Text(L10n.text("accessibility.add.replacement.rule")))
                 .accessibilityIdentifier("replacementRulesAddButton")
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -129,14 +131,14 @@ private struct ReplacementRuleRow: View {
 
                 HStack(spacing: 4) {
                     if rule.isRegex {
-                        Text("settings.regex")
+                        Text(L10n.text("settings.regex"))
                             .font(.caption2)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
                             .background(Color.orange.opacity(0.15))
                             .cornerRadius(3)
                     }
-                    Text(String(format: NSLocalizedString("settings.rule.pattern.rule.replacement", comment: ""), rule.pattern, rule.replacement))
+                    Text(String(format: L10n.text("settings.rule.pattern.rule.replacement", comment: ""), rule.pattern, rule.replacement))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -146,9 +148,9 @@ private struct ReplacementRuleRow: View {
             Spacer()
 
             if rule.isGlobal {
-                Text("settings.global")
+                Text(L10n.text("settings.global"))
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 2)
@@ -183,30 +185,30 @@ private struct ReplacementRuleEditSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("settings.pattern") {
-                    TextField("settings.search.pattern", text: $pattern)
+                Section(L10n.text("settings.pattern")) {
+                    TextField(L10n.text("settings.search.pattern"), text: $pattern)
                         .font(.system(.body, design: .monospaced))
                     Toggle("settings.regular.expression", isOn: $isRegex)
                 }
 
-                Section("settings.replacement") {
-                    TextField("settings.replace.with", text: $replacement)
+                Section(L10n.text("settings.replacement")) {
+                    TextField(L10n.text("settings.replace.with"), text: $replacement)
                         .font(.system(.body, design: .monospaced))
                 }
 
-                Section("settings.options") {
-                    TextField("settings.label.optional", text: $label)
+                Section(L10n.text("settings.options")) {
+                    TextField(L10n.text("settings.label.optional"), text: $label)
                     Toggle("settings.enabled", isOn: $enabled)
                 }
             }
-            .navigationTitle(rule == nil ? String(localized: "settings.add.rule") : "Edit Rule")
+            .navigationTitle(rule == nil ? L10n.text("settings.add.rule") : "Edit Rule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("backup.cancel") { dismiss() }
+                    Button(L10n.text("backup.cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("booksource.save") {
+                    Button(L10n.text("booksource.save")) {
                         save()
                         dismiss()
                     }

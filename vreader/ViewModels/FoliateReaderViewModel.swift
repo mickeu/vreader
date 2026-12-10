@@ -92,7 +92,7 @@ final class FoliateReaderViewModel {
         do {
             try lifecycle.beginSession()
         } catch {
-            errorMessage = "Failed to start reading session."
+            errorMessage = L10n.text("error.reading.session.start")
         }
         await lifecycle.updateLastOpened()
     }

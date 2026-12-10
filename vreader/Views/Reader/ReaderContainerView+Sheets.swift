@@ -237,7 +237,7 @@ extension ReaderContainerView {
         if let searchViewModel = searchCoordinator.searchViewModel {
             SearchView(
                 viewModel: searchViewModel,
-                theme: settingsStore.effectiveTheme,
+                theme: settingsStore.effectiveTheme(for: colorScheme),
                 onNavigate: { locator in
                     NotificationCenter.default.post(
                         name: .readerNavigateToLocator,
@@ -253,12 +253,12 @@ extension ReaderContainerView {
             .accessibilityIdentifier("searchSheet")
         } else {
             NavigationStack {
-                ProgressView("Preparing search\u{2026}")
-                    .navigationTitle(Text("booksource.search"))
+                ProgressView(L10n.text("search.preparing"))
+                    .navigationTitle(Text(L10n.text("booksource.search")))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button("ai.done") {
+                            Button(L10n.text("ai.done")) {
                                 showSearch = false
                             }
                         }
@@ -278,7 +278,7 @@ extension ReaderContainerView {
     var bookDetailsSheet: some View {
         BookDetailsSheet(
             book: book,
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             coverPickCoordinator: coverPickCoordinator,
             onExportAnnotations: {
                 // Reuse the existing export surface — the annotations
@@ -340,7 +340,7 @@ extension ReaderContainerView {
     /// draws the design's backdrop tint while the popover is open.
     var readerChromeOverlay: some View {
         ReaderTopChrome(
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             title: book.title,
             bookmarked: false,
             moreActive: showMorePopover,
@@ -417,7 +417,7 @@ extension ReaderContainerView {
     /// `.readerMoreMenuActionObservers` modifier handles row taps.
     var readerMorePopoverOverlay: some View {
         ReaderMorePopover(
-            theme: settingsStore.effectiveTheme,
+            theme: settingsStore.effectiveTheme(for: colorScheme),
             ttsPlaying: ttsService.state != .idle,
             autoTurnOn: settingsStore.autoPageTurn,
             autoTurnInterval: settingsStore.autoPageTurnInterval,
@@ -543,7 +543,7 @@ extension ReaderContainerView {
                 tocDidLoad: tocDidLoad,
                 currentLocator: currentLocator,
                 spineHrefs: tocSpineHrefs,
-                theme: settingsStore.effectiveTheme,
+                theme: settingsStore.effectiveTheme(for: colorScheme),
                 initialTab: initialTab,
                 onNavigate: { locator in
                     NotificationCenter.default.post(
@@ -563,7 +563,7 @@ extension ReaderContainerView {
                 bookFingerprintKey: book.fingerprintKey,
                 modelContainer: modelContext.container,
                 tocEntries: tocEntries,
-                theme: settingsStore.effectiveTheme,
+                theme: settingsStore.effectiveTheme(for: colorScheme),
                 initialFilter: initialFilter,
                 onNavigate: { locator in
                     NotificationCenter.default.post(
@@ -617,7 +617,7 @@ extension ReaderContainerView {
                 chapterBounds: chapterBounds,
                 format: resolvedBookFormat,
                 onDismiss: { showAIPanel = false },
-                theme: settingsStore.effectiveTheme,
+                theme: settingsStore.effectiveTheme(for: colorScheme),
                 initialTab: aiInitialTab
             )
             .modifier(aiPanelDetentsModifier)

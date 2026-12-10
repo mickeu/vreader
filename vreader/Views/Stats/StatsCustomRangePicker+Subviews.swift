@@ -155,7 +155,7 @@ extension StatsCustomRangePicker {
                 } else if inRange {
                     Rectangle().fill(Color(theme.accentColor).opacity(0.18))
                 }
-                Text(String(format: NSLocalizedString("stats.day", comment: ""), String(day)))
+                Text(String(format: L10n.text("stats.day", comment: ""), String(day)))
                     .font(.system(size: 13.5, weight: isStart || isEnd ? .semibold : .medium).monospacedDigit())
                     .foregroundStyle(dayColor(isStart: isStart, isEnd: isEnd, isToday: isToday))
             }
@@ -173,13 +173,13 @@ extension StatsCustomRangePicker {
     var summaryBar: some View {
         let summary: String = {
             switch state.phase {
-            case .empty:      return String(localized: "stats.pick.a.start.date.to.begin")
-            case .pickingEnd: return String(localized: "stats.pick.an.end.date")
+            case .empty:      return L10n.text("stats.pick.a.start.date.to.begin")
+            case .pickingEnd: return L10n.text("stats.pick.an.end.date")
             case .ready:
                 guard let range = state.applyRange() else { return "" }
                 let dc = range.dayCount(calendar: calendar)
                 return "\(dc) day\(dc == 1 ? "" : "s")"
-            case .allTime:    return String(localized: "stats.all.time.selected.applying.enum.window")
+            case .allTime:    return L10n.text("stats.all.time.selected.applying.enum.window")
             }
         }()
         HStack {

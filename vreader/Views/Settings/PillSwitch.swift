@@ -49,11 +49,13 @@ enum PillSwitchColors {
         opacity: 1
     )
 
-    /// Off-track fill for the given theme — design
-    /// `theme.isDark ? rgba(255,255,255,0.12) : rgba(0,0,0,0.12)`.
+    /// Off-track fill. The original 12% wash becomes indistinct against a
+    /// native dark grouped Form, so use a semantic secondary fill there while
+    /// retaining the designed light-mode wash.
     static func offTrack(for theme: ReaderThemeV2) -> Color {
-        let channel: Double = theme.isDark ? 1 : 0
-        return Color(.sRGB, red: channel, green: channel, blue: channel, opacity: 0.12)
+        theme.isDark
+            ? Color(uiColor: .tertiarySystemFill)
+            : Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 0.12)
     }
 
     /// The resolved track color for an on/off state under a theme.

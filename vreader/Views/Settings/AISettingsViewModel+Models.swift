@@ -19,27 +19,27 @@ extension AISettingsViewModel {
     /// Fetches the provider's `/models` list and merges it into the profile.
     func refreshModels(for profileID: UUID) async -> ModelRefreshResult {
         guard let profile = profiles.first(where: { $0.id == profileID }) else {
-            return .keptExisting(reason: String(localized: "models.profile.missing"))
+            return .keptExisting(reason: L10n.text("models.profile.missing"))
         }
         let apiKey: String
         do {
             guard let key = try keychainService.readAPIKey(forProfile: profileID),
                   !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                return .keptExisting(reason: String(localized: "models.no.api.key"))
+                return .keptExisting(reason: L10n.text("models.no.api.key"))
             }
             apiKey = key
         } catch {
-            return .keptExisting(reason: String(localized: "models.key.read.failed"))
+            return .keptExisting(reason: L10n.text("models.key.read.failed"))
         }
 
         let ids: [String]
         do {
             ids = try await ModelListService.fetchModelIDs(profile: profile, apiKey: apiKey)
         } catch {
-            return .keptExisting(reason: String(localized: "models.fetch.failed"))
+            return .keptExisting(reason: L10n.text("models.fetch.failed"))
         }
         guard !ids.isEmpty else {
-            return .keptExisting(reason: String(localized: "models.fetch.empty"))
+            return .keptExisting(reason: L10n.text("models.fetch.empty"))
         }
 
         let before = Set(profile.models.filter { !$0.isCustom }.map(\.id))

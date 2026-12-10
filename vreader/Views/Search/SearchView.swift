@@ -43,7 +43,7 @@ struct SearchView: View {
 
     /// The book title for the search-bar placeholder ("Search {title}").
     /// Defaults to a neutral phrase when the host omits it.
-    var bookTitle: String = "this book"
+    var bookTitle: String = L10n.text("search.this.book")
 
     /// Bundles the host callbacks for testable wiring (WI-1).
     private var actions: SearchViewActions {
@@ -55,16 +55,16 @@ struct SearchView: View {
             SearchBar(
                 viewModel: viewModel,
                 theme: theme,
-                placeholder: String(format: NSLocalizedString("ui.search.in.book", comment: ""), bookTitle),
+                placeholder: String(format: L10n.text("ui.search.in.book", comment: ""), bookTitle),
                 onCancel: { actions.cancel() }
             )
             searchContent
         }
-        .alert("ui.search.error", isPresented: .init(
+        .alert(L10n.text("ui.search.error"), isPresented: .init(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.clearError() } }
         )) {
-            Button("ui.ok", role: .cancel) { }
+            Button(L10n.text("ui.ok"), role: .cancel) { }
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
@@ -186,7 +186,7 @@ struct SearchView: View {
         } label: {
             HStack {
                 Spacer()
-                Text("search.load.more.results")
+                Text(L10n.text("search.load.more.results"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
                 Spacer()
@@ -202,7 +202,7 @@ struct SearchView: View {
         VStack(spacing: 12) {
             Spacer()
             ProgressView()
-            Text("search.searching")
+            Text(L10n.text("search.searching"))
                 .font(.subheadline)
                 .foregroundStyle(Color(theme.subColor))
             Spacer()

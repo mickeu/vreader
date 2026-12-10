@@ -53,7 +53,7 @@ struct ReTranslateProgress: View {
                     .italic()
                     .foregroundStyle(Color(theme.inkColor))
                     .lineLimit(1)
-                Text("reader.streaming.paragraphs.as.they.arrive")
+                Text(L10n.text("reader.streaming.paragraphs.as.they.arrive"))
                     .font(.system(size: 11))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -87,7 +87,7 @@ struct ReTranslateProgress: View {
             }
             .frame(height: 6)
             HStack {
-                Text(String(format: NSLocalizedString("reader.percentlabel", comment: ""), String(percentLabel)))
+                Text(String(format: L10n.text("reader.percentlabel", comment: ""), String(percentLabel)))
                     .monospacedDigit()
                 Spacer()
                 Text(remainingLabel)
@@ -100,7 +100,7 @@ struct ReTranslateProgress: View {
 
     private var cancelButton: some View {
         Button(action: onCancel) {
-            Text("backup.cancel")
+            Text(L10n.text("backup.cancel"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Color(theme.inkColor))
                 .frame(maxWidth: .infinity)
@@ -132,6 +132,7 @@ struct ReTranslateProgress: View {
         // we can't keep.
         let secondsRemaining = max(0, (1.0 - clampedProgress) * 18.0)
         let rounded = Int(secondsRemaining.rounded())
-        return rounded == 0 ? "almost done" : "~\(rounded)s left"
+        if rounded == 0 { return L10n.text("retranslateprogress.almost.done") }
+        return String(format: L10n.text("retranslateprogress.seconds.left", comment: ""), rounded)
     }
 }

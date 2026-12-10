@@ -20,13 +20,20 @@ actor TXTService: TXTServiceProtocol {
     private var _isOpen = false
     /// Guards against concurrent open() calls (audit fix: Task.detached reentrancy).
     private var _isOpening = false
+    /// Monotonic epoch invalidating detached open work when close() wins the race.
+    private var _openingGeneration = 0
 
     var isOpen: Bool { _isOpen }
 
     func open(url: URL) async throws -> TXTFileMetadata {
         guard !_isOpen, !_isOpening else { throw TXTServiceError.alreadyOpen }
         _isOpening = true
+        // A close() may run while this method is suspended in detached I/O.
+        // Capture the opening epoch so a stale continuation cannot revive the
+        // service after the reader has been dismissed or switched to a new file.
+        let openingGeneration = _openingGeneration
         guard FileManager.default.fileExists(atPath: url.path) else {
+            _isOpening = false
             throw TXTServiceError.fileNotFound(url.lastPathComponent)
         }
 
@@ -34,9 +41,11 @@ actor TXTService: TXTServiceProtocol {
         // calling actor to prevent UI thread stall. This is the #1 performance
         // fix for TXT opening — Legado-inspired (they never block the UI thread
         // with file operations).
-        let result: TXTFileMetadata = try await Task.detached {
-            // Use mappedIfSafe to avoid copying entire file into heap memory
-            let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        let result: TXTFileMetadata
+        do {
+            result = try await Task.detached {
+                // Use mappedIfSafe to avoid copying entire file into heap memory
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
 
             // Bug #99 cause #2: single decode entry point shared with the
             // search-indexing path so display and search always agree on
@@ -62,15 +71,30 @@ actor TXTService: TXTServiceProtocol {
                 totalTextLengthUTF16: text.utf16.count,
                 totalWordCount: wordCount
             )
-        }.value
+            }.value
+        } catch {
+            _isOpening = false
+            throw error
+        }
 
+        guard openingGeneration == _openingGeneration, _isOpening else {
+            // `close()` won while detached decoding was in flight. Do not
+            // resurrect a reader that has already been dismissed.
+            throw CancellationError()
+        }
         _isOpen = true
         _isOpening = false
         return result
     }
 
     func close() async {
+        // Invalidate any in-flight open. `Task.detached` work is not cancelled
+        // by actor reentrancy, so without resetting this flag a close during
+        // open could be followed by the stale continuation marking the service
+        // open again after the reader has gone away.
         _isOpen = false
+        _isOpening = false
+        _openingGeneration &+= 1
     }
 
     // MARK: - Chapter-Based Open (WI-5)
@@ -78,6 +102,10 @@ actor TXTService: TXTServiceProtocol {
     func openChapterBased(url: URL) async throws -> TXTChapterOpenResult {
         guard !_isOpen, !_isOpening else { throw TXTServiceError.alreadyOpen }
         _isOpening = true
+        // A close() may run while this method is suspended in detached I/O.
+        // Capture the opening epoch so a stale continuation cannot revive the
+        // service after the reader has been dismissed or switched to a new file.
+        let openingGeneration = _openingGeneration
         guard FileManager.default.fileExists(atPath: url.path) else {
             _isOpening = false
             throw TXTServiceError.fileNotFound(url.lastPathComponent)
@@ -186,6 +214,11 @@ actor TXTService: TXTServiceProtocol {
             throw error
         }
 
+        guard openingGeneration == _openingGeneration, _isOpening else {
+            // `close()` won while detached decoding was in flight. Do not
+            // resurrect a reader that has already been dismissed.
+            throw CancellationError()
+        }
         _isOpen = true
         _isOpening = false
         return result
@@ -301,37 +334,69 @@ actor TXTService: TXTServiceProtocol {
         fullText: NSString, totalBytes: Int64
     ) -> [TXTChapter] {
         let total = fullText.length
-        let size = 50_000
+        let size = TXTChapterIndexBuilder.syntheticChapterSize
         guard total > size else {
             return [TXTChapter(
-                index: 0, title: "Chapter 1",
+                index: 0, title: TXTChapterIndexBuilder.syntheticChapterTitle(0),
                 startByte: 0, endByte: totalBytes,
                 globalStartUTF16: 0, textLengthUTF16: total
             )]
         }
+
         var chapters: [TXTChapter] = []
         var pos = 0
         while pos < total {
             let target = min(pos + size, total)
             if target >= total {
                 chapters.append(TXTChapter(
-                    index: chapters.count, title: String(chapters.count + 1),
+                    index: chapters.count,
+                    title: TXTChapterIndexBuilder.syntheticChapterTitle(chapters.count),
                     startByte: 0, endByte: totalBytes,
                     globalStartUTF16: pos, textLengthUTF16: total - pos
                 ))
                 break
             }
-            let searchRange = NSRange(location: target, length: min(2000, total - target))
-            let br = fullText.range(of: "\n\n", options: [], range: searchRange)
-            let split = br.location != NSNotFound ? br.location + 2 : target
+
+            // Prefer a blank-line paragraph boundary after the target, then a
+            // regular newline on either side. NSRange offsets are UTF-16, so
+            // every generated boundary is valid for Chinese and surrogate pairs.
+            let forwardRange = NSRange(location: target, length: min(2_000, total - target))
+            let backwardStart = max(pos + 1, target - 2_000)
+            let backwardRange = NSRange(location: backwardStart, length: target - backwardStart)
+            let paragraphForward = fullText.range(of: "\n\n", options: [], range: forwardRange)
+            let paragraphBackward = fullText.range(of: "\n\n", options: .backwards, range: backwardRange)
+            let lineForward = fullText.range(of: "\n", options: [], range: forwardRange)
+            let lineBackward = fullText.range(of: "\n", options: .backwards, range: backwardRange)
+            let split: Int
+            if paragraphForward.location != NSNotFound { split = paragraphForward.location + 2 }
+            else if paragraphBackward.location != NSNotFound { split = paragraphBackward.location + 2 }
+            else if lineForward.location != NSNotFound { split = lineForward.location + 1 }
+            else if lineBackward.location != NSNotFound { split = lineBackward.location + 1 }
+            else { split = safeUTF16Boundary(in: fullText, near: target, floor: pos + 1) }
+
             chapters.append(TXTChapter(
-                index: chapters.count, title: String(chapters.count + 1),
+                index: chapters.count,
+                title: TXTChapterIndexBuilder.syntheticChapterTitle(chapters.count),
                 startByte: 0, endByte: totalBytes,
                 globalStartUTF16: pos, textLengthUTF16: split - pos
             ))
             pos = split
         }
         return chapters
+    }
+
+    /// Prevent a fallback split from landing between the two UTF-16 code units
+    /// of an astral Unicode scalar (for example an emoji).
+    private static func safeUTF16Boundary(in text: NSString, near target: Int, floor: Int) -> Int {
+        var split = min(max(target, floor), text.length)
+        if split > floor, split < text.length {
+            let previous = text.character(at: split - 1)
+            let next = text.character(at: split)
+            if (0xD800...0xDBFF).contains(previous), (0xDC00...0xDFFF).contains(next) {
+                split += 1
+            }
+        }
+        return split
     }
 
     // MARK: - TOC Entries (Bug #286: single source of truth with the reader)
@@ -355,6 +420,10 @@ actor TXTService: TXTServiceProtocol {
     /// builder when the first detected chapter doesn't start at 0) is NOT emitted
     /// as a tappable entry, preserving the prior TOC semantics (detected chapters
     /// only).
+    ///
+    /// Synthetic chapters are intentionally not exposed as source TOC entries.
+    /// The reader header itself displays their stable `第 N 章` title; emitting
+    /// them here would incorrectly claim that the TXT contained a real TOC.
     ///
     /// Returns `[]` when no rule matches (matching the pre-fix `TOCBuilder.forTXT`
     /// behavior — `detectBestRule` returns nil for fewer than 2 sample matches).
@@ -670,7 +739,7 @@ actor TXTService: TXTServiceProtocol {
                let cfName = CFStringConvertEncodingToIANACharSetName(cfEnc) {
                 return cfName as String
             }
-            return String(localized: "filesizeformatter.swift.unknown")
+            return L10n.text("filesizeformatter.swift.unknown")
         }
     }
 }

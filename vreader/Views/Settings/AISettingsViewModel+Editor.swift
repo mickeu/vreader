@@ -48,7 +48,7 @@ extension AISettingsViewModel {
             do {
                 try keychainService.saveAPIKey(trimmedKey, forProfile: profile.id)
             } catch {
-                editorError = "Failed to save API key: \(error.localizedDescription)"
+                editorError = L10n.text("error.api.key.save")
                 return
             }
         }
@@ -73,7 +73,7 @@ extension AISettingsViewModel {
     /// insert a new profile under the same id.
     func updateProfile(_ profile: ProviderProfile) async {
         guard profiles.contains(where: { $0.id == profile.id }) else {
-            editorError = "Cannot update an unknown profile. Reload and try again."
+            editorError = L10n.text("error.profile.unknown")
             return
         }
         await profileStore.upsert(profile)
@@ -97,7 +97,7 @@ extension AISettingsViewModel {
             try keychainService.saveAPIKey(trimmed, forProfile: id)
             editorError = nil
         } catch {
-            editorError = "Failed to save API key: \(error.localizedDescription)"
+            editorError = L10n.text("error.api.key.save")
         }
     }
 
@@ -108,7 +108,7 @@ extension AISettingsViewModel {
             try keychainService.deleteAPIKey(forProfile: id)
             editorError = nil
         } catch {
-            editorError = "Failed to delete API key: \(error.localizedDescription)"
+            editorError = L10n.text("error.api.key.delete")
         }
     }
 
@@ -213,23 +213,23 @@ extension AISettingsViewModel {
     /// touches no actor state — it's a pure string transform.
     nonisolated static func validateBaseURL(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return String(localized: "settings.url.cannot.be.empty") }
+        guard !trimmed.isEmpty else { return L10n.text("settings.url.cannot.be.empty") }
         guard let url = URL(string: trimmed) else {
-            return String(localized: "settings.please.enter.a.valid.url")
+            return L10n.text("settings.please.enter.a.valid.url")
         }
         guard let scheme = url.scheme?.lowercased() else {
-            return String(localized: "settings.url.must.include.a.scheme.e.g.https")
+            return L10n.text("settings.url.must.include.a.scheme.e.g.https")
         }
         if scheme == "http" {
             let host = url.host?.lowercased() ?? ""
             let isLocalhost = host == "localhost" || host == "127.0.0.1"
             guard isLocalhost else {
-                return String(localized: "settings.only.https.urls.are.allowed.http.is.permitted.on")
+                return L10n.text("settings.only.https.urls.are.allowed.http.is.permitted.on")
             }
             return nil
         }
         if scheme != "https" {
-            return String(localized: "settings.url.must.use.https.or.http.for.localhost.only")
+            return L10n.text("settings.url.must.use.https.or.http.for.localhost.only")
         }
         return nil
     }

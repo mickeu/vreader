@@ -39,7 +39,7 @@ struct BookDetailsViewModel {
 
     init(book: LibraryBookItem) {
         self.title = book.title
-        self.author = book.author ?? String(localized: "bookdetails.unknown.author")
+        self.author = book.author ?? L10n.text("bookdetails.unknown.author")
         self.formatDisplay = Self.displayFormat(book.format)
         self.fileSizeDisplay = book.fileByteCount > 0
             ? FileSizeFormatter.format(byteCount: book.fileByteCount)
@@ -61,7 +61,7 @@ struct BookDetailsViewModel {
 
     private static func displayFormat(_ format: String) -> String {
         switch format.lowercased() {
-        case "md": return String(localized: "library.markdown")
+        case "md": return L10n.text("library.markdown")
         default: return format.uppercased(with: Locale(identifier: "en_US_POSIX"))
         }
     }

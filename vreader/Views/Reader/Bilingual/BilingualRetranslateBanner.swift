@@ -34,7 +34,7 @@ struct BilingualRetranslateBanner: View {
                 .controlSize(.mini)
                 .tint(Color(theme.accentColor))
             VStack(alignment: .leading, spacing: 1) {
-                Text(String(format: NSLocalizedString("reader.re.translating.in.language.u.2026", comment: ""), language))
+                Text(String(format: L10n.text("reader.re.translating.in.language.u.2026", comment: ""), language))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .lineLimit(1)

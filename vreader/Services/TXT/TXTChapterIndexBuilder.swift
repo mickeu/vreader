@@ -22,6 +22,13 @@ enum TXTChapterIndexBuilder {
     /// Target size for synthetic chapters when no TOC rule matches.
     static let syntheticChapterSize = 50_000
 
+    /// Stable, localized-looking label for generated (not source) chapters.
+    /// Kept here rather than in the UI so TOC, position restore and paged reading
+    /// all observe the same identity.
+    static func syntheticChapterTitle(_ zeroBasedIndex: Int) -> String {
+        "第 \(zeroBasedIndex + 1) 章"
+    }
+
     // MARK: - Public API
 
     /// Builds a chapter index from raw file data. Uses regex rule if provided and >= 2 matches;
@@ -207,7 +214,7 @@ private extension TXTChapterIndexBuilder {
         if fileSize <= syntheticChapterSize {
             return [TXTChapter(
                 index: 0,
-                title: "Chapter 1",
+                title: syntheticChapterTitle(0),
                 startByte: start,
                 endByte: totalBytes
             )]
@@ -222,7 +229,7 @@ private extension TXTChapterIndexBuilder {
             if targetEnd >= Int(totalBytes) {
                 chapters.append(TXTChapter(
                     index: chapters.count,
-                    title: String(chapters.count + 1),
+                    title: syntheticChapterTitle(chapters.count),
                     startByte: Int64(pos),
                     endByte: totalBytes
                 ))
@@ -238,7 +245,7 @@ private extension TXTChapterIndexBuilder {
 
             chapters.append(TXTChapter(
                 index: chapters.count,
-                title: String(chapters.count + 1),
+                title: syntheticChapterTitle(chapters.count),
                 startByte: Int64(pos),
                 endByte: Int64(splitPos)
             ))
@@ -304,6 +311,26 @@ private extension TXTChapterIndexBuilder {
             i -= 1
         }
 
-        return target
+        // No paragraph nearby: retain the next ordinary line boundary if
+        // possible. This is both more readable and safe for UTF-8/CJK because
+        // LF is ASCII and cannot occur inside a multibyte scalar.
+        for i in target..<searchEnd where data[i] == 0x0A {
+            return i + 1
+        }
+        var lineSearch = target - 1
+        while lineSearch >= searchStart {
+            if data[lineSearch] == 0x0A { return lineSearch + 1 }
+            lineSearch -= 1
+        }
+
+        // A single unbroken paragraph: advance to a scalar boundary rather
+        // than cutting a UTF-8 continuation byte. Non-UTF-8 encodings still
+        // decode each generated slice lazily; UTF-16's full-text production
+        // path uses UTF-16 offsets instead of this streaming fallback.
+        var safe = min(target, data.count)
+        while safe < data.count && (data[safe] & 0xC0) == 0x80 {
+            safe += 1
+        }
+        return max(floor, safe)
     }
 }

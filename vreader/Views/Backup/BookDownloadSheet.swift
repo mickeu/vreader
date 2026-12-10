@@ -66,26 +66,26 @@ struct BookDownloadSheet: View {
                     value: Double(progress.bytesWritten),
                     total: Double(total)
                 ) {
-                    Text("backup.downloading")
+                    Text(L10n.text("backup.downloading"))
                         .font(.caption)
                 } currentValueLabel: {
-                    Text(String(format: NSLocalizedString("backup.formatbytes.progress.byteswritten.formatbytes.to", comment: ""), formatBytes(progress.bytesWritten), formatBytes(total)))
+                    Text(String(format: L10n.text("backup.formatbytes.progress.byteswritten.formatbytes.to", comment: ""), formatBytes(progress.bytesWritten), formatBytes(total)))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
             } else {
                 ProgressView()
-                Text(String(format: NSLocalizedString("backup.downloading.formatbytes.progress.byteswritten", comment: ""), formatBytes(progress.bytesWritten)))
+                Text(String(format: L10n.text("backup.downloading.formatbytes.progress.byteswritten", comment: ""), formatBytes(progress.bytesWritten)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         } else if case .completed = outcome {
-            Text("backup.downloaded")
+            Text(L10n.text("backup.downloaded"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } else if case .failed(_, let reason) = outcome {
             VStack(spacing: 4) {
-                Text("backup.download.failed")
+                Text(L10n.text("backup.download.failed"))
                     .font(.subheadline)
                     .foregroundStyle(.red)
                 Text(reason)
@@ -103,12 +103,12 @@ struct BookDownloadSheet: View {
     private var footerSection: some View {
         if case .failed = outcome {
             HStack(spacing: 12) {
-                Button("backup.cancel", role: .cancel) {
+                Button(L10n.text("backup.cancel"), role: .cancel) {
                     coordinator?.clearOutcome(for: book.fingerprintKey)
                     presentedBook = nil
                 }
                 .buttonStyle(.bordered)
-                Button("backup.retry") {
+                Button(L10n.text("backup.retry")) {
                     NotificationCenter.default.post(
                         name: .libraryRowTappedWhileNotLocal,
                         object: nil,
@@ -121,7 +121,7 @@ struct BookDownloadSheet: View {
                 .buttonStyle(.borderedProminent)
             }
         } else {
-            Button("backup.hide") {
+            Button(L10n.text("backup.hide")) {
                 presentedBook = nil
             }
             .buttonStyle(.bordered)

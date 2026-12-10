@@ -72,14 +72,20 @@ struct SettingsView: View {
     /// the per-open builder; tests substitute a stub builder.
     @State var statsPresenter = SettingsStatsPresenter()
 
-    /// The design theme for this sheet — the Library is not
-    /// theme-switchable, so it uses the `.paper` light palette per the
-    /// design `SettingsSheet` default.
-    private let theme: ReaderThemeV2 = .paper
+    /// Settings keeps the system's native Liquid Glass appearance. Text and
+    /// controls therefore use semantic system colors rather than the reader's
+    /// fixed light-paper palette, which would become dark ink on a dark Form.
 
-    /// The sheet's `.paper` theme — exposed to the
-    /// `+StatsSheet.swift` extension so it can render the dashboard
-    /// over the same surface without re-declaring the constant.
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// A semantic theme only for components that require a theme token. It
+    /// follows the current system appearance, so its foreground tokens retain
+    /// contrast on the native Form/Liquid Glass surface.
+    private var theme: ReaderThemeV2 {
+        colorScheme == .dark ? .dark : .paper
+    }
+
+    /// The resolved Settings theme exposed to the stats-sheet extension.
     var paperTheme: ReaderThemeV2 { theme }
 
     /// The section labels this view declares *directly*, in render
@@ -137,7 +143,7 @@ struct SettingsView: View {
             theme: theme,
             title: ReaderSheetKind.appSettings.designTitle,
             trailing: {
-                Button("ai.done") { dismiss() }
+                Button(L10n.text("ai.done")) { dismiss() }
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
                     .accessibilityIdentifier("settingsDoneButton")
@@ -178,6 +184,7 @@ struct SettingsView: View {
             Form {
                 profileCardSection
                 cloudAndSyncSection
+                languageSection
                 aiSection
                 readingSection
                 supportSection
@@ -225,7 +232,7 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.webDAVBackup.symbolName),
                     iconBackground: SettingsRowPalette.webDAVBackup.background.color,
-                    title: String(localized: "settings.webdav.backup"),
+                    title: L10n.text("settings.webdav.backup"),
                     showsChevron: false
                 )
             }
@@ -238,15 +245,21 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.bookSources.symbolName),
                     iconBackground: SettingsRowPalette.bookSources.background.color,
-                    title: String(localized: "booksource.book.sources"),
+                    title: L10n.text("booksource.book.sources"),
                     showsChevron: false
                 )
             }
             .accessibilityIdentifier("settingsBookSources")
         } header: {
-            SettingsSectionHeader(theme: theme, title: String(localized: "settings.cloud.sync"))
+            SettingsSectionHeader(theme: theme, title: L10n.text("settings.cloud.sync"))
         }
         .listRowBackground(Color.clear)
+    }
+
+    // MARK: - Language
+
+    private var languageSection: some View {
+        LanguageSettingsSection()
     }
 
     // MARK: - AI (design `SettingsSheet` group 2)
@@ -268,7 +281,7 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.replacementRules.symbolName),
                     iconBackground: SettingsRowPalette.replacementRules.background.color,
-                    title: String(localized: "settings.replacement.rules"),
+                    title: L10n.text("settings.replacement.rules"),
                     showsChevron: false
                 )
             }
@@ -281,13 +294,13 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.httpTTS.symbolName),
                     iconBackground: SettingsRowPalette.httpTTS.background.color,
-                    title: String(localized: "settings.http.tts"),
+                    title: L10n.text("settings.http.tts"),
                     showsChevron: false
                 )
             }
             .accessibilityIdentifier("settingsHTTPTTS")
         } header: {
-            SettingsSectionHeader(theme: theme, title: String(localized: "settings.reading"))
+            SettingsSectionHeader(theme: theme, title: L10n.text("settings.reading"))
         }
         .listRowBackground(Color.clear)
     }
@@ -312,39 +325,48 @@ struct SettingsView: View {
                     theme: theme,
                     icon: Image(systemName: SettingsRowPalette.diagnostics.symbolName),
                     iconBackground: SettingsRowPalette.diagnostics.background.color,
-                    title: String(localized: "settings.diagnostics"),
-                    detail: "View and export app logs",
+                    title: L10n.text("settings.diagnostics"),
+                    detail: L10n.text("settings.diagnostics.detail"),
                     showsChevron: false
                 )
             }
             .accessibilityIdentifier("settings.diagnostics")
 
-            SettingsIconRow(
-                theme: theme,
-                icon: Image(systemName: SettingsRowPalette.helpFeedback.symbolName),
-                iconBackground: SettingsRowPalette.helpFeedback.background.color,
-                title: "ui.help.feedback",
-                showsChevron: false
-            )
+            Link(destination: Self.feedbackURL) {
+                SettingsIconRow(
+                    theme: theme,
+                    icon: Image(systemName: SettingsRowPalette.helpFeedback.symbolName),
+                    iconBackground: SettingsRowPalette.helpFeedback.background.color,
+                    title: L10n.text("ui.help.feedback"),
+                    detail: L10n.text("settings.feedback.detail"),
+                    showsChevron: true
+                )
+            }
             .accessibilityIdentifier("settingsHelpFeedback")
 
             SettingsIconRow(
                 theme: theme,
                 icon: Image(systemName: SettingsRowPalette.version.symbolName),
                 iconBackground: SettingsRowPalette.version.background.color,
-                title: String(localized: "settings.version"),
+                title: L10n.text("settings.version"),
                 trailingValue: Self.appVersion,
                 showsChevron: false
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settingsVersion")
         } header: {
-            SettingsSectionHeader(theme: theme, title: String(localized: "settings.support"))
+            SettingsSectionHeader(theme: theme, title: L10n.text("settings.support"))
         }
         .listRowBackground(Color.clear)
     }
 
     // MARK: - Private
+
+    /// Where the Help & Feedback row sends people: the project's public
+    /// issue tracker, so a report lands somewhere the author actually reads.
+    private static var feedbackURL: URL {
+        URL(string: "https://github.com/mickeu/vreader/issues")!
+    }
 
     private static var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"

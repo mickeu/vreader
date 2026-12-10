@@ -16,7 +16,7 @@ import Foundation
 enum ErrorMessageAuditor {
 
     /// The generic fallback message for unrecognized errors.
-    static let genericMessage = "An unexpected error occurred. Please try again."
+    static let genericMessage = L10n.text("error.unexpected")
 
     /// Returns a user-safe error message for any Error.
     /// Never exposes file paths, technical details, or internal state.
@@ -51,37 +51,37 @@ enum ErrorMessageAuditor {
     private static func sanitizePersistence(_ error: PersistenceError) -> String {
         switch error {
         case .recordNotFound:
-            return "The requested item could not be found."
+            return L10n.text("error.item.not.found")
         case .invalidContent:
-            return "The content could not be processed."
+            return L10n.text("error.content.could.not.process")
         case .partialBulkInsert(let insertedKeys, _):
-            return "Some items were saved (\(insertedKeys.count)), but others could not be processed."
+            return String(format: L10n.text("error.partial.bulk.insert", comment: ""), insertedKeys.count)
         }
     }
 
     private static func sanitizeKeychain(_ error: KeychainError) -> String {
         // All keychain errors map to one user-facing message — details are internal.
-        "A secure storage error occurred. Please try again."
+        L10n.text("error.secure.storage")
     }
 
     private static func sanitizeAI(_ error: AIError) -> String {
         switch error {
         case .featureDisabled:
-            return String(localized: "ai.ai.features.are.currently.disabled")
+            return L10n.text("ai.ai.features.are.currently.disabled")
         case .consentRequired:
-            return String(localized: "ai.please.grant.consent.to.use.ai.features")
+            return L10n.text("ai.please.grant.consent.to.use.ai.features")
         case .apiKeyMissing:
-            return String(localized: "ai.no.api.key.configured.add.one.in.settings")
+            return L10n.text("ai.no.api.key.configured.add.one.in.settings")
         case .providerError:
-            return "The AI service encountered an error. Please try again."
+            return L10n.text("error.ai.service")
         case .networkError:
-            return "A network error occurred. Check your connection and try again."
+            return L10n.text("error.network.check.connection")
         case .rateLimited:
-            return "Too many requests. Please try again later."
+            return L10n.text("error.too.many.requests")
         case .contextExtractionFailed:
-            return String(localized: "ai.could.not.extract.text.context.for.ai")
+            return L10n.text("ai.could.not.extract.text.context.for.ai")
         case .invalidResponse:
-            return String(localized: "ai.received.an.invalid.response.from.the.ai.provide")
+            return L10n.text("ai.received.an.invalid.response.from.the.ai.provide")
         case .cacheMiss:
             // Internal-only error; should not reach UI. Generic fallback.
             return genericMessage
@@ -95,30 +95,30 @@ enum ErrorMessageAuditor {
     private static func sanitizeSync(_ error: SyncError) -> String {
         switch error {
         case .syncDisabled:
-            return "Sync is currently disabled."
+            return L10n.text("error.sync.disabled")
         case .networkUnavailable:
-            return "No network connection. Sync will resume when you're back online."
+            return L10n.text("error.sync.network.unavailable")
         case .authenticationFailed:
-            return "Could not sign in to sync. Please check your account."
+            return L10n.text("error.sync.authentication.failed")
         case .quotaExceeded:
-            return "Cloud storage quota exceeded. Free up space to continue syncing."
+            return L10n.text("error.sync.quota.exceeded")
         case .checksumMismatch:
-            return "A file verification error occurred during sync."
+            return L10n.text("error.sync.file.verification")
         case .mergeConflict:
-            return "A sync conflict occurred. Please try again."
+            return L10n.text("error.sync.conflict")
         case .unknown:
-            return "A sync error occurred. Please try again."
+            return L10n.text("error.sync")
         }
     }
 
     private static func sanitizeSearch(_ error: SearchIndexError) -> String {
         switch error {
         case .databaseOpenFailed:
-            return "Could not open the search index. Please restart the app."
+            return L10n.text("error.search.index.open")
         case .queryFailed:
-            return "The search query failed. Please try a different search."
+            return L10n.text("error.search.query")
         case .indexFailed:
-            return "Could not index content for search."
+            return L10n.text("error.search.index")
         }
     }
 }

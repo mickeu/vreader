@@ -113,7 +113,7 @@ struct SearchResultsGroupedList<Footer: View>: View {
 
     private func groupMatchText(_ group: SearchResultGroup) -> String {
         let count = group.results.count
-        return count == 1 ? "1 match" : "\(count) matches"
+        return String(format: L10n.text("search.match.count"), count)
     }
 
     /// Rounded faint-wash card holding the group's hairline-divided rows.

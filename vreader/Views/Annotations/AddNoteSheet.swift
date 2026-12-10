@@ -18,7 +18,7 @@ struct AddNoteSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 if !selectedText.isEmpty {
-                    Text(String(format: NSLocalizedString("annotations.selectedtext.prefix.200", comment: ""), String(selectedText.prefix(200))))
+                    Text(String(format: L10n.text("annotations.selectedtext.prefix.200", comment: ""), String(selectedText.prefix(200))))
                         .font(.subheadline)
                         .italic()
                         .foregroundStyle(.secondary)
@@ -31,18 +31,18 @@ struct AddNoteSheet: View {
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("addNoteTextEditor")
             }
-            .navigationTitle(Text("annotations.add.note"))
+            .navigationTitle(Text(L10n.text("annotations.add.note")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("backup.cancel") {
+                    Button(L10n.text("backup.cancel")) {
                         onCancel()
                         dismiss()
                     }
                     .accessibilityIdentifier("addNoteCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("booksource.save") {
+                    Button(L10n.text("booksource.save")) {
                         onSave()
                         dismiss()
                     }

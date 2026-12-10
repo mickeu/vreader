@@ -45,9 +45,9 @@ enum AIReaderTab: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .summarize: return String(localized: "ai.tab.summarize")
-        case .translate: return String(localized: "ai.tab.translate")
-        case .chat: return String(localized: "ai.tab.chat")
+        case .summarize: return L10n.text("ai.tab.summarize")
+        case .translate: return L10n.text("ai.tab.translate")
+        case .chat: return L10n.text("ai.tab.chat")
         }
     }
 }
@@ -135,7 +135,7 @@ struct AIReaderPanel: View {
                     options: AIReaderTab.allCases.map { (title: $0.displayName, value: $0) },
                     selection: $selectedTab,
                     theme: theme,
-                    accessibilityLabel: "Mode",
+                    accessibilityLabel: L10n.text("reader.mode"),
                     accessibilityIdentifier: "aiReaderTabPicker"
                 )
                 .padding(.horizontal, 16)

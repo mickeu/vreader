@@ -28,11 +28,11 @@ extension AISummaryTabView {
                 .font(.system(size: 36))
                 .foregroundStyle(Color(theme.accentColor))
                 .accessibilityHidden(true)
-            Text("reader.summarize.the.current.section")
+            Text(L10n.text("reader.summarize.the.current.section"))
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
                 .foregroundStyle(Color(theme.inkColor))
             Button(action: runSummarize) {
-                Text("reader.summarize")
+                Text(L10n.text("reader.summarize"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: 220)
@@ -78,8 +78,8 @@ extension AISummaryTabView {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("aiSummaryStopButton")
-            .accessibilityLabel(Text("reader.stop"))
-            Text("reader.generating.summary.u.2026.tap.to.stop")
+            .accessibilityLabel(Text(L10n.text("reader.stop")))
+            Text(L10n.text("reader.generating.summary.u.2026.tap.to.stop"))
                 .font(.system(size: 13))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Color(theme.subColor))
@@ -104,7 +104,7 @@ extension AISummaryTabView {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             Button(action: runSummarize) {
-                Text("reader.try.again")
+                Text(L10n.text("reader.try.again"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(theme.accentColor))
                     .padding(.horizontal, 14)
@@ -126,8 +126,8 @@ extension AISummaryTabView {
     var featureDisabledSection: some View {
         infoState(
             systemImage: "sparkles.slash",
-            title: String(localized: "ai.ai.features.are.currently.disabled"),
-            detail: "Enable AI in Settings to use this feature.",
+            title: L10n.text("ai.ai.features.are.currently.disabled"),
+            detail: L10n.text("ai.enable.in.settings"),
             identifier: "aiPanelDisabled"
         )
     }
@@ -141,15 +141,15 @@ extension AISummaryTabView {
                 .font(.system(size: 34))
                 .foregroundStyle(Color(theme.subColor))
                 .accessibilityHidden(true)
-            Text("reader.ai.features.require.your.consent")
+            Text(L10n.text("reader.ai.features.require.your.consent"))
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 14)))
                 .foregroundStyle(Color(theme.inkColor))
                 .multilineTextAlignment(.center)
-            Text("reader.grant.consent.in.settings.to.use.ai.features")
+            Text(L10n.text("reader.grant.consent.in.settings.to.use.ai.features"))
                 .font(.system(size: 12))
                 .foregroundStyle(Color(theme.subColor))
             Button { viewModel.grantConsent() } label: {
-                Text("reader.grant.consent")
+                Text(L10n.text("reader.grant.consent"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)

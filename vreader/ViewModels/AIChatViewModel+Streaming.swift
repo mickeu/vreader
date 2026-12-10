@@ -155,9 +155,9 @@ extension AIChatViewModel {
             // Cooperative cancel (Gate-4 High): a cancelled or superseded op must
             // not surface a stale provider error — the contract is "user cancel is
             // not an error". Only the current, live op writes error state.
-            if !Task.isCancelled, opId == opCounter { errorMessage = aiError.localizedDescription }
+            if !Task.isCancelled, opId == opCounter { errorMessage = ErrorMessageAuditor.sanitize(aiError) }
         } catch {
-            if !Task.isCancelled, opId == opCounter { errorMessage = error.localizedDescription }
+            if !Task.isCancelled, opId == opCounter { errorMessage = ErrorMessageAuditor.sanitize(error) }
         }
 
         // Cleanup (plan C2): remove the assistant placeholder iff its content is

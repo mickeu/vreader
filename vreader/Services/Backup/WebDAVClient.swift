@@ -39,19 +39,19 @@ enum WebDAVError: LocalizedError, Sendable, Equatable {
     var errorDescription: String? {
         switch self {
         case .authenticationFailed:
-            return String(localized: "backup.authentication.failed.check.the.username.and.pas")
+            return L10n.text("backup.authentication.failed.check.the.username.and.pas")
         case .notFound(let path):
-            return String(format: NSLocalizedString("backup.server.returned.404.not.found.for.path", comment: ""), path)
+            return String(format: L10n.text("backup.server.returned.404.not.found.for.path", comment: ""), path)
         case .connectionFailed(let detail):
-            return String(format: NSLocalizedString("backup.couldn.t.reach.the.webdav.server.detail", comment: ""), detail)
+            return String(format: L10n.text("backup.couldn.t.reach.the.webdav.server.detail", comment: ""), detail)
         case .httpError(405):
-            return String(localized: "backup.server.doesn.t.support.webdav.propfind.http.405.")
+            return L10n.text("backup.server.doesn.t.support.webdav.propfind.http.405.")
         case .httpError(let code):
-            return String(format: NSLocalizedString("backup.server.returned.an.unexpected.http.status.code", comment: ""), code)
+            return String(format: L10n.text("backup.server.returned.an.unexpected.http.status.code", comment: ""), code)
         case .quotaExceeded:
-            return String(localized: "backup.webdav.server.is.out.of.storage.space")
+            return L10n.text("backup.webdav.server.is.out.of.storage.space")
         case .invalidResponse(let detail):
-            return String(format: NSLocalizedString("backup.webdav.server.returned.an.unreadable.response.de", comment: ""), detail)
+            return String(format: L10n.text("backup.webdav.server.returned.an.unreadable.response.de", comment: ""), detail)
         }
     }
 }

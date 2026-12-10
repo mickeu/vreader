@@ -237,24 +237,12 @@ final class ReaderSettingsStore {
         ReaderTypography.body(for: typography.fontFamily, size: typography.fontSize)
     }
     // Feature #60 WI-5/WI-11: TXT/MD reader colors come straight from
-    // `ReaderThemeV2`'s token surface. WI-11 migrated `theme` itself to
-    // `ReaderThemeV2`, so these accessors read its 5-token surface
-    // (`backgroundColor` / `inkColor` / `subColor`) directly — no
-    // `asV2` projection needed.
-    // 阅读正文：浅色保留原纸色，深色一律高亮（浅字压深底），否则正文
-    // 文字会和深色背景糊在一起看不见。
-    var uiBackgroundColor: UIColor {
-        UITraitCollection.current.userInterfaceStyle == .dark
-            ? UIColor(white: 0.07, alpha: 1) : .systemBackground
-    }
-    var uiTextColor: UIColor {
-        UITraitCollection.current.userInterfaceStyle == .dark
-            ? UIColor(white: 0.95, alpha: 1) : .label
-    }
-    var uiSecondaryTextColor: UIColor {
-        UITraitCollection.current.userInterfaceStyle == .dark
-            ? UIColor(white: 0.72, alpha: 1) : .secondaryLabel
-    }
+    // `ReaderThemeV2`'s token surface. Reader content and its host background
+    // must share this palette; semantic UIKit colours would otherwise discard a
+    // manually selected Paper/Sepia/OLED/Photo theme.
+    var uiBackgroundColor: UIColor { theme.backgroundColor }
+    var uiTextColor: UIColor { theme.inkColor }
+    var uiSecondaryTextColor: UIColor { theme.subColor }
     /// Leading (point) for the *unified* font size — the anchor / preview
     /// metric. `ReaderSettingsPanel`'s live-preview `Text` reads this
     /// unchanged (feature #70 keeps the public signature stable). Renderer
@@ -298,10 +286,10 @@ final class ReaderSettingsStore {
             fontSize: calibrator.calibratedSize(forUnified: typography.fontSize, target: .md),
             lineSpacing: calibratedLineSpacingPoints(for: .md),
             textColor: uiTextColor,
-            secondaryColor: UIColor.secondaryLabel,
-            codeBackgroundColor: UIColor.secondarySystemBackground,
-            accentColor: UIColor.tintColor,
-            chapterHeadingColor: UIColor.secondaryLabel
+            secondaryColor: uiSecondaryTextColor,
+            codeBackgroundColor: theme.paperColor,
+            accentColor: theme.accentColor,
+            chapterHeadingColor: uiSecondaryTextColor
         )
     }
     var txtViewConfig: TXTViewConfig {
@@ -317,8 +305,8 @@ final class ReaderSettingsStore {
         // Feature #68: thread the V2 accent + sub tokens through so the
         // TXT chapter-start drop-cap (accent) and in-text heading restyle
         // (sub) follow the active theme.
-        c.accentColor = UIColor.tintColor
-        c.chapterHeadingColor = UIColor.secondaryLabel
+        c.accentColor = theme.accentColor
+        c.chapterHeadingColor = uiSecondaryTextColor
         // Resolve the TXT bridge's `fontName` via `ReaderTypography` so the
         // 5-case ReaderFontFamily (Feature #60 WI-1) is handled uniformly.
         // `.system` → nil (TextKit picks the system font); everything else

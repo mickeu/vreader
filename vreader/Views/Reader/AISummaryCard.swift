@@ -90,7 +90,7 @@ struct AISummaryCard: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Color(theme.accentColor))
-            Text("reader.summary")
+            Text(L10n.text("reader.summary"))
                 .font(.system(size: 11, weight: .semibold))
                 .tracking(0.5)
                 .textCase(.uppercase)
@@ -102,7 +102,7 @@ struct AISummaryCard: View {
     /// The Share + Regenerate chip footer (Save omitted — plan §2.2).
     private var chipFooter: some View {
         HStack(spacing: 8) {
-            chip(label: "ui.share", systemImage: "square.and.arrow.up", action: onShare)
+            chip(label: L10n.text("ui.share"), systemImage: "square.and.arrow.up", action: onShare)
                 .accessibilityIdentifier("aiSummaryShareButton")
             chip(label: "Regenerate", systemImage: nil, action: onRegenerate)
                 .accessibilityIdentifier("aiNewRequestButton")

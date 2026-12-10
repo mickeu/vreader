@@ -27,11 +27,11 @@ struct PDFPasswordPromptView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text("reader.this.pdf.is.password.protected")
+            Text(L10n.text("reader.this.pdf.is.password.protected"))
                 .font(.headline)
 
             VStack(spacing: 12) {
-                SecureField("ui.enter.password", text: $password)
+                SecureField(L10n.text("ui.enter.password"), text: $password)
                     .textFieldStyle(.roundedBorder)
                     .focused($isPasswordFocused)
                     .onSubmit(onSubmit)
@@ -47,11 +47,11 @@ struct PDFPasswordPromptView: View {
             .frame(maxWidth: 300)
 
             HStack(spacing: 16) {
-                Button("backup.cancel", action: onCancel)
+                Button(L10n.text("backup.cancel"), action: onCancel)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("pdfPasswordCancel")
 
-                Button("reader.unlock", action: onSubmit)
+                Button(L10n.text("reader.unlock"), action: onSubmit)
                     .buttonStyle(.borderedProminent)
                     .disabled(password.isEmpty)
                     .accessibilityIdentifier("pdfPasswordSubmit")

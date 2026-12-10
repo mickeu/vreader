@@ -52,7 +52,7 @@ struct TranslationResultCard: View {
     /// genuinely unknown — so the honest label is "Original" (file
     /// header / plan §2.2). Exposed `static` so a re-skin regressing it
     /// back to a hardcoded source language is unit-catchable.
-    static let originalCardLabel = "Original"
+    static var originalCardLabel: String { L10n.text("reader.original") }
 
     /// `ScrollViewReader` anchor on the ORIGINAL card — the `scroll-sheet?to=top`
     /// target (Bug #271 verification harness). Identity metadata only; no visual

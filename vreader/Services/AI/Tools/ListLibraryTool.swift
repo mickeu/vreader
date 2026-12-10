@@ -35,8 +35,8 @@ struct ListLibraryTool: AITool {
     /// #247 now passes a real `titleOverride`, so this is defensive cleanup of old
     /// rows — anchored + 64-hex so an ordinary title starting with "restore" is
     /// untouched.
-    private static let restorePlaceholder = try! NSRegularExpression(
-        pattern: "^restore_[0-9a-fA-F]{64}$")
+    private static let restorePlaceholder: NSRegularExpression? =
+        try? NSRegularExpression(pattern: "^restore_[0-9a-fA-F]{64}$")
 
     private let backend: any LibrarySearchBackend
     /// The open book's fingerprint key (excluded when `include_current_book=false`).
@@ -122,7 +122,7 @@ struct ListLibraryTool: AITool {
             // Gate-4 Medium: distinguish a truly-empty library from one whose only
             // book is the open one (excluded) — the latter is NOT "no books".
             let message = deduped.isEmpty
-                ? String(localized: "ai.the.library.has.no.books")
+                ? L10n.text("ai.the.library.has.no.books")
                 : "No other books in the library (only the currently-open book)."
             return ToolResult(toolUseID: "", content: message, isError: false)
         }
@@ -132,7 +132,7 @@ struct ListLibraryTool: AITool {
 
         var lines: [String] = []
         lines.append(shown.count < sorted.count
-            ? String(format: NSLocalizedString("ai.showing.shown.count.of.sorted.count.books.in.the", comment: ""), String(shown.count), String(sorted.count))
+            ? String(format: L10n.text("ai.showing.shown.count.of.sorted.count.books.in.the", comment: ""), String(shown.count), String(sorted.count))
             : "\(sorted.count) book\(sorted.count == 1 ? "" : "s") in the library:")
         for book in shown {
             lines.append("• " + line(for: book))
@@ -208,7 +208,7 @@ struct ListLibraryTool: AITool {
     private func displayTitle(_ book: LibraryBookItem) -> String {
         let title = book.title
         let range = NSRange(title.startIndex..<title.endIndex, in: title)
-        if Self.restorePlaceholder.firstMatch(in: title, range: range) != nil {
+        if Self.restorePlaceholder?.firstMatch(in: title, range: range) != nil {
             return "(pending restore)"
         }
         return title.isEmpty ? "(untitled)" : title

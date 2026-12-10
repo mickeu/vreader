@@ -109,7 +109,7 @@ struct BookRowView: View {
         case .notStarted:
             return nil
         case .finished:
-            return String(localized: "bookrowview.swift.finished")
+            return L10n.text("bookrowview.swift.finished")
         case .inProgress(let fraction):
             let percent = Int((fraction * 100).rounded())
             if let lastReadAt = book.lastReadAt {
@@ -169,10 +169,10 @@ struct BookRowView: View {
     private var fileStateBadgeText: String {
         switch book.fileState {
         case .local:         return book.formatBadge
-        case .remoteOnly:    return String(localized: "bookrowview.swift.remote")
-        case .downloading:   return String(localized: "accessibilityformatters.swift.downloading")
-        case .failed:        return String(localized: "backup.retry")
-        case .missingRemote: return String(localized: "bookrowview.swift.missing")
+        case .remoteOnly:    return L10n.text("bookrowview.swift.remote")
+        case .downloading:   return L10n.text("accessibilityformatters.swift.downloading")
+        case .failed:        return L10n.text("backup.retry")
+        case .missingRemote: return L10n.text("bookrowview.swift.missing")
         }
     }
 
@@ -229,7 +229,7 @@ struct BookRowView: View {
 
     // MARK: - Private
 
-    private let accessibilityHint = "Double tap to open"
+    private let accessibilityHint = L10n.text("accessibility.double.tap.to.open")
 
     /// Loads the custom cover for this book (if any). `coverVersion`
     /// dependency ensures SwiftUI re-evaluates when covers change.

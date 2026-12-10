@@ -66,7 +66,7 @@ struct BookReadingTimeModel: Equatable, Sendable {
         }
 
         return BookReadingTimeModel(
-            totalValue: "\(ReadingTimeFormatter.totalDisplay(totalSeconds: totalSeconds)) total",
+            totalValue: String(format: L10n.text("bookreadingtimemodel.total", comment: ""), ReadingTimeFormatter.totalDisplay(totalSeconds: totalSeconds)),
             totalSub: subLine(
                 sessionCount: sessionCount, firstSessionDate: firstSessionDate,
                 now: now, calendar: calendar
@@ -82,16 +82,17 @@ struct BookReadingTimeModel: Equatable, Sendable {
         sessionCount: Int, firstSessionDate: Date?, now: Date, calendar: Calendar
     ) -> String? {
         guard sessionCount > 0 else { return nil }
-        let noun = sessionCount == 1 ? "session" : "sessions"
-        guard let firstSessionDate else { return "\(sessionCount) \(noun)" }
+        guard let firstSessionDate else {
+            return String(format: L10n.text("bookreadingtimemodel.sessions", comment: ""), sessionCount)
+        }
         let since = sinceDisplay(firstSessionDate, now: now, calendar: calendar)
-        return "\(sessionCount) \(noun) since \(since)"
+        return String(format: L10n.text("bookreadingtimemodel.sessions.since", comment: ""), sessionCount, since)
     }
 
     /// "Mar 2" within the current calendar year, "Mar 2, 2025" otherwise.
     private static func sinceDisplay(_ date: Date, now: Date, calendar: Calendar) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.locale = .current
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         let sameYear = calendar.component(.year, from: date)

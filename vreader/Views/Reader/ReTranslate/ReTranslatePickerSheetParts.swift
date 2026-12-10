@@ -51,7 +51,7 @@ struct ReTranslateProviderList: View {
     }
 
     private var emptyState: some View {
-        Text("reader.configure.an.ai.provider.in.settings.to.enable.r")
+        Text(L10n.text("reader.configure.an.ai.provider.in.settings.to.enable.r"))
             .font(.system(size: 12))
             .foregroundStyle(Color(theme.subColor))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,17 +205,19 @@ struct ReTranslateStyleSegmented: View {
     let selectedStyle: TranslationStyle
     let onSelect: (TranslationStyle) -> Void
 
-    private static let styles: [(style: TranslationStyle, title: String, sub: String)] = [
-        (.literal,  "Literal",  "Closer to source"),
-        (.natural,  "Natural",  "Reads like target"),
-        (.literary, "Literary", "Preserves register")
-    ]
+    private var styles: [(style: TranslationStyle, title: String, sub: String)] {
+        [
+            (.literal, L10n.text("reader.style.literal"), L10n.text("reader.style.literal.detail")),
+            (.natural, L10n.text("reader.style.natural"), L10n.text("reader.style.natural.detail")),
+            (.literary, L10n.text("reader.style.literary"), L10n.text("reader.style.literary.detail"))
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ReTranslateSectionLabel(theme: theme, text: "Style")
             HStack(spacing: 0) {
-                ForEach(Self.styles, id: \.style) { entry in
+                ForEach(styles, id: \.style) { entry in
                     button(for: entry)
                 }
             }
@@ -274,10 +276,10 @@ struct ReTranslateGlossaryToggleRow: View {
                     .font(.system(size: 15))
                     .foregroundStyle(Color(theme.subColor))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("reader.keep.term.overrides")
+                    Text(L10n.text("reader.keep.term.overrides"))
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(Color(theme.inkColor))
-                    Text("reader.reuse.glossary.entries.from.the.previous.transla")
+                    Text(L10n.text("reader.reuse.glossary.entries.from.the.previous.transla"))
                         .font(.system(size: 11))
                         .foregroundStyle(Color(theme.subColor))
                 }

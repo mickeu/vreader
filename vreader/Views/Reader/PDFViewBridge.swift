@@ -95,7 +95,20 @@ struct PDFViewBridge: UIViewRepresentable {
             action: #selector(Coordinator.handleTap(_:))
         )
         tapGesture.delegate = context.coordinator
+        let doubleTapGesture = UITapGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleDoubleTap(_:))
+        )
+        doubleTapGesture.numberOfTapsRequired = 2
+        doubleTapGesture.delegate = context.coordinator
+        // PDFKit has a built-in double-tap recognizer (typically zoom). Make
+        // it yield to this chrome recognizer, but do NOT add a reverse
+        // dependency from the single tap: that reverse dependency would make
+        // every page-turn/highlight tap wait for the double-tap timeout.
+        // Because the recognizers recognize simultaneously below, the first
+        // tap remains immediate and the second tap still reaches this handler.
         pdfView.addGestureRecognizer(tapGesture)
+        pdfView.addGestureRecognizer(doubleTapGesture)
 
         // Observe page changes
         NotificationCenter.default.addObserver(
@@ -273,7 +286,7 @@ struct PDFViewBridge: UIViewRepresentable {
         Task.detached {
             guard let document = PDFDocument(url: fileURL) else {
                 await MainActor.run {
-                    viewModel.documentDidFailToLoad(error: "Failed to load PDF document.")
+                    viewModel.documentDidFailToLoad(error: L10n.text("error.pdf.document.load"))
                 }
                 return
             }
@@ -449,6 +462,11 @@ struct PDFViewBridge: UIViewRepresentable {
             )
         }
 
+        @objc func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
+            guard let pdfView, pdfView.currentSelection == nil else { return }
+            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+        }
+
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
             // Gate tap on no active selection to avoid clearing selection
             if let pdfView, pdfView.currentSelection != nil {
@@ -538,6 +556,21 @@ struct PDFViewBridge: UIViewRepresentable {
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
             true
+        }
+
+        /// PDFKit installs its own double-tap recognizer for zoom. This makes
+        /// that recognizer yield to VReader's double-tap chrome gesture without
+        /// imposing a failure dependency on the single-tap recognizer.
+        nonisolated func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            guard let ownedDoubleTap = gestureRecognizer as? UITapGestureRecognizer,
+                  ownedDoubleTap.numberOfTapsRequired == 2,
+                  let otherTap = otherGestureRecognizer as? UITapGestureRecognizer else {
+                return false
+            }
+            return otherTap.numberOfTapsRequired == 2
         }
 
         deinit {

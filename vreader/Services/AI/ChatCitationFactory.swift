@@ -35,13 +35,13 @@ enum ChatCitationFactory {
 
         // The reader's own marks — only kinds that are ON and actually have items.
         if sources.notes, counts.notes > 0 {
-            result.append(ChatCitation(sourceKind: .note, label: "ui.your.notes"))
+            result.append(ChatCitation(sourceKind: .note, label: L10n.text("ui.your.notes")))
         }
         if sources.highlights, counts.highlights > 0 {
-            result.append(ChatCitation(sourceKind: .highlight, label: "ui.your.highlights"))
+            result.append(ChatCitation(sourceKind: .highlight, label: L10n.text("ui.your.highlights")))
         }
         if sources.bookmarks, counts.bookmarks > 0 {
-            result.append(ChatCitation(sourceKind: .bookmark, label: "ui.your.bookmarks"))
+            result.append(ChatCitation(sourceKind: .bookmark, label: L10n.text("ui.your.bookmarks")))
         }
 
         // Whole book reads pages ahead of the reader → spoiler-aware (amber chip).

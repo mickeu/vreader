@@ -72,8 +72,8 @@ struct AISummaryLangRow: View {
         /// The segment label, per the design (`Single` / `Bilingual`).
         var label: String {
             switch self {
-            case .single:    return String(localized: "reader.single")
-            case .bilingual: return String(localized: "reader.bilingual")
+            case .single:    return L10n.text("reader.single")
+            case .bilingual: return L10n.text("reader.bilingual")
             }
         }
 
@@ -148,7 +148,7 @@ struct AISummaryLangRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("summaryLangPill")
-        .accessibilityLabel(Text(String(format: NSLocalizedString("reader.summary.language.language.key", comment: ""), language.key)))
+        .accessibilityLabel(Text(String(format: L10n.text("reader.summary.language.language.key", comment: ""), language.key)))
     }
 
     // MARK: - Segmented toggle

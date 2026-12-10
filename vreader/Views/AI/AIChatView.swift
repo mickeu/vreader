@@ -151,7 +151,7 @@ struct AIChatView: View {
                     }
                     .disabled(viewModel.messages.isEmpty)
                     .accessibilityIdentifier("chatClearButton")
-                    .accessibilityLabel(Text("ai.clear.chat.history"))
+                    .accessibilityLabel(Text(L10n.text("ai.clear.chat.history")))
                 }
             }
             // Bug #94: keyboard-toolbar Done button as secondary dismissal —
@@ -159,7 +159,7 @@ struct AIChatView: View {
             // .scrollDismissesKeyboard has no scrollable surface to drag.
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("ai.done") {
+                Button(L10n.text("ai.done")) {
                     isInputFocused = false
                 }
                 .accessibilityIdentifier("chatKeyboardDoneButton")
@@ -237,7 +237,7 @@ struct AIChatView: View {
                         HStack {
                             ProgressView()
                                 .controlSize(.small)
-                            Text("ai.thinking.u.2026")
+                            Text(L10n.text("ai.thinking.u.2026"))
                                 .font(.caption)
                                 // Bug #310 (Codex Gate-4 Low): same cream-sheet
                                 // dark-mode trap as the empty state — route the
@@ -297,11 +297,11 @@ struct AIChatView: View {
                 .accessibilityHidden(true)
 
             if viewModel.bookFingerprint != nil {
-                Text("ai.ask.questions.about.this.book")
+                Text(L10n.text("ai.ask.questions.about.this.book"))
                     .font(.headline)
                     .foregroundStyle(Color(Self.secondaryContentColor(for: theme)))
             } else {
-                Text("ai.start.a.conversation")
+                Text(L10n.text("ai.start.a.conversation"))
                     .font(.headline)
                     .foregroundStyle(Color(Self.secondaryContentColor(for: theme)))
             }
@@ -332,7 +332,7 @@ struct AIChatView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("ai.dismiss.error"))
+            .accessibilityLabel(Text(L10n.text("ai.dismiss.error")))
         }
         .padding(.horizontal)
         .padding(.vertical, 8)

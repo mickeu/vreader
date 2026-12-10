@@ -29,7 +29,7 @@ struct LibrarySectionHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("library.all.books.5e894")
+            Text(L10n.text("library.all.books.5e894"))
                 .font(LibraryCardTokens.serifTitleFont(
                     size: LibraryCardTokens.sectionHeaderFontSize
                 ))
@@ -49,7 +49,7 @@ struct LibrarySectionHeader: View {
     /// app's `LibrarySortOrder`.
     private var sortMenu: some View {
         Menu {
-            Picker("library.sort.by", selection: $sortOrder) {
+            Picker(L10n.text("library.sort.by"), selection: $sortOrder) {
                 ForEach(LibrarySortOrder.allCases) { order in
                     Text(order.label).tag(order)
                 }
@@ -63,7 +63,7 @@ struct LibrarySectionHeader: View {
             }
             .foregroundStyle(LibraryCardTokens.subText)
         }
-        .accessibilityLabel(Text("library.sort.books"))
+        .accessibilityLabel(Text(L10n.text("library.sort.books")))
         .accessibilityIdentifier("sortPicker")
     }
 }

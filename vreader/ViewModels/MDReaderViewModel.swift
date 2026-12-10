@@ -176,7 +176,7 @@ final class MDReaderViewModel {
         } catch {
             resetState()
             isLoading = false
-            errorMessage = "Failed to open file."
+            errorMessage = L10n.text("error.file.open")
             return
         }
 

@@ -189,6 +189,7 @@ view.addEventListener('external-link', e => {
 // turning the page on a wrong coordinate.
 view.addEventListener('load', e => {
     const doc = e.detail.doc
+    let lastTapAt = 0
     doc.addEventListener('click', event => {
         // Bug #287 / GH #1268: a highlight tap (exact OR within the 44pt
         // tolerance) was marked by view.js's capture-phase annotation handler,
@@ -200,6 +201,13 @@ view.addEventListener('load', e => {
         // Ignore if text is selected
         const sel = doc.getSelection()
         if (sel && !sel.isCollapsed) return
+        const now = Date.now()
+        if (now - lastTapAt < 300) {
+            lastTapAt = 0
+            post('doubleTap', {})
+            return
+        }
+        lastTapAt = now
         const x = (typeof event.clientX === 'number') ? event.clientX : null
         if (x === null || !isFinite(x)) {
             post('tap', {})

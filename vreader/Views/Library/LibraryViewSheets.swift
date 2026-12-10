@@ -95,7 +95,7 @@ struct LibraryViewSheets: ViewModifier {
     private var aiChatSheet: some View {
         NavigationStack {
             AIChatView(viewModel: resolvedGeneralChatVM, theme: Self.generalChatTheme)
-                .navigationTitle(Text("library.ai.chat"))
+                .navigationTitle(Text(L10n.text("library.ai.chat")))
                 .navigationBarTitleDisplayMode(.inline)
                 // Bug #310: pin the cream Paper sheet (the design's `ChatView`
                 // surface) so the Paper-derived ink/sub tokens read. Without
@@ -105,7 +105,7 @@ struct LibraryViewSheets: ViewModifier {
                 // theme surface; this brings the Library general chat in line.
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("ai.done") {
+                        Button(L10n.text("ai.done")) {
                             isShowingAIChat = false
                         }
                         .accessibilityIdentifier("aiChatDoneButton")
@@ -126,11 +126,11 @@ struct LibraryViewSheets: ViewModifier {
     private var opdsCatalogsSheet: some View {
         NavigationStack {
             OPDSCatalogListView()
-                .navigationTitle(Text("library.opds.catalogs"))
+                .navigationTitle(Text(L10n.text("library.opds.catalogs")))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("ai.done") {
+                        Button(L10n.text("ai.done")) {
                             isShowingOPDSCatalogs = false
                         }
                         .accessibilityIdentifier("opdsCatalogsDoneButton")
@@ -174,19 +174,19 @@ private struct LibraryAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("ui.error", isPresented: hasError) {
-                Button("ui.ok") { viewModel.clearError() }
+            .alert(L10n.text("ui.error"), isPresented: hasError) {
+                Button(L10n.text("ui.ok")) { viewModel.clearError() }
             } message: {
                 Text(viewModel.errorMessage ?? "")
             }
-            .alert("ui.delete.book",
+            .alert(L10n.text("ui.delete.book"),
                 isPresented: .init(
                     get: { bookToDelete != nil },
                     set: { if !$0 { bookToDelete = nil } }
                 )
             ) {
-                Button("backup.cancel", role: .cancel) { bookToDelete = nil }
-                Button("ai.delete", role: .destructive) {
+                Button(L10n.text("backup.cancel"), role: .cancel) { bookToDelete = nil }
+                Button(L10n.text("ai.delete"), role: .destructive) {
                     if let book = bookToDelete {
                         let key = book.fingerprintKey
                         bookToDelete = nil
@@ -195,7 +195,7 @@ private struct LibraryAlerts: ViewModifier {
                 }
             } message: {
                 if let book = bookToDelete {
-                    Text(String(format: NSLocalizedString("library.are.you.sure.you.want.to.delete.book.title.this.", comment: ""), book.title))
+                    Text(String(format: L10n.text("library.are.you.sure.you.want.to.delete.book.title.this.", comment: ""), book.title))
                 }
             }
     }

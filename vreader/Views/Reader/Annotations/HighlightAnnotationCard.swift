@@ -168,7 +168,7 @@ struct HighlightCardV3<MetaTrailing: View, BodyOverride: View>: View {
 
     @ViewBuilder
     private var passage: some View {
-        Text(String(format: NSLocalizedString("reader.u.201c.highlight.selectedtext.u.201d", comment: ""), highlight.selectedText))
+        Text(String(format: L10n.text("reader.u.201c.highlight.selectedtext.u.201d", comment: ""), highlight.selectedText))
             .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 14.5)))
             .italic()
             .foregroundStyle(Color(theme.inkColor))

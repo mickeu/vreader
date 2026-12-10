@@ -33,8 +33,8 @@ struct ChatRetrievalCluster: View {
             switch phase {
             case .idle, .armed: armedBar
             case .reading:      readingBar
-            case .ready:        readyBar(caption: "Indexed · ready")
-            case .partial:      readyBar(caption: "Partial · ready")
+            case .ready:        readyBar(caption: L10n.text("ai.indexed.ready"))
+            case .partial:      readyBar(caption: L10n.text("ai.partial.ready"))
             }
         }
         .padding(.horizontal, 14)
@@ -52,7 +52,7 @@ struct ChatRetrievalCluster: View {
         HStack {
             wholeBookChip(accentBorder: true, fill: scopeOpenWash, leading: sparkle)
             Spacer(minLength: 8)
-            Text("ai.reads.on.your.next.question")
+            Text(L10n.text("ai.reads.on.your.next.question"))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color(theme.subColor))
         }
@@ -66,10 +66,10 @@ struct ChatRetrievalCluster: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(Color(theme.accentColor))
-                Text("ai.reading.the.whole.book")
+                Text(L10n.text("ai.reading.the.whole.book"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(String(format: NSLocalizedString("ai.int.progressfraction.100.rounded", comment: ""), String(Int((progressFraction * 100).rounded()))))
+                Text(String(format: L10n.text("ai.int.progressfraction.100.rounded", comment: ""), String(Int((progressFraction * 100).rounded()))))
                     .font(.system(size: 12).monospacedDigit())
                     .foregroundStyle(Color(theme.subColor))
                 Spacer(minLength: 4)
@@ -87,7 +87,7 @@ struct ChatRetrievalCluster: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("chatRetrievalCancel")
-                .accessibilityLabel(Text("ai.cancel.reading.the.whole.book"))
+                .accessibilityLabel(Text(L10n.text("ai.cancel.reading.the.whole.book")))
             }
             // Thin accent progress bar.
             GeometryReader { geo in
@@ -124,10 +124,10 @@ struct ChatRetrievalCluster: View {
         Button(action: onScopeTap) {
             HStack(spacing: 6) {
                 leading
-                Text("ai.context")
+                Text(L10n.text("ai.context"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color(theme.subColor))
-                Text("ai.whole.book")
+                Text(L10n.text("ai.whole.book"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                 Image(systemName: "chevron.down")
@@ -142,7 +142,7 @@ struct ChatRetrievalCluster: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(ChatContextBar.scopeChipIdentifier)
-        .accessibilityLabel(Text("ai.chat.context.scope.whole.book"))
+        .accessibilityLabel(Text(L10n.text("ai.chat.context.scope.whole.book")))
     }
 
     private var sparkle: some View {

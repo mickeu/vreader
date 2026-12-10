@@ -63,13 +63,13 @@ struct HighlightPopoverMetaRow: View {
             RoundedRectangle(cornerRadius: 2)
                 .fill(HighlightPopoverSwatch.color(for: content.colorName))
                 .frame(width: 9, height: 9)
-            Text("reader.highlight")
+            Text(L10n.text("reader.highlight"))
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.8)
                 .textCase(.uppercase)
                 .foregroundColor(Color(theme.subColor))
             if let metaText {
-                Text(String(format: NSLocalizedString("reader.metatext", comment: ""), metaText))
+                Text(String(format: L10n.text("reader.metatext", comment: ""), metaText))
                     .font(.system(size: 11))
                     .foregroundColor(Color(theme.subColor).opacity(0.7))
                     .lineLimit(1)
@@ -91,7 +91,7 @@ struct HighlightPopoverMetaRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("reader.dismiss"))
+            .accessibilityLabel(Text(L10n.text("reader.dismiss")))
             .accessibilityIdentifier("highlightPopoverClose")
         }
         .padding(EdgeInsets(top: 11, leading: 14, bottom: 8, trailing: 12))
@@ -111,7 +111,7 @@ struct HighlightPopoverExcerpt: View {
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(HighlightPopoverSwatch.color(for: content.colorName))
                     .frame(width: 3)
-                Text(String(format: NSLocalizedString("reader.u.201c.content.highlightedtext.u.201d", comment: ""), content.highlightedText))
+                Text(String(format: L10n.text("reader.u.201c.content.highlightedtext.u.201d", comment: ""), content.highlightedText))
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 12.5)))
                     .italic()
                     .foregroundColor(Color(theme.inkColor).opacity(0.85))
@@ -144,7 +144,7 @@ struct HighlightPopoverColorRow: View {
                 colorButton(color)
             }
             Spacer(minLength: 0)
-            Text("reader.color")
+            Text(L10n.text("reader.color"))
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.5)
                 .textCase(.uppercase)
@@ -183,7 +183,7 @@ struct HighlightPopoverColorRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(String(format: NSLocalizedString("reader.color.rawvalue.capitalized.highlight", comment: ""), color.rawValue.capitalized)))
+        .accessibilityLabel(Text(String(format: L10n.text("reader.color.rawvalue.capitalized.highlight", comment: ""), color.rawValue.capitalized)))
         .accessibilityIdentifier("highlightPopoverColor-\(color.rawValue)")
     }
 }
@@ -203,13 +203,13 @@ struct HighlightPopoverActionRow: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            actionButton(String(localized: "reader.copy"), systemImage: "doc.on.doc",
+            actionButton(L10n.text("reader.copy"), systemImage: "doc.on.doc",
                          tint: Color(theme.inkColor), action: .copy,
                          identifier: "highlightPopoverCopy")
-            actionButton(String(localized: "booksource.share"), systemImage: "square.and.arrow.up",
+            actionButton(L10n.text("booksource.share"), systemImage: "square.and.arrow.up",
                          tint: Color(theme.inkColor), action: .share,
                          identifier: "highlightPopoverShare")
-            actionButton(String(localized: "ai.delete"), systemImage: "trash",
+            actionButton(L10n.text("ai.delete"), systemImage: "trash",
                          tint: dangerColor, action: .requestDelete,
                          identifier: "highlightPopoverDelete")
         }

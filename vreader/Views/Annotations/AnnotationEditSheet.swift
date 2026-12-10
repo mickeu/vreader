@@ -19,17 +19,17 @@ struct AnnotationEditSheet: View {
         NavigationStack {
             TextEditor(text: $content)
                 .padding()
-                .navigationTitle(Text("annotations.edit.annotation"))
+                .navigationTitle(Text(L10n.text("annotations.edit.annotation")))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("backup.cancel") {
+                        Button(L10n.text("backup.cancel")) {
                             dismiss()
                         }
                         .accessibilityIdentifier("annotationEditCancel")
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("booksource.save") {
+                        Button(L10n.text("booksource.save")) {
                             onSave(content)
                             dismiss()
                         }

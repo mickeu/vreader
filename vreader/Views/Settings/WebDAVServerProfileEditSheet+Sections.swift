@@ -12,8 +12,8 @@ extension WebDAVServerProfileEditSheet {
     // MARK: - Name
 
     var nameSection: some View {
-        Section("settings.name") {
-            TextField("settings.e.g.home.nextcloud.or.work.synology", text: $name)
+        Section(L10n.text("settings.name")) {
+            TextField(L10n.text("settings.e.g.home.nextcloud.or.work.synology"), text: $name)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("webdavProfileEditName")
         }
@@ -25,10 +25,10 @@ extension WebDAVServerProfileEditSheet {
     var endpointSection: some View {
         Section {
             HStack {
-                Text("settings.server.url")
+                Text(L10n.text("settings.server.url"))
                     .foregroundStyle(.secondary)
                 Spacer()
-                TextField("settings.https.dav.example.com", text: $serverURL)
+                TextField(L10n.text("settings.https.dav.example.com"), text: $serverURL)
                     .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -43,7 +43,7 @@ extension WebDAVServerProfileEditSheet {
                         if trimmed.isEmpty || trimmed == "https://" || trimmed == "http://" {
                             serverURLError = nil
                         } else if WebDAVProfileListViewModel.validatedServerURL(from: trimmed) == nil {
-                            serverURLError = "URL must use http:// or https:// and include a host."
+                            serverURLError = L10n.text("error.webdav.url.invalid")
                         } else {
                             serverURLError = nil
                         }
@@ -57,23 +57,23 @@ extension WebDAVServerProfileEditSheet {
             }
 
             HStack {
-                Text("settings.username")
+                Text(L10n.text("settings.username"))
                     .foregroundStyle(.secondary)
                 Spacer()
-                TextField("settings.alice", text: $username)
+                TextField(L10n.text("settings.alice"), text: $username)
                     .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("webdavProfileEditUsername")
             }
         } header: {
-            Text("settings.endpoint")
+            Text(L10n.text("settings.endpoint"))
         } footer: {
             // Bug #110: WebDAV accepts http (Tailscale `*.ts.net`, NAS
             // local hostnames). NSAllowsArbitraryLoads covers the
             // transport — this footer reassures the user that http is
             // intentional.
-            Text("settings.https.is.recommended.http.is.accepted.for.tailsc")
+            Text(L10n.text("settings.https.is.recommended.http.is.accepted.for.tailsc"))
                 .accessibilityIdentifier("webdavProfileEditEndpointHint")
         }
     }
@@ -82,10 +82,10 @@ extension WebDAVServerProfileEditSheet {
 
     @ViewBuilder
     var passwordSection: some View {
-        Section("settings.password") {
+        Section(L10n.text("settings.password")) {
             HStack {
                 SecureField(
-                    existing == nil ? String(localized: "settings.enter.password") : "Enter new password to update",
+                    existing == nil ? L10n.text("settings.enter.password") : "Enter new password to update",
                     text: $password
                 )
                 .textContentType(.password)
@@ -94,7 +94,7 @@ extension WebDAVServerProfileEditSheet {
                 if isPasswordSaved {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
-                        .accessibilityLabel(Text("settings.password.saved"))
+                        .accessibilityLabel(Text(L10n.text("settings.password.saved")))
                 }
             }
 
@@ -105,21 +105,21 @@ extension WebDAVServerProfileEditSheet {
             // the password without re-creating the profile.
             if existing != nil {
                 HStack {
-                    Button("settings.save.password") {
+                    Button(L10n.text("settings.save.password")) {
                         Task { await saveKey() }
                     }
                     .disabled(password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("webdavProfileEditSavePasswordButton")
 
                     if isPasswordSaved {
-                        Button("settings.delete.password", role: .destructive) {
+                        Button(L10n.text("settings.delete.password"), role: .destructive) {
                             Task { await deleteKey() }
                         }
                         .accessibilityIdentifier("webdavProfileEditDeletePasswordButton")
                     }
                 }
             } else {
-                Text("settings.the.password.is.stored.only.after.the.profile.is")
+                Text(L10n.text("settings.the.password.is.stored.only.after.the.profile.is"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("webdavProfileEditSavePasswordNote")
@@ -131,7 +131,7 @@ extension WebDAVServerProfileEditSheet {
 
     @ViewBuilder
     var testConnectionSection: some View {
-        Section("settings.connection") {
+        Section(L10n.text("settings.connection")) {
             // Bug #184 pattern: add-mode hides the Test Connection button
             // because the keychain entry doesn't exist until the atomic
             // addProfile completes on top-level Save. Edit-mode shows the
@@ -144,7 +144,7 @@ extension WebDAVServerProfileEditSheet {
                         if testInFlight {
                             ProgressView().padding(.trailing, 8)
                         }
-                        Text("settings.test.connection")
+                        Text(L10n.text("settings.test.connection"))
                     }
                 }
                 .disabled(testInFlight || (!isPasswordSaved && password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))

@@ -41,13 +41,13 @@ enum ReadingStatsWindow: String, CaseIterable, Identifiable, Sendable {
     /// Short label for the window-selector pill bar.
     var label: String {
         switch self {
-        case .today: return String(localized: "stats.today")
+        case .today: return L10n.text("stats.today")
         case .last7Days: return "7d"
         case .last30Days: return "30d"
         case .last90Days: return "90d"
         case .last180Days: return "180d"
-        case .last365Days: return String(localized: "stats.year")   // WI-6b: calendar-YTD label
-        case .allTime: return String(localized: "stats.all")
+        case .last365Days: return L10n.text("stats.year")   // WI-6b: calendar-YTD label
+        case .allTime: return L10n.text("stats.all")
         }
     }
 

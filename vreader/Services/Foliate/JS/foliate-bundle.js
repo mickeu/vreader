@@ -7120,11 +7120,19 @@ ${doc.querySelector("parsererror").innerText}`);
   }
   view.addEventListener("load", (e3) => {
     const doc = e3.detail.doc;
+    let lastTapAt = 0;
     doc.addEventListener("click", (event) => {
       if (event.__vreaderAnnotationHit) return;
       if (event.target.closest("a[href]")) return;
       const sel = doc.getSelection();
       if (sel && !sel.isCollapsed) return;
+      const now = Date.now();
+      if (now - lastTapAt < 300) {
+        lastTapAt = 0;
+        post("doubleTap", {});
+        return;
+      }
+      lastTapAt = now;
       const x3 = typeof event.clientX === "number" ? event.clientX : null;
       if (x3 === null || !isFinite(x3)) {
         post("tap", {});

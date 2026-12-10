@@ -34,9 +34,9 @@ struct ReadinessTracker: View {
     private struct Step { let label: String; let done: Bool }
 
     private var steps: [Step] {
-        [Step(label: "ui.turn.on.ai", done: aiOn),
-         Step(label: "ui.allow.data", done: consentOn),
-         Step(label: "ui.add.provider", done: providerReady)]
+        [Step(label: L10n.text("ui.turn.on.ai"), done: aiOn),
+         Step(label: L10n.text("ui.allow.data"), done: consentOn),
+         Step(label: L10n.text("ui.add.provider"), done: providerReady)]
     }
 
     var body: some View {
@@ -73,7 +73,7 @@ struct ReadinessTracker: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color.white)
                 } else {
-                    Text(String(format: NSLocalizedString("reader.index.1", comment: ""), String(index + 1)))
+                    Text(String(format: L10n.text("reader.index.1", comment: ""), String(index + 1)))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(isActive ? Color.white : Color(theme.subColor))
                 }

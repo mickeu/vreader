@@ -282,7 +282,10 @@ struct TXTTextViewBridge: UIViewRepresentable {
             }
         }
 
-        let htv = textView as! HighlightableTextView
+        guard let htv = textView as? HighlightableTextView else {
+            assertionFailure("TXTTextViewBridge received an unexpected UITextView subclass")
+            return
+        }
 
         // Update highlight ranges via layout manager — no text storage mutation (bug #47 v12)
         if persistedChanged || highlightChanged {

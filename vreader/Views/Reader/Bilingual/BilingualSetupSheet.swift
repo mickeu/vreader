@@ -96,12 +96,12 @@ struct BilingualSetupSheet: View {
     /// Primary CTA label — pinned by tests. Per design §2.2 this is
     /// a constant string; the AI gating is surfaced by the engine
     /// strip, not by branching the CTA copy.
-    static let primaryCTALabel = "Turn on bilingual mode"
+    static let primaryCTALabel = L10n.text("reader.turn.on.bilingual.mode")
 
     /// Engine strip button label — branches on the AI-configured
     /// state.
     static func engineButtonLabel(aiConfigured: Bool) -> String {
-        aiConfigured ? String(localized: "reader.change.u.2026") : "Set up"
+        aiConfigured ? L10n.text("reader.change.u.2026") : "Set up"
     }
 
     var body: some View {
@@ -144,7 +144,7 @@ struct BilingualSetupSheet: View {
 
     var languageSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            BilingualSectionLabel(theme: theme, text: "Target language")
+            BilingualSectionLabel(theme: theme, text: L10n.text("reader.target.language"))
             LazyVGrid(
                 columns: Array(
                     repeating: GridItem(.flexible(), spacing: 8),
@@ -221,7 +221,7 @@ struct BilingualSetupSheet: View {
                     Image(systemName: "info.circle")
                         .font(.system(size: 11))
                         .foregroundStyle(Color(theme.subColor))
-                    Text("reader.sentence.mode.isn.u.2019.t.available.for.this.bo")
+                    Text(L10n.text("reader.sentence.mode.isn.u.2019.t.available.for.this.bo"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Color(theme.subColor))
                         .fixedSize(horizontal: false, vertical: true)

@@ -26,7 +26,7 @@ struct ReaderBottomOverlay: View {
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundColor(secondaryColor)
-                    .accessibilityLabel(String(format: NSLocalizedString("reader.reading.progress.pct.replacingoccurrences.of", comment: ""), pct.replacingOccurrences(of: "%", with: " percent")))
+                    .accessibilityLabel(String(format: L10n.text("reader.reading.progress.pct.replacingoccurrences.of", comment: ""), pct.replacingOccurrences(of: "%", with: " percent")))
                     .accessibilityIdentifier("\(accessibilityPrefix)ProgressIndicator")
             }
 

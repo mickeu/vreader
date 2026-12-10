@@ -58,6 +58,7 @@ struct TXTChapterIndexBuilderTests {
         #expect(index.count >= 1)
         #expect(index.totalBytes == Int64(data.count))
         #expect(index.chapters.first?.startByte == 0)
+        #expect(index.chapters.first?.title == "第 1 章")
         #expect(index.chapters.last?.endByte == Int64(data.count))
     }
 

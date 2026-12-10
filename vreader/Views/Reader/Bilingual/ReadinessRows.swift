@@ -42,10 +42,10 @@ struct ConsentDisclosureCard: View {
                         .foregroundStyle(Color.white)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("reader.allow.data.sharing")
+                    Text(L10n.text("reader.allow.data.sharing"))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color(theme.inkColor))
-                    Text("reader.required.to.translate.paragraphs.are.sent.to.you")
+                    Text(L10n.text("reader.required.to.translate.paragraphs.are.sent.to.you"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Color(theme.subColor))
                         .fixedSize(horizontal: false, vertical: true)
@@ -57,11 +57,11 @@ struct ConsentDisclosureCard: View {
 
             HStack(alignment: .top, spacing: 10) {
                 ledgerColumn(
-                    icon: "paperplane.fill", tint: Color(theme.accentColor), title: String(localized: "reader.sent.to.provider"),
-                    items: ["The paragraph being read", "Your target language"])
+                    icon: "paperplane.fill", tint: Color(theme.accentColor), title: L10n.text("reader.sent.to.provider"),
+                    items: [L10n.text("reader.current.paragraph"), L10n.text("reader.target.language")] )
                 ledgerColumn(
-                    icon: "lock.shield.fill", tint: greenColor, title: String(localized: "reader.stays.on.device"),
-                    items: ["Your API key (keychain)", "Reading history & notes"])
+                    icon: "lock.shield.fill", tint: greenColor, title: L10n.text("reader.stays.on.device"),
+                    items: [L10n.text("reader.api.key.keychain"), L10n.text("reader.reading.history.notes")] )
             }
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color(theme.ruleColor).opacity(0.10)))
@@ -81,7 +81,7 @@ struct ConsentDisclosureCard: View {
                 Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(theme.inkColor))
             }
             ForEach(items, id: \.self) { item in
-                Text(String(format: NSLocalizedString("reader.item", comment: ""), item))
+                Text(String(format: L10n.text("reader.item", comment: ""), item))
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color(theme.subColor))
                     .fixedSize(horizontal: false, vertical: true)
@@ -106,10 +106,10 @@ struct ReadyBanner: View {
                 Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.white)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("reader.ready.to.translate")
+                Text(L10n.text("reader.ready.to.translate"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text(String(format: NSLocalizedString("reader.providername.is.connected.go.back.to.turn.on.bil", comment: ""), providerName))
+                Text(String(format: L10n.text("reader.providername.is.connected.go.back.to.turn.on.bil", comment: ""), providerName))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Color(theme.subColor))
                     .fixedSize(horizontal: false, vertical: true)

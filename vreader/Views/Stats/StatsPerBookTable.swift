@@ -71,11 +71,11 @@ struct StatsPerBookTable: View {
     /// `PerBookTableAllFive` header).
     static func headerLabel(for field: ReadingDashboardSortField) -> String {
         switch field {
-        case .title:       return String(localized: "library.book")
-        case .readingTime: return String(localized: "stats.time")
+        case .title:       return L10n.text("library.book")
+        case .readingTime: return L10n.text("stats.time")
         case .highlights:  return "Hl"
-        case .notes:       return String(localized: "stats.notes")
-        case .lastRead:    return String(localized: "stats.read")
+        case .notes:       return L10n.text("stats.notes")
+        case .lastRead:    return L10n.text("stats.read")
         }
     }
 
@@ -187,12 +187,12 @@ struct StatsPerBookTable: View {
                 .foregroundStyle(Color(theme.inkColor))
                 .frame(width: 56, alignment: .trailing)
                 .accessibilityIdentifier("statsPerBookTime-\(row.bookFingerprintKey)")
-            Text(String(format: NSLocalizedString("stats.row.highlightscount", comment: ""), String(row.highlightsCount)))
+            Text(String(format: L10n.text("stats.row.highlightscount", comment: ""), String(row.highlightsCount)))
                 .font(.system(size: 13, weight: .regular))
                 .foregroundStyle(Color(theme.subColor))
                 .frame(width: 32, alignment: .trailing)
                 .accessibilityIdentifier("statsPerBookHl-\(row.bookFingerprintKey)")
-            Text(String(format: NSLocalizedString("stats.row.notescount", comment: ""), String(row.notesCount)))
+            Text(String(format: L10n.text("stats.row.notescount", comment: ""), String(row.notesCount)))
                 .font(.system(size: 13, weight: .regular))
                 .foregroundStyle(Color(theme.subColor))
                 .frame(width: 38, alignment: .trailing)
@@ -213,7 +213,7 @@ struct StatsPerBookTable: View {
     /// as the empty marker `—`.
     ///
     /// Distinct from `ReadingTimeFormatter.formatRelativeLastRead` (which
-    /// produces verbose Library-row strings like "Just now", String(localized: "ui.yesterday"),
+    /// produces verbose Library-row strings like "Just now", L10n.text("ui.yesterday"),
     /// "12m ago") because the Alt-1 column is borderline-narrow at 402pt and
     /// breaks at sub-360pt widths (design note in `stats-followups-artboards.jsx`).
     /// Bucket boundaries match the Library formatter exactly so the two

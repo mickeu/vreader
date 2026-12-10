@@ -37,7 +37,7 @@ struct DiagnosticsChip: View {
                 Text(label)
                     .font(.system(size: 12.5, weight: .semibold))
                 if let count {
-                    Text(String(format: NSLocalizedString("settings.count", comment: ""), String(count)))
+                    Text(String(format: L10n.text("settings.count", comment: ""), String(count)))
                         .font(.system(size: 12.5, weight: .medium))
                         .opacity(0.55)
                 }
@@ -91,7 +91,7 @@ struct DiagnosticsFilterBar: View {
                 HStack(spacing: 7) {
                     DiagnosticsChip(
                         theme: theme,
-                        label: "ui.all",
+                        label: L10n.text("ui.all"),
                         count: nil,
                         isActive: viewModel.categoryFilter == nil,
                         action: { viewModel.categoryFilter = nil }

@@ -316,4 +316,10 @@ struct TXTMDProgressTests {
         #expect(ScrollProgressHelper.percentageLabel(-0.5) == "0%")
         #expect(ScrollProgressHelper.percentageLabel(1.5) == "100%")
     }
+
+    @Test func readingProgressUsesCompletedStateAtEnd() {
+        #expect(ScrollProgressHelper.readingProgressLabel(0.456) == "已读 45%")
+        #expect(ScrollProgressHelper.readingProgressLabel(1.0) == "已读完")
+        #expect(ScrollProgressHelper.readingProgressLabel(1.5) == "已读完")
+    }
 }

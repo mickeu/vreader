@@ -73,7 +73,7 @@ struct ReTranslatePickerSheet: View {
         case .running:
             ReTranslateProgress(
                 theme: theme,
-                chapterTitle: viewModel.unitTitle ?? "This chapter",
+                chapterTitle: viewModel.unitTitle ?? L10n.text("reader.this.chapter"),
                 progress: viewModel.progress,
                 onCancel: { viewModel.cancel() }
             )
@@ -86,8 +86,8 @@ struct ReTranslatePickerSheet: View {
 
     private var sheetTitle: String {
         viewModel.sheetState == .running
-            ? "Re-translating"
-            : "Re-translate chapter"
+            ? L10n.text("reader.re.translating")
+            : L10n.text("reader.re.translate.chapter")
     }
 
     // MARK: - Picker (idle / error)
@@ -152,7 +152,7 @@ struct ReTranslatePickerSheet: View {
                 .font(.system(size: 16))
                 .foregroundStyle(Color(theme.subColor))
             VStack(alignment: .leading, spacing: 1) {
-                Text(viewModel.unitTitle ?? "This chapter")
+                Text(viewModel.unitTitle ?? L10n.text("reader.this.chapter"))
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 14.5)))
                     .italic()
                     .foregroundStyle(Color(theme.inkColor))
@@ -207,7 +207,7 @@ struct ReTranslatePickerSheet: View {
             Button {
                 Task { await viewModel.submit() }
             } label: {
-                Text("reader.re.translate")
+                Text(L10n.text("reader.re.translate"))
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 18)
@@ -226,7 +226,7 @@ struct ReTranslatePickerSheet: View {
         // Token cost is provider-dependent and we don't have a calibrated
         // estimator in the codebase — surface a guidance line that mirrors
         // the design's intent without inventing numbers we can't back up.
-        "Existing translation is kept until the new one is ready."
+        L10n.text("reader.re.translate.keep.existing.until.ready")
     }
 
     // MARK: - Complete state
@@ -236,13 +236,13 @@ struct ReTranslatePickerSheet: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 40))
                 .foregroundStyle(Color(theme.accentColor))
-            Text("reader.re.translated")
+            Text(L10n.text("reader.re.translated"))
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 18)))
                 .foregroundStyle(Color(theme.inkColor))
             Button {
                 viewModel.dismiss()
             } label: {
-                Text("ai.done")
+                Text(L10n.text("ai.done"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 26)

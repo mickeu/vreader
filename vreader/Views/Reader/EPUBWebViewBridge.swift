@@ -618,7 +618,7 @@ struct EPUBWebViewBridge: UIViewRepresentable {
         let bootstrapURL = baseDirectory.appendingPathComponent("__vreader_continuous_bootstrap.html")
         guard let data = html.data(using: .utf8) else {
             AppLogger.epub.error("continuous bootstrap: failed to encode HTML")
-            onLoadError("Failed to prepare continuous scroll document")
+            onLoadError(L10n.text("error.epub.continuous.scroll.prepare"))
             return
         }
         do {
@@ -631,7 +631,7 @@ struct EPUBWebViewBridge: UIViewRepresentable {
             AppLogger.epub.error(
                 "continuous bootstrap write failed: \(String(describing: error), privacy: .public)"
             )
-            onLoadError("Failed to prepare continuous scroll document")
+            onLoadError(L10n.text("error.epub.continuous.scroll.prepare"))
         }
     }
 

@@ -143,7 +143,7 @@ struct OPDSLink: Sendable, Equatable {
     /// Human-readable format label derived from MIME type.
     var formatLabel: String? {
         guard let type = type else { return nil }
-        if type.contains("epub") { return String(localized: "views.epub") }
+        if type.contains("epub") { return L10n.text("views.epub") }
         if type.contains("pdf") { return "PDF" }
         if type.contains("mobi") || type.contains("x-mobipocket") { return "MOBI" }
         return nil
@@ -193,15 +193,15 @@ enum OPDSParserError: Error, Sendable, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidXML(let detail):
-            return String(format: NSLocalizedString("opds.failed.to.parse.opds.feed.detail", comment: ""), detail)
+            return String(format: L10n.text("opds.failed.to.parse.opds.feed.detail", comment: ""), detail)
         case .emptyData:
-            return String(localized: "opds.the.server.returned.an.empty.response")
+            return L10n.text("opds.the.server.returned.an.empty.response")
         case .networkError(let detail):
-            return String(format: NSLocalizedString("opds.network.error.detail", comment: ""), detail)
+            return String(format: L10n.text("opds.network.error.detail", comment: ""), detail)
         case .httpError(let code):
-            return String(format: NSLocalizedString("opds.server.returned.http.code", comment: ""), code)
+            return String(format: L10n.text("opds.server.returned.http.code", comment: ""), code)
         case .invalidURL(let url):
-            return String(format: NSLocalizedString("opds.invalid.catalog.url.url", comment: ""), url)
+            return String(format: L10n.text("opds.invalid.catalog.url.url", comment: ""), url)
         }
     }
 }

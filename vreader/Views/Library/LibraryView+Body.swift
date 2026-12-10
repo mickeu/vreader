@@ -58,7 +58,7 @@ extension LibraryView {
                     format: book.format,
                     readingTimeSeconds: book.totalReadingSeconds
                 ))
-                .accessibilityHint(Text("library.double.tap.to.open"))
+                .accessibilityHint(Text(L10n.text("library.double.tap.to.open")))
             }
         }
         .padding(.horizontal, LibraryCardTokens.shellContentPadding)
@@ -115,7 +115,7 @@ extension LibraryView {
             Button(role: .destructive) {
                 bookToDelete = book
             } label: {
-                Label("ai.delete", systemImage: "trash")
+                Label(L10n.text("ai.delete"), systemImage: "trash")
             }
             .accessibilityIdentifier("bookRowDelete_\(book.fingerprintKey)")
         }
@@ -126,7 +126,7 @@ extension LibraryView {
             format: book.format,
             readingTimeSeconds: book.totalReadingSeconds
         ))
-        .accessibilityHint(Text("library.double.tap.to.open"))
+        .accessibilityHint(Text(L10n.text("library.double.tap.to.open")))
     }
 
     /// Whether the Continue-reading rail should render — used by
@@ -147,7 +147,7 @@ extension LibraryView {
                 .foregroundStyle(LibraryCardTokens.subText)
                 .accessibilityHidden(true)
 
-            Text("library.your.library.is.empty")
+            Text(L10n.text("library.your.library.is.empty"))
                 .font(LibraryCardTokens.serifTitleFont(size: 22))
                 .fontWeight(.semibold)
                 .foregroundStyle(LibraryCardTokens.ink)
@@ -161,7 +161,7 @@ extension LibraryView {
             Button {
                 isShowingImporter = true
             } label: {
-                Label("library.import.books", systemImage: "plus.circle.fill")
+                Label(L10n.text("library.import.books"), systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(minHeight: 44)
             }
@@ -184,7 +184,7 @@ extension LibraryView {
         Button {
             bookForInfo = book
         } label: {
-            Label("library.info", systemImage: "info.circle")
+            Label(L10n.text("library.info"), systemImage: "info.circle")
         }
 
         // Share gated by feature #47 WI-5: only `.local` rows have
@@ -194,7 +194,7 @@ extension LibraryView {
             Button {
                 bookToShare = book
             } label: {
-                Label("booksource.share", systemImage: "square.and.arrow.up")
+                Label(L10n.text("booksource.share"), systemImage: "square.and.arrow.up")
             }
         }
 
@@ -203,7 +203,7 @@ extension LibraryView {
         Button {
             coverPickCoordinator.present(for: book)
         } label: {
-            Label("library.set.cover", systemImage: "photo")
+            Label(L10n.text("library.set.cover"), systemImage: "photo")
         }
 
         if CustomCoverStore.hasCover(for: book.fingerprintKey) {
@@ -211,7 +211,7 @@ extension LibraryView {
                 try? CustomCoverStore.removeCover(for: book.fingerprintKey)
                 coverPickCoordinator.bumpCoverVersion()
             } label: {
-                Label("library.remove.cover", systemImage: "photo.badge.minus")
+                Label(L10n.text("library.remove.cover"), systemImage: "photo.badge.minus")
             }
         }
 
@@ -224,7 +224,7 @@ extension LibraryView {
         // #60's "Collections" toolbar button and per-collection chips.
         Menu {
             if collectionRecords.isEmpty {
-                Text("library.no.collections.yet")
+                Text(L10n.text("library.no.collections.yet"))
             } else {
                 ForEach(collectionRecords, id: \.name) { collection in
                     Button {
@@ -238,7 +238,7 @@ extension LibraryView {
                 }
             }
         } label: {
-            Label("library.add.to.collection", systemImage: "folder.badge.plus")
+            Label(L10n.text("library.add.to.collection"), systemImage: "folder.badge.plus")
         }
         .accessibilityIdentifier("addToCollectionMenu")
 
@@ -247,7 +247,7 @@ extension LibraryView {
         Button(role: .destructive) {
             bookToDelete = book
         } label: {
-            Label("ai.delete", systemImage: "trash")
+            Label(L10n.text("ai.delete"), systemImage: "trash")
         }
     }
 

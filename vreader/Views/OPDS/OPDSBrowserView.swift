@@ -52,7 +52,7 @@ struct OPDSBrowserView: View {
     var body: some View {
         Group {
             if isLoading && feed == nil {
-                ProgressView("Loading catalog...")
+                ProgressView(L10n.text("opds.loading.catalog"))
                     .accessibilityIdentifier("opdsCatalogLoading")
             } else if let error = errorMessage {
                 errorState(error)
@@ -167,6 +167,8 @@ struct OPDSBrowserView: View {
                         Text(author)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                     if !entry.acquisitionLinks.isEmpty {
                         HStack(spacing: 4) {
@@ -203,7 +205,7 @@ struct OPDSBrowserView: View {
                 if isLoading {
                     ProgressView()
                 } else {
-                    Text("opds.load.more")
+                    Text(L10n.text("opds.load.more"))
                 }
                 Spacer()
             }
@@ -219,7 +221,7 @@ struct OPDSBrowserView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text("opds.failed.to.load.catalog")
+            Text(L10n.text("opds.failed.to.load.catalog"))
                 .font(.headline)
 
             Text(message)
@@ -228,7 +230,7 @@ struct OPDSBrowserView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
-            Button("backup.retry") {
+            Button(L10n.text("backup.retry")) {
                 Task { await loadFeed(url: catalogURL) }
             }
             .buttonStyle(.borderedProminent)
@@ -262,7 +264,7 @@ struct OPDSBrowserView: View {
                 feed = loaded
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorMessageAuditor.sanitize(error)
         }
 
         isLoading = false

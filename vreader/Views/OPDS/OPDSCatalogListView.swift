@@ -45,7 +45,7 @@ struct OPDSCatalogListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel(Text("opds.add.catalog.6e9d5"))
+                .accessibilityLabel(Text(L10n.text("opds.add.catalog.6e9d5")))
                 .accessibilityIdentifier("opds.add.catalog")
             }
         }
@@ -65,11 +65,11 @@ struct OPDSCatalogListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text("opds.no.opds.catalogs")
+            Text(L10n.text("opds.no.opds.catalogs"))
                 .font(.title3)
                 .fontWeight(.semibold)
 
-            Text("opds.add.an.opds.catalog.server.to.browse.and.downloa")
+            Text(L10n.text("opds.add.an.opds.catalog.server.to.browse.and.downloa"))
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -80,7 +80,7 @@ struct OPDSCatalogListView: View {
                 editingCatalog = nil
                 isShowingAddSheet = true
             } label: {
-                Label("opds.add.catalog", systemImage: "plus.circle.fill")
+                Label(L10n.text("opds.add.catalog"), systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(minHeight: 44)
             }
@@ -107,7 +107,7 @@ struct OPDSCatalogListView: View {
                             credentials: creds
                         )
                     } else {
-                        Text("opds.invalid.catalog.url")
+                        Text(L10n.text("opds.invalid.catalog.url"))
                             .foregroundStyle(.secondary)
                     }
                 } label: {
@@ -130,13 +130,13 @@ struct OPDSCatalogListView: View {
                         editingCatalog = catalog
                         isShowingAddSheet = true
                     } label: {
-                        Label("settings.edit", systemImage: "pencil")
+                        Label(L10n.text("settings.edit"), systemImage: "pencil")
                     }
 
                     Button(role: .destructive) {
                         deleteCatalog(catalog)
                     } label: {
-                        Label("ai.delete", systemImage: "trash")
+                        Label(L10n.text("ai.delete"), systemImage: "trash")
                     }
                 }
                 .accessibilityIdentifier("opdsCatalog_\(catalog.id)")
@@ -154,33 +154,33 @@ struct OPDSCatalogListView: View {
     private var addEditSheet: some View {
         NavigationStack {
             Form {
-                Section("opds.catalog.info") {
-                    TextField("settings.name", text: $formName)
+                Section(L10n.text("opds.catalog.info")) {
+                    TextField(L10n.text("settings.name"), text: $formName)
                         .accessibilityIdentifier("opdsCatalogNameField")
-                    TextField("opds.url", text: $formURL)
+                    TextField(L10n.text("opds.url"), text: $formURL)
                         .keyboardType(.URL)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("opdsCatalogURLField")
                 }
 
-                Section("opds.authentication.optional") {
-                    TextField("settings.username", text: $formUsername)
+                Section(L10n.text("opds.authentication.optional")) {
+                    TextField(L10n.text("settings.username"), text: $formUsername)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("opdsCatalogUsernameField")
-                    SecureField("Password", text: $formPassword)
+                    SecureField(L10n.text("opds.password"), text: $formPassword)
                         .accessibilityIdentifier("opdsCatalogPasswordField")
                 }
             }
-            .navigationTitle(editingCatalog == nil ? String(localized: "opds.add.catalog") : "Edit Catalog")
+            .navigationTitle(editingCatalog == nil ? L10n.text("opds.add.catalog") : "Edit Catalog")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("backup.cancel") {
+                    Button(L10n.text("backup.cancel")) {
                         isShowingAddSheet = false
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("booksource.save") {
+                    Button(L10n.text("booksource.save")) {
                         saveCatalog()
                         isShowingAddSheet = false
                     }

@@ -35,7 +35,7 @@ extension PDFReaderContainerView {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text("reader.loading.u.2026")
+            Text(L10n.text("reader.loading.u.2026"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -100,12 +100,15 @@ extension PDFReaderContainerView {
         )
     }
 
-    /// Feature #101: "N pages left in book" — the design's canonical pages
-    /// readout. The string form stays uniform for every count (Gate-4 r1
-    /// Medium: no "Last page" substitution); only singular grammar varies.
+    /// Localized remaining-page readout. The string form stays uniform for
+    /// every count (no "Last page" substitution); plural grammar is provided
+    /// by the localized strings rather than hard-coded reader chrome text.
     private var pdfPagesLeftReadout: String {
-        let left = max(0, viewModel.totalPages - viewModel.currentPageIndex - 1)
-        return left == 1 ? "1 page left in book" : "\(left) pages left in book"
+        let left = Int64(max(0, viewModel.totalPages - viewModel.currentPageIndex - 1))
+        return String.localizedStringWithFormat(
+            L10n.text("reader.pdf.pages.left"),
+            left
+        )
     }
 }
 #endif

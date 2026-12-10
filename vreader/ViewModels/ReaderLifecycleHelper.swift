@@ -195,7 +195,7 @@ final class ReaderLifecycleHelper {
         do {
             try sessionTracker.startSessionIfNeeded(bookFingerprint: bookFingerprint)
         } catch {
-            return String(localized: "readerlifecyclehelper.swift.failed.to.resume.reading.session")
+            return L10n.text("readerlifecyclehelper.swift.failed.to.resume.reading.session")
         }
         if alwaysResetSegment {
             segmentStartDate = Date()

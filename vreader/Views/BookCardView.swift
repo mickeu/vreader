@@ -97,7 +97,7 @@ struct BookCardView: View {
 
     // MARK: - Private
 
-    private let accessibilityHint = "Double tap to open"
+    private let accessibilityHint = L10n.text("accessibility.double.tap.to.open")
 
     /// Loads the custom cover for this book (if any). `coverVersion`
     /// dependency ensures SwiftUI re-evaluates when covers change.

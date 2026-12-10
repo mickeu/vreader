@@ -48,27 +48,27 @@ enum ImportError: Error, Equatable, Sendable {
         switch self {
         case .unsupportedFormat(let ext):
             let displayExt = ext.isEmpty ? "unknown" : ext
-            return String(format: NSLocalizedString("importerror.swift.the.file.format", comment: ""), displayExt)
+            return String(format: L10n.text("importerror.swift.the.file.format", comment: ""), displayExt)
         case .binaryMasquerade:
-            return String(localized: "importerror.swift.this.file.appears.to.be.a.binary.file.not.a.text")
+            return L10n.text("importerror.swift.this.file.appears.to.be.a.binary.file.not.a.text")
         case .fileNotReadable:
-            return String(localized: "importerror.swift.the.file.could.not.be.read.it.may.be.missing.or.")
+            return L10n.text("importerror.swift.the.file.could.not.be.read.it.may.be.missing.or.")
         case .hashComputationFailed:
-            return String(localized: "importerror.swift.could.not.verify.file.integrity")
+            return L10n.text("importerror.swift.could.not.verify.file.integrity")
         case .duplicateBook:
-            return String(localized: "importerror.swift.this.book.is.already.in.your.library")
+            return L10n.text("importerror.swift.this.book.is.already.in.your.library")
         case .sandboxCopyFailed:
-            return String(localized: "importerror.swift.could.not.save.the.file.to.the.library")
+            return L10n.text("importerror.swift.could.not.save.the.file.to.the.library")
         case .encodingDetectionFailed:
-            return String(localized: "importerror.swift.could.not.detect.the.text.file.encoding")
+            return L10n.text("importerror.swift.could.not.detect.the.text.file.encoding")
         case .cancelled:
-            return String(localized: "importerror.swift.import.was.cancelled")
+            return L10n.text("importerror.swift.import.was.cancelled")
         case .securityScopeAccessDenied:
-            return String(localized: "importerror.swift.permission.to.access.this.file.was.denied")
+            return L10n.text("importerror.swift.permission.to.access.this.file.was.denied")
         case .bookNotFound:
-            return String(localized: "importerror.swift.the.book.could.not.be.found.in.the.library")
+            return L10n.text("importerror.swift.the.book.could.not.be.found.in.the.library")
         case .persistenceFailed:
-            return String(localized: "importerror.swift.could.not.save.the.book.to.the.library")
+            return L10n.text("importerror.swift.could.not.save.the.book.to.the.library")
         }
     }
 

@@ -32,9 +32,12 @@ enum AnnotationAnchor: Codable, Sendable, Equatable {
     var anchorHash: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        // Force-try is safe: AnnotationAnchor is always encodable.
-        // swiftlint:disable:next force_try
-        let data = try! encoder.encode(self)
+        // Codable synthesis should not fail for these stored value types, but
+        // hashing must not terminate the reader if a future case regresses.
+        guard let data = try? encoder.encode(self) else {
+            assertionFailure("Failed to encode AnnotationAnchor for hashing")
+            return ""
+        }
         let digest = SHA256.hash(data: data)
         return digest.map { String(format: "%02x", $0) }.joined()
     }

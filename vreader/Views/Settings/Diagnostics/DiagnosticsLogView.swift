@@ -36,7 +36,7 @@ struct DiagnosticsLogView: View {
 
     var body: some View {
         content
-            .navigationTitle(Text("settings.diagnostics"))
+            .navigationTitle(Text(L10n.text("settings.diagnostics")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { trailingToolbar }
             .task {
@@ -133,7 +133,7 @@ struct DiagnosticsLogView: View {
                 Circle()
                     .fill(Color(diagnosticsHex: 0x4a9a6a))
                     .frame(width: 6, height: 6)
-                Text("settings.capturing")
+                Text(L10n.text("settings.capturing"))
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -150,10 +150,10 @@ struct DiagnosticsLogView: View {
             ProgressView()
                 .tint(Color(theme.accentColor))
             VStack(spacing: 4) {
-                Text("settings.reading.log.store")
+                Text(L10n.text("settings.reading.log.store"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
-                Text("settings.oslogstore.com.vreader.app")
+                Text(L10n.text("settings.oslogstore.com.vreader.app"))
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(Color(theme.subColor))
             }
@@ -217,12 +217,12 @@ struct DiagnosticsEmptyState: View {
             }
             .padding(.bottom, 16)
 
-            Text(filtered ? String(localized: "settings.no.matching.entries") : "No log entries yet")
+            Text(filtered ? L10n.text("settings.no.matching.entries") : L10n.text("settings.no.log.entries.yet"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color(theme.inkColor))
             Text(filtered
-                ? String(localized: "settings.nothing.matches.the.active.filters.in.this.sessi")
-                : "VReader records errors and key events as you read. Entries appear here automatically — nothing to turn on.")
+                ? L10n.text("settings.nothing.matches.the.active.filters.in.this.sessi")
+                : L10n.text("settings.diagnostics.empty.detail"))
                 .font(.system(size: 12.5))
                 .foregroundStyle(Color(theme.subColor))
                 .multilineTextAlignment(.center)
@@ -230,7 +230,7 @@ struct DiagnosticsEmptyState: View {
 
             if filtered {
                 Button(action: onClearFilters) {
-                    Text("settings.clear.filters")
+                    Text(L10n.text("settings.clear.filters"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Color(theme.accentColor))
                         .padding(.horizontal, 14)

@@ -49,8 +49,9 @@ struct EPUBReaderContainerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
-    /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
-    @State private var isChromeVisible = true
+    /// Double-tap only toggles this reader's bottom settings chrome; the parent
+    /// ReaderContainerView owns and keeps the top chrome visible.
+    @State private var isBottomChromeVisible = true
     /// Overall reading progress (0.0-1.0) computed from spine index + scroll fraction.
     @State var readingProgress: Double = 0
     /// Scroll fraction to pass to EPUBWebViewBridge for intra-chapter seeking.
@@ -172,7 +173,7 @@ struct EPUBReaderContainerView: View {
 
             // Bottom navigation overlay (Issue 9: spacing: 0 to match PDF/TXT containers)
             // Hidden when TTS is active to avoid overlap (bug #97)
-            if viewModel.metadata != nil, !viewModel.isLoading, isChromeVisible,
+            if viewModel.metadata != nil, !viewModel.isLoading, isBottomChromeVisible,
                (ttsService?.state ?? .idle) == .idle {
                 VStack(spacing: 0) {
                     Spacer()
@@ -228,7 +229,7 @@ struct EPUBReaderContainerView: View {
                     buildContinuousScrollConfig(resourceBase: base)
                 } catch {
                     if !Task.isCancelled {
-                        webViewError = "Failed to resolve book resources."
+                        webViewError = L10n.text("reader.failed.to.resolve.book.resources")
                     }
                 }
             }
@@ -281,8 +282,10 @@ struct EPUBReaderContainerView: View {
                 } catch {}
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            isChromeVisible.toggle()
+        .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
+            // Keep the parent top chrome untouched; double tap is exclusively
+            // the bottom settings chrome gesture for all reader formats.
+            isBottomChromeVisible.toggle()
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
             guard isPaged else { return }
@@ -519,7 +522,7 @@ struct EPUBReaderContainerView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text("reader.loading.u.2026")
+            Text(L10n.text("reader.loading.u.2026"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

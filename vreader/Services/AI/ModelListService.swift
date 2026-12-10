@@ -21,9 +21,9 @@ enum ModelListError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .badURL: return "Invalid base URL for the model list."
-        case .nonHTTP(let code): return "The provider returned HTTP \(code) for the model list."
-        case .empty: return "The provider returned no models."
+        case .badURL: return L10n.text("error.model.list.url")
+        case .nonHTTP(let code): return String(format: L10n.text("error.model.list.http", comment: ""), code)
+        case .empty: return L10n.text("error.model.list.empty")
         }
     }
 }

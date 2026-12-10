@@ -20,7 +20,7 @@ enum LibraryFilter: Equatable, Hashable, Sendable {
 
     var displayName: String {
         switch self {
-        case .allBooks: return String(localized: "library.all.books")
+        case .allBooks: return L10n.text("library.all.books")
         case .collection(let name): return name
         case .tag(let name): return name
         case .series(let name): return name
@@ -67,7 +67,7 @@ struct CollectionSidebar: View {
                         activeFilter = .allBooks
                         dismiss()
                     } label: {
-                        Label("library.all.books", systemImage: "books.vertical")
+                        Label(L10n.text("library.all.books"), systemImage: "books.vertical")
                     }
                     .foregroundStyle(
                         activeFilter == .allBooks
@@ -77,7 +77,7 @@ struct CollectionSidebar: View {
                 }
 
                 // MARK: - Collections
-                Section("library.collections") {
+                Section(L10n.text("library.collections")) {
                     ForEach(collections, id: \.name) { collection in
                         Button {
                             activeFilter = .collection(collection.name)
@@ -89,7 +89,7 @@ struct CollectionSidebar: View {
                                     systemImage: "folder"
                                 )
                                 Spacer()
-                                Text(String(format: NSLocalizedString("library.collection.bookcount", comment: ""), collection.bookCount))
+                                Text(String(format: L10n.text("library.collection.bookcount", comment: ""), collection.bookCount))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -118,18 +118,18 @@ struct CollectionSidebar: View {
                                         // Bug #129: surface the failure rather
                                         // than silently swallowing via `try?`.
                                         // The alert is already wired below.
-                                        errorMessage = "Failed to delete \"\(collection.name)\": \(error.localizedDescription)"
+                                        errorMessage = String(format: L10n.text("error.collection.delete", comment: ""), collection.name)
                                     }
                                 }
                             } label: {
-                                Label("ai.delete", systemImage: "trash")
+                                Label(L10n.text("ai.delete"), systemImage: "trash")
                             }
                         }
                     }
 
                     if isAddingCollection {
                         HStack {
-                            TextField("library.collection.name",
+                            TextField(L10n.text("library.collection.name"),
                                 text: $newCollectionName
                             )
                             .textFieldStyle(.roundedBorder)
@@ -139,7 +139,7 @@ struct CollectionSidebar: View {
                             .accessibilityIdentifier(
                                 "newCollectionTextField"
                             )
-                            Button("library.add") {
+                            Button(L10n.text("library.add")) {
                                 Task { await createCollection() }
                             }
                             .disabled(newCollectionName
@@ -152,7 +152,7 @@ struct CollectionSidebar: View {
                         Button {
                             isAddingCollection = true
                         } label: {
-                            Label("library.new.collection", systemImage: "plus.circle"
+                            Label(L10n.text("library.new.collection"), systemImage: "plus.circle"
                             )
                         }
                         .accessibilityIdentifier("newCollectionButton")
@@ -161,7 +161,7 @@ struct CollectionSidebar: View {
 
                 // MARK: - Tags
                 if !allTags.isEmpty {
-                    Section("library.tags") {
+                    Section(L10n.text("library.tags")) {
                         ForEach(allTags, id: \.self) { tag in
                             Button {
                                 activeFilter = .tag(tag)
@@ -179,7 +179,7 @@ struct CollectionSidebar: View {
 
                 // MARK: - Series
                 if !allSeries.isEmpty {
-                    Section("library.series") {
+                    Section(L10n.text("library.series")) {
                         ForEach(allSeries, id: \.self) { series in
                             Button {
                                 activeFilter = .series(series)
@@ -198,21 +198,21 @@ struct CollectionSidebar: View {
                     }
                 }
             }
-            .navigationTitle(Text("library.filter"))
+            .navigationTitle(Text(L10n.text("library.filter")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("ai.done") { dismiss() }
+                    Button(L10n.text("ai.done")) { dismiss() }
                         .accessibilityIdentifier("filterDoneButton")
                 }
             }
-            .alert("ui.error",
+            .alert(L10n.text("ui.error"),
                 isPresented: .init(
                     get: { errorMessage != nil },
                     set: { if !$0 { errorMessage = nil } }
                 )
             ) {
-                Button("ui.ok") { errorMessage = nil }
+                Button(L10n.text("ui.ok")) { errorMessage = nil }
             } message: {
                 Text(errorMessage ?? "")
             }

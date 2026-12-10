@@ -136,7 +136,7 @@ struct FoliateSpikeView: View {
             )
 
             if !isBookReady && errorMessage == nil {
-                ProgressView("Opening book\u{2026}")
+                ProgressView(L10n.text("reader.opening.book"))
             }
 
             if let errorMessage {
@@ -375,6 +375,22 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
 
         webView.loadHTMLString(html, baseURL: nil)
         return webView
+    }
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: FoliateSpikeView.Coordinator) {
+        // The weak proxy prevents a Coordinator retain cycle, but explicitly
+        // unregistering all channels releases the controller's registrations
+        // immediately when SwiftUI dismantles the reader WebView.
+        for name in [
+            "bridge-ready", "book-ready", "relocate", "selection",
+            "tap", "annotation-show", "create-overlay", "section-load",
+            "external-link", "tts-ssml", "search-result", "search-done",
+            "search-progress", "error", "layout-ready", "bilingualEnumerate"
+        ] {
+            webView.configuration.userContentController.removeScriptMessageHandler(forName: name)
+        }
+        webView.stopLoading()
+        webView.navigationDelegate = nil
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
@@ -879,9 +895,13 @@ extension FoliateSpikeView {
                         Coordinator.setStylesJS(forCSS: css), completionHandler: nil)
                 }
 
+            case "doubleTap":
+                NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+
             case "tap":
-                // Bug #108: forward the chrome-toggle observer in
-                // `ReaderContainerView`. Bug #239: the JS now carries
+                // Ordinary taps retain navigation routing but no longer toggle
+                // the parent top chrome; only a double tap controls bottom chrome.
+                // Bug #239: the JS now carries
                 // `{x, w}` for non-synthetic clicks; in paginated layout,
                 // side zones route to `.readerNextPage` /
                 // `.readerPreviousPage` via `ReaderTapZoneRouter`, restoring

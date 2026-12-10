@@ -227,15 +227,15 @@ struct AIProviderEditSheet: View {
                 apiKeySection
                 testConnectionSection
             }
-            .navigationTitle(existing == nil ? String(localized: "settings.add.provider") : "Edit Provider")
+            .navigationTitle(existing == nil ? L10n.text("settings.add.provider") : "Edit Provider")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("backup.cancel") { dismiss() }
+                    Button(L10n.text("backup.cancel")) { dismiss() }
                         .accessibilityIdentifier("editProviderCancel")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("booksource.save") { Task { await save() } }
+                    Button(L10n.text("booksource.save")) { Task { await save() } }
                         .disabled(!canSave)
                         .accessibilityIdentifier("editProviderSave")
                 }
@@ -244,13 +244,13 @@ struct AIProviderEditSheet: View {
             // but never surfaced. Bind an alert here so add/update/save-
             // key failures are visible to the user instead of silently
             // failing the dismiss-on-success path.
-            .alert("ui.profile.error",
+            .alert(L10n.text("ui.profile.error"),
                 isPresented: Binding(
                     get: { viewModel.editorError != nil },
                     set: { if !$0 { viewModel.editorError = nil } }
                 )
             ) {
-                Button("ui.ok", role: .cancel) {}
+                Button(L10n.text("ui.ok"), role: .cancel) {}
             } message: {
                 Text(viewModel.editorError ?? "")
             }
@@ -357,7 +357,7 @@ struct AIProviderEditSheet: View {
         // Feature #79: test the EFFECTIVE URL/model (add-mode blank → kind
         // default; edit-mode raw — unchanged).
         guard let url = URL(string: effectiveBaseURLText) else {
-            testResultText = "Failed: invalid base URL."
+            testResultText = L10n.text("error.provider.base.url.invalid")
             return
         }
         let candidate = ProviderProfile(
@@ -381,9 +381,9 @@ struct AIProviderEditSheet: View {
         guard Self.shouldApplyTestResult(runGeneration: runGeneration, currentGeneration: testGeneration) else { return }
         switch result {
         case .success:
-            testResultText = "Connected — the provider responded successfully."
+            testResultText = L10n.text("settings.provider.connection.success")
         case .failure(let error):
-            testResultText = "Failed: \(error.localizedDescription)"
+            testResultText = String(format: L10n.text("error.operation.with.description", comment: ""), ErrorMessageAuditor.sanitize(error))
         }
     }
 }

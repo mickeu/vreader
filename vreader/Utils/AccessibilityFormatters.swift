@@ -31,25 +31,21 @@ enum AccessibilityFormatters {
         let totalMinutes = totalSeconds / 60
 
         if totalMinutes < 1 {
-            return "less than 1 minute read"
+            return L10n.text("accessibilityformatters.reading.less.than.one.minute")
         }
 
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
 
         if hours == 0 {
-            let minuteWord = minutes == 1 ? "minute" : "minutes"
-            return "\(minutes) \(minuteWord) read"
+            return String(format: L10n.text("accessibilityformatters.reading.minutes", comment: ""), minutes)
         }
-
-        let hourWord = hours == 1 ? "hour" : "hours"
 
         if minutes == 0 {
-            return "\(hours) \(hourWord) read"
+            return String(format: L10n.text("accessibilityformatters.reading.hours", comment: ""), hours)
         }
 
-        let minuteWord = minutes == 1 ? "minute" : "minutes"
-        return "\(hours) \(hourWord) \(minutes) \(minuteWord) read"
+        return String(format: L10n.text("accessibilityformatters.reading.hours.minutes", comment: ""), hours, minutes)
     }
 
     // MARK: - Speed
@@ -66,15 +62,14 @@ enum AccessibilityFormatters {
         if let pph = averagePagesPerHour {
             let rounded = Int(pph.rounded())
             if rounded > 0 {
-                let pageWord = rounded == 1 ? "page" : "pages"
-                return "approximately \(rounded) \(pageWord) per hour"
+                return String(format: L10n.text("accessibilityformatters.speed.pages.per.hour", comment: ""), rounded)
             }
         }
 
         if let wpm = averageWordsPerMinute {
             let rounded = Int((wpm / 10.0).rounded()) * 10
             if rounded > 0 {
-                return "approximately \(rounded) words per minute"
+                return String(format: L10n.text("accessibilityformatters.speed.words.per.minute", comment: ""), rounded)
             }
         }
 
@@ -87,9 +82,9 @@ enum AccessibilityFormatters {
     static func accessibleFormatBadge(format: String) -> String {
         let badge = ReadingTimeFormatter.formatBadgeLabel(format: format)
         if badge.isEmpty {
-            return String(localized: "accessibilityformatters.swift.unknown.format")
+            return L10n.text("accessibilityformatters.swift.unknown.format")
         }
-        return "\(badge) format"
+        return String(format: L10n.text("accessibilityformatters.format", comment: ""), badge)
     }
 
     // MARK: - Book Description
@@ -104,7 +99,7 @@ enum AccessibilityFormatters {
         var parts: [String] = [title]
 
         if let author, !author.isEmpty {
-            parts.append("by \(author)")
+            parts.append(String(format: L10n.text("accessibilityformatters.author", comment: ""), author))
         }
 
         parts.append(accessibleFormatBadge(format: format))
@@ -120,7 +115,7 @@ enum AccessibilityFormatters {
 
     /// Returns an accessible page indicator (e.g., "Page 5 of 20").
     static func accessiblePageIndicator(current: Int, total: Int) -> String {
-        "Page \(current) of \(total)"
+        String(format: L10n.text("accessibilityformatters.page.of.total", comment: ""), current, total)
     }
 
     // MARK: - File Availability
@@ -128,12 +123,12 @@ enum AccessibilityFormatters {
     /// Returns a VoiceOver-friendly description of file download state.
     static func accessibleFileAvailability(state: FileAvailability) -> String {
         switch state {
-        case .metadataOnly: return String(localized: "accessibilityformatters.swift.available.for.download")
-        case .queuedDownload: return String(localized: "accessibilityformatters.swift.download.queued")
-        case .downloading: return String(localized: "accessibilityformatters.swift.downloading")
-        case .available: return String(localized: "backup.downloaded")
-        case .failed: return String(localized: "backup.download.failed")
-        case .stale: return String(localized: "accessibilityformatters.swift.update.available")
+        case .metadataOnly: return L10n.text("accessibilityformatters.swift.available.for.download")
+        case .queuedDownload: return L10n.text("accessibilityformatters.swift.download.queued")
+        case .downloading: return L10n.text("accessibilityformatters.swift.downloading")
+        case .available: return L10n.text("backup.downloaded")
+        case .failed: return L10n.text("backup.download.failed")
+        case .stale: return L10n.text("accessibilityformatters.swift.update.available")
         }
     }
 
@@ -142,11 +137,11 @@ enum AccessibilityFormatters {
     /// Returns a VoiceOver-friendly description of sync state.
     static func accessibleSyncStatus(_ status: SyncStatus) -> String {
         switch status {
-        case .disabled: return String(localized: "accessibilityformatters.swift.sync.disabled")
-        case .idle: return String(localized: "accessibilityformatters.swift.synced")
-        case .syncing: return String(localized: "accessibilityformatters.swift.syncing.in.progress")
-        case .error: return String(localized: "accessibilityformatters.swift.sync.error")
-        case .offline: return String(localized: "accessibilityformatters.swift.offline")
+        case .disabled: return L10n.text("accessibilityformatters.swift.sync.disabled")
+        case .idle: return L10n.text("accessibilityformatters.swift.synced")
+        case .syncing: return L10n.text("accessibilityformatters.swift.syncing.in.progress")
+        case .error: return L10n.text("accessibilityformatters.swift.sync.error")
+        case .offline: return L10n.text("accessibilityformatters.swift.offline")
         }
     }
 }

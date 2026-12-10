@@ -22,7 +22,7 @@ struct FileAvailabilityBadge: View {
                     .font(.caption2)
                 if state == .failed || state == .stale {
                     Button(action: { onRetry?() }) {
-                        Text("backup.retry")
+                        Text(L10n.text("backup.retry"))
                             .font(.caption2)
                     }
                     .buttonStyle(.plain)

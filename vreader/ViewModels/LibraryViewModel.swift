@@ -259,6 +259,15 @@ final class LibraryViewModel {
         errorMessage = nil
     }
 
+    /// Importer used by the app-level external file URL router.
+    /// Kept optional because test-only view models may intentionally omit it.
+    var importerForExternalURLRouting: any BookImporting {
+        guard let importer else {
+            preconditionFailure("External URL routing requires a configured BookImporter")
+        }
+        return importer
+    }
+
     /// Sets an error message from external callers (e.g., file importer failures).
     func setError(_ message: String) {
         errorMessage = message

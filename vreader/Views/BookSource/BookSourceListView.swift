@@ -25,6 +25,7 @@ struct BookSourceListView: View {
     @State private var shareFileURL: URL?
     @State private var legadoImportMessage: String?
     @State private var editingSource: BookSource?
+    @State private var persistenceErrorMessage: String?
 
     var body: some View {
         Group {
@@ -34,7 +35,7 @@ struct BookSourceListView: View {
                 sourceList
             }
         }
-        .navigationTitle(Text("booksource.book.sources"))
+        .navigationTitle(Text(L10n.text("booksource.book.sources")))
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
@@ -42,7 +43,7 @@ struct BookSourceListView: View {
                 } label: {
                     Image(systemName: "magnifyingglass")
                 }
-                .accessibilityLabel(Text("booksource.search.books"))
+                .accessibilityLabel(Text(L10n.text("booksource.search.books")))
                 .accessibilityIdentifier("bookSourceSearch")
                 .disabled(sources.filter(\.enabled).isEmpty)
 
@@ -51,7 +52,7 @@ struct BookSourceListView: View {
                 } label: {
                     Image(systemName: "doc.badge.plus")
                 }
-                .accessibilityLabel(Text("booksource.import.legado.sources"))
+                .accessibilityLabel(Text(L10n.text("booksource.import.legado.sources")))
                 .accessibilityIdentifier("bookSourceLegadoImport")
 
                 Button {
@@ -60,7 +61,7 @@ struct BookSourceListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel(Text("booksource.add.source.3bab9"))
+                .accessibilityLabel(Text(L10n.text("booksource.add.source.3bab9")))
                 .accessibilityIdentifier("bookSourceAdd")
             }
         }
@@ -77,8 +78,13 @@ struct BookSourceListView: View {
                         if editingSource == nil {
                             modelContext.insert(saved)
                         }
-                        try? modelContext.save() // bug #100: explicit save
-                        isShowingEditor = false
+                        do {
+                            try modelContext.save()
+                            isShowingEditor = false
+                        } catch {
+                            modelContext.rollback()
+                            persistenceErrorMessage = ErrorMessageAuditor.sanitize(error)
+                        }
                     },
                     onCancel: {
                         isShowingEditor = false
@@ -95,17 +101,28 @@ struct BookSourceListView: View {
             case .success(let urls):
                 guard let url = urls.first else { return }
                 importLegadoSources(from: url)
-            case .failure:
-                break
+            case .failure(let error):
+                legadoImportMessage = String(
+                    format: L10n.text("booksource.import.failed.error"),
+                    ErrorMessageAuditor.sanitize(error)
+                )
             }
         }
-        .alert("ui.import.result", isPresented: .init(
+        .alert(L10n.text("ui.import.result"), isPresented: .init(
             get: { legadoImportMessage != nil },
             set: { if !$0 { legadoImportMessage = nil } }
         )) {
-            Button("ui.ok") { legadoImportMessage = nil }
+            Button(L10n.text("ui.ok")) { legadoImportMessage = nil }
         } message: {
             Text(legadoImportMessage ?? "")
+        }
+        .alert(L10n.text("ui.import.result"), isPresented: .init(
+            get: { persistenceErrorMessage != nil },
+            set: { if !$0 { persistenceErrorMessage = nil } }
+        )) {
+            Button(L10n.text("ui.ok")) { persistenceErrorMessage = nil }
+        } message: {
+            Text(persistenceErrorMessage ?? "")
         }
     }
 
@@ -117,7 +134,7 @@ struct BookSourceListView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
 
-            Text("booksource.no.book.sources")
+            Text(L10n.text("booksource.no.book.sources"))
                 .font(.title3)
                 .fontWeight(.semibold)
 
@@ -131,7 +148,7 @@ struct BookSourceListView: View {
                 editingSource = nil
                 isShowingEditor = true
             } label: {
-                Label("booksource.add.source", systemImage: "plus.circle.fill")
+                Label(L10n.text("booksource.add.source"), systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(minHeight: 44)
             }
@@ -149,7 +166,7 @@ struct BookSourceListView: View {
                         Button {
                             shareSource(source)
                         } label: {
-                            Label("booksource.share", systemImage: "square.and.arrow.up")
+                            Label(L10n.text("booksource.share"), systemImage: "square.and.arrow.up")
                         }
                     }
             }
@@ -184,7 +201,7 @@ struct BookSourceListView: View {
                 if let group = source.sourceGroup {
                     Text(group)
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -195,7 +212,7 @@ struct BookSourceListView: View {
                 set: { source.enabled = $0 }
             ))
             .labelsHidden()
-            .accessibilityLabel(Text(String(format: NSLocalizedString("booksource.enable.source.sourcename", comment: ""), source.sourceName)))
+            .accessibilityLabel(Text(String(format: L10n.text("booksource.enable.source.sourcename", comment: ""), source.sourceName)))
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
@@ -207,11 +224,11 @@ struct BookSourceListView: View {
     }
 
     private func sourceTypeBadge(_ type: Int) -> some View {
-        let (label, color): (String, Color) = switch type {
-        case 1: ("Audio", .purple)
-        case 2: ("Image", .orange)
-        case 3: ("File", .gray)
-        default: ("Text", .blue)
+        let (label, color): (LocalizedStringKey, Color) = switch type {
+        case 1: ("booksource.audio", .purple)
+        case 2: ("booksource.image", .orange)
+        case 3: ("booksource.file", .gray)
+        default: ("booksource.text", .blue)
         }
 
         return Text(label)
@@ -242,7 +259,7 @@ struct BookSourceListView: View {
         defer { url.stopAccessingSecurityScopedResource() }
 
         guard let data = try? Data(contentsOf: url) else {
-            legadoImportMessage = "Could not read file."
+            legadoImportMessage = L10n.text("booksource.import.read.failed")
             return
         }
 
@@ -251,17 +268,43 @@ struct BookSourceListView: View {
             for source in imported {
                 modelContext.insert(source)
             }
-            legadoImportMessage = "Imported \(imported.count) source(s)."
+            try modelContext.save()
+            legadoImportMessage = String(
+                format: L10n.text("booksource.import.success.count"), imported.count
+            )
         } catch {
-            legadoImportMessage = "Import failed: \(error.localizedDescription)"
+            modelContext.rollback()
+            legadoImportMessage = String(
+                format: L10n.text("booksource.import.failed.error"),
+                ErrorMessageAuditor.sanitize(error)
+            )
         }
     }
 
     // MARK: - Actions
 
     private func deleteSources(at offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(sources[index])
+        do {
+            let descriptor = FetchDescriptor<RemoteBook>()
+            let remoteBooks = try modelContext.fetch(descriptor)
+            for index in offsets {
+                let source = sources[index]
+                // RemoteBook deliberately has no SwiftData relationship to BookSource:
+                // it must stay independently restorable, but a shelf row whose source
+                // is deleted can no longer be opened. Stage both deletions in this
+                // context and commit them with one save below.
+                let sourceID = source.sourceURL
+                for remoteBook in remoteBooks where remoteBook.sourceID == sourceID {
+                    modelContext.delete(remoteBook)
+                }
+                modelContext.delete(source)
+            }
+            try modelContext.save()
+        } catch {
+            // A failed fetch or commit must not leave the context with staged
+            // destructive changes that a later unrelated save could commit.
+            modelContext.rollback()
+            persistenceErrorMessage = ErrorMessageAuditor.sanitize(error)
         }
     }
 }

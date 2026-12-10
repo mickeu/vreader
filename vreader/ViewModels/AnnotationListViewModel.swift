@@ -47,7 +47,7 @@ final class AnnotationListViewModel {
             annotations = try await store.fetchAnnotations(forBookWithKey: bookFingerprintKey)
         } catch {
             annotations = []
-            errorMessage = "Failed to load annotations."
+            errorMessage = L10n.text("error.annotations.load")
         }
     }
 
@@ -57,7 +57,7 @@ final class AnnotationListViewModel {
     func addAnnotation(locator: Locator, content: String) async {
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            errorMessage = "Annotation content cannot be empty."
+            errorMessage = L10n.text("error.annotation.empty")
             return
         }
         errorMessage = nil
@@ -69,7 +69,7 @@ final class AnnotationListViewModel {
             )
             annotations.insert(record, at: 0)
         } catch {
-            errorMessage = "Failed to add annotation."
+            errorMessage = L10n.text("error.annotation.add")
         }
     }
 
@@ -82,7 +82,7 @@ final class AnnotationListViewModel {
             try await store.removeAnnotation(annotationId: annotationId)
             annotations.removeAll { $0.annotationId == annotationId }
         } catch {
-            errorMessage = "Failed to remove annotation."
+            errorMessage = L10n.text("error.annotation.remove")
         }
     }
 
@@ -92,7 +92,7 @@ final class AnnotationListViewModel {
     func updateAnnotation(annotationId: UUID, content: String) async {
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            errorMessage = "Annotation content cannot be empty."
+            errorMessage = L10n.text("error.annotation.empty")
             return
         }
         errorMessage = nil
@@ -107,7 +107,7 @@ final class AnnotationListViewModel {
                 )
             }
         } catch {
-            errorMessage = "Failed to update annotation."
+            errorMessage = L10n.text("error.annotation.update")
         }
     }
 }

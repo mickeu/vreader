@@ -28,6 +28,14 @@ struct BookSearchResult: Sendable, Equatable {
     var author: String?
     var bookUrl: String?
     var coverUrl: String?
+
+    /// A deterministic identity for SwiftUI result rows. URLs are preferred;
+    /// sources without one fall back to stable displayed fields rather than a
+    /// transient array index, preventing row state from moving on refresh.
+    var stableID: String {
+        if let bookUrl, !bookUrl.isEmpty { return bookUrl }
+        return [name ?? "", author ?? "", coverUrl ?? ""].joined(separator: "\u{1F}")
+    }
 }
 
 /// Detailed information about a book.

@@ -53,10 +53,10 @@ struct TypefacePillToggle: View {
     /// re-skin: NOT the design's 2 options, NOT all 5
     /// `ReaderFontFamily` cases (feature #66 plan §2).
     static let options: [Option] = [
-        Option(family: .system, label: "ui.system", previewFont: .system(size: pillLabelSize)),
-        Option(family: .serif, label: "ui.serif",
+        Option(family: .system, label: L10n.text("ui.system"), previewFont: .system(size: pillLabelSize)),
+        Option(family: .serif, label: L10n.text("ui.serif"),
                previewFont: .system(size: pillLabelSize, design: .serif)),
-        Option(family: .monospace, label: "ui.monospace",
+        Option(family: .monospace, label: L10n.text("ui.monospace"),
                previewFont: .system(size: pillLabelSize, design: .monospaced)),
     ]
 

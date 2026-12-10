@@ -41,12 +41,12 @@ struct SearchNoResultsView: View {
     var body: some View {
         VStack(spacing: 8) {
             glyphDisc
-            Text(String(format: NSLocalizedString("search.no.matches.for.u.201c.query.u.201d", comment: ""), query))
+            Text(String(format: L10n.text("search.no.matches.for.u.201c.query.u.201d", comment: ""), query))
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
                 .fontWeight(.medium)
                 .foregroundStyle(Color(theme.inkColor))
                 .padding(.top, 4)
-            Text("search.try.a.different.spelling.or.a.partial.word")
+            Text(L10n.text("search.try.a.different.spelling.or.a.partial.word"))
                 .font(.system(size: 12))
                 .foregroundStyle(Color(theme.subColor))
                 .multilineTextAlignment(.center)
@@ -85,7 +85,7 @@ struct SearchPromptView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            sectionLabel(String(localized: "search.search.this.book"))
+            sectionLabel(L10n.text("search.search.this.book"))
             Text(explanation)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Color(theme.subColor))
@@ -119,8 +119,6 @@ struct SearchPromptView: View {
     /// independently (see the file header) — the copy must not
     /// overpromise quoted-phrase semantics.
     private var explanation: String {
-        "Full-text search finds words anywhere in the book. "
-        + "CJK text is tokenized, so Chinese, Japanese, and Korean "
-        + "passages are searchable too."
+        L10n.text("search.full.text.explanation")
     }
 }

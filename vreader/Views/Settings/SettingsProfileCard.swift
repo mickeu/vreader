@@ -46,7 +46,7 @@ struct SettingsProfileCard: View {
 
     /// The fixed header copy — the library-identity model (#862 Option
     /// A) never shows a user name.
-    static let headerText = "Your library"
+    static var headerText: String { L10n.text("settings.your.library") }
 
     private let theme: ReaderThemeV2
     private let bookCount: Int
@@ -89,7 +89,7 @@ struct SettingsProfileCard: View {
         HStack(spacing: 12) {
             glyphTile
             VStack(alignment: .leading, spacing: 2) {
-                Text(String(localized: "settings.your.library"))
+                Text(L10n.text("settings.your.library"))
                     .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 16)))
                     .fontWeight(.semibold)
                     .italic()
@@ -121,7 +121,7 @@ struct SettingsProfileCard: View {
     /// The trailing pill-shaped Stats button.
     private var statsButton: some View {
         Button(action: onOpenStats) {
-            Text("settings.stats")
+            Text(L10n.text("settings.stats"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color(theme.inkColor))
                 .padding(.horizontal, 12)
@@ -139,10 +139,10 @@ struct SettingsProfileCard: View {
     /// "{N} books · {hours} read this month" — singular "book" at N == 1.
     private var sublineText: String {
         let bookWord = bookCount == 1
-            ? String(localized: "settings.profile.book")
-            : String(localized: "settings.profile.books")
+            ? L10n.text("settings.profile.book")
+            : L10n.text("settings.profile.books")
         let hours = ReadingTimeFormatter.formatCompactHours(totalSeconds: monthReadingSeconds)
-        return String(format: NSLocalizedString("settings.profile.subline", comment: ""),
+        return String(format: L10n.text("settings.profile.subline", comment: ""),
                       bookCount, bookWord, hours)
     }
 }

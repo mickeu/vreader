@@ -108,10 +108,9 @@ extension TOCSheet {
             theme: theme,
             accessibilityIdentifier: "tocFilterNoMatchState",
             art: AnyView(EmptyTOCArt(theme: theme)),
-            title: String(localized: "reader.no.chapters.match"),
-            body: "Nothing in this book's contents matches “\(trimmedFilterQuery)”. "
-                + "Looking for a phrase inside the text instead?",
-            ctaLabel: "Search full text",
+            title: L10n.text("reader.no.chapters.match"),
+            body: String(format: L10n.text("reader.toc.filter.no.match.body"), trimmedFilterQuery),
+            ctaLabel: L10n.text("reader.search.full.text"),
             ctaSystemImage: "magnifyingglass",
             onCTA: { onDismiss(); onOpenSearch() }
         )

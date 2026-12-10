@@ -48,10 +48,10 @@ enum SelectionPopoverActionRow: String, CaseIterable, Equatable {
     /// these in 10.5pt typography under the icon.
     var label: String {
         switch self {
-        case .note:      return String(localized: "reader.note")
-        case .translate: return String(localized: "reader.translate")
-        case .askAI:     return String(localized: "reader.ask.ai")
-        case .read:      return String(localized: "stats.read")
+        case .note:      return L10n.text("reader.note")
+        case .translate: return L10n.text("reader.translate")
+        case .askAI:     return L10n.text("reader.ask.ai")
+        case .read:      return L10n.text("stats.read")
         }
     }
 

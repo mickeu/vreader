@@ -140,7 +140,7 @@ actor BackgroundIndexingCoordinator: IndexingCoordinating {
                 if !cancelledKeys.contains(key) {
                     statuses[key] = .failed(
                         error is CancellationError
-                            ? String(localized: "search.cancelled")
+                            ? L10n.text("search.cancelled")
                             : (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                     )
                 }

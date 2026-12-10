@@ -48,6 +48,7 @@
 "ai.drew.on.263cd" = "Drew on: ";
 "ai.enter.the.base.url.only.the.app.appends.chat.com" = "Enter the base URL only. The app appends `/chat/completions` when calling the model. Example: `https://api.openai.com/v1` or `https://openrouter.ai/api/v1`.";
 "ai.enter.the.base.url.only.the.app.appends.v1.messa" = "Enter the base URL only. The app appends `/v1/messages` when calling the model. Example: `https://api.anthropic.com`.";
+"ai.enable.in.settings" = "Enable AI in Settings to use this feature.";
 "ai.everything.up.to.your.page" = "Everything up to your page";
 "ai.how.much.of.the.book.the.assistant.reads" = "How much of the book the assistant reads";
 "ai.i.agree.enable.ai" = "I Agree — Enable AI";
@@ -181,6 +182,11 @@
 "booksource.toc.rules" = "TOC Rules";
 "booksource.type" = "Type";
 "booksource.unsupported" = "Unsupported";
+"booksource.unknown.title" = "Unknown Title";
+"booksource.no.chapters.found" = "No chapters found";
+"booksource.import.read.failed" = "Could not read the selected file.";
+"booksource.import.success.count" = "Imported %ld source(s).";
+"booksource.import.failed.error" = "Import failed: %@";
 
 /* chapterretranslateviewmodel */
 "chapterretranslateviewmodel.swift.the.translation.request.timed.out.the.chapter.ma" = "The translation request timed out — the chapter may be too long. Try again, or translate a smaller scope.";
@@ -273,6 +279,7 @@
 "opds.add.an.opds.catalog.server.to.browse.and.downloa" = "Add an OPDS catalog server to browse and download books.";
 "opds.add.catalog" = "Add Catalog";
 "opds.add.catalog.6e9d5" = "Add catalog";
+"opds.edit.catalog" = "Edit catalog";
 "opds.authentication.optional" = "Authentication (Optional)";
 "opds.catalog.info" = "Catalog Info";
 "opds.download.link.formatlabel" = "Download \\%@";
@@ -311,6 +318,12 @@
 "reader.change.u.2026" = "Change\u{2026}";
 "reader.chapternumber" = "\\%@";
 "reader.chapterordinal" = "\\%@";
+"reader.txt.chapter.fallback %lld" = "Chapter %lld";
+"reader.txt.chapter.titled %lld %@" = "Chapter %lld · %@";
+"reader.txt.chapter.progress %lld %lld" = "Chapter %lld of %lld";
+"reader.txt.page.progress %lld %lld" = "Page %lld of %lld";
+"reader.txt.progress.read %lld" = "%lld%% read";
+"reader.txt.progress.finished" = "Finished reading";
 "reader.choose.background.image" = "Choose background image";
 "reader.choose.conversion.direction.between.simplified.a" = "Choose conversion direction between Simplified and Traditional Chinese";
 "reader.choose.image" = "Choose Image";
@@ -401,6 +414,8 @@
 "reader.re.translate" = "Re-translate";
 "reader.re.translate.chapter" = "Re-translate chapter";
 "reader.re.translate.this.chapter" = "Re-translate this chapter";
+"reader.this.chapter" = "This chapter";
+"reader.this.position" = "this position";
 "reader.re.translated" = "Re-translated";
 "reader.re.translating.in.language.u.2026" = "Re-translating in \\%@\u{2026}";
 "reader.read.aloud" = "Read aloud";
@@ -413,6 +428,9 @@
 "reader.remove.background" = "Remove Background";
 "reader.remove.background.image" = "Remove background image";
 "reader.remove.bookmark" = "Remove bookmark";
+"reader.add.bookmark" = "Add bookmark";
+"ui.on" = "On";
+"reader.bilingual.language.pair" = "Source ↔ %@";
 "reader.replace.cover" = "Replace cover";
 "reader.replace.cover.u.2026" = "Replace cover\u{2026}";
 "reader.required.to.translate.paragraphs.are.sent.to.you" = "Required to translate — paragraphs are sent to your provider as you read.";
@@ -512,6 +530,7 @@
 "settings.add.server.37a46" = "Add server";
 "settings.add.webdav.server" = "Add WebDAV Server";
 "settings.ai.providers" = "AI Providers";
+"settings.ai.section" = "AI";
 "settings.alice" = "alice";
 "settings.allow.ai.data.sharing" = "Allow AI data sharing";
 "settings.api.endpoint" = "API Endpoint";
@@ -663,6 +682,8 @@
 "txtreaderviewmodel.swift.no.file.is.currently.open" = "No file is currently open.";
 "txtreaderviewmodel.swift.the.file.could.not.be.decoded" = "The file could not be decoded.";
 "txtreaderviewmodel.swift.the.file.could.not.be.found" = "The file could not be found.";
+"reader.txt.no.chapters.continuous.accessibility.hint" = "No chapters were detected; this text is shown in continuous scrolling.";
+"reader.txt.no.chapters.continuous.notice" = "No chapters detected; using continuous scrolling.";
 
 /* unifiedepubloadresult */
 "unifiedepubloadresult.swift.all.totalchaptercount.chapters.failed.to.load" = "All %@ chapters failed to load";
@@ -693,6 +714,10 @@
 "reader.2.data.sharing" = "2 · Data sharing";
 "reader.epub.scroll" = "Scroll";
 "reader.epub.paged" = "Paged";
+"reader.pdf.pages.left" = "%lld pages left";
+"library.import.added.title" = "Import complete";
+"library.import.added" = "Added to Library: %@";
+"library.import.added.batch" = "%lld books";
 
 
 "reader.animation.cover" = "Cover";
@@ -809,3 +834,275 @@
 "reader.animation.slide" = "Slide";
 "reader.animation.curl" = "Page curl";
 "reader.animation.a11y" = "Page turn animation";
+
+/* hardcoded-english-remediation */
+"opds.loading.catalog" = "Loading catalog…";
+"opds.password" = "Password";
+"booksource.searching" = "Searching…";
+"booksource.loading.chapter" = "Loading chapter…";
+"booksource.loading.chapters" = "Loading chapters…";
+"booksource.add.to.shelf" = "Add to Shelf";
+"booksource.remove.from.shelf" = "Remove from Shelf";
+"booksource.remote.books" = "Source Books";
+"booksource.remote.badge" = "Source";
+"booksource.source.unavailable" = "Book source unavailable";
+"booksource.resume.chapter.unavailable" = "Saved chapter unavailable";
+"booksource.resume.chapter.unavailable.message" = "The saved chapter is no longer in this table of contents. Showing the chapter list instead.";
+"booksource.resume.notice.ok" = "OK";
+"booksource.download" = "Download to Device";
+"booksource.downloaded" = "Downloaded";
+"booksource.download.progress" = "Downloading %ld/%ld";
+"booksource.download.saved" = "Saved to Shelf";
+"booksource.download.saved.with.failures" = "Saved to Shelf (%ld chapters failed)";
+"booksource.download.cancelled" = "Download cancelled";
+"booksource.download.failed" = "Download failed";
+"ai.processing" = "Processing…";
+"backup.loading.manifest" = "Loading manifest…";
+"backup.cannot.load.picker" = "Cannot load picker";
+"backup.no.manifest" = "No manifest";
+"settings.replacement.rules.availability" = "Rules apply automatically when reading Markdown and EPUB files. Support for AZW3 and TXT is coming in a later update; PDF is not supported.";
+"settings.no.replacement.rules" = "No Replacement Rules";
+"stats.last.7.days" = "Last 7 days";
+"stats.last.14.days" = "Last 14 days";
+"search.unknown.location" = "Location";
+"reader.original" = "Original";
+"reader.pdf.page.of.total" = "Page %lld of %lld";
+"reader.oled" = "OLED";
+"reader.opening.book" = "Opening book…";
+"reader.setup.step.assistant" = "1 · Assistant";
+"reader.setup.step.provider" = "3 · Provider";
+"accessibility.double.tap.to.open" = "Double tap to open";
+"app.library.database.could.not.open" = "The library database could not be opened. It may need to be reset.";
+"app.library.migration.recovered.title" = "Library Recovery";
+"app.library.migration.recovered" = "The library database upgrade failed. Your previous database files were preserved, and a new library was opened so you can keep using the app. Book source books are temporarily unavailable; a later version can try the upgrade again.";
+"app.library.remote.books.unavailable" = "Book source books are temporarily unavailable while library recovery is active.";
+"app.library.temporary.storage.notice" = "Storage space is insufficient, so the library is running in temporary mode. Newly imported books and reading records from this session will not be saved.";
+"import.file.extension.none" = "(no extension)";
+"import.file.unsupported %@" = "Cannot import this file: %@ format is not supported.";
+"import.file.failed %@" = "Import failed: %@";
+"opds.invalid.download.url" = "Invalid download URL.";
+"search.this.book" = "this book";
+"search.match.count" = "%lld match(es)";
+"reader.selected.image.no.data" = "Selected image returned no data.";
+"reader.failed.to.resolve.book.resources" = "Failed to resolve book resources.";
+"reader.turn.on.bilingual.mode" = "Turn on bilingual mode";
+"book.untitled" = "Untitled";
+
+/* error-message-auditor */
+"error.unexpected" = "An unexpected error occurred. Please try again.";
+"error.item.not.found" = "The requested item could not be found.";
+"error.content.could.not.process" = "The content could not be processed.";
+"error.partial.bulk.insert" = "Some items were saved (%d), but others could not be processed.";
+"error.secure.storage" = "A secure storage error occurred. Please try again.";
+"error.ai.service" = "The AI service encountered an error. Please try again.";
+"error.network.check.connection" = "A network error occurred. Check your connection and try again.";
+"error.too.many.requests" = "Too many requests. Please try again later.";
+"error.sync.disabled" = "Sync is currently disabled.";
+"error.sync.network.unavailable" = "No network connection. Sync will resume when you’re back online.";
+"error.sync.authentication.failed" = "Could not sign in to sync. Please check your account.";
+"error.sync.quota.exceeded" = "Cloud storage quota exceeded. Free up space to continue syncing.";
+"error.sync.file.verification" = "A file verification error occurred during sync.";
+"error.sync.conflict" = "A sync conflict occurred. Please try again.";
+"error.sync" = "A sync error occurred. Please try again.";
+"error.search.index.open" = "Could not open the search index. Please restart the app.";
+"error.search.query" = "The search query failed. Please try a different search.";
+"error.search.index" = "Could not index content for search.";
+
+/* additional-hardcoded-english-remediation */
+"settings.context.window.tokens" = "%lld tokens";
+"search.preparing" = "Preparing search…";
+
+/* user-visible-error-remediation */
+"error.highlights.load" = "Failed to load highlights.";
+"error.highlight.add" = "Failed to add highlight.";
+"error.highlight.remove" = "Failed to remove highlight.";
+"error.translation.estimate" = "Could not estimate the translation. Please try again.";
+"error.chapter.text.read" = "Couldn't read the chapter text. Try again.";
+"error.webdav.url.invalid" = "URL must use http:// or https:// and include a host.";
+"settings.webdav.connection.success" = "Connected — the WebDAV server responded successfully.";
+"error.operation.with.description" = "Failed: %@";
+"error.provider.base.url.invalid" = "Failed: invalid base URL.";
+"settings.provider.connection.success" = "Connected — the provider responded successfully.";
+"error.profile.key.clear" = "Profile removed but its saved API key could not be cleared. You may need to delete it manually.";
+"settings.http.tts.configuration.saved" = "Configuration saved successfully.";
+"error.chapter.load.with.description" = "Failed to load chapter: %@";
+"error.export.with.description" = "Export failed: %@";
+"error.export.temp.file.with.description" = "Export failed: could not write temp file (%@).";
+"warning.export.skipped.items" = "Exported with warnings: skipped %@ (fetch failed).";
+"error.note.update" = "Failed to update note.";
+"error.highlight.color.update" = "Failed to update color.";
+"error.restore.requires.webdav" = "Selective restore requires a WebDAV backup.";
+"error.restore.no.recoverable.books" = "This backup has no recoverable book files (older format).";
+"error.reading.stats.load" = "Couldn’t load reading stats. Pull to retry.";
+"error.chapter.load" = "Failed to load chapter %d.";
+"error.reading.session.start" = "Failed to start reading session.";
+"error.file.open" = "Failed to open file.";
+"error.book.open" = "Failed to open book.";
+"backup.action.load" = "Failed to load backups";
+"backup.action.backup" = "Backup failed";
+"backup.action.load.manifest" = "Failed to load backup manifest";
+"backup.action.selective.restore" = "Selective restore failed";
+"backup.action.restore" = "Restore failed";
+"backup.action.delete" = "Failed to delete backup";
+"backup.error.with.action" = "%@: %@";
+"backup.restore.partial.failure" = "%1$d of %2$d entries in section '%3$@' failed to restore.";
+"backup.cancelled" = "Cancelled.";
+"ai.indexed.ready" = "Indexed · ready";
+"ai.partial.ready" = "Partial · ready";
+"library.download.start.failed" = "Cannot start download: %@";
+"library.download.wifi.only" = "Wi-Fi only — turn on the toggle in Backup settings to allow cellular.";
+"library.download.coordinator.unavailable" = "Lazy-download coordinator unavailable.";
+"library.download.task.encode.failed" = "Internal error encoding download task.";
+"reader.start.text.to.speech" = "Start text-to-speech";
+"reader.auto.turn.every.seconds" = "Every %d seconds";
+"reader.toc.empty.body" = "This book doesn't ship a table of contents. Use the scrubber to flip pages, or Search to jump to a passage.";
+"reader.open.search" = "Open Search";
+"reader.toc.filter.no.match.body" = "Nothing in this book's contents matches “%@”. Looking for a phrase inside the text instead?";
+"reader.search.full.text" = "Search full text";
+"search.full.text.explanation" = "Full-text search finds words anywhere in the book. CJK text is tokenized, so Chinese, Japanese, and Korean passages are searchable too.";
+"reader.all.books.share.same.settings" = "All books share the same settings.";
+"reader.re.translating" = "Re-translating";
+"reader.re.translate.keep.existing.until.ready" = "Existing translation is kept until the new one is ready.";
+"reader.style.literal" = "Literal";
+"reader.style.literal.detail" = "Closer to source";
+"reader.style.natural" = "Natural";
+"reader.style.natural.detail" = "Reads like target";
+"reader.style.literary" = "Literary";
+"reader.style.literary.detail" = "Preserves register";
+"reader.current.paragraph" = "The paragraph being read";
+"reader.target.language" = "Target language";
+"reader.api.key.keychain" = "Your API key (keychain)";
+"reader.reading.history.notes" = "Reading history & notes";
+"reader.translation.engine" = "Translation engine";
+"library.info.title" = "Title";
+"library.info.author" = "Author";
+"library.info.format" = "Format";
+"library.info.file.size" = "File Size";
+"library.info.date.added" = "Date Added";
+"library.info.last.read" = "Last Read";
+"library.info.reading.time" = "Reading Time";
+"stats.custom.range" = "Custom range";
+"reader.bookmarks.empty.body" = "Tap the bookmark icon in the top bar to save your place. Bookmarks let you jump back instantly.";
+"reader.delete.this.highlight" = "Delete this highlight?";
+"reader.highlight.delete.warning" = "The color, the note, and the underline come off the page. Can't be undone.";
+"reader.couldn.t.delete.highlight.tap.retry" = "Couldn't delete. Tap retry.";
+"reader.summary.translation.failed.body" = "The summary was generated, but the translation failed. Show the original summary, or try the translation again.";
+"error.pdf.document.load" = "Failed to load PDF document.";
+"error.epub.continuous.scroll.prepare" = "Failed to prepare continuous scroll document.";
+"error.reader.unknown" = "Unknown error from reader";
+"error.password.incorrect" = "Incorrect password. Please try again.";
+"error.bookmarks.load" = "Failed to load bookmarks.";
+"error.bookmark.add" = "Failed to add bookmark.";
+"error.bookmark.remove" = "Failed to remove bookmark.";
+"error.bookmark.rename" = "Failed to rename bookmark.";
+"error.annotations.load" = "Failed to load annotations.";
+"error.annotation.empty" = "Annotation content cannot be empty.";
+"error.annotation.add" = "Failed to add annotation.";
+"error.annotation.remove" = "Failed to remove annotation.";
+"error.annotation.update" = "Failed to update annotation.";
+"error.password.empty" = "Password is empty — nothing to save.";
+"error.password.save" = "Couldn’t save the password to secure storage.";
+"error.profile.no.longer.exists" = "This profile no longer exists. Close the editor and add a new server instead.";
+"error.password.delete" = "Couldn’t delete the password from secure storage.";
+"error.api.key.save" = "Failed to save API key.";
+"error.profile.unknown" = "Cannot update an unknown profile. Reload and try again.";
+"error.api.key.delete" = "Failed to delete API key.";
+"error.image.load" = "Could not load image.";
+"error.image.decode" = "Could not decode image — unsupported format?";
+"error.background.save" = "Could not save background.";
+"error.model.list.url" = "Invalid base URL for the model list.";
+"error.model.list.http" = "The provider returned HTTP %d for the model list.";
+"error.model.list.empty" = "The provider returned no models.";
+
+"error.collection.delete" = "Failed to delete “%@”.";
+
+/* accessibility-audit-round-1 */
+"accessibility.send" = "Send";
+"accessibility.not.active" = "Not active";
+"accessibility.double.tap.to.make.active" = "Double-tap to make active.";
+"ai.chat.sources.off" = "Chat sources: off";
+"ai.conversation.active" = "%@, active conversation";
+"reader.mode" = "Mode";
+"reader.collapse.translation" = "Collapse translation";
+"reader.resume" = "Resume";
+"reader.translated.before" = "Translated before";
+"reader.add.cover" = "Add cover";
+"reader.epub.layout" = "EPUB layout";
+"reader.chinese.text.conversion" = "Chinese text conversion";
+
+/* Bilingual cost strip: head copy for a language not yet translated. */
+"reader.new.language.for.this.book %@" = "%@ is new for this book";
+
+/* PDF bilingual panel: page range label. */
+"reader.pdf.page.single %lld" = "Page %lld";
+"reader.pdf.page.range %lld %lld" = "Pages %lld-%lld";
+
+/* PDF bilingual panel: header status suffix. */
+"reader.pdf.bilingual.translating" = "translating…";
+"reader.pdf.bilingual.offline" = "offline";
+"reader.pdf.bilingual.no.text.on.page" = "no text on page";
+
+/* visible english gate remediation */
+"accessibilityformatters.reading.less.than.one.minute" = "Less than 1 minute read";
+"accessibilityformatters.reading.minutes" = "%d minutes read";
+"accessibilityformatters.reading.hours" = "%d hours read";
+"accessibilityformatters.reading.hours.minutes" = "%d hours %d minutes read";
+"accessibilityformatters.speed.pages.per.hour" = "Approximately %d pages per hour";
+"accessibilityformatters.speed.words.per.minute" = "Approximately %d words per minute";
+"accessibilityformatters.format" = "%@ format";
+"accessibilityformatters.author" = "by %@";
+"accessibilityformatters.page.of.total" = "Page %d of %d";
+"readingtimeformatter.reading.less.than.one.minute" = "<1m read";
+"readingtimeformatter.reading.minutes" = "%d minutes read";
+"readingtimeformatter.reading.hours.minutes" = "%d hours %d minutes read";
+"readingtimeformatter.duration.minutes" = "%d minutes";
+"readingtimeformatter.duration.hours.minutes" = "%d hours %d minutes";
+"readingtimeformatter.compact.zero.hours" = "0 hours";
+"readingtimeformatter.compact.less.than.one.hour" = "<1 hour";
+"readingtimeformatter.compact.hours" = "%d hours";
+"readingtimeformatter.combined.first.session" = "%@ · first session";
+"readingtimeformatter.combined.total" = "%@ · %@ total";
+"readingtimeformatter.speed.pages.per.hour" = "~%d pages/hr";
+"readingtimeformatter.speed.words.per.minute" = "~%d wpm";
+"readingtimeformatter.relative.minutes.ago" = "%d minutes ago";
+"readingtimeformatter.relative.hours.ago" = "%d hours ago";
+"readingtimeformatter.relative.days.ago" = "%d days ago";
+"readingtimeformatter.relative.weeks.ago" = "%d weeks ago";
+"readingtimeformatter.relative.months.ago" = "%d months ago";
+"readingtimeformatter.relative.years.ago" = "%d years ago";
+"translatestatussheet.phase.translating" = "TRANSLATING";
+"translatestatussheet.phase.done" = "DONE";
+"translatestatussheet.phase.cancelled" = "CANCELLED";
+"translatestatussheet.phase.paused" = "PAUSED";
+"translatestatussheet.row.now" = "NOW";
+"translatestatussheet.row.failed" = "FAILED";
+"translatestatussheet.row.queued" = "QUEUED";
+"retranslateprogress.almost.done" = "Almost done";
+"retranslateprogress.seconds.left" = "~%d seconds left";
+"highlightssheet.import.result" = "Imported %d, skipped %d.";
+"toctitlefilter.count.sections" = "%d of %d sections";
+"bookreadingtimemodel.total" = "%@ total";
+"bookreadingtimemodel.sessions" = "%d sessions";
+"bookreadingtimemodel.sessions.since" = "%d sessions since %@";
+"unifiedepubloadresult.partial.chapters.failed.to.load" = "%d of %d chapters could not be loaded";
+
+/* Settings rows: sublines that explain a switch or destination. */
+"settings.diagnostics.detail" = "View and export app logs";
+"settings.ai.data.sharing.detail" = "Send passages and chat history for better answers";
+"settings.feedback.detail" = "Report bugs and ideas on GitHub";
+"settings.ai.assistant.detail" = "Translation, summarize, ask about the text";
+"reader.your.provider" = "Your provider";
+"reader.ai.readiness.enable.detail" = "Disabled everywhere by default. Enable it to grant consent and connect a provider.";
+"accessibility.add.replacement.rule" = "Add replacement rule";
+"accessibility.add.ai.provider" = "Add AI provider";
+
+/* Diagnostics: empty log state. */
+"settings.no.log.entries.yet" = "No log entries yet";
+"settings.diagnostics.empty.detail" = "VReader records errors and key events as you read. Entries appear here automatically — nothing to turn on.";
+
+/* In-app language selection. */
+"settings.language" = "Language";
+"settings.language.detail" = "Changes app text immediately. Dates and numbers continue to follow your system settings.";
+"settings.language.system" = "Follow System";
+"settings.language.zh.hans" = "Simplified Chinese";
+"settings.language.selected" = "Selected";

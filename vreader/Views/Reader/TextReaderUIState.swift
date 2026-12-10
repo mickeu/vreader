@@ -71,8 +71,43 @@ final class TextReaderUIState: ReaderNotificationHandlerStateProtocol {
     var pageNavigator: NativeTextPageNavigator?
     /// Tracks the current page for SwiftUI reactivity.
     var pagedCurrentPage: Int = 0
+    /// Chapter whose local UTF-16 coordinates built `pageNavigator`. This
+    /// prevents a navigator from one TXT chapter being reused for another.
+    var pageNavigatorChapterIndex: Int?
     /// Auto page turner instance (B10). Created when autoPageTurn is enabled.
     var autoPageTurner: AutoPageTurner?
+
+    /// Signature of the TextKit inputs used for the currently cached pages.
+    /// Avoids a full synchronous re-layout when SwiftUI delivers duplicate
+    /// geometry/state notifications for an unchanged document.
+    private var paginationInput: PaginationInput?
+
+    private struct PaginationInput: Equatable {
+        let attributedTextID: ObjectIdentifier
+        let length: Int
+        let viewportSize: CGSize
+    }
+
+    /// Latest pending TXT pagination request. TXT receives several equivalent
+    /// geometry/state notifications in one render pass; retaining one key lets
+    /// the container coalesce them before TextKit performs synchronous layout.
+    var scheduledPaginationRequest: TXTPaginationRequest?
+
+    /// Accept a new pagination request only when it differs from the latest
+    /// request. Equal requests are already pending or have just been handled.
+    func schedulePagination(_ request: TXTPaginationRequest) -> Bool {
+        guard scheduledPaginationRequest != request else { return false }
+        scheduledPaginationRequest = request
+        return true
+    }
+
+    /// Consumes only the request still current when the async main-queue turn
+    /// runs. A newer geometry update supersedes older work safely.
+    func takeScheduledPagination(_ request: TXTPaginationRequest) -> Bool {
+        guard scheduledPaginationRequest == request else { return false }
+        scheduledPaginationRequest = nil
+        return true
+    }
     /// Side-effect run after the auto-page-turn timer advances a page and the
     /// page counter has been re-synced (Bug #258 / GH #1125). The container
     /// installs this once in its body-level `.task` to persist the new position
@@ -122,6 +157,8 @@ final class TextReaderUIState: ReaderNotificationHandlerStateProtocol {
             // Explicit switch to scroll mode — destroy navigator.
             autoPageTurner?.stop()
             pageNavigator = nil
+            pageNavigatorChapterIndex = nil
+            paginationInput = nil
             return
         }
         guard let attrStr = attributedText else {
@@ -130,11 +167,20 @@ final class TextReaderUIState: ReaderNotificationHandlerStateProtocol {
             return
         }
 
-        let nav = pageNavigator ?? NativeTextPageNavigator()
-        nav.paginateAttributed(
-            attributedText: attrStr,
+        let input = PaginationInput(
+            attributedTextID: ObjectIdentifier(attrStr),
+            length: attrStr.length,
             viewportSize: viewportSize
         )
+        let didReusePages = pageNavigator != nil && paginationInput == input
+        let nav = pageNavigator ?? NativeTextPageNavigator()
+        if !didReusePages {
+            nav.paginateAttributed(
+                attributedText: attrStr,
+                viewportSize: viewportSize
+            )
+            paginationInput = input
+        }
 
         // Restore position from saved offset on first paginate
         if pageNavigator == nil, let offset = initialRestoreOffset {

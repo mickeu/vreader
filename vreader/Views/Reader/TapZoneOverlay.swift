@@ -53,8 +53,8 @@ struct TapZoneModifier: ViewModifier {
                         }
                         .accessibilityIdentifier("tapZoneOverlay")
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("reader.reading.area"))
-                        .accessibilityHint(Text("reader.tap.left.for.previous.page.center.to.toggle.tool")
+                        .accessibilityLabel(Text(L10n.text("reader.reading.area")))
+                        .accessibilityHint(Text(L10n.text("reader.tap.left.for.previous.page.center.to.toggle.tool"))
                         )
                     // Bottom exclusion zone — passes all touches through to progress bar and controls
                     Color.clear

@@ -47,29 +47,49 @@ struct NativeTextPagedView: UIViewRepresentable {
         let container = NativePagedContainer()
         container.applyConfig(config)
         container.pagedLayout = layout
-        applyContent(to: container.textView)
+        applyContent(to: container.textView, coordinator: context.coordinator)
+        context.coordinator.recordRenderedState(
+            currentPage: currentPage,
+            fullAttributedText: fullAttributedText,
+            config: config
+        )
         container.accessibilityIdentifier = "nativeTextPagedView"
         return container
     }
 
     func updateUIView(_ container: NativePagedContainer, context: Context) {
+        let coordinator = context.coordinator
+
         container.applyConfig(config)
         container.pagedLayout = layout
 
-        // Animate page transition if needed
-        let oldPage = context.coordinator.lastPage
+        // Record before beginning an asynchronous page animation. UIKit can
+        // re-enter updateUIView while the transition is in flight; recording
+        // afterward leaves the old page in the dedupe state and may schedule a
+        // second, conflicting snapshot transition for the same target page.
+        // The completion still reads the latest representable inputs captured by
+        // this update pass, so the content refresh itself remains unchanged.
+        let oldPage = coordinator.lastPage
+        coordinator.recordRenderedState(
+            currentPage: currentPage,
+            fullAttributedText: fullAttributedText,
+            config: config
+        )
+
+        // Animate page transition if needed. Content/config changes on the same
+        // page retain the non-animated refresh path; genuine page turns preserve
+        // the existing snapshot animation.
         if oldPage != currentPage && oldPage >= 0 {
             let direction: PageTurnAnimator.Direction = currentPage > oldPage ? .forward : .backward
             container.animatePageChange(
                 animation: pageTurnAnimation,
                 direction: direction
             ) {
-                self.applyContent(to: container.textView)
+                self.applyContent(to: container.textView, coordinator: coordinator)
             }
         } else {
-            applyContent(to: container.textView)
+            applyContent(to: container.textView, coordinator: coordinator)
         }
-        context.coordinator.lastPage = currentPage
     }
 
     func makeCoordinator() -> Coordinator {
@@ -78,9 +98,13 @@ struct NativeTextPagedView: UIViewRepresentable {
 
     // MARK: - Private
 
-    private func applyContent(to textView: UITextView) {
+    private func applyContent(to textView: UITextView, coordinator: Coordinator) {
         if let attrText = fullAttributedText,
-           let pageAttr = navigator.currentPageAttributedText(from: attrText) {
+           let pageAttr = coordinator.attributedPage(
+               currentPage: currentPage,
+               navigator: navigator,
+               attributedText: attrText
+           ) {
             textView.attributedText = pageAttr
         } else if let pageText = navigator.currentPageText(from: fullText) {
             textView.text = pageText
@@ -90,7 +114,72 @@ struct NativeTextPagedView: UIViewRepresentable {
     }
 
     final class Coordinator {
+        private struct AttributedPageCacheKey: Hashable {
+            let textID: ObjectIdentifier
+            let page: Int
+        }
+
         var lastPage: Int = -1
+        private var attributedPageCache: [AttributedPageCacheKey: NSAttributedString] = [:]
+        private var memoryWarningObserver: NSObjectProtocol?
+
+        init() {
+            memoryWarningObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.attributedPageCache.removeAll(keepingCapacity: false)
+            }
+        }
+
+        deinit {
+            if let memoryWarningObserver {
+                NotificationCenter.default.removeObserver(memoryWarningObserver)
+            }
+        }
+
+        func attributedPage(
+            currentPage: Int,
+            navigator: NativeTextPageNavigator,
+            attributedText: NSAttributedString
+        ) -> NSAttributedString? {
+            let textID = ObjectIdentifier(attributedText)
+            let requestedKey = AttributedPageCacheKey(textID: textID, page: currentPage)
+            if let cached = attributedPageCache[requestedKey] {
+                return cached
+            }
+
+            // Keep the requested page and immediate neighbors warm. The fixed
+            // five-entry cap bounds retained rich-text memory across chapters.
+            let originalPage = navigator.currentPage
+            defer { navigator.jumpToPage(originalPage) }
+            for page in (currentPage - 1)...(currentPage + 1) where page >= 0 && page < navigator.totalPages {
+                let key = AttributedPageCacheKey(textID: textID, page: page)
+                if attributedPageCache[key] == nil {
+                    navigator.jumpToPage(page)
+                    if let pageText = navigator.currentPageAttributedText(from: attributedText) {
+                        attributedPageCache[key] = pageText
+                    }
+                }
+            }
+
+            if attributedPageCache.count > 5 {
+                let retainedPages = Set((currentPage - 2)...(currentPage + 2))
+                attributedPageCache = attributedPageCache.filter {
+                    $0.key.textID == textID && retainedPages.contains($0.key.page)
+                }
+            }
+            return attributedPageCache[requestedKey]
+        }
+
+        func recordRenderedState(
+            currentPage: Int,
+            fullAttributedText _: NSAttributedString?,
+            config _: TXTViewConfig
+        ) {
+            lastPage = currentPage
+        }
     }
 }
 
@@ -158,7 +247,16 @@ final class NativePagedContainer: UIView {
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleContentTap(_:)))
         tap.numberOfTapsRequired = 1
         tap.cancelsTouchesInView = false
+
+        // A double tap controls only the bottom reading-settings chrome. Make
+        // the single recognizer wait, otherwise UIKit dispatches two ordinary
+        // page/chrome taps before it recognizes the double tap.
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleContentDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        doubleTap.cancelsTouchesInView = false
+        tap.require(toFail: doubleTap)
         addGestureRecognizer(tap)
+        addGestureRecognizer(doubleTap)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
@@ -187,6 +285,10 @@ final class NativePagedContainer: UIView {
     /// `@objc` so a `UITapGestureRecognizer` selector can target it; visible
     /// to tests for unit-driven coverage (UIKit's gesture system does not
     /// fire recognizers in an XCTest harness).
+    @objc func handleContentDoubleTap(_ gesture: UITapGestureRecognizer) {
+        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+    }
+
     @objc func handleContentTap(_ gesture: UITapGestureRecognizer) {
         let location = gesture.location(in: self)
         ReaderTapZoneRouter.dispatch(

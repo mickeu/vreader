@@ -103,8 +103,8 @@ extension PDFBilingualPanelState {
         let lastIndex = totalPages - 1
         let zeroEnd = min(zeroStart + perUnit - 1, lastIndex)
         if zeroStart == zeroEnd {
-            return "Page \(zeroStart + 1)"
+            return String(format: L10n.text("reader.pdf.page.single %lld", comment: "PDF bilingual panel: single page label."), zeroStart + 1)
         }
-        return "Pages \(zeroStart + 1)-\(zeroEnd + 1)"
+        return String(format: L10n.text("reader.pdf.page.range %lld %lld", comment: "PDF bilingual panel: page range label."), zeroStart + 1, zeroEnd + 1)
     }
 }

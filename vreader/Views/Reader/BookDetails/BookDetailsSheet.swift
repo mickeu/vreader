@@ -84,16 +84,16 @@ struct BookDetailsSheet: View {
     /// composition without a SwiftUI render path.
     var metadataRows: [BookDetailsMetadataRow.Model] {
         var rows: [BookDetailsMetadataRow.Model] = [
-            .init(label: String(localized: "bookdetails.format"), value: viewModel.formatDisplay, accessory: nil),
-            .init(label: String(localized: "bookdetails.size"), value: viewModel.fileSizeDisplay, accessory: nil),
+            .init(label: L10n.text("bookdetails.format"), value: viewModel.formatDisplay, accessory: nil),
+            .init(label: L10n.text("bookdetails.size"), value: viewModel.fileSizeDisplay, accessory: nil),
         ]
         if let pages = viewModel.pagesDisplay {
-            rows.append(.init(label: "ui.pages", value: pages, accessory: nil))
+            rows.append(.init(label: L10n.text("ui.pages"), value: pages, accessory: nil))
         }
         rows.append(.init(
-            label: String(localized: "bookdetails.fingerprint"), value: viewModel.fingerprintDisplay, accessory: .copy))
+            label: L10n.text("bookdetails.fingerprint"), value: viewModel.fingerprintDisplay, accessory: .copy))
         rows.append(.init(
-            label: String(localized: "bookdetails.location"), value: viewModel.locationDisplay, accessory: .reveal))
+            label: L10n.text("bookdetails.location"), value: viewModel.locationDisplay, accessory: .reveal))
         return rows
     }
 
@@ -113,7 +113,7 @@ struct BookDetailsSheet: View {
         }
         rows.append(.init(
             kind: .cover, systemImage: "pencil",
-            label: viewModel.hasCover ? String(localized: "reader.replace.cover.u.2026") : "Add cover\u{2026}",
+            label: viewModel.hasCover ? L10n.text("reader.replace.cover.u.2026") : "Add cover\u{2026}",
             sublabel: nil))
         rows.append(.init(
             kind: .share, systemImage: "square.and.arrow.up",
@@ -137,24 +137,24 @@ struct BookDetailsSheet: View {
             liveSessionDisplay: liveSessionDisplay
         )
         return [
-            .init(label: "ui.reading.time", sub: model.totalSub, value: model.totalValue),
-            .init(label: "ui.this.session", sub: nil, value: model.thisSessionValue),
-            .init(label: "ui.average.session", sub: nil, value: model.averageSessionValue),
+            .init(label: L10n.text("ui.reading.time"), sub: model.totalSub, value: model.totalValue),
+            .init(label: L10n.text("ui.this.session"), sub: nil, value: model.thisSessionValue),
+            .init(label: L10n.text("ui.average.session"), sub: nil, value: model.averageSessionValue),
         ]
     }
 
     // MARK: - Body
 
     var body: some View {
-        ReaderSheetChrome(theme: theme, title: String(localized: "reader.book.details"), trailing: { shareButton }) {
+        ReaderSheetChrome(theme: theme, title: L10n.text("reader.book.details"), trailing: { shareButton }) {
             ScrollView {
                 VStack(spacing: 22) {
                     header
-                    section(label: String(localized: "bookdetails.metadata")) { metadataCard }
+                    section(label: L10n.text("bookdetails.metadata")) { metadataCard }
                     if !readingTimeRows.isEmpty {
-                        section(label: "ui.reading.time") { readingTimeCard }
+                        section(label: L10n.text("ui.reading.time")) { readingTimeCard }
                     }
-                    section(label: "ui.actions") { actionCard }
+                    section(label: L10n.text("ui.actions")) { actionCard }
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 20)
@@ -219,14 +219,14 @@ struct BookDetailsSheet: View {
         Button { coverPickCoordinator.present(for: book) } label: {
             Image(systemName: "pencil")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.white) // semantic-contrast: allow accent circle
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(Color(theme.accentColor)))
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
         }
         .buttonStyle(.plain)
         .padding(6)
-        .accessibilityLabel(viewModel.hasCover ? String(localized: "reader.replace.cover") : "Add cover")
+        .accessibilityLabel(viewModel.hasCover ? L10n.text("reader.replace.cover") : L10n.text("reader.add.cover"))
         .accessibilityIdentifier("bookDetailsCoverSwap")
     }
 
@@ -247,7 +247,7 @@ struct BookDetailsSheet: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("reader.share.book"))
+        .accessibilityLabel(Text(L10n.text("reader.share.book")))
         .accessibilityIdentifier("bookDetailsShareButton")
     }
 

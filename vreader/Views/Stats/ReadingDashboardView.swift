@@ -105,7 +105,7 @@ struct ReadingDashboardView: View {
             theme: theme,
             title: Self.sheetTitle,
             trailing: {
-                Button("ai.done") { onDismiss() }
+                Button(L10n.text("ai.done")) { onDismiss() }
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
                     .accessibilityIdentifier("readingDashboardDoneButton")
@@ -182,7 +182,7 @@ struct ReadingDashboardView: View {
     private var heroSection: some View {
         let durationText = heroDurationTextForTesting
         VStack(alignment: .leading, spacing: 4) {
-            Text(String(format: NSLocalizedString("stats.reading.time.activesublabel", comment: ""), activeSublabel))
+            Text(String(format: L10n.text("stats.reading.time.activesublabel", comment: ""), activeSublabel))
                 .font(.system(size: 11, weight: .semibold))
                 .tracking(0.8)
                 .textCase(.uppercase)
@@ -207,7 +207,7 @@ struct ReadingDashboardView: View {
     private var activeSublabel: String {
         if let range = viewModel.customRange {
             let summary = range.summaryLabel(calendar: .current)
-            return summary.isEmpty ? "custom range" : summary.lowercased()
+            return summary.isEmpty ? L10n.text("stats.custom.range") : summary.lowercased()
         }
         return viewModel.activeWindow.label.lowercased()
     }

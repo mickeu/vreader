@@ -62,7 +62,7 @@ final class HighlightListViewModel {
         } catch {
             highlights = []
             outOfBoundsHighlightIds = []
-            errorMessage = "Failed to load highlights."
+            errorMessage = L10n.text("error.highlights.load")
         }
     }
 
@@ -90,7 +90,7 @@ final class HighlightListViewModel {
             }
             detectOutOfBounds()
         } catch {
-            errorMessage = "Failed to add highlight."
+            errorMessage = L10n.text("error.highlight.add")
         }
     }
 
@@ -148,7 +148,7 @@ final class HighlightListViewModel {
                 )
             }
         } catch {
-            errorMessage = "Failed to remove highlight."
+            errorMessage = L10n.text("error.highlight.remove")
         }
     }
 
@@ -180,7 +180,7 @@ final class HighlightListViewModel {
                 )
             }
         } catch {
-            errorMessage = "Failed to update note."
+            errorMessage = L10n.text("error.note.update")
         }
     }
 
@@ -200,7 +200,7 @@ final class HighlightListViewModel {
                 )
             }
         } catch {
-            errorMessage = "Failed to update color."
+            errorMessage = L10n.text("error.highlight.color.update")
         }
     }
 

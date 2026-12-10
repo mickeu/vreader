@@ -52,7 +52,7 @@ struct ReaderScrubber: View {
         }
         .frame(height: 24)
         .accessibilityElement()
-        .accessibilityLabel(Text("reader.reading.progress.scrubber"))
+        .accessibilityLabel(Text(L10n.text("reader.reading.progress.scrubber")))
         .accessibilityValue(ReadingProgressBar.formatLabel(
             progress: ReadingProgressBar.clampedProgress(progress), label: nil
         ))

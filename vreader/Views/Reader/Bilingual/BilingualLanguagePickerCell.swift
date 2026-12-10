@@ -60,7 +60,7 @@ struct BilingualLanguagePickerCell: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier(Self.cellAccessibilityIdentifier(for: language.key))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(showsCachedBadge ? "translated before" : "")
+        .accessibilityValue(showsCachedBadge ? L10n.text("reader.translated.before") : "")
     }
 
     /// The 15pt green tick disc with a 2pt surface ring (design

@@ -52,14 +52,14 @@ extension WebDAVProfileListViewModel {
         // but the stored credential mismatches the form input.
         let trimmedPassword = password.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPassword.isEmpty else {
-            editorError = "Password is empty — nothing to save."
+            editorError = L10n.text("error.password.empty")
             return
         }
         // Keychain first — if this throws, the profile is not added.
         do {
             try await profileStore.writePassword(trimmedPassword, for: profile.id)
         } catch {
-            editorError = "Couldn't save the password to the keychain. (\(error.localizedDescription))"
+            editorError = L10n.text("error.password.save")
             return
         }
         // Upsert profile. UserDefaults write doesn't throw, but if a
@@ -85,7 +85,7 @@ extension WebDAVProfileListViewModel {
     func updateProfile(_ profile: WebDAVServerProfile) async {
         let replaced = await profileStore.updateIfExists(profile)
         guard replaced else {
-            editorError = "This profile no longer exists. Close the editor and add a new server instead."
+            editorError = L10n.text("error.profile.no.longer.exists")
             return
         }
         await loadProfiles()
@@ -121,14 +121,14 @@ extension WebDAVProfileListViewModel {
         // raw — see addProfile note above for the failure mode).
         let trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            editorError = "Password is empty — nothing to save."
+            editorError = L10n.text("error.password.empty")
             return
         }
         do {
             try await profileStore.writePassword(trimmed, for: id)
             editorError = nil
         } catch {
-            editorError = "Couldn't save the password to the keychain. (\(error.localizedDescription))"
+            editorError = L10n.text("error.password.save")
         }
     }
 
@@ -140,7 +140,7 @@ extension WebDAVProfileListViewModel {
             try await profileStore.deletePassword(for: id)
             editorError = nil
         } catch {
-            editorError = "Couldn't delete the password from the keychain. (\(error.localizedDescription))"
+            editorError = L10n.text("error.password.delete")
         }
     }
 
@@ -222,9 +222,9 @@ enum WebDAVTestConnectionError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return NSLocalizedString("settings.server.url.is.missing.or.malformed", comment: "")
-        case .missingUsername: return NSLocalizedString("settings.username.is.empty", comment: "")
-        case .missingPassword: return NSLocalizedString("settings.password.is.empty", comment: "")
+        case .invalidURL: return L10n.text("settings.server.url.is.missing.or.malformed", comment: "")
+        case .missingUsername: return L10n.text("settings.username.is.empty", comment: "")
+        case .missingPassword: return L10n.text("settings.password.is.empty", comment: "")
         }
     }
 }

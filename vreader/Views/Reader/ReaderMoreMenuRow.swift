@@ -265,14 +265,14 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
     /// User-facing primary label. Matches the design bundle text.
     var label: String {
         switch self {
-        case .readAloud:           return String(localized: "reader.read.aloud")
-        case .autoTurnPages:       return String(localized: "reader.auto.turn.pages")
-        case .bilingual:           return String(localized: "reader.bilingual.mode")
-        case .translationSettings: return String(localized: "reader.translation.settings")
-        case .reTranslateChapter:  return String(localized: "reader.re.translate.chapter")
-        case .bookDetails:         return String(localized: "reader.book.details")
-        case .shareBook:           return String(localized: "reader.share.book")
-        case .exportAnnotations:   return String(localized: "reader.export.annotations")
+        case .readAloud:           return L10n.text("reader.read.aloud")
+        case .autoTurnPages:       return L10n.text("reader.auto.turn.pages")
+        case .bilingual:           return L10n.text("reader.bilingual.mode")
+        case .translationSettings: return L10n.text("reader.translation.settings")
+        case .reTranslateChapter:  return L10n.text("reader.re.translate.chapter")
+        case .bookDetails:         return L10n.text("reader.book.details")
+        case .shareBook:           return L10n.text("reader.share.book")
+        case .exportAnnotations:   return L10n.text("reader.export.annotations")
         }
     }
 
@@ -337,16 +337,16 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
         switch self {
         case .readAloud:
             return ttsPlaying
-                ? String(localized: "reader.playing.u.00b7.system.voice")
-                : "Start text-to-speech"
+                ? L10n.text("reader.playing.u.00b7.system.voice")
+                : L10n.text("reader.start.text.to.speech")
         case .autoTurnPages:
-            guard autoTurnOn else { return String(localized: "ai.off") }
+            guard autoTurnOn else { return L10n.text("ai.off") }
             let clamped = min(60, max(1, autoTurnInterval.rounded()))
-            return "Every \(Int(clamped))s"
+            return String(format: L10n.text("reader.auto.turn.every.seconds"), Int(clamped))
         case .bilingual:
             switch bilingualState {
             case .off:
-                return String(localized: "reader.translate.inline")
+                return L10n.text("reader.translate.inline")
             case .on(let target):
                 // Design §2.3: "English ↔ Chinese (or current target)".
                 // The source language is the book's source — for the
@@ -366,10 +366,10 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
                 // value, but per-book JSON drift / future migrations
                 // remain plausible.
                 let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty { return "On" }
-                return "English \u{2194} \(trimmed)"
+                if trimmed.isEmpty { return L10n.text("ui.on") }
+                return String(format: L10n.text("reader.bilingual.language.pair"), trimmed)
             case .unavailable:
-                return String(localized: "reader.configure.ai.provider.first")
+                return L10n.text("reader.configure.ai.provider.first")
             }
         case .translationSettings:
             // Feature #99: the status sub-line ("Chinese · Paragraph ·
@@ -379,13 +379,13 @@ enum ReaderMoreMenuRow: String, CaseIterable, Equatable {
             // The idle copy from #864. Running / complete / error
             // sub-states belong to a downstream view model (WI-12),
             // not the pure row contract.
-            return String(localized: "reader.re.translate.this.chapter")
+            return L10n.text("reader.re.translate.this.chapter")
         case .bookDetails:
             return nil
         case .shareBook:
             return nil
         case .exportAnnotations:
-            return String(localized: "reader.markdown.u.00b7.json.u.00b7.vreader.json")
+            return L10n.text("reader.markdown.u.00b7.json.u.00b7.vreader.json")
         }
     }
 

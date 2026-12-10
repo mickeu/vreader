@@ -35,53 +35,53 @@ struct HTTPTTSSettingsView: View {
 
     var body: some View {
         Form {
-            Section("settings.provider") {
-                Picker("booksource.type", selection: $providerType) {
+            Section(L10n.text("settings.provider")) {
+                Picker(L10n.text("booksource.type"), selection: $providerType) {
                     ForEach(ProviderSelection.allCases, id: \.self) { type in
                         Text(type.rawValue).tag(type)
                     }
                 }
 
-                TextField("settings.api.endpoint", text: $endpoint)
+                TextField(L10n.text("settings.api.endpoint"), text: $endpoint)
                     .textContentType(.URL)
                     .autocapitalization(.none)
                     .accessibilityIdentifier("httpTTSEndpoint")
 
-                SecureField("API Key", text: $apiKey)
+                SecureField(L10n.text("settings.api.key"), text: $apiKey)
                     .textContentType(.password)
                     .accessibilityIdentifier("httpTTSApiKey")
 
-                TextField("settings.voice.id", text: $voice)
+                TextField(L10n.text("settings.voice.id"), text: $voice)
                     .autocapitalization(.none)
                     .accessibilityIdentifier("httpTTSVoice")
             }
 
             if providerType == .azure {
-                Section("settings.azure.settings") {
-                    TextField("settings.region", text: $azureRegion)
+                Section(L10n.text("settings.azure.settings")) {
+                    TextField(L10n.text("settings.region"), text: $azureRegion)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSAzureRegion")
                 }
             }
 
             if providerType == .custom {
-                Section("settings.custom.api.settings") {
-                    TextField("booksource.custom.headers.json", text: $customHeaders)
+                Section(L10n.text("settings.custom.api.settings")) {
+                    TextField(L10n.text("booksource.custom.headers.json"), text: $customHeaders)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSCustomHeaders")
 
-                    TextField("settings.body.template", text: $customBodyTemplate)
+                    TextField(L10n.text("settings.body.template"), text: $customBodyTemplate)
                         .autocapitalization(.none)
                         .accessibilityIdentifier("httpTTSCustomBody")
 
-                    Text("settings.use.text.and.voice.as.placeholders")
+                    Text(L10n.text("settings.use.text.and.voice.as.placeholders"))
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
             }
 
             Section {
-                Button("settings.validate.save") {
+                Button(L10n.text("settings.validate.save")) {
                     validateAndSave()
                 }
                 .accessibilityIdentifier("httpTTSSaveButton")
@@ -96,7 +96,7 @@ struct HTTPTTSSettingsView: View {
                 }
             }
         }
-        .navigationTitle(Text("settings.http.tts.settings"))
+        .navigationTitle(Text(L10n.text("settings.http.tts.settings")))
         .onAppear { loadConfig() }
     }
 
@@ -127,7 +127,7 @@ struct HTTPTTSSettingsView: View {
         switch result {
         case .valid:
             saveConfig(config)
-            validationMessage = "Configuration saved successfully."
+            validationMessage = L10n.text("settings.http.tts.configuration.saved")
             isValid = true
         case .invalid(let error):
             validationMessage = validationErrorMessage(error)
@@ -187,13 +187,13 @@ struct HTTPTTSSettingsView: View {
     private func validationErrorMessage(_ error: ConfigValidationError) -> String {
         switch error {
         case .emptyEndpoint:
-            return String(localized: "settings.api.endpoint.url.is.required")
+            return L10n.text("settings.api.endpoint.url.is.required")
         case .emptyAPIKey:
-            return String(localized: "settings.api.key.is.required")
+            return L10n.text("settings.api.key.is.required")
         case .emptyVoice:
-            return String(localized: "settings.voice.id.is.required")
+            return L10n.text("settings.voice.id.is.required")
         case .invalidEndpointURL:
-            return String(localized: "settings.api.endpoint.is.not.a.valid.url")
+            return L10n.text("settings.api.endpoint.is.not.a.valid.url")
         }
     }
 }

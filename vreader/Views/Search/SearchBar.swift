@@ -86,7 +86,7 @@ struct SearchBar: View {
                         .foregroundStyle(Color(theme.subColor))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("search.clear.search"))
+                .accessibilityLabel(Text(L10n.text("search.clear.search")))
                 .accessibilityIdentifier("searchClearButton")
             }
         }
@@ -101,7 +101,7 @@ struct SearchBar: View {
 
     /// The accent-colored "Cancel" button — dismisses the sheet.
     private var cancelButton: some View {
-        Button("backup.cancel", action: onCancel)
+        Button(L10n.text("backup.cancel"), action: onCancel)
             .font(.system(size: 14, weight: .medium))
             .foregroundStyle(Color(theme.accentColor))
             // Bug #224: a bare text-label `Button` is not auto-expanded

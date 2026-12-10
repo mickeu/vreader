@@ -101,7 +101,7 @@ struct StatsCustomRangePicker: View {
     var titleBar: some View {
         HStack {
             Button(action: onCancel) {
-                Text("backup.cancel")
+                Text(L10n.text("backup.cancel"))
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color(theme.accentColor))
             }
@@ -109,13 +109,13 @@ struct StatsCustomRangePicker: View {
             .accessibilityIdentifier("statsCustomRangePickerCancel")
 
             Spacer()
-            Text("stats.custom.range")
+            Text(L10n.text("stats.custom.range"))
                 .font(.system(size: 17, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
             Spacer()
 
             Button(action: applyTapped) {
-                Text("stats.apply")
+                Text(L10n.text("stats.apply"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(state.canApply
                         ? Color(theme.accentColor)

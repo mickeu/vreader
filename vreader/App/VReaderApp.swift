@@ -14,6 +14,12 @@ struct VReaderApp: App {
 
     private let modelContainer: ModelContainer?
     private let initError: String?
+    /// Shown after a failed V12 migration was preserved and a fresh V12 store
+    /// was created. Remote shelves stay unavailable in this recovery launch.
+    private let migrationRecoveryMessage: String?
+    private let remoteBooksUnavailable: Bool
+    /// Durable or ephemeral state of the recovery container for this launch.
+    private let containerMode: ContainerMode
     /// Cached content view to avoid recreating the ViewModel on every `body` evaluation.
     private let contentView: ContentView?
     /// App configuration resolved from build settings.
@@ -41,12 +47,6 @@ struct VReaderApp: App {
     /// same policy state the user toggled.
     @MainActor private let webDAVNetworkPolicy: WebDAVNetworkPolicy?
 
-    /// Routes incoming `file://` URLs from iOS Share Sheet / "Open in vreader"
-    /// to the BookImporter (Feature #59 WI-2). Nil if the SwiftData container
-    /// failed to construct (the `bookImporterRef` we depend on is also nil in
-    /// that case). `.onOpenURL` is wired in `body` below.
-    @MainActor private let fileURLRouter: FileURLImportRouter?
-
     #if DEBUG
     /// Parsed launch argument overrides for UI testing.
     private let testConfig: TestLaunchConfig
@@ -69,20 +69,22 @@ struct VReaderApp: App {
         // --seed-corrupt-db: simulate database init failure for error screen tests
         if config.seedCorruptDB {
             self.modelContainer = nil
-            self.initError = "The library database could not be opened. It may need to be reset."
+            self.initError = L10n.text("app.library.database.could.not.open")
+            self.migrationRecoveryMessage = nil
+            self.remoteBooksUnavailable = false
+            self.containerMode = .normal
             self.contentView = nil
             self.persistenceActor = nil
             self.bookImporterRef = nil
             self.lazyDownloadCoordinator = nil
             self.webDAVNetworkPolicy = nil
-            self.fileURLRouter = nil
             self.debugBridge = nil
             return
         }
         #endif
 
         do {
-            let schema = Schema(SchemaV10.models)
+            let schema = Schema(SchemaV12.models)
 
             #if DEBUG
             // Use in-memory store for UI testing to ensure clean state
@@ -130,12 +132,16 @@ struct VReaderApp: App {
             // thread here in `init()` — the multi-second first-launch
             // freeze. Existing installs still get the plan (their store
             // file already exists on disk).
-            let container = try ModelContainerFactory.makeContainer(
+            let openResult = try ModelContainerFactory.makeContainerWithRecovery(
                 schema: schema,
                 configuration: modelConfig
             )
+            let container = openResult.container
             self.modelContainer = container
             self.initError = nil
+            self.migrationRecoveryMessage = openResult.recoveryMessage
+            self.remoteBooksUnavailable = openResult.remoteBooksUnavailable
+            self.containerMode = openResult.containerMode
 
             // Feature #109: one-shot launch backfill that recomputes the
             // persisted derived locator keys under NFC canonicalization
@@ -360,11 +366,10 @@ struct VReaderApp: App {
             )
             self.persistenceActor = persistence
             self.bookImporterRef = importer
-            // Feature #59 WI-2: route incoming file:// URLs from iOS Share
-            // Sheet / "Open in vreader" to the just-constructed importer.
-            // The unknown-extension reporter is a no-op for now — a future
-            // iteration can wire a toast or alert presenter here.
-            self.fileURLRouter = FileURLImportRouter(bookImporter: importer)
+            // ContentView owns the import error alert and installs the
+            // FileURLImportRouter after the view model exists. The router is
+            // retained by the view, so incoming URLs are never dispatched to
+            // a partially initialized importer/view-model pair.
 
             // Feature #47: construct the policy + lazy-download
             // coordinator alongside the persistence actor so reattach
@@ -438,6 +443,8 @@ struct VReaderApp: App {
             }
         } catch {
             self.modelContainer = nil
+            self.migrationRecoveryMessage = nil
+            self.remoteBooksUnavailable = false
             // Sanitize: don't expose raw file paths or internal details to the user.
             self.initError = Self.sanitizedErrorMessage(error)
             self.contentView = nil
@@ -445,11 +452,17 @@ struct VReaderApp: App {
             self.bookImporterRef = nil
             self.lazyDownloadCoordinator = nil
             self.webDAVNetworkPolicy = nil
-            self.fileURLRouter = nil
             #if DEBUG
             self.debugBridge = nil
             #endif
         }
+    }
+
+    @AppStorage(LanguagePreference.defaultsKey) private var storedLanguagePreference = LanguagePreference.system.rawValue
+    @State private var isShowingMigrationRecoveryMessage = true
+
+    private var languagePreference: LanguagePreference {
+        LanguagePreference(rawValue: storedLanguagePreference) ?? .system
     }
 
     var body: some Scene {
@@ -458,54 +471,59 @@ struct VReaderApp: App {
                 #if DEBUG
                 contentView
                     .modelContainer(modelContainer)
+                    .environment(\.remoteBooksUnavailable, remoteBooksUnavailable)
+                    .environment(\.containerMode, containerMode)
                     .environment(\.persistenceActor, persistenceActor)
                     .environment(\.bookImporter, bookImporterRef)
                     .environment(\.lazyDownloadCoordinator, lazyDownloadCoordinator)
                     .environment(\.webDAVNetworkPolicy, webDAVNetworkPolicy)
+                    .modifier(LanguageLocaleModifier(preference: languagePreference))
+                    .alert(
+                        L10n.text("app.library.migration.recovered.title"),
+                        isPresented: Binding(
+                            get: { migrationRecoveryMessage != nil && isShowingMigrationRecoveryMessage },
+                            set: { isShowingMigrationRecoveryMessage = $0 }
+                        )
+                    ) {
+                        Button(L10n.text("ui.ok")) {}
+                    } message: {
+                        Text(migrationRecoveryMessage ?? "")
+                    }
                     .modifier(TestLaunchModifier(config: testConfig))
-                    .onOpenURL { [debugBridge, fileURLRouter] url in
-                        // Feature #59 WI-2: Debug-bridge scheme takes
-                        // priority; file URLs fall through to the router.
-                        if url.scheme == DebugCommand.scheme {
-                            guard let debugBridge else { return }
-                            Task { @MainActor in
-                                await debugBridge.handle(url)
-                            }
-                            return
+                    .onOpenURL { [debugBridge] url in
+                        guard url.scheme == DebugCommand.scheme,
+                              let debugBridge else { return }
+                        Task { @MainActor in
+                            await debugBridge.handle(url)
                         }
-                        fileURLRouter?.dispatch(url)
                     }
                 #else
                 contentView
                     .modelContainer(modelContainer)
+                    .environment(\.remoteBooksUnavailable, remoteBooksUnavailable)
+                    .environment(\.containerMode, containerMode)
                     .environment(\.persistenceActor, persistenceActor)
                     .environment(\.bookImporter, bookImporterRef)
                     .environment(\.lazyDownloadCoordinator, lazyDownloadCoordinator)
                     .environment(\.webDAVNetworkPolicy, webDAVNetworkPolicy)
-                    .onOpenURL { [fileURLRouter] url in
-                        // Feature #59 WI-2: Release builds only handle
-                        // file:// URLs. vreader-debug:// is not registered
-                        // in Release per the CFBundleURLTypes injection
-                        // guard in project.yml.
-                        fileURLRouter?.dispatch(url)
-                    }
+                    .modifier(LanguageLocaleModifier(preference: languagePreference))
                 #endif
             } else {
                 VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.system(size: 48))
                         .foregroundStyle(.red)
-                    Text("app.unable.to.open.library")
+                    Text(L10n.text("app.unable.to.open.library"))
                         .font(.title2)
                         .fontWeight(.semibold)
-                    Text(initError ?? String(localized: "app.unexpected.error"))
+                    Text(initError ?? L10n.text("app.unexpected.error"))
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(String(format: NSLocalizedString("app.unable.to.open.library.initerror", comment: ""), initError ?? String(localized: "app.unexpected.error"))))
+                .accessibilityLabel(Text(String(format: L10n.text("app.unable.to.open.library.initerror", comment: ""), initError ?? L10n.text("app.unexpected.error"))))
             }
         }
     }
@@ -515,12 +533,27 @@ struct VReaderApp: App {
         let nsError = error as NSError
         switch nsError.domain {
         case "NSCocoaErrorDomain" where nsError.code == 134_110:
-            return String(localized: "vreaderapp.swift.the.library.database.could.not.be.opened.it.may.")
+            return L10n.text("vreaderapp.swift.the.library.database.could.not.be.opened.it.may.")
         default:
-            return String(localized: "vreaderapp.swift.the.library.could.not.be.initialized.please.try.")
+            return L10n.text("vreaderapp.swift.the.library.could.not.be.initialized.please.try.")
         }
     }
 
+}
+
+/// Applies only an explicit language selection to SwiftUI's locale environment.
+/// The system option intentionally leaves the inherited locale untouched.
+private struct LanguageLocaleModifier: ViewModifier {
+    let preference: LanguagePreference
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let identifier = preference.localeIdentifier {
+            content.environment(\.locale, Locale(identifier: identifier))
+        } else {
+            content
+        }
+    }
 }
 
 // MARK: - Test Launch Configuration (DEBUG only)
