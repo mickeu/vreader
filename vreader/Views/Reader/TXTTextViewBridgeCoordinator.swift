@@ -248,6 +248,16 @@ extension TXTTextViewBridge {
 
         /// Double-tap on page content reveals the bottom chrome band.
         @objc func handleContentDoubleTap(_ gesture: UITapGestureRecognizer) {
+            // A double tap means "show the settings", never "select a word".
+            // UIKit selects on the second tap before our recogniser fires, so
+            // clear that selection and dismiss the edit menu it opened —
+            // otherwise the user gets a selection card plus the settings card.
+            if let textView = gesture.view as? UITextView {
+                textView.selectedRange = NSRange(location: 0, length: 0)
+            }
+            if #available(iOS 16.0, *) {
+                UIMenuController.shared.hideMenu()
+            }
             NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
         }
 

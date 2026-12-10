@@ -296,6 +296,13 @@ final class NativePagedContainer: UIView {
     /// to tests for unit-driven coverage (UIKit's gesture system does not
     /// fire recognizers in an XCTest harness).
     @objc func handleContentDoubleTap(_ gesture: UITapGestureRecognizer) {
+        // Double tap shows settings; it must not leave a word selected.
+        if let textView = gesture.view as? UITextView {
+            textView.selectedRange = NSRange(location: 0, length: 0)
+        }
+        if #available(iOS 16.0, *) {
+            UIMenuController.shared.hideMenu()
+        }
         NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
 
