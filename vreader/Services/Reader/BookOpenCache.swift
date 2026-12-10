@@ -59,7 +59,10 @@ final class BookOpenCache {
     /// Books currently being loaded by a prewarm or an open. Only one load
     /// runs per book: a second caller waits for the first instead of building
     /// a competing model that would then replace the cached one.
-    private var loading: [String: Task<AnyObject?, Never>] = [:]
+    private var loading: [String: Task<Void, Never>] = [:]
+    /// Result of each in-flight load, kept on the main actor so a waiter never
+    /// has to pull a non-`Sendable` object out of a task's value.
+    private var loadResults: [String: AnyObject?] = [:]
     /// Entries removed while their reader was still on screen. They are
     /// released when that reader goes away, never while it is showing them.
     private var deferredReleases: [String: Entry] = [:]
@@ -112,22 +115,27 @@ final class BookOpenCache {
     ) async -> AnyObject? {
         if let running = loading[key] {
             // A task's priority cannot be changed after creation, so a tap that
-            // lands on an in-flight prewarm waits on it as-is. The prewarm only
-            // runs for the most recent few books, so the wait is bounded.
-            return await running.value
+            // lands on an in-flight prewarm waits on it as-is.
+            _ = await running.value
+            return loadResults[key] ?? nil
         }
         // The task registers itself only after it is stored under `key`, so a
         // fast `work()` cannot clear a slot that has not been filled yet and
         // leave the book marked as loading forever.
         let task = Task(
             priority: allowsBackgroundWork ? .background : .userInitiated
-        ) { @MainActor () -> AnyObject? in
-            await work()
+        ) { @MainActor () -> Void in
+            let result = await work()
+            // The model is `AnyObject` and not `Sendable`; keeping the result
+            // in main-actor state is what lets the task itself return `Void`.
+            BookOpenCache.shared.loadResults[key] = result
         }
         loading[key] = task
-        let result = await task.value
+        _ = await task.value
+        let result = loadResults[key] ?? nil
         if loading[key] == task {
             loading[key] = nil
+            loadResults.removeValue(forKey: key)
         }
         return result
     }

@@ -56,7 +56,7 @@ import SwiftData
 /// state.
 struct FoliateBilingualContainerView: View {
     @Environment(\.colorScheme) var colorScheme
-    @Environment(ReaderChromeState.self) private var chrome
+    @Environment(ReaderChromeState.self) var chrome
 
     let bookURL: URL
     let fingerprintKey: String

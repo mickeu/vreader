@@ -33,6 +33,10 @@ final class FoliateWebSessionCache {
         /// Last time this book was on screen. Idle sessions are dropped
         /// oldest-first once the cache is over its size budget.
         var lastUsed = Date()
+
+        init(webView: WKWebView) {
+            self.webView = webView
+        }
     }
 
     private var sessions: [String: Session] = [:]

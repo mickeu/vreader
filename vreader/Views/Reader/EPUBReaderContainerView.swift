@@ -49,7 +49,7 @@ struct EPUBReaderContainerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
-    @Environment(ReaderChromeState.self) private var chrome
+    @Environment(ReaderChromeState.self) var chrome
     /// Overall reading progress (0.0-1.0) computed from spine index + scroll fraction.
     @State var readingProgress: Double = 0
     /// Scroll fraction to pass to EPUBWebViewBridge for intra-chapter seeking.

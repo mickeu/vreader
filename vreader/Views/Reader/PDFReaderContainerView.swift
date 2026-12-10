@@ -48,7 +48,7 @@ struct PDFReaderContainerView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
-    @Environment(ReaderChromeState.self) private var chrome
+    @Environment(ReaderChromeState.self) var chrome
     /// Pending PDF text selection event for highlight action menu.
     @State var pendingSelectionEvent: ReaderSelectionEvent?
     /// Whether the highlight action sheet is visible.

@@ -62,7 +62,7 @@ struct ReadiumEPUBHost: View {
     /// Asked to hide the chrome (the bottom bar's close button). The host does
     /// not own that state — the dispatcher does — so it bubbles up.
     var onRequestHideChrome: (() -> Void)? = nil
-    @Environment(ReaderChromeState.self) private var chrome
+    @Environment(ReaderChromeState.self) var chrome
 
     /// Not `private` — the `+Body` extension's `coreBody`/`openHostTask` read &
     /// write it (a `private` @State is file-scoped, invisible to an extension in

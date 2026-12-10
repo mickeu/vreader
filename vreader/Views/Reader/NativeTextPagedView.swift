@@ -298,7 +298,7 @@ final class NativePagedContainer: UIView {
     /// The representable's coordinator for the current mount. Weak: the
     /// representable owns it, and the container only needs it to forget a page
     /// target that never rendered.
-    weak var coordinator: Coordinator?
+    weak var coordinator: NativeTextPagedView.Coordinator?
 
     let textView: UITextView = {
         let tv = UITextView()
@@ -432,7 +432,7 @@ final class NativePagedContainer: UIView {
     func animatePageChange(
         animation: PageTurnAnimation,
         direction: PageTurnAnimator.Direction,
-        applyContent: () -> Void
+        applyContent: @escaping () -> Void
     ) {
         // `perform` is the sole page-turn entry point. It serializes a second
         // request while its snapshot is alive and routes `.curl` through the
