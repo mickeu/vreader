@@ -222,7 +222,7 @@ struct SettingsView: View {
     /// Library nav bar, not this sheet, so it is not duplicated here.)
     @ViewBuilder
     private var cloudAndSyncSection: some View {
-        Section {
+        GlassSettingsSection(title: L10n.text("settings.cloud.sync")) {
             NavigationLink {
                 WebDAVSettingsView()
             } label: {
@@ -235,6 +235,7 @@ struct SettingsView: View {
                 )
             }
             .accessibilityIdentifier("settingsWebDAV")
+            .glassSettingsRow()
 
             NavigationLink {
                 BookSourceListView()
@@ -248,10 +249,8 @@ struct SettingsView: View {
                 )
             }
             .accessibilityIdentifier("settingsBookSources")
-        } header: {
-            SettingsSectionHeader(theme: theme, title: L10n.text("settings.cloud.sync"))
+            .glassSettingsRow()
         }
-        .listRowBackground(Color.clear)
     }
 
     // MARK: - Language
@@ -271,7 +270,7 @@ struct SettingsView: View {
     /// Reading-feature destinations — the design's "Reading" group.
     @ViewBuilder
     private var readingSection: some View {
-        Section {
+        GlassSettingsSection(title: L10n.text("settings.reading")) {
             NavigationLink {
                 ReplacementRulesView()
             } label: {
@@ -284,6 +283,7 @@ struct SettingsView: View {
                 )
             }
             .accessibilityIdentifier("settings.replacement.rules")
+            .glassSettingsRow()
 
             NavigationLink {
                 HTTPTTSSettingsView()
@@ -297,10 +297,8 @@ struct SettingsView: View {
                 )
             }
             .accessibilityIdentifier("settingsHTTPTTS")
-        } header: {
-            SettingsSectionHeader(theme: theme, title: L10n.text("settings.reading"))
+            .glassSettingsRow()
         }
-        .listRowBackground(Color.clear)
     }
 
     // MARK: - Support (design `DiagSupportGroup`, #1597 — feature #96 WI-2)
@@ -315,7 +313,7 @@ struct SettingsView: View {
     /// `DiagSupportGroup`.
     @ViewBuilder
     private var supportSection: some View {
-        Section {
+        GlassSettingsSection(title: L10n.text("settings.support")) {
             NavigationLink {
                 DiagnosticsLogView(theme: theme)
             } label: {
@@ -329,6 +327,7 @@ struct SettingsView: View {
                 )
             }
             .accessibilityIdentifier("settings.diagnostics")
+            .glassSettingsRow()
 
             Link(destination: Self.feedbackURL) {
                 SettingsIconRow(
@@ -341,6 +340,7 @@ struct SettingsView: View {
                 )
             }
             .accessibilityIdentifier("settingsHelpFeedback")
+            .glassSettingsRow()
 
             SettingsIconRow(
                 theme: theme,
@@ -352,10 +352,8 @@ struct SettingsView: View {
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settingsVersion")
-        } header: {
-            SettingsSectionHeader(theme: theme, title: L10n.text("settings.support"))
+            .glassSettingsRow()
         }
-        .listRowBackground(Color.clear)
     }
 
     // MARK: - Private

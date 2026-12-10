@@ -16,5 +16,13 @@ extension ReaderSettingsStore {
         guard followSystemAppearance else { return theme }
         return scheme == .dark ? .dark : .paper
     }
+
+    /// Same resolution for UIKit call sites (renderer colours): the palette has
+    /// to follow the trait collection *dynamically*, otherwise the text layer
+    /// keeps the paper palette it was built with in a dark session.
+    func effectiveTheme(for style: UIUserInterfaceStyle) -> ReaderThemeV2 {
+        guard followSystemAppearance else { return theme }
+        return style == .dark ? .dark : .paper
+    }
 }
 #endif

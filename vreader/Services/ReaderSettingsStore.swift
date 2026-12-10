@@ -240,9 +240,20 @@ final class ReaderSettingsStore {
     // `ReaderThemeV2`'s token surface. Reader content and its host background
     // must share this palette; semantic UIKit colours would otherwise discard a
     // manually selected Paper/Sepia/OLED/Photo theme.
-    var uiBackgroundColor: UIColor { theme.backgroundColor }
-    var uiTextColor: UIColor { theme.inkColor }
-    var uiSecondaryTextColor: UIColor { theme.subColor }
+    /// Reader palette resolved for the current interface style. A dynamic
+    /// `UIColor` (not a snapshot) is essential: the text view keeps whatever
+    /// colour it was configured with, so a static value freezes the light
+    /// palette into a dark session.
+    private func dynamicReaderColor(_ key: (ReaderThemeV2) -> UIColor) -> UIColor {
+        guard followSystemAppearance else { return key(theme) }
+        return UIColor { traits in
+            key(traits.userInterfaceStyle == .dark ? .dark : .paper)
+        }
+    }
+
+    var uiBackgroundColor: UIColor { dynamicReaderColor { $0.backgroundColor } }
+    var uiTextColor: UIColor { dynamicReaderColor { $0.inkColor } }
+    var uiSecondaryTextColor: UIColor { dynamicReaderColor { $0.subColor } }
     /// Leading (point) for the *unified* font size — the anchor / preview
     /// metric. `ReaderSettingsPanel`'s live-preview `Text` reads this
     /// unchanged (feature #70 keeps the public signature stable). Renderer
