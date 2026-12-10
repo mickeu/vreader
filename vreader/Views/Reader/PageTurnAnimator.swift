@@ -112,7 +112,7 @@ enum PageTurnAnimator {
         container: UIView,
         animation: PageTurnAnimation,
         direction: Direction,
-        waitForRender: (@escaping () -> Void) -> Void = { $0() },
+        waitForRender: @escaping (@escaping () -> Void) -> Void = { $0() },
         change: @escaping () -> Void
     ) {
         liveContainers.add(container)
