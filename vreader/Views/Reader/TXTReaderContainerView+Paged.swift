@@ -56,6 +56,7 @@ extension TXTReaderContainerView {
                         .accessibilityIdentifier("txtPaginationLoading")
                 }
             }
+            .padding(.top, Self.pagedTopPadding(chromeVisible: isChromeVisible))
             .padding(.bottom, Self.pagedBottomPadding(chromeVisible: isChromeVisible))
             .onAppear {
                 schedulePagedRepagination(
@@ -202,14 +203,35 @@ extension TXTReaderContainerView {
         uiState.autoPageTurner?.pause()
     }
 
-    static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat { chromeVisible ? 136 : 56 }
+    /// Height the paged text must leave free above it. The chrome is an overlay
+    /// drawn over the content, so without this the first line sat under the
+    /// title bar; the safe-area inset alone is not enough because the custom
+    /// chrome adds its own bar on top of it.
+    @MainActor static func pagedTopPadding(chromeVisible: Bool) -> CGFloat {
+        let safeTop = ReaderSafeAreaResolver.windowSafeAreaTop
+        return safeTop + (chromeVisible ? 56 : 8)
+    }
 
-    static func paginatorViewportSize(proxy: CGSize, chromeVisible: Bool) -> CGSize {
+    /// Height the paged text must leave free below it. When the chrome is
+    /// hidden only the page readout and the home indicator remain — the old
+    /// flat 56pt left a quarter-screen of black under the last line.
+    @MainActor static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
+        chromeVisible ? 136 : ReaderSafeAreaResolver.windowSafeAreaBottom + 28
+    }
+
+    @MainActor static func paginatorViewportSize(proxy: CGSize, chromeVisible: Bool) -> CGSize {
         let indicatorHeight: CGFloat = chromeVisible ? 0 : 24
         let inset = NativePagedContainer.textInset
         return CGSize(
             width: max(proxy.width - 2 * inset, 1),
-            height: max(proxy.height - pagedBottomPadding(chromeVisible: chromeVisible) - indicatorHeight - 2 * inset, 1)
+            height: max(
+                proxy.height
+                    - pagedTopPadding(chromeVisible: chromeVisible)
+                    - pagedBottomPadding(chromeVisible: chromeVisible)
+                    - indicatorHeight
+                    - 2 * inset,
+                1
+            )
         )
     }
 }
