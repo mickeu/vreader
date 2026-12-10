@@ -372,6 +372,7 @@ struct TXTReaderContainerView: View {
     private func applyLayoutChange(_ newLayout: EPUBLayoutPreference?) async {
         let url = fileURL
         let wantContinuous = Self.shouldOpenContinuous(epubLayout: newLayout)
+        DiagLog.write("layout switch want=\(wantContinuous) current=\(viewModel.isContinuousMode)")
         guard wantContinuous != viewModel.isContinuousMode else { return }
 
         // A layout change must happen, so wait for any open already running

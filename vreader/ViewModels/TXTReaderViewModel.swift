@@ -200,7 +200,13 @@ final class TXTReaderViewModel {
     /// Whether the VM is rendering chaptered TXT as one continuous surface.
     /// In continuous mode the bridge reports document-global offsets and
     /// `currentChapterIdx` is DERIVED from scroll position, not a render state.
-    var isContinuousMode: Bool { chapterOffsetIndex != nil }
+    var isContinuousMode: Bool { openedContinuously }
+
+    /// Which open path produced the current state. `chapterOffsetIndex` cannot
+    /// answer this: it is populated for chapter mode too, so deriving the mode
+    /// from it made chapter→continuous look like "already there" and the
+    /// layout switch silently did nothing.
+    private(set) var openedContinuously = false
 
     /// User-facing chapter title for the TXT chrome. The chapter ordinal is
     /// always retained; a suspicious match is discarded rather than exposing
@@ -422,6 +428,9 @@ final class TXTReaderViewModel {
     /// Falls back to full-text open if chapter-based loading fails.
     func openChapterBased(url: URL) async {
         guard beginOpen() else { return }
+        // Claim the mode up front: the switch guard compares against it before
+        // any content has loaded.
+        openedContinuously = false
         defer { endOpen() }
 
         guard !isLoading else { return }
@@ -528,6 +537,7 @@ final class TXTReaderViewModel {
     func openContinuous(url: URL) async {
         guard beginOpen() else { return }
         defer { endOpen() }
+        openedContinuously = true
 
         guard !isLoading else { return }
         AppLogger.txt.debug("openContinuous called")
