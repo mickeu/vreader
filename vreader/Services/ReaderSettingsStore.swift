@@ -244,7 +244,7 @@ final class ReaderSettingsStore {
     /// `UIColor` (not a snapshot) is essential: the text view keeps whatever
     /// colour it was configured with, so a static value freezes the light
     /// palette into a dark session.
-    private func dynamicReaderColor(_ key: (ReaderThemeV2) -> UIColor) -> UIColor {
+    private func dynamicReaderColor(_ key: @escaping (ReaderThemeV2) -> UIColor) -> UIColor {
         guard followSystemAppearance else { return key(theme) }
         return UIColor { traits in
             key(traits.userInterfaceStyle == .dark ? .dark : .paper)
