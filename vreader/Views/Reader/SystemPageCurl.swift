@@ -93,7 +93,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
     private func animate() {
         guard let controller = pageController, pages.count > 1 else { return finish() }
-        let target = viewController(for: pages[1])
+        let target = makePageViewController(for: pages[1])
         let direction: UIPageViewController.NavigationDirection = forward ? .forward : .reverse
         controller.setViewControllers([target], direction: direction, animated: true) { [weak self] _ in
             self?.finish()
