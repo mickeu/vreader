@@ -235,7 +235,9 @@ struct ReadiumEPUBHost: View {
             backgroundComposited(bilingualSurfaces(coreBody))
             // Gated on ready + chrome-visible + TTS-idle (parity with the other
             // hosts' bottomOverlay — Codex Gate-4 M2).
-            if chrome.bottomBarVisible && shouldShowBottomChrome {
+            // `shouldShowBottomChrome` already folds in the shared chrome
+            // state; testing it twice only made the gate harder to reason about.
+            if shouldShowBottomChrome {
                 VStack(spacing: 0) {
                     Spacer()
                     bottomChromeOverlay

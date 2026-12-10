@@ -82,8 +82,11 @@ extension ReadiumEPUBHost {
     var shouldShowBottomChrome: Bool {
         let isReady: Bool = { if case .ready = viewModel?.state { return true } else { return false } }()
         let ttsIsIdle = (ttsService?.state ?? .idle) == .idle
+        // The shared chrome state is the single source of truth: the close
+        // button writes `chrome.closeBottomBar()`, so reading the legacy
+        // `isChromeVisible` property here left the bar permanently stuck.
         return ReadiumBottomChromeSeek.shouldShow(
-            isChromeVisible: isChromeVisible, isReady: isReady, ttsIsIdle: ttsIsIdle)
+            isChromeVisible: chrome.bottomBarVisible, isReady: isReady, ttsIsIdle: ttsIsIdle)
     }
 
     /// Update the scrubber thumb + labels from a Readium relocate. Uses the SAME

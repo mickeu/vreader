@@ -225,10 +225,36 @@ extension ReadiumReaderCoordinator: EPUBNavigatorDelegate {
     func navigator(_ navigator: VisualNavigator, didTapAt point: CGPoint) {
         let width = boundNavigator?.view.bounds.width ?? 0
         guard width > 0 else { return }
+        // Readium reports single taps only, so a second tap close in time and
+        // space is what tells a double tap apart. Without this the EPUB reader
+        // had no way to ask for the settings bar: every tap routed as a single
+        // content tap.
+        let now = Date()
+        if let lastTapTime, let lastTapPoint,
+           now.timeIntervalSince(lastTapTime) < Self.doubleTapWindow,
+           abs(point.x - lastTapPoint.x) < Self.doubleTapSlop,
+           abs(point.y - lastTapPoint.y) < Self.doubleTapSlop {
+            lastTapTime = nil
+            lastTapPoint = nil
+            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+            return
+        }
+        lastTapTime = now
+        lastTapPoint = point
         ReaderTapZoneRouter.dispatch(
             x: point.x, totalWidth: width, layout: currentLayout
         )
     }
+
+    /// Maximum gap between two taps that still counts as a double tap.
+    private static let doubleTapWindow: TimeInterval = 0.35
+    /// Maximum distance (pt) between two taps that still counts as one.
+    private static let doubleTapSlop: CGFloat = 30
+
+    /// Timestamp and location of the previous single tap, for double-tap
+    /// detection. Cleared once a pair is matched.
+    private var lastTapTime: Date?
+    private var lastTapPoint: CGPoint?
 
     /// WI-8 (new-highlight): Readium fires this once when a text selection is
     /// finalized, carrying the `Selection` (its `locator.text` highlight/before/
