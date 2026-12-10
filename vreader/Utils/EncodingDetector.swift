@@ -67,6 +67,18 @@ enum EncodingDetector {
             return EncodingResult(text: text, encoding: .utf8, usedLossyConversion: false)
         }
 
+        // Step 3b: GB18030 (GBK/GB2312 superset).
+        //
+        // This has to come before the heuristic and CP1252: CP1252 maps every
+        // byte to *some* character, so it "succeeds" on a GBK file and yields
+        // mojibake. Chinese novels are overwhelmingly saved as GBK, so an
+        // explicit GB18030 attempt with a CJK sanity check wins more often
+        // than it loses.
+        if let gbText = String(data: data, encoding: Self.gb18030),
+           Self.looksLikeChineseText(gbText) {
+            return EncodingResult(text: gbText, encoding: Self.gb18030, usedLossyConversion: false)
+        }
+
         // Step 4: NSString heuristic with suggested encodings
         if let result = detectByNSString(data: data) {
             return result
@@ -80,6 +92,32 @@ enum EncodingDetector {
         // Step 6: Final fallback — lossy UTF-8 with replacement character
         let text = String(decoding: data, as: UTF8.self)
         return EncodingResult(text: text, encoding: .utf8, usedLossyConversion: true)
+    }
+
+    /// GB18030 (covers GBK and GB2312).
+    static let gb18030 = String.Encoding(
+        rawValue: CFStringConvertEncodingToNSStringEncoding(
+            CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)
+        )
+    )
+
+    /// True when the decoded string plausibly came from a Chinese source:
+    /// it carries at least one CJK ideograph and few replacement characters.
+    static func looksLikeChineseText(_ text: String) -> Bool {
+        var cjk = 0
+        var replacement = 0
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x4E00...0x9FFF, 0x3400...0x4DBF:
+                cjk += 1
+            case 0xFFFD:
+                replacement += 1
+            default:
+                break
+            }
+            if cjk >= 8 { return true }
+        }
+        return cjk > 0 && replacement == 0
     }
 
     /// Returns a human-readable encoding name for storage in metadata.

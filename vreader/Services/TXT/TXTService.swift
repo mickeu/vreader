@@ -509,6 +509,22 @@ actor TXTService: TXTServiceProtocol {
     /// (e.g. ambiguous bytes near the sample boundary).
     static func decodeForDisplayAndSearch(_ data: Data) -> (String, String)? {
         if data.isEmpty { return ("", "UTF-8") }
+
+        // Strict passes first. CP1252/Latin-1 accept every byte sequence, so a
+        // heuristic that reaches them turns a GBK novel into mojibake; a real
+        // GB18030 decode of Chinese text will beat that whenever it applies.
+        if let utf8 = String(data: data, encoding: .utf8) {
+            return (utf8, "UTF-8")
+        }
+        if let gb = String(data: data, encoding: gbkEncoding),
+           EncodingDetector.looksLikeChineseText(gb) {
+            return (gb, "gb18030")
+        }
+        if let big5 = String(data: data, encoding: big5Encoding),
+           EncodingDetector.looksLikeChineseText(big5) {
+            return (big5, "big5")
+        }
+
         return decodeWithHint(data, hintName: detectEncodingFromSample(data))
     }
 
