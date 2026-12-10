@@ -508,7 +508,13 @@ struct EPUBWebViewBridge: UIViewRepresentable {
             PageTurnAnimator.perform(
                 container: webView,
                 animation: pageTurnAnimation,
-                direction: page >= oldPage ? .forward : .backward
+                direction: page >= oldPage ? .forward : .backward,
+                // WKWebView paints scrollLeft on its own schedule; give it a
+                // beat before the incoming snapshot, or the curl would show the
+                // outgoing page twice.
+                waitForRender: { done in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { done() }
+                }
             ) {
                 DispatchQueue.main.async {
                     webView.evaluateJavaScript(js) { _, error in

@@ -78,6 +78,7 @@ enum PageTurnAnimator {
         container: UIView,
         animation: PageTurnAnimation,
         direction: Direction,
+        waitForRender: (@escaping () -> Void) -> Void = { $0() },
         change: @escaping () -> Void
     ) {
         // Curl is delegated to the system transition, which needs both pages as
@@ -97,21 +98,29 @@ enum PageTurnAnimator {
             container.addSubview(cover)
             change()
 
-            cover.isHidden = true
-            let newImage = image(of: container)
-            cover.isHidden = false
+            // Web hosts (EPUB / Foliate) commit their page through JavaScript,
+            // so the new pixels do not exist yet when `change()` returns. Those
+            // callers pass a `waitForRender` that resumes once the web view has
+            // actually painted; the synchronous hosts get the default and are
+            // captured immediately.
+            let captureAndPresent = { @MainActor in
+                cover.isHidden = true
+                let newImage = image(of: container)
+                cover.isHidden = false
 
-            guard let newImage,
-                  SystemPageCurlPresenter.present(
-                      from: oldImage,
-                      to: newImage,
-                      forward: direction == .forward,
-                      in: container,
-                      completion: { Task { @MainActor in cover.removeFromSuperview() } }
-                  ) else {
-                cover.removeFromSuperview()
-                return
+                guard let newImage,
+                      SystemPageCurlPresenter.present(
+                          from: oldImage,
+                          to: newImage,
+                          forward: direction == .forward,
+                          in: container,
+                          completion: { Task { @MainActor in cover.removeFromSuperview() } }
+                      ) else {
+                    cover.removeFromSuperview()
+                    return
+                }
             }
+            waitForRender { Task { @MainActor in captureAndPresent() } }
             return
         }
 

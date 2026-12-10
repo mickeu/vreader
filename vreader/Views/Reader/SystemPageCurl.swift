@@ -46,7 +46,10 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         in container: UIView,
         completion: @escaping () -> Void
     ) -> Bool {
-        guard let host = container.topMostViewController else { return false }
+        guard let host = container.topMostViewController,
+              !host.isBeingPresented,
+              !host.isBeingDismissed,
+              host.presentedViewController == nil else { return false }
 
         let presenter = SystemPageCurlPresenter(
             pages: [Page(image: oldImage), Page(image: newImage)],
@@ -94,14 +97,18 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         }
     }
 
+    /// Ends the transition exactly once. Cleanup is synchronous so a present
+    /// or dismiss that never calls back can never strand the cover layer or
+    /// the presenter itself.
     private func finish() {
         guard !finished else { return }
         finished = true
         let controller = pageController
         pageController = nil
-        controller?.dismiss(animated: false) { [weak self] in
-            self?.completion()
-            Self.active.removeAll { $0 === self }
+        completion()
+        Self.active.removeAll { $0 === self }
+        if controller?.presentingViewController != nil {
+            controller?.dismiss(animated: false)
         }
     }
 
@@ -156,12 +163,19 @@ private extension UIView {
     /// Nearest enclosing controller, so the overlay presents above the reader
     /// without needing a presenter reference threaded through every host.
     var topMostViewController: UIViewController? {
+        var base: UIViewController?
         var responder: UIResponder? = self
         while let current = responder {
-            if let controller = current as? UIViewController { return controller }
+            if let controller = current as? UIViewController { base = controller; break }
             responder = current.next
         }
-        return window?.rootViewController
+        var controller = base ?? window?.rootViewController
+        // Walk down any already-presented stack: presenting on an ancestor of
+        // the visible modal fails with "already presenting".
+        while let presented = controller?.presentedViewController, !presented.isBeingDismissed {
+            controller = presented
+        }
+        return controller
     }
 }
 #endif

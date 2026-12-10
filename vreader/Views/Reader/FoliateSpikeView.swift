@@ -688,7 +688,10 @@ extension FoliateSpikeView {
                     PageTurnAnimator.perform(
                         container: webView,
                         animation: self.pageTurnAnimation,
-                        direction: .forward
+                        direction: .forward,
+                        waitForRender: { done in
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { done() }
+                        }
                     ) {
                         // Foliate commits pagination asynchronously; defer its JS
                         // one run-loop after the outgoing snapshot is captured.
@@ -709,7 +712,10 @@ extension FoliateSpikeView {
                     PageTurnAnimator.perform(
                         container: webView,
                         animation: self.pageTurnAnimation,
-                        direction: .backward
+                        direction: .backward,
+                        waitForRender: { done in
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { done() }
+                        }
                     ) {
                         // See next-page: WebKit/Foliate does not expose a
                         // synchronous post-layout callback.
