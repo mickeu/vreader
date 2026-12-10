@@ -33,7 +33,7 @@ struct MDReaderContainerView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     /// Mirrors ReaderContainerView's chrome toggle so the bottom overlay hides with the nav bar.
-    @State private var isChromeVisible = true
+    @State var isChromeVisible = true
 
     /// Captured scroll position for one-shot restore. Set once after file opens.
     @State private var initialRestoreOffset: Int?
@@ -126,7 +126,7 @@ struct MDReaderContainerView: View {
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
-                onClose: { isBottomChromeVisible = false }
+                onClose: { isChromeVisible = false }
                 )
             }
         }

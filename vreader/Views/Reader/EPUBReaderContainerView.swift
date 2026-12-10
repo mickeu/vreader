@@ -51,7 +51,7 @@ struct EPUBReaderContainerView: View {
     @Environment(\.colorScheme) var colorScheme
     /// Double-tap only toggles this reader's bottom settings chrome; the parent
     /// ReaderContainerView owns and keeps the top chrome visible.
-    @State private var isBottomChromeVisible = true
+    @State var isBottomChromeVisible = true
     /// Overall reading progress (0.0-1.0) computed from spine index + scroll fraction.
     @State var readingProgress: Double = 0
     /// Scroll fraction to pass to EPUBWebViewBridge for intra-chapter seeking.

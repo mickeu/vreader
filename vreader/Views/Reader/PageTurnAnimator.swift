@@ -53,7 +53,7 @@ enum PageTurnAnimator {
         case .none: return 0
         case .slide: return 0.3
         case .cover: return 0.3
-        case .curl: return 0.55
+        case .curl: return 0.4
         }
     }
 

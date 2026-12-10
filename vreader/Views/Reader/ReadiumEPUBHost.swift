@@ -59,6 +59,9 @@ struct ReadiumEPUBHost: View {
     /// host mounts in its own `bottomOverlay`. Default `true` keeps existing test
     /// call sites compiling; the live dispatcher always passes its `isChromeVisible`.
     var isChromeVisible: Bool = true
+    /// Asked to hide the chrome (the bottom bar's close button). The host does
+    /// not own that state — the dispatcher does — so it bubbles up.
+    var onRequestHideChrome: (() -> Void)? = nil
 
     /// Not `private` — the `+Body` extension's `coreBody`/`openHostTask` read &
     /// write it (a `private` @State is file-scoped, invisible to an extension in

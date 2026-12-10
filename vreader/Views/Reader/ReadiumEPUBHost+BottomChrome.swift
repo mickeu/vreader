@@ -73,7 +73,7 @@ extension ReadiumEPUBHost {
             timeTrailingLabel: viewModel?.timeReadoutDisplay,
             bookFingerprintKey: fingerprint.canonicalKey,
             perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
-                onClose: { isBottomChromeVisible = false }
+                onClose: { onRequestHideChrome?() }
         )
     }
 

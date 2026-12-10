@@ -816,8 +816,12 @@ struct ReaderContainerView: View {
                 store: settingsStore,
                 bookFingerprintKey: book.fingerprintKey,
                 perBookBaseURL: Self.perBookSettingsBaseURL,
-                formatCapabilities: BookFormat(rawValue: book.format.lowercased())?.capabilities,
-                bookFormat: BookFormat(rawValue: book.format.lowercased())
+                formatCapabilities: resolvedFingerprintFormat.capabilities,
+                // The reader engine dispatches on the canonical fingerprint
+                // format, not the denormalized `book.format` column. Pass that
+                // same authoritative value to the conversion gate so TXT/MD
+                // never inherit a stale/unknown format and become disabled.
+                bookFormat: resolvedFingerprintFormat
             )
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -1196,6 +1200,7 @@ struct ReaderContainerView: View {
                     settingsStore: settingsStore,
                     readerToken: readerToken,
                     ttsService: ttsService,
+                    onRequestHideChrome: { isChromeVisible = false },
                     isChromeVisible: isChromeVisible
                 )
             } else {
@@ -1205,6 +1210,7 @@ struct ReaderContainerView: View {
                     modelContainer: modelContext.container,
                     settingsStore: settingsStore,
                     ttsService: ttsService,
+                    onRequestHideChrome: { isChromeVisible = false },
                     readerToken: readerToken
                 )
             }

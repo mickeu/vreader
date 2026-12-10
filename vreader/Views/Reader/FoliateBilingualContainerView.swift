@@ -79,7 +79,7 @@ struct FoliateBilingualContainerView: View {
 
     /// Double-tap controls only this format's bottom settings chrome. The
     /// parent `ReaderContainerView` keeps its top chrome visible.
-    @State private var isBottomChromeVisible = true
+    @State var isBottomChromeVisible = true
 
     /// Bug #260: reading progress (0...1) for the bottom-chrome
     /// scrubber, fed from the Foliate relocate `fraction`. Two-way so

@@ -50,7 +50,7 @@ struct PDFReaderContainerView: View {
     @Environment(\.colorScheme) var colorScheme
     /// Double-tap only toggles this reader's bottom settings chrome; the parent
     /// ReaderContainerView owns and keeps the top chrome visible.
-    @State private var isBottomChromeVisible = true
+    @State var isBottomChromeVisible = true
     /// Pending PDF text selection event for highlight action menu.
     @State var pendingSelectionEvent: ReaderSelectionEvent?
     /// Whether the highlight action sheet is visible.
