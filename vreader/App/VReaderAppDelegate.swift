@@ -20,6 +20,29 @@ import OSLog
 
 private let log = Logger(subsystem: "com.vreader.app", category: "VReaderAppDelegate")
 
+/// Parks `file://` URLs that arrive before SwiftUI's `.onOpenURL` is wired.
+/// A share-sheet launch delivers the URL through the delegate first; without
+/// this the library never hears about the file and the import looks dead.
+@MainActor
+enum PendingFileURLQueue {
+    static let didEnqueue = Notification.Name("vreader.pendingFileURL.enqueued")
+
+    private static var pending: [URL] = []
+
+    static func enqueue(_ url: URL) {
+        guard url.isFileURL else { return }
+        guard !pending.contains(url) else { return }
+        pending.append(url)
+        NotificationCenter.default.post(name: didEnqueue, object: url)
+    }
+
+    static func drain() -> [URL] {
+        let urls = pending
+        pending.removeAll()
+        return urls
+    }
+}
+
 final class VReaderAppDelegate: NSObject, UIApplicationDelegate {
 
     /// Background-event completion handlers keyed by URLSession identifier.
