@@ -336,11 +336,16 @@ struct ReaderContainerView: View {
         }
         .environment(chrome)
         .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
+            // Content double tap is the only way to bring the settings bar
+            // back, so it must work no matter which reader is showing.
             chrome.openBottomBar()
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            // The top chrome remains visible while reading; ordinary content
-            // taps may still dismiss this popover.
+            // A single tap hides the settings bar again; the top chrome stays.
+            if chrome.bottomBarVisible {
+                chrome.closeBottomBar()
+            }
+            // Ordinary content taps may also dismiss the More popover.
             if showMorePopover {
                 showMorePopover = false
             }
