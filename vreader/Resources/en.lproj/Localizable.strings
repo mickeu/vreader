@@ -1106,3 +1106,13 @@
 "settings.language.system" = "Follow System";
 "settings.language.zh.hans" = "Simplified Chinese";
 "settings.language.selected" = "Selected";
+
+/* Library — missing book file (empty-shell shelf rows after a reinstall) */
+"library.file.missing" = "File missing";
+"library.file.missing.open.message" = "This book's file is missing from this device, usually because the app was reinstalled. Delete this entry and import the book again to read it.";
+"library.clean.up.missing.action" = "Clean Up Missing Files";
+"library.clean.up.missing.title" = "Clean up missing files?";
+"library.clean.up.missing.confirm" = "Delete";
+"library.clean.up.missing.count" = "%d book(s) on the shelf have no file on this device and will be removed.";
+"library.clean.up.missing.done" = "Removed %d book(s) whose files were missing.";
+"library.clean.up.missing.none" = "No books are missing their files.";

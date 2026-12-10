@@ -1106,3 +1106,13 @@
 "settings.language.system" = "跟随系统";
 "settings.language.zh.hans" = "简体中文";
 "settings.language.selected" = "已选中";
+
+/* Library — missing book file (empty-shell shelf rows after a reinstall) */
+"library.file.missing" = "文件已丢失";
+"library.file.missing.open.message" = "这本书的文件已不在本机（通常是重装 App 后文件随沙盒被删除）。请删除该条目后重新导入这本书。";
+"library.clean.up.missing.action" = "清理已丢失条目";
+"library.clean.up.missing.title" = "清理所有已丢失的条目？";
+"library.clean.up.missing.confirm" = "删除";
+"library.clean.up.missing.count" = "书架上有 %d 本书的文件已丢失，将被删除。";
+"library.clean.up.missing.done" = "已清理 %d 个文件丢失的条目。";
+"library.clean.up.missing.none" = "没有文件已丢失的条目。";

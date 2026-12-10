@@ -49,6 +49,19 @@ struct LibraryBookItem: Sendable, Identifiable, Equatable, Hashable {
     /// pagination. Drives the Book Details sheet's Pages row (feature #61).
     let totalPageCount: Int?
 
+    /// In-memory availability flag: the row's `fileState` claims `.local`
+    /// but no candidate file for this book exists on disk (typical after an
+    /// uninstall/reinstall, where the SwiftData store comes back but
+    /// `Application Support/ImportedBooks/` does not).
+    ///
+    /// Deliberately NOT persisted and NOT a new `BookFileState` case: adding
+    /// one would require a schema migration, and the truth is recomputed on
+    /// every `LibraryViewModel.loadBooks()` (disk probe) — a stale persisted
+    /// flag would be a second source of truth. The library self-heals: once
+    /// the file is restored (backup materializer / lazy download / re-import
+    /// dedupe), the very next load flips this back to `false`.
+    var isFileMissing: Bool = false
+
     /// Explicit memberwise init with feature-#47 + bug-#155 defaults so
     /// existing call sites that pre-date `fileState`/`blobPath`/`collectionNames`
     /// continue to compile; new call sites pass the persisted values through.
@@ -72,7 +85,8 @@ struct LibraryBookItem: Sendable, Identifiable, Equatable, Hashable {
         blobPath: String? = nil,
         collectionNames: [String] = [],
         progressFraction: Double? = nil,
-        totalPageCount: Int? = nil
+        totalPageCount: Int? = nil,
+        isFileMissing: Bool = false
     ) {
         self.fingerprintKey = fingerprintKey
         self.title = title
@@ -92,6 +106,7 @@ struct LibraryBookItem: Sendable, Identifiable, Equatable, Hashable {
         self.collectionNames = collectionNames
         self.progressFraction = progressFraction
         self.totalPageCount = totalPageCount
+        self.isFileMissing = isFileMissing
     }
 
     // MARK: - Reading-progress state (feature #60 WI-8)
@@ -130,7 +145,10 @@ struct LibraryBookItem: Sendable, Identifiable, Equatable, Hashable {
     /// True when the row's bytes are local and the reader can open
     /// directly. Drives the Share menu visibility, the row tap target,
     /// and the reader-open gate.
-    var isReadable: Bool { fileState == .local }
+    /// A local row whose bytes are still on disk. `.local` rows whose file
+    /// went missing (`isFileMissing`) are NOT readable: pushing the reader
+    /// would only surface a FileNotFound error from EPUBParser/TXTService.
+    var isReadable: Bool { fileState == .local && !isFileMissing }
 
     /// True when tapping the row should kick off a lazy download.
     /// `.remoteOnly` and `.failed` qualify; `.downloading` does not
@@ -143,6 +161,13 @@ struct LibraryBookItem: Sendable, Identifiable, Equatable, Hashable {
     /// share, and sharing a downloading row would block on the
     /// transfer with no useful UX.
     var canShare: Bool { isReadable }
+
+    /// True when the row is a shell: the record survived but the bytes did
+    /// not (uninstall/reinstall, or a restore that dropped the file). Drives
+    /// the "File missing" badge, the tap-to-explain alert, and the
+    /// "Clean up missing files" menu action.
+    var isUnavailable: Bool { isFileMissing }
+
 
     // MARK: - Computed Display Properties
 

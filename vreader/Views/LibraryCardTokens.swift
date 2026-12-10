@@ -71,6 +71,13 @@ enum LibraryCardTokens {
     /// checkmark glyph and the list-row "Finished" label both use it.
     static let finished = rgb(0x3a, 0x6a, 0x5a)
 
+    /// Empty-shell badge (a shelf row whose book file is gone after an
+    /// uninstall/reinstall): opaque oxblood fill + its on-colour ink. Opaque
+    /// on purpose so the pair is a reviewed contrast decision rather than a
+    /// bare `.white` foreground.
+    static let missingFileBadge = rgb(0xb0, 0x2b, 0x22)
+    static let missingFileBadgeText = rgb(0xff, 0xff, 0xff)
+
     /// In-cover progress-strip track — `rgba(255,255,255,0.2)`. Sits
     /// on the cover art, so it is white-on-image, not on paper.
     static let coverProgressTrack = Color.white.opacity(0.2)

@@ -96,6 +96,11 @@ struct LibraryView: View {
     @Query private var remoteShelfBooks: [RemoteBook]
     /// Set before appending to navigationPath so the chrome hides before the push animation starts (bug #72).
     @State private var isPushingReader = false
+    /// "Clean up missing files" confirmation (empty-shell shelf rows left by
+    /// an uninstall/reinstall). Count is captured when the dialog opens so
+    /// the copy stays stable while the sweep runs.
+    @State private var isConfirmingMissingCleanup = false
+    @State private var missingCleanupCount = 0
     let syncMonitor: SyncStatusMonitor?
 
     init(viewModel: LibraryViewModel, syncMonitor: SyncStatusMonitor? = nil) {
@@ -119,6 +124,25 @@ struct LibraryView: View {
             .navigationTitle(Text(L10n.text("app.library")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { libraryToolbar }
+            .confirmationDialog(
+                L10n.text("library.clean.up.missing.title"),
+                isPresented: $isConfirmingMissingCleanup,
+                titleVisibility: .visible
+            ) {
+                Button(L10n.text("library.clean.up.missing.confirm"), role: .destructive) {
+                    _ = Task { @MainActor in
+                        let count = await viewModel.deleteMissingFileBooks()
+                        if count > 0 {
+                            viewModel.setError(String(
+                                format: L10n.text("library.clean.up.missing.done"), count))
+                        }
+                    }
+                }
+                Button(L10n.text("backup.cancel"), role: .cancel) {}
+            } message: {
+                Text(String(
+                    format: L10n.text("library.clean.up.missing.count"), missingCleanupCount))
+            }
             .navigationDestination(for: LibraryBookItem.self) { book in
                 ReaderContainerView(book: book)
             }
@@ -412,6 +436,25 @@ struct LibraryView: View {
             }
             .accessibilityIdentifier("aiChatToolbarButton")
         }
+
+        // Empty-shell cleanup: after an uninstall/reinstall the store can
+        // come back without `ImportedBooks/`, leaving rows that can't open.
+        // This sweeps them in one tap.
+        Divider()
+
+        Button(role: .destructive) {
+            let missingCount = viewModel.missingFileBooks.count
+            guard missingCount > 0 else {
+                viewModel.setError(L10n.text("library.clean.up.missing.none"))
+                return
+            }
+            missingCleanupCount = missingCount
+            isConfirmingMissingCleanup = true
+        } label: {
+            Label(L10n.text("library.clean.up.missing.action"),
+                  systemImage: "trash.slash")
+        }
+        .accessibilityIdentifier("cleanUpMissingFilesButton")
     }
 
     /// The scrollable region — the optional Continue-reading rail and
@@ -545,7 +588,15 @@ struct LibraryView: View {
     /// non-`.local` row posts a notification the observer listens for.
     /// Not `private` — `LibraryView+Body.swift`'s grid/list buttons call it.
     func openBook(_ book: LibraryBookItem) {
-        log.info("openBook: \(book.fingerprintKey, privacy: .public) fileState=\(book.fileState.rawValue, privacy: .public) isReadable=\(book.isReadable, privacy: .public)")
+        log.info("openBook: \(book.fingerprintKey, privacy: .public) fileState=\(book.fileState.rawValue, privacy: .public) isReadable=\(book.isReadable, privacy: .public) fileMissing=\(book.isFileMissing, privacy: .public)")
+        // Empty-shell row: the record exists but its bytes are gone. Explain
+        // WHY (localized) instead of pushing the reader into a FileNotFound
+        // error or silently doing nothing.
+        if book.isFileMissing {
+            log.info("openBook: book file missing for \(book.fingerprintKey, privacy: .public)")
+            viewModel.setError(L10n.text("library.file.missing.open.message"))
+            return
+        }
         guard book.isReadable else {
             log.info("openBook: posting libraryRowTappedWhileNotLocal for \(book.fingerprintKey, privacy: .public)")
             NotificationCenter.default.post(

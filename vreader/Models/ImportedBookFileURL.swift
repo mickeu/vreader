@@ -26,15 +26,25 @@ enum ImportedBookFileURL {
     /// primary-only path would file-not-found a readable book (Feature #91 Gate-4).
     /// Falls back to the primary path when none exists.
     static func resolveExisting(fingerprintKey: String, format: String) -> URL {
-        let safeName = fingerprintKey.replacingOccurrences(of: ":", with: "_")
-        let dir = importedBooksDirectory()
-        let candidates = BookFormat(rawValue: format.lowercased())?.fileExtensions
-            ?? [format.lowercased()]
-        for ext in candidates {
-            let url = dir.appendingPathComponent(safeName).appendingPathExtension(ext)
+        for url in candidateURLs(fingerprintKey: fingerprintKey, format: format) {
             if FileManager.default.fileExists(atPath: url.path) { return url }
         }
         return resolve(fingerprintKey: fingerprintKey, format: format)
+    }
+
+    /// Every sandbox path a book could legitimately occupy, primary
+    /// extension first (e.g. `txt → ["txt","text"]`). Pure — no disk I/O —
+    /// so callers can probe with their own `FileExistenceChecking` mock
+    /// (LibraryViewModel's availability pass) instead of hard-coding
+    /// `FileManager` in the view model.
+    static func candidateURLs(fingerprintKey: String, format: String) -> [URL] {
+        let safeName = fingerprintKey.replacingOccurrences(of: ":", with: "_")
+        let dir = importedBooksDirectory()
+        let extensions = BookFormat(rawValue: format.lowercased())?.fileExtensions
+            ?? [format.lowercased()]
+        return extensions.map {
+            dir.appendingPathComponent(safeName).appendingPathExtension($0)
+        }
     }
 
     private static func importedBooksDirectory() -> URL {

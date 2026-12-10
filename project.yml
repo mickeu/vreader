@@ -289,9 +289,57 @@ targets:
           - Inter-Regular.otf
           - Inter-Medium.otf
           - Inter-SemiBold.otf
-        # Document-type registration lives only in SupportingFiles/Info.plist.
-        # Keeping it out of XcodeGen's `properties` prevents generated plist
-        # values from conflicting with the checked-in source plist.
+        # XcodeGen REGENERATES this plist from `properties` alone: keys declared
+        # only in the checked-in source file are dropped from the built app.
+        # Document types must live here or the share sheet stops offering
+        # vreader and `.onOpenURL` never fires.
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportsDocumentBrowser: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: EPUB Book
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.idpf.epub-container
+          - CFBundleTypeName: PDF Document
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+          - CFBundleTypeName: Plain Text
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.plain-text
+          - CFBundleTypeName: Markdown Document
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - net.daringfireball.markdown
+          - CFBundleTypeName: Kindle Book
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.amazon.azw3
+              - com.amazon.mobi-pocket
+        # AZW3/MOBI have no system UTI, so declare them; without this the file
+        # picker greys those files out and an import looks like nothing happens.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.amazon.azw3
+            UTTypeDescription: Amazon Kindle AZW3
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - azw3
+                - azw
+              public.mime-type:
+                - application/vnd.amazon.ebook
+          - UTTypeIdentifier: com.amazon.mobi-pocket
+            UTTypeDescription: Mobipocket eBook
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - mobi
+                - prc
+              public.mime-type:
+                - application/x-mobipocket-ebook
     scheme:
       testTargets:
         - vreaderTests

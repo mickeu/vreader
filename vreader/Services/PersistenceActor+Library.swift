@@ -57,43 +57,92 @@ extension PersistenceActor: LibraryPersisting {
     /// (readingPosition, bookmarks, highlights, annotations).
     /// ReadingStats and ReadingSessions are deleted explicitly since they
     /// use fingerprintKey reference rather than a SwiftData relationship.
+    ///
+    /// Bug (empty-shell shelf rows): deletion must ALWAYS succeed for a row
+    /// whose bytes are already gone (uninstall/reinstall leaves the record
+    /// but not `ImportedBooks/`). Therefore:
+    ///   - auxiliary fetches are best-effort (`try?`) — they can never abort
+    ///     the Book delete;
+    ///   - the sandbox bytes are removed with `try?` only when present — a
+    ///     missing file is the normal case here, not an error;
+    ///   - a failed save is retried once from a rolled-back context so a
+    ///     stale pending change in this fresh context cannot pin the row.
     func deleteBook(fingerprintKey: String) async throws {
         let context = ModelContext(modelContainer)
 
-        // Delete reading sessions for this book
+        // Capture the format BEFORE deleting so the sandbox path can still
+        // be resolved (ImportedBookFileURL needs fingerprintKey + format).
+        let bookPredicate = #Predicate<Book> { $0.fingerprintKey == fingerprintKey }
+        var descriptor = FetchDescriptor<Book>(predicate: bookPredicate)
+        descriptor.fetchLimit = 1
+        let book = try? context.fetch(descriptor).first
+        let format = book?.format
+
+        deleteAuxiliaryRows(for: fingerprintKey, in: context)
+
+        // Remove custom cover file (if any). Non-fatal — don't block book deletion.
+        try? CustomCoverStore.removeCover(for: fingerprintKey)
+
+        do {
+            try context.save()
+        } catch {
+            // Retry once from a clean slate: a pending change left in this
+            // context must not make a shell row undeletable.
+            context.rollback()
+            deleteAuxiliaryRows(for: fingerprintKey, in: context)
+            try context.save()
+        }
+
+        if let format {
+            removeSandboxFileIfPresent(fingerprintKey: fingerprintKey, format: format)
+        }
+    }
+
+    /// Deletes the ReadingSession / ReadingStats / Book rows for a key.
+    /// Auxiliary fetches are `try?` on purpose: a fetch failure on
+    /// ReadingSession or ReadingStats must not keep the Book row alive.
+    private func deleteAuxiliaryRows(for fingerprintKey: String, in context: ModelContext) {
         let sessionPredicate = #Predicate<ReadingSession> {
             $0.bookFingerprintKey == fingerprintKey
         }
-        let sessions = try context.fetch(FetchDescriptor<ReadingSession>(
+        if let sessions = try? context.fetch(FetchDescriptor<ReadingSession>(
             predicate: sessionPredicate
-        ))
-        for session in sessions {
-            context.delete(session)
+        )) {
+            for session in sessions {
+                context.delete(session)
+            }
         }
 
-        // Delete reading stats for this book
         let statsPredicate = #Predicate<ReadingStats> {
             $0.bookFingerprintKey == fingerprintKey
         }
-        let stats = try context.fetch(FetchDescriptor<ReadingStats>(
+        if let stats = try? context.fetch(FetchDescriptor<ReadingStats>(
             predicate: statsPredicate
-        ))
-        for stat in stats {
-            context.delete(stat)
+        )) {
+            for stat in stats {
+                context.delete(stat)
+            }
         }
 
         // Delete the book itself (cascade handles related entities)
         let bookPredicate = #Predicate<Book> { $0.fingerprintKey == fingerprintKey }
         var descriptor = FetchDescriptor<Book>(predicate: bookPredicate)
         descriptor.fetchLimit = 1
-
-        if let book = try context.fetch(descriptor).first {
+        if let book = try? context.fetch(descriptor).first {
             context.delete(book)
         }
+    }
 
-        // Remove custom cover file (if any). Non-fatal — don't block book deletion.
-        try? CustomCoverStore.removeCover(for: fingerprintKey)
-
-        try context.save()
+    /// Best-effort removal of the imported bytes. `try?` + existence guard:
+    /// a file that is already missing (sandbox wiped by a reinstall) is the
+    /// expected input here and must never surface as a delete failure.
+    private func removeSandboxFileIfPresent(fingerprintKey: String, format: String) {
+        let urls = ImportedBookFileURL.candidateURLs(
+            fingerprintKey: fingerprintKey,
+            format: format
+        )
+        for url in urls where FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 }

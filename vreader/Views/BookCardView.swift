@@ -52,6 +52,10 @@ struct BookCardView: View {
             // (per the design). Hidden when phase is .idle.
             .overlay(alignment: .bottom) { translateRunningBadge }
             .overlay(alignment: .topTrailing) { translateDoneBadge }
+            // Empty-shell marker: the record survived but the bytes did not
+            // (uninstall/reinstall). Pinned top-leading so it never collides
+            // with the finished check or translate badge.
+            .overlay(alignment: .topLeading) { fileMissingBadge }
 
             // Title — Source Serif 4, 2-line clamp
             Text(book.title)
@@ -107,12 +111,29 @@ struct BookCardView: View {
     }
 
     private var accessibilityLabel: String {
-        AccessibilityFormatters.accessibleBookDescription(
+        let description = AccessibilityFormatters.accessibleBookDescription(
             title: book.title,
             author: book.author,
             format: book.format,
             readingTimeSeconds: book.totalReadingSeconds
         )
+        guard book.isFileMissing else { return description }
+        return [description, L10n.text("library.file.missing")].joined(separator: ", ")
+    }
+
+    /// Cover-corner "file missing" marker — the grid equivalent of the
+    /// list row's chip. Hidden for rows whose bytes are present.
+    @ViewBuilder
+    private var fileMissingBadge: some View {
+        if book.isFileMissing {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(LibraryCardTokens.missingFileBadgeText)
+                .padding(4)
+                .background(LibraryCardTokens.missingFileBadge, in: Circle())
+                .padding(LibraryCardTokens.finishedBadgeInset)
+                .accessibilityLabel(Text(L10n.text("library.file.missing")))
+        }
     }
 
     // MARK: - Reading-progress accents (feature #60 WI-8)

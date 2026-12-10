@@ -166,7 +166,11 @@ struct BookRowView: View {
 
     /// Badge text per file state — the format badge for `.local`,
     /// otherwise the transfer-state word (feature #47 contract).
+    /// A `.local` row whose bytes are gone (`isFileMissing`) shows the
+    /// "File missing" word instead of the format badge — that is the
+    /// empty-shell case an uninstall/reinstall leaves behind.
     private var fileStateBadgeText: String {
+        if book.isFileMissing { return L10n.text("library.file.missing") }
         switch book.fileState {
         case .local:         return book.formatBadge
         case .remoteOnly:    return L10n.text("bookrowview.swift.remote")
@@ -179,6 +183,7 @@ struct BookRowView: View {
     /// SF Symbol for non-local file states; nil for `.local` (format
     /// badge is text-only).
     private var fileStateBadgeSymbol: String? {
+        if book.isFileMissing { return "exclamationmark.triangle" }
         switch book.fileState {
         case .local:         return nil
         case .remoteOnly:    return "cloud"
@@ -192,6 +197,7 @@ struct BookRowView: View {
     /// format color tint for active transfer states (keeps the
     /// feature-#47 status colour-coding).
     private var badgeBackground: Color {
+        if book.isFileMissing { return LibraryCardTokens.finished.opacity(0.15) }
         switch book.fileState {
         case .local: return LibraryCardTokens.chipBackground
         default:     return formatColor.opacity(0.15)
@@ -201,6 +207,7 @@ struct BookRowView: View {
     /// Chip text/icon colour — warm sub-text for the format badge,
     /// format colour for transfer states.
     private var badgeForeground: Color {
+        if book.isFileMissing { return .red }
         switch book.fileState {
         case .local: return LibraryCardTokens.subText
         default:     return formatColor
@@ -251,11 +258,13 @@ struct BookRowView: View {
     }
 
     private var accessibilityLabel: String {
-        AccessibilityFormatters.accessibleBookDescription(
+        let description = AccessibilityFormatters.accessibleBookDescription(
             title: book.title,
             author: book.author,
             format: book.format,
             readingTimeSeconds: book.totalReadingSeconds
         )
+        guard book.isFileMissing else { return description }
+        return [description, L10n.text("library.file.missing")].joined(separator: ", ")
     }
 }

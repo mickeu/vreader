@@ -78,6 +78,12 @@ final class LibraryViewModel {
     /// Minimum interval between refreshes.
     private let throttleInterval: TimeInterval
 
+    /// Disk-probe used by the availability pass (bug: empty-shell shelf
+    /// rows). Injected so tests can fake "file missing" without a real
+    /// sandbox. It is only touched off the main actor inside
+    /// `annotatingAvailability`.
+    private let fileExistenceChecker: any FileExistenceChecking
+
     /// Timestamp of last successful refresh. Only updated on success
     /// so that failed refreshes don't block retry.
     private var lastRefreshTime: Date?
@@ -102,12 +108,14 @@ final class LibraryViewModel {
         persistence: any LibraryPersisting,
         importer: (any BookImporting)? = nil,
         preferenceStore: (any PreferenceStoring)? = nil,
-        throttleInterval: TimeInterval = 5.0
+        throttleInterval: TimeInterval = 5.0,
+        fileExistenceChecker: any FileExistenceChecking = DefaultFileExistenceChecker()
     ) {
         self.persistence = persistence
         self.importer = importer
         self.preferenceStore = preferenceStore
         self.throttleInterval = throttleInterval
+        self.fileExistenceChecker = fileExistenceChecker
 
         // Restore persisted preferences (bug #75)
         if let store = preferenceStore {
@@ -124,12 +132,24 @@ final class LibraryViewModel {
 
     // MARK: - Actions
 
-    /// Loads all books from persistence and applies current sort order.
+    /// Loads all books from persistence, verifies each `.local` row's bytes
+    /// still exist on disk, and applies the current sort order.
+    ///
+    /// The availability pass is what makes the library self-heal after an
+    /// uninstall/reinstall: the SwiftData store can come back while
+    /// `Application Support/ImportedBooks/` does not, so every survivor row
+    /// still claims `fileState == .local`. Probing here (and only here — the
+    /// flag lives on the value type, not in the DB) means no schema
+    /// migration and no stale persisted truth.
     func loadBooks() async {
         do {
             let fetched = try await persistence.fetchAllLibraryBooks()
-            unsortedBooks = fetched
-            books = Self.sorted(fetched, by: sortOrder)
+            let annotated = await Self.annotatingAvailability(
+                fetched,
+                using: fileExistenceChecker
+            )
+            unsortedBooks = annotated
+            books = Self.sorted(annotated, by: sortOrder)
             errorMessage = nil
         } catch {
             errorMessage = error is CancellationError
@@ -191,15 +211,53 @@ final class LibraryViewModel {
     }
 
     /// Deletes a book by fingerprint key.
+    ///
+    /// The row is dropped from the in-memory lists whether or not
+    /// persistence reported an error: a shell row whose file is gone used to
+    /// appear "undeletable" precisely because the early-return on `catch`
+    /// left it on screen. A persistence failure is still surfaced through
+    /// `errorMessage`, but the user's delete always takes effect in the UI,
+    /// and the next `loadBooks()` reconciles with the store.
     func deleteBook(fingerprintKey: String) async {
         do {
             try await persistence.deleteBook(fingerprintKey: fingerprintKey)
-            unsortedBooks.removeAll { $0.fingerprintKey == fingerprintKey }
-            books.removeAll { $0.fingerprintKey == fingerprintKey }
             errorMessage = nil
         } catch {
             errorMessage = ErrorMessageAuditor.sanitize(error)
         }
+        unsortedBooks.removeAll { $0.fingerprintKey == fingerprintKey }
+        books.removeAll { $0.fingerprintKey == fingerprintKey }
+    }
+
+    /// Books whose bytes are missing on disk — the empty-shell entries the
+    /// reinstall left behind. Drives the "Clean up missing files" action.
+    var missingFileBooks: [LibraryBookItem] {
+        books.filter(\.isFileMissing)
+    }
+
+    /// Deletes every record whose file is missing ("clean up empty shells").
+    /// Per-row tolerant: one failing delete does not abort the sweep, and the
+    /// rows are removed from the in-memory list regardless — so a repeat
+    /// invocation always converges to zero shells.
+    /// - Returns: how many rows were removed.
+    @discardableResult
+    func deleteMissingFileBooks() async -> Int {
+        let keys = missingFileBooks.map(\.fingerprintKey)
+        guard !keys.isEmpty else { return 0 }
+
+        var firstError: (any Error)?
+        for key in keys {
+            do {
+                try await persistence.deleteBook(fingerprintKey: key)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        let removed = Set(keys)
+        unsortedBooks.removeAll { removed.contains($0.fingerprintKey) }
+        books.removeAll { removed.contains($0.fingerprintKey) }
+        errorMessage = firstError.map { ErrorMessageAuditor.sanitize($0) }
+        return keys.count
     }
 
     /// Imports files from the given URLs via the BookImporter pipeline.
@@ -271,6 +329,32 @@ final class LibraryViewModel {
     /// Sets an error message from external callers (e.g., file importer failures).
     func setError(_ message: String) {
         errorMessage = message
+    }
+
+    // MARK: - Availability
+
+    /// Marks every `.local` row whose file is absent from disk as
+    /// `isFileMissing`. Runs off the main actor because it touches the file
+    /// system once per candidate path (a few hundred stat calls for a large
+    /// library). Rows already in a non-`.local` state are left alone — their
+    /// `BookFileState` already explains why they can't be opened.
+    static func annotatingAvailability(
+        _ items: [LibraryBookItem],
+        using checker: any FileExistenceChecking
+    ) async -> [LibraryBookItem] {
+        guard !items.isEmpty else { return items }
+        return await Task.detached(priority: .utility) {
+            items.map { item in
+                guard item.fileState == .local else { return item }
+                let exists = ImportedBookFileURL
+                    .candidateURLs(fingerprintKey: item.fingerprintKey, format: item.format)
+                    .contains { checker.fileExists(atPath: $0.path) }
+                guard !exists else { return item }
+                var shell = item
+                shell.isFileMissing = true
+                return shell
+            }
+        }.value
     }
 
     // MARK: - Sorting

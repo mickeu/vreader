@@ -99,3 +99,21 @@ extension LibraryBookItem {
 enum LibraryTestError: Error {
     case networkFailure
 }
+
+// MARK: - File existence checkers
+
+/// Treats every path as present. Inject as
+/// `LibraryViewModel(persistence: mock, fileExistenceChecker: AlwaysPresentFileChecker())`
+/// when a test seeds `LibraryBookItem`s with synthetic fingerprint keys and
+/// still expects them to be readable — the real `DefaultFileExistenceChecker`
+/// would (correctly) report those fake keys as "file missing".
+struct AlwaysPresentFileChecker: FileExistenceChecking {
+    func fileExists(atPath path: String) -> Bool { true }
+}
+
+/// Reports the paths in `present` as existing and everything else as missing.
+/// Drives the empty-shell ("record present, file gone") cases.
+struct StubFileChecker: FileExistenceChecking {
+    let present: Set<String>
+    func fileExists(atPath path: String) -> Bool { present.contains(path) }
+}
