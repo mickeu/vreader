@@ -335,6 +335,7 @@ struct TXTReaderContainerView: View {
             .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
                 // The paged UIKit renderer emits this too. Keep double tap
                 // exclusively for the bottom reading-settings chrome.
+                DiagLog.write("doubleTap toggle bottom=\(!isBottomChromeVisible)")
                 isBottomChromeVisible.toggle()
                 uiState.autoPageTurner?.pause()
             }

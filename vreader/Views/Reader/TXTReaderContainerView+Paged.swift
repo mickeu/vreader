@@ -32,7 +32,11 @@ extension TXTReaderContainerView {
                         fullAttributedText: attributedText,
                         config: settingsStore?.txtViewConfig ?? TXTViewConfig(),
                         currentPage: uiState.pagedCurrentPage,
-                        pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
+                        pageTurnAnimation: {
+                            let value = settingsStore?.pageTurnAnimation ?? .none
+                            DiagLog.write("paged build animation=\(value.rawValue)")
+                            return value
+                        }(),
                         layout: settingsStore?.epubLayout
                     )
 

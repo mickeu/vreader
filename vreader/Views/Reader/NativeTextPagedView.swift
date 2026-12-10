@@ -315,6 +315,7 @@ final class NativePagedContainer: UIView {
         direction: PageTurnAnimator.Direction,
         applyContent: () -> Void
     ) {
+        DiagLog.write("pageTurn animation=\(animation.rawValue) dir=\(direction == .forward ? "fwd" : "back")")
         guard animation != .none else {
             applyContent()
             return
