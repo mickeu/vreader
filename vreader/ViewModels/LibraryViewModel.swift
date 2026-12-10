@@ -150,6 +150,7 @@ final class LibraryViewModel {
             )
             unsortedBooks = annotated
             books = Self.sorted(annotated, by: sortOrder)
+            DiagLog.write("loadBooks count=\(books.count) missing=\(books.filter(\.isFileMissing).count)")
             errorMessage = nil
         } catch {
             errorMessage = error is CancellationError
@@ -265,6 +266,7 @@ final class LibraryViewModel {
     /// Reloads the book list after all imports complete.
     func importFiles(_ urls: [URL]) async {
         guard !urls.isEmpty else { return }
+        DiagLog.write("importFiles count=\(urls.count) importerNil=\(importer == nil)")
         guard let importer else {
             // No importer configured — nothing to do.
             // This is expected only in tests using ViewModel without import wiring.
@@ -280,6 +282,7 @@ final class LibraryViewModel {
                 // Don't surface cancellation as user-facing error
                 continue
             } catch {
+                DiagLog.write("importFile error \(error)")
                 if firstError == nil {
                     firstError = error
                 }

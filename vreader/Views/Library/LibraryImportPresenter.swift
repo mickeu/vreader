@@ -46,7 +46,9 @@ struct LibraryImportPresenter: UIViewRepresentable {
 
         func presentIfNeeded() {
             guard presentedPicker == nil else { return }
+            DiagLog.write("picker present attempt; hostWindow=\(hostView?.window != nil)")
             guard let presenter = Self.topViewController(from: hostView) else {
+                DiagLog.write("picker FAILED: no top view controller")
                 isPresented.wrappedValue = false
                 viewModel.setError(L10n.text("import.picker.unavailable"))
                 return
@@ -64,6 +66,7 @@ struct LibraryImportPresenter: UIViewRepresentable {
         }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            DiagLog.write("picker picked \(urls.count)")
             presentedPicker = nil
             isPresented.wrappedValue = false
             guard !urls.isEmpty else { return }

@@ -137,6 +137,7 @@ struct VReaderApp: App {
                 configuration: modelConfig
             )
             let container = openResult.container
+            DiagLog.write("container mode=\(openResult.containerMode) remoteUnavailable=\(openResult.remoteBooksUnavailable)")
             self.modelContainer = container
             self.initError = nil
             self.migrationRecoveryMessage = openResult.recoveryMessage
@@ -448,6 +449,7 @@ struct VReaderApp: App {
             self.containerMode = .normal
             // Sanitize: don't expose raw file paths or internal details to the user.
             self.initError = Self.sanitizedErrorMessage(error)
+            DiagLog.write("container creation failed: \(error)")
             self.contentView = nil
             self.persistenceActor = nil
             self.bookImporterRef = nil

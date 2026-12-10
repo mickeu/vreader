@@ -18,6 +18,32 @@
 
 import SwiftUI
 
+/// The single SwiftUI sheet route for the re-skinned `LibraryView`.
+///
+/// `LibraryBookItem` intentionally does not need to conform to `Identifiable`:
+/// routes use its stable fingerprint as their identity.
+enum LibrarySheetRoute: Identifiable {
+    case info(LibraryBookItem)
+    case share(LibraryBookItem)
+    case download(LibraryBookItem)
+    case settings
+    case aiChat
+    case opdsCatalogs
+    case collections
+
+    var id: String {
+        switch self {
+        case let .info(book): "info-\(book.fingerprintKey)"
+        case let .share(book): "share-\(book.fingerprintKey)"
+        case let .download(book): "download-\(book.fingerprintKey)"
+        case .settings: "settings"
+        case .aiChat: "aiChat"
+        case .opdsCatalogs: "opdsCatalogs"
+        case .collections: "collections"
+        }
+    }
+}
+
 /// The sheet / alert / importer chain for the re-skinned `LibraryView`.
 struct LibraryViewSheets: ViewModifier {
     @Environment(\.modelContext) private var modelContext
@@ -25,14 +51,8 @@ struct LibraryViewSheets: ViewModifier {
     let viewModel: LibraryViewModel
 
     @Binding var bookToDelete: LibraryBookItem?
-    @Binding var bookForInfo: LibraryBookItem?
-    @Binding var bookToShare: LibraryBookItem?
-    @Binding var bookForDownloadSheet: LibraryBookItem?
+    @Binding var activeSheet: LibrarySheetRoute?
     @Binding var isShowingImporter: Bool
-    @Binding var isShowingSettings: Bool
-    @Binding var isShowingAIChat: Bool
-    @Binding var isShowingOPDSCatalogs: Bool
-    @Binding var isShowingCollections: Bool
     @Binding var activeFilter: LibraryFilter
     @Binding var collectionRecords: [CollectionRecord]
     @Binding var allTags: [String]
@@ -49,26 +69,32 @@ struct LibraryViewSheets: ViewModifier {
                 viewModel: viewModel,
                 bookToDelete: $bookToDelete
             ))
-            .sheet(item: $bookForInfo) { book in
-                BookInfoSheet(book: book)
-            }
-            .sheet(item: $bookToShare) { book in
-                ShareSheet(book: book)
-            }
-            .sheet(item: $bookForDownloadSheet) { book in
-                BookDownloadSheet(book: book, presentedBook: $bookForDownloadSheet)
-            }
-            .sheet(isPresented: $isShowingSettings) {
-                SettingsView()
-            }
-            .sheet(isPresented: $isShowingAIChat) {
-                aiChatSheet
-            }
-            .sheet(isPresented: $isShowingOPDSCatalogs) {
-                opdsCatalogsSheet
-            }
-            .sheet(isPresented: $isShowingCollections) {
-                collectionsSheet
+            .sheet(item: $activeSheet) { route in
+                switch route {
+                case let .info(book):
+                    BookInfoSheet(book: book)
+                case let .share(book):
+                    ShareSheet(book: book)
+                case let .download(book):
+                    BookDownloadSheet(
+                        book: book,
+                        presentedBook: Binding(
+                            get: {
+                                guard case let .download(activeBook) = activeSheet else { return nil }
+                                return activeBook
+                            },
+                            set: { activeSheet = $0.map(LibrarySheetRoute.download) }
+                        )
+                    )
+                case .settings:
+                    SettingsView()
+                case .aiChat:
+                    aiChatSheet
+                case .opdsCatalogs:
+                    opdsCatalogsSheet
+                case .collections:
+                    collectionsSheet
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .opdsBookDownloaded)) { notification in
                 if let url = notification.userInfo?["url"] as? URL {
@@ -94,7 +120,7 @@ struct LibraryViewSheets: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(L10n.text("ai.done")) {
-                            isShowingAIChat = false
+                            activeSheet = nil
                         }
                         .accessibilityIdentifier("aiChatDoneButton")
                     }
@@ -119,7 +145,7 @@ struct LibraryViewSheets: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(L10n.text("ai.done")) {
-                            isShowingOPDSCatalogs = false
+                            activeSheet = nil
                         }
                         .accessibilityIdentifier("opdsCatalogsDoneButton")
                     }
@@ -162,11 +188,6 @@ private struct LibraryAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(L10n.text("ui.error"), isPresented: hasError) {
-                Button(L10n.text("ui.ok")) { viewModel.clearError() }
-            } message: {
-                Text(viewModel.errorMessage ?? "")
-            }
             .alert(L10n.text("ui.delete.book"),
                 isPresented: .init(
                     get: { bookToDelete != nil },
@@ -188,10 +209,4 @@ private struct LibraryAlerts: ViewModifier {
             }
     }
 
-    private var hasError: Binding<Bool> {
-        Binding(
-            get: { viewModel.errorMessage != nil },
-            set: { if !$0 { viewModel.clearError() } }
-        )
-    }
 }

@@ -763,6 +763,7 @@
 "settings.cloud.sync" = "云端与同步";
 "ui.import.result" = "导入结果";
 "ui.ok" = "好";
+"library.error.banner.dismiss" = "关闭错误提示";
 "ui.search.error" = "搜索出错";
 "ui.profile.error" = "配置出错";
 "ui.restore.from.this.backup" = "要从这个备份恢复吗？";

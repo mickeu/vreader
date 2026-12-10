@@ -47,6 +47,7 @@ struct ContentView: View {
     /// A URL can arrive while SwiftUI is still constructing the root view.
     /// Queue it until the library view has appeared, then consume in order.
     private func handleIncomingURL(_ url: URL) {
+        DiagLog.write("incoming url=\(url.lastPathComponent) isFile=\(url.isFileURL) scheme=\(url.scheme ?? "nil")")
         guard url.isFileURL else { return }
         pendingFileURLs.append(url)
         consumePendingFileURLs()

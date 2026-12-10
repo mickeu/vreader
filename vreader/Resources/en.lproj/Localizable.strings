@@ -763,6 +763,7 @@
 "settings.cloud.sync" = "Cloud & Sync";
 "ui.import.result" = "Import Result";
 "ui.ok" = "OK";
+"library.error.banner.dismiss" = "Dismiss error";
 "ui.search.error" = "Search Error";
 "ui.profile.error" = "Profile Error";
 "ui.restore.from.this.backup" = "Restore from this backup?";

@@ -26,7 +26,7 @@ struct LibraryViewObservers: ViewModifier {
     @Environment(\.webDAVNetworkPolicy) private var webDAVNetworkPolicy
 
     let viewModel: LibraryViewModel
-    @Binding var bookForDownloadSheet: LibraryBookItem?
+    @Binding var activeSheet: LibrarySheetRoute?
     @Binding var isPushingReader: Bool
     @Binding var navigationPath: NavigationPath
     let importFeedback: LibraryImportFeedback
@@ -163,7 +163,7 @@ struct LibraryViewObservers: ViewModifier {
             case .taskDescriptionEncodeFailed:
                 viewModel.setError(L10n.text("library.download.task.encode.failed"))
             case .started:
-                bookForDownloadSheet = book
+                activeSheet = .download(book)
             }
         }
     }

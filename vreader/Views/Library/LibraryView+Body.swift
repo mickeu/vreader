@@ -182,7 +182,7 @@ extension LibraryView {
     @ViewBuilder
     func bookContextMenu(for book: LibraryBookItem) -> some View {
         Button {
-            bookForInfo = book
+            activeSheet = .info(book)
         } label: {
             Label(L10n.text("library.info"), systemImage: "info.circle")
         }
@@ -192,7 +192,7 @@ extension LibraryView {
         // showing it disabled.
         if book.canShare {
             Button {
-                bookToShare = book
+                activeSheet = .share(book)
             } label: {
                 Label(L10n.text("booksource.share"), systemImage: "square.and.arrow.up")
             }

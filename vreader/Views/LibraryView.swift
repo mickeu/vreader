@@ -47,21 +47,15 @@ struct LibraryView: View {
     @Environment(\.containerMode) private var containerMode
     @State var viewModel: LibraryViewModel
     @State var bookToDelete: LibraryBookItem?
-    @State var bookForInfo: LibraryBookItem?
-    @State var bookToShare: LibraryBookItem?
-    /// Bound to BookDownloadSheet — set when the user taps a non-`.local`
-    /// row, cleared on success/cancel. Feature #47 WI-6.
-    @State private var bookForDownloadSheet: LibraryBookItem?
+    /// The sole SwiftUI sheet route for Library. Keeping one presentation
+    /// host avoids iOS 27 dropping sheets when modifiers are stacked.
+    @State private var activeSheet: LibrarySheetRoute?
     @State var isShowingImporter = false
-    @State private var isShowingSettings = false
-    @State private var isShowingAIChat = false
     /// Bug #93: cache the general-chat VM across sheet open/close cycles
     /// so multi-turn history is preserved when the user dismisses and
     /// re-opens the chat. Created lazily on first sheet open and reused
     /// for the rest of the LibraryView's lifetime.
     @State private var generalChatVM: AIChatViewModel?
-    @State private var isShowingOPDSCatalogs = false
-    @State private var isShowingCollections = false
     @State private var activeFilter: LibraryFilter = .allBooks
     /// Feature #60 WI-9: raw search text. Empty unless the search bar
     /// is open and the user has typed. `LibraryContainerModel` trims it.
@@ -192,7 +186,7 @@ struct LibraryView: View {
             }
             .modifier(LibraryViewObservers(
                 viewModel: viewModel,
-                bookForDownloadSheet: $bookForDownloadSheet,
+                activeSheet: $activeSheet,
                 isPushingReader: $isPushingReader,
                 navigationPath: $navigationPath,
                 importFeedback: importFeedback,
@@ -201,14 +195,8 @@ struct LibraryView: View {
             .modifier(LibraryViewSheets(
                 viewModel: viewModel,
                 bookToDelete: $bookToDelete,
-                bookForInfo: $bookForInfo,
-                bookToShare: $bookToShare,
-                bookForDownloadSheet: $bookForDownloadSheet,
+                activeSheet: $activeSheet,
                 isShowingImporter: $isShowingImporter,
-                isShowingSettings: $isShowingSettings,
-                isShowingAIChat: $isShowingAIChat,
-                isShowingOPDSCatalogs: $isShowingOPDSCatalogs,
-                isShowingCollections: $isShowingCollections,
                 activeFilter: $activeFilter,
                 collectionRecords: $collectionRecords,
                 allTags: $allTags,
@@ -250,6 +238,10 @@ struct LibraryView: View {
     /// the grid / list body.
     private var libraryContent: some View {
         VStack(spacing: 0) {
+            if let errorMessage = viewModel.errorMessage {
+                libraryErrorBanner(errorMessage)
+            }
+
             // Liquid Glass: the title lives in the system bar; only the
             // counts line stays in content.
             titleBlock
@@ -289,6 +281,30 @@ struct LibraryView: View {
                 scrollableBody
             }
         }
+    }
+
+    /// Persistent, in-context error feedback that does not depend on UIKit
+    /// alert presentation succeeding while another sheet is active.
+    private func libraryErrorBanner(_ message: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                viewModel.clearError()
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .accessibilityLabel(L10n.text("library.error.banner.dismiss"))
+            .accessibilityIdentifier("libraryErrorBannerDismissButton")
+        }
+        .padding(.horizontal, LibraryCardTokens.shellContentPadding)
+        .padding(.vertical, 10)
+        .background(Color.red.opacity(0.12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("libraryErrorBanner")
     }
 
     private var remoteShelfSection: some View {
@@ -362,7 +378,7 @@ struct LibraryView: View {
     private var libraryToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button {
-                isShowingSettings = true
+                activeSheet = .settings
             } label: {
                 Label(L10n.text("app.settings"), systemImage: "gearshape")
             }
@@ -423,7 +439,7 @@ struct LibraryView: View {
         .accessibilityIdentifier("collectionsToolbarButton")
 
         Button {
-            isShowingOPDSCatalogs = true
+            activeSheet = .opdsCatalogs
         } label: {
             Label(L10n.text("library.opds.catalogs"), systemImage: "globe")
         }
@@ -431,7 +447,7 @@ struct LibraryView: View {
 
         if isAIChatAvailable {
             Button {
-                isShowingAIChat = true
+                activeSheet = .aiChat
             } label: {
                 Label(L10n.text("library.ai.chat"), systemImage: "bubble.left.and.bubble.right")
             }
@@ -525,7 +541,7 @@ struct LibraryView: View {
             collectionRecords = (try? await persistence.fetchAllCollections()) ?? []
             allTags = (try? await persistence.fetchAllTags()) ?? []
             allSeries = (try? await persistence.fetchAllSeriesNames()) ?? []
-            isShowingCollections = true
+            activeSheet = .collections
         }
     }
 

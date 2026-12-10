@@ -55,6 +55,7 @@ final class FileURLImportRouter {
         }
 
         let pathExtension = url.pathExtension
+        DiagLog.write("dispatch ext=\(pathExtension) supported=\(BookFormat.isSupportedExtension(pathExtension))")
         guard BookFormat.isSupportedExtension(pathExtension) else {
             logger.info("Unsupported extension '\(pathExtension, privacy: .public)' for incoming file URL; reporting to user")
             reportUnknownExtension(pathExtension)
@@ -67,10 +68,12 @@ final class FileURLImportRouter {
             do {
                 let result = try await bookImporter.importFile(at: url, source: .shareSheet)
                 logger.info("Imported \(result.title, privacy: .private(mask: .hash)) from incoming URL (duplicate=\(result.isDuplicate, privacy: .public))")
+                DiagLog.write("import OK title=\(result.title) dup=\(result.isDuplicate)")
             } catch is CancellationError {
                 logger.info("Incoming file import was cancelled")
             } catch {
                 logger.error("Import failed for incoming URL: \(String(describing: error), privacy: .public)")
+                DiagLog.write("import FAILED \(error)")
                 reportImportError(error)
             }
         }
