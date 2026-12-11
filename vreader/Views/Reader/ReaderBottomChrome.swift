@@ -206,6 +206,17 @@ struct ReaderBottomChrome: View {
         .accessibilityIdentifier(button.accessibilityIdentifier)
     }
 
+    /// Measured height of the bar's own content: the metrics line, the 14pt
+    /// gap, and a toolbar button (22pt glyph + 3pt gap + 10pt label + 4pt
+    /// padding each side). The safe-area padding is added by callers, because
+    /// only they know whether the bar floats over the home indicator.
+    @MainActor static var contentHeight: CGFloat {
+        let metrics = UIFontMetrics(forTextStyle: .footnote)
+            .scaledValue(for: UIFont.preferredFont(forTextStyle: .footnote).lineHeight)
+        let button = 22 + 3 + 10 + 8
+        return 14 + metrics + 14 + button
+    }
+
     // MARK: - Per-button mapping
 
     /// Toolbar notification posted on tap. `ReaderContainerView`

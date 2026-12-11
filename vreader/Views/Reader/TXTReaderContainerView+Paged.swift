@@ -71,7 +71,10 @@ extension TXTReaderContainerView {
                             .foregroundStyle(
                                 Color(settingsStore?.txtViewConfig(for: scheme).textColor ?? .label)
                             )
-                            .padding(.bottom, ReaderSafeAreaResolver.windowSafeAreaBottom + 4)
+                            // Sits just above the home indicator: the bar
+                            // below the text already ends at the safe area, so
+                            // anything more here floats in empty space.
+                            .padding(.bottom, ReaderSafeAreaResolver.windowSafeAreaBottom + 2)
                             .accessibilityIdentifier("txtPageIndicator")
                     }
                 } else {
@@ -241,10 +244,18 @@ extension TXTReaderContainerView {
     /// hidden only the page readout and the home indicator remain — the old
     /// flat 56pt left a quarter-screen of black under the last line.
     @MainActor static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
-        // With the bottom bar away the readout below carries the home-indicator
-        // room itself (`pageIndicatorHeight`), so adding it again here would
-        // leave a gap the paginator counts twice.
-        chromeVisible ? 136 : 28
+        guard chromeVisible else {
+            // With the bottom bar away the readout below carries the
+            // home-indicator room itself (`pageIndicatorHeight`), so adding it
+            // again here would leave a gap the paginator counts twice.
+            return 28
+        }
+        // The bar's measured content plus the safe-area pad the bar draws
+        // itself (never less than the 28pt design baseline). The flat 136 this
+        // used to be was 30pt more than the bar actually occupies, which is the
+        // band of empty page the reader saw under the last line.
+        let barPad = max(ReaderSafeAreaResolver.windowSafeAreaBottom, 28)
+        return ReaderBottomChrome.contentHeight + barPad
     }
 
     /// Footprint of the page readout shown under the text when the bottom bar
