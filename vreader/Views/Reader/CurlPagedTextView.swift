@@ -217,14 +217,20 @@ final class CurlPageHostViewController: UIViewController,
         textInsets: UIEdgeInsets,
         page: Int
     ) {
-        let sourceChanged = self.attributedText !== attributedText
-            || self.navigator !== navigator
-            || self.config.fontSize != config.fontSize
-            || self.config.fontName != config.fontName
-            || self.config.lineSpacing != config.lineSpacing
-            || self.config.textColor != config.textColor
-            || self.config.backgroundColor != config.backgroundColor
-            || self.textInsets != textInsets
+        // Compare CONTENT, never object identity. SwiftUI hands over a fresh
+        // attributed string on ordinary redraws, so an identity check was true
+        // on every single page turn — which rebuilt the page without animation
+        // and made the sheet visibly collapse and flash each time.
+        let sameText = (self.attributedText?.length ?? -1) == (attributedText?.length ?? -2)
+        let samePagination = self.navigator === navigator
+            && (self.navigator?.totalPages ?? -1) == (navigator?.totalPages ?? -2)
+        let sameConfig = self.config.fontSize == config.fontSize
+            && self.config.fontName == config.fontName
+            && self.config.lineSpacing == config.lineSpacing
+            && self.config.textColor == config.textColor
+            && self.config.backgroundColor == config.backgroundColor
+        let sameInsets = self.textInsets == textInsets
+        let sourceChanged = !(sameText && samePagination && sameConfig && sameInsets)
 
         self.navigator = navigator
         self.attributedText = attributedText
@@ -237,9 +243,10 @@ final class CurlPageHostViewController: UIViewController,
         guard let controller = pageController else { return }
 
         if sourceChanged {
-            // Every page is built from the new type/pagination; keeping the old
-            // ones would mix two layouts in one turn.
-            currentIndex = page
+            // Only when the type, the pagination or the box really changed:
+            // every page is rebuilt from the new layout, silently, keeping the
+            // reader on the same index.
+            currentIndex = min(max(page, 0), max((navigator?.totalPages ?? 1) - 1, 0))
             guard let target = makePage(currentIndex) else { return }
             isSyncingIndex = true
             controller.setViewControllers([target], direction: .forward, animated: false) {
