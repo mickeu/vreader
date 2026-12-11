@@ -151,9 +151,16 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                 Color.clear
                 Image(systemName: "xmark")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(closeGlyphColor)
                     .frame(width: 30, height: 30)
-                    .glassEffect(.clear.interactive(), in: Circle())
+                    .background(
+                        // A clear glass disc over the sheet's near-white
+                        // surface has nothing to refract and read as an empty
+                        // ring. A faint wash gives the disc an edge; the glass
+                        // on top supplies the highlight and the press effect.
+                        Circle().fill(closeDiscWash)
+                    )
+                    .glassEffect(.regular.interactive(), in: Circle())
             }
             .frame(width: 44, height: 44)
             .contentShape(Circle())
@@ -161,6 +168,17 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.text("reader.close")))
         .accessibilityIdentifier(identifier)
+    }
+
+    /// The glyph keeps the design's red but loses a step of chroma: pure
+    /// `Color.red` on a white glass disc reads as an alert rather than a
+    /// close affordance.
+    private var closeGlyphColor: Color {
+        theme.isDark ? Color(red: 1.0, green: 0.42, blue: 0.40) : Color(red: 0.82, green: 0.26, blue: 0.24)
+    }
+
+    private var closeDiscWash: Color {
+        theme.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06)
     }
 }
 

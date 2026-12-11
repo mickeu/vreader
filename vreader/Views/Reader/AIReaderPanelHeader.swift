@@ -82,18 +82,31 @@ struct AIReaderPanelHeader: View {
     /// affordance.
     private var closeButton: some View {
         Button(action: onDismiss) {
-            Image(systemName: "xmark")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(theme.subColor))
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle().fill(
+            // Same 44pt target / 30pt disc as every sheet's close button, so
+            // the AI panel does not answer to a different size.
+            ZStack {
+                Color.clear
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(
                         theme.isDark
-                            ? Color.white.opacity(0.08)
-                            : Color.black.opacity(0.06)
+                            ? Color(red: 1.0, green: 0.42, blue: 0.40)
+                            : Color(red: 0.82, green: 0.26, blue: 0.24)
                     )
-                )
+                    .frame(width: 30, height: 30)
+                    .background(
+                        Circle().fill(
+                            theme.isDark
+                                ? Color.white.opacity(0.10)
+                                : Color.black.opacity(0.06)
+                        )
+                    )
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.text("reader.close")))
         .accessibilityIdentifier("aiPanelDoneButton")
     }
