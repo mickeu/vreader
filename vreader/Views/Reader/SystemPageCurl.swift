@@ -67,6 +67,9 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     /// Colour shown behind the fold. Clear paper is a hole in the page; the
     /// reader's own background keeps it looking like one sheet.
     private let gutterColor: UIColor
+    /// Pending timeout for whichever UIKit callback is currently awaited, so
+    /// a skipped callback cannot strand this presenter.
+    private var deadline: DispatchWorkItem?
     /// Keeps the presenter alive for the duration of the animation; UIKit does
     /// not retain a page controller's delegate chain beyond its own lifetime.
     private static var active: [SystemPageCurlPresenter] = []
@@ -142,47 +145,71 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         // not reliable — UIKit may skip it and strand the cover snapshot, which
         // would queue every later turn behind this one. The page is already
         // installed synchronously, so present straight away instead.
+        // Armed before presenting: UIKit is not obliged to call either the
+        // presentation completion or the animation completion when the turn is
+        // interrupted (controller removed, scene change, a second request
+        // landing mid-flight). Without this backstop the presenter would stay
+        // in `Self.active` forever and the caller's cover snapshot would never
+        // be released, queuing every later page turn behind it.
+        armDeadline(Self.animationTimeout) { [weak self] in self?.beginTeardown() }
         host.present(controller, animated: false) {
             guard self.pageController != nil else { return }
             // Re-applied here: presenting can reset the controller's view
             // background on first layout.
             controller.view.backgroundColor = self.gutterColor
             controller.setViewControllers([target], direction: direction, animated: true) { [weak self] _ in
-                self?.finish()
+                self?.beginTeardown()
             }
         }
     }
 
-    /// Completes logical ownership exactly once. It deliberately does not
-    /// depend on UIKit dismissal callbacks, which can be skipped while a host
-    /// is transitioning.
-    private func complete() {
-        guard !finished else { return }
-        finished = true
-        Self.active.removeAll { $0 === self }
-        completion()
+    /// Upper bound for one curl. The system's own page-curl runs well under
+    /// this; overshooting only means the overlay is dismissed a moment after
+    /// it was already invisible.
+    private static let animationTimeout: TimeInterval = 1.2
+    /// Upper bound for the dismissal itself, which UIKit can also skip.
+    private static let dismissalTimeout: TimeInterval = 0.4
+
+    /// Runs `work` after `delay`, cancellable through `finish()`.
+    @MainActor
+    private func armDeadline(_ delay: TimeInterval, then work: @escaping @MainActor () -> Void) -> DispatchWorkItem {
+        let item = DispatchWorkItem { MainActor.assumeIsolated { work() } }
+        deadline = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+        return item
     }
 
-    /// Clean up first, then ask UIKit to dismiss best-effort. This guarantees
-    /// a failed dismissal cannot strand the snapshot or retain this presenter.
-    ///
-    /// The caller's completion runs only after the overlay is gone: it releases
-    /// the cover snapshot and may start the next queued turn, and that turn
-    /// presents a new controller — which fails while this one is still on
-    /// screen, degrading it to an unanimated swap.
-    private func finish() {
-        guard !finished else { return }
-        finished = true
-        Self.active.removeAll { $0 === self }
+    /// Single entry point for "the animation is over". Takes the overlay down
+    /// and only then tells the caller, so the next queued turn presents into a
+    /// free window instead of degrading to an unanimated swap.
+    private func beginTeardown() {
+        guard pageController != nil else { return finish() }
+        deadline?.cancel()
+        deadline = nil
         let controller = pageController
         pageController = nil
         guard let controller, controller.presentingViewController != nil else {
-            completion()
-            return
+            return finish()
         }
-        controller.dismiss(animated: false) { [self] in
-            completion()
+        controller.dismiss(animated: false) { [weak self] in
+            guard let self else { return }
+            self.deadline?.cancel()
+            self.deadline = nil
+            self.finish()
         }
+        // Dismissal completion is no more guaranteed than the animation one.
+        armDeadline(Self.dismissalTimeout) { [weak self] in self?.finish() }
+    }
+
+    /// Completes exactly once: releases the strong reference that keeps this
+    /// presenter alive and hands control back to the page turn queue.
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        deadline?.cancel()
+        deadline = nil
+        Self.active.removeAll { $0 === self }
+        completion()
     }
 
     // MARK: Data source
