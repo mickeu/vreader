@@ -254,6 +254,10 @@ extension EPUBWebViewBridge {
     static let contentTapTrackingJS = """
     (function() {
         var lastTapAt = 0;
+        // Click clock that selection listeners never reset — the double-tap
+        // test reads this one, so a word WebKit selects on the second tap can
+        // no longer swallow the gesture.
+        var lastClickAt = 0;
         // Track native text-selection initiation independently from clicks.
         // A browser double-click normally selects a word; it must never be
         // reinterpreted as the reader's chrome gesture.
@@ -302,11 +306,15 @@ extension EPUBWebViewBridge {
             var liveSelection = window.getSelection && window.getSelection();
             if (!liveSelection || liveSelection.isCollapsed) selectionGestureActive = false;
             var now = Date.now();
-            // Double tap is checked BEFORE the selection guard: WebKit selects a
-            // word on the second click, so testing the selection first would
-            // swallow every double tap into "user is selecting text" — the
-            // bottom chrome then had no way to toggle at all.
-            if (now - lastTapAt < 300) {
+            // Double tap is checked BEFORE the selection guard AND off its own
+            // clock. WebKit starts a word selection on the first tap of a pair,
+            // which sets `selectionGestureActive` and resets `lastTapAt` — the
+            // old code then treated the second tap as an unrelated event and
+            // the bottom bar never came back. `lastClickAt` is never touched by
+            // the selection listeners, so the pair is still recognised.
+            var isDoubleClick = (now - lastClickAt < 350);
+            lastClickAt = isDoubleClick ? 0 : now;
+            if (isDoubleClick) {
                 lastTapAt = 0;
                 selectionGestureActive = false;
                 // Drop the word WebKit just selected so the gesture reads as a

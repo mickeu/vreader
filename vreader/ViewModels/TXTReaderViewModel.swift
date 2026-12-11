@@ -351,10 +351,11 @@ final class TXTReaderViewModel {
         let openStart = Date()
         defer { DiagLog.write("open \(url.lastPathComponent) took \(Int(Date().timeIntervalSince(openStart) * 1000))ms") }
 
-        // Wait for an in-flight load instead of skipping: this is the fallback
-        // target of both layout opens, and returning here left the reader with
-        // an empty page it could never refill until a fresh navigation.
-        await awaitCurrentOpen()
+        // Never wait on `isOpening` here. Both layout opens call this as their
+        // fallback while still holding `beginOpen()`, so waiting would wait for
+        // the very call that is running — the reader would hang on its first
+        // page forever. External callers that must serialise (a layout switch)
+        // wait before they call in.
         if textContent != nil {
             await close()
         }
@@ -439,10 +440,10 @@ final class TXTReaderViewModel {
         defer { endOpen() }
         AppLogger.txt.debug("openChapterBased called")
 
-        // Same order as `openContinuous`: settle the in-flight load first, then
-        // close, then claim the mode. Claiming before the close let a bail-out
-        // leave the model describing a book it had just discarded.
-        await awaitCurrentOpen()
+        // Close first, claim the mode after: claiming before the close let a
+        // bail-out leave the model describing a book it had just discarded.
+        // No `awaitCurrentOpen()` — this entry owns `beginOpen()`, so waiting
+        // on that flag would wait on itself and the book never loads.
         if textContent != nil || chapterIndex != nil { await close() }
         isLoading = false
         openedContinuously = false
@@ -548,11 +549,10 @@ final class TXTReaderViewModel {
         defer { endOpen() }
         AppLogger.txt.debug("openContinuous called")
 
-        // Wait out a load already in flight before touching any state. The
-        // close below wipes the book, and bailing out AFTER it would leave the
-        // reader with no content at all — the layout switch ran, the old book
-        // was thrown away, and nothing replaced it.
-        await awaitCurrentOpen()
+        // The close below wipes the book, so a bail-out after it would leave
+        // the reader with nothing. That is why nothing here waits on
+        // `isOpening`: this entry holds `beginOpen()` itself, and waiting on
+        // that flag is waiting on itself.
         if textContent != nil || chapterIndex != nil { await close() }
         // `close()` leaves the loading flag as it found it — a prior failed
         // open could have parked it at true, which made this open bail out
