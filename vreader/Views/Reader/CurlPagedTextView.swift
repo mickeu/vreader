@@ -29,7 +29,7 @@ final class CurlPageViewController: UIViewController {
     let index: Int
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
-    private let textInsets: UIEdgeInsets
+    private var textInsets: UIEdgeInsets
     private let textView = UITextView()
 
     /// Y offset UIKit has given this page inside the curl host. Measured, never
@@ -46,6 +46,10 @@ final class CurlPageViewController: UIViewController {
         self.attributedText = attributedText
         self.config = config
         self.textInsets = textInsets
+        // Existing pages hold the old insets; push the new ones through.
+        for page in pageController?.viewControllers ?? [] {
+            (page as? CurlPageViewController)?.updateTextInsets(textInsets)
+        }
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -97,12 +101,34 @@ final class CurlPageViewController: UIViewController {
         NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
 
+    /// Called when the host's chrome state changes while this page is alive.
+    func updateTextInsets(_ insets: UIEdgeInsets) {
+        textInsets = insets
+        applyTextInsets()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if textView.frame != view.bounds {
             textView.frame = view.bounds
         }
+        applyTextInsets()
         cancelCurlShiftIfNeeded()
+    }
+
+    /// The requested insets are TOTAL distances from the screen edge. Whatever
+    /// the system has already reserved (safe area) is subtracted first, so the
+    /// first line lands the same distance below the bar whether or not this
+    /// page is respecting the safe area. Adding the two together is exactly
+    /// what pushed the text a third of the screen down.
+    private func applyTextInsets() {
+        let safe = view.safeAreaInsets
+        var effective = textInsets
+        effective.top = max(textInsets.top - safe.top, 0)
+        effective.bottom = max(textInsets.bottom - safe.bottom, 0)
+        if textView.textContainerInset != effective {
+            textView.textContainerInset = effective
+        }
     }
 
     /// The system moves the page inside the curl host while folding. Left alone
@@ -326,11 +352,14 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
     }
 
     private var insets: UIEdgeInsets {
+        // Vertical values are TOTALS from the screen edge (the page subtracts
+        // the system's own safe area from them). Horizontal keeps the design's
+        // reading margin.
         UIEdgeInsets(
-            top: NativePagedContainer.textInset + topInset,
+            top: topInset,
             left: NativePagedContainer.textInset,
-            bottom: NativePagedContainer.textInset + bottomInset,
-            right: NativePagedContainer.textInset
+            right: NativePagedContainer.textInset,
+            bottom: bottomInset
         )
     }
 }
