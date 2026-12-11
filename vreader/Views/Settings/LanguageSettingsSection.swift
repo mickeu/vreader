@@ -42,13 +42,19 @@ struct LanguageSettingsSection: View {
                         .foregroundStyle(.tint)
                         // Line the tick up with the toggle switches in the AI
                         // card below, which sit 34pt from the card edge.
-                        .frame(width: PillSwitchMetrics.trackWidth, alignment: .center)
+                        // Same width as the switch's touch target, so the
+                        // tick lines up with the capsule's visual centre.
+                        .frame(width: PillSwitchMetrics.hitTargetSize,
+                               height: PillSwitchMetrics.hitTargetSize,
+                               alignment: .center)
                 }
             }
             // Own the whole row as the hit target. Without this the stacked
             // buttons inside one glass card collapse into a single hit region
             // and any tap in the card selects the first option only.
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Same 16pt gutter as every other row in the sheet.
+            .padding(.horizontal, 16)
             .padding(.vertical, SettingsRowMetrics.verticalPadding)
             .contentShape(Rectangle())
         }
@@ -84,7 +90,7 @@ struct LanguageSettingsSection: View {
             .frame(height: 1 / UIScreen.main.scale)
             // Start the rule at the title, not the card edge, so the icon
             // column reads as one continuous strip.
-            .padding(.leading, SettingsRowMetrics.iconTileSize + SettingsRowMetrics.tileToTitleSpacing)
+            .padding(.leading, 16 + SettingsRowMetrics.iconTileSize + SettingsRowMetrics.tileToTitleSpacing)
             // A hairline must not eat taps meant for the row beside it.
             .allowsHitTesting(false)
     }

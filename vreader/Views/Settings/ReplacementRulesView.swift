@@ -68,8 +68,7 @@ struct ReplacementRulesView: View {
                     // `.onDelete`/`.onMove` only exist on ForEach — attaching
                     // them to the glass container was a compile error.
                     ForEach(rules) { rule in
-                        ReplacementRuleRow(rule: rule)
-                            .onTapGesture { editingRule = rule }
+                        ReplacementRuleRow(rule: rule) { editingRule = rule }
                             .glassSettingsRow()
                     }
                     .onDelete(perform: deleteRules)
@@ -124,13 +123,31 @@ struct ReplacementRulesView: View {
 
 private struct ReplacementRuleRow: View {
     @Bindable var rule: ContentReplacementRule
+    let onOpen: () -> Void
 
     var body: some View {
         HStack {
+            // The switch owns its own tap area; everything else in the row is
+            // the edit target. A row-wide `onTapGesture` would fire under the
+            // switch too, so opening the editor meant fighting the toggle.
             Toggle("", isOn: $rule.enabled)
                 .labelsHidden()
                 .toggleStyle(.switch)
 
+            Button(action: onOpen) {
+                labelBody
+            }
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+
+            Spacer()
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// Everything except the switch: the row's edit target.
+    private var labelBody: some View {
+        HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(rule.label.isEmpty ? rule.pattern : rule.label)
                     .font(.body)
@@ -160,7 +177,7 @@ private struct ReplacementRuleRow: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -38,6 +38,10 @@ enum PillSwitchMetrics {
     static let knobSize: CGFloat = 16
     /// Knob inset from the track edge — design `top: 2`, `left: 2`.
     static let knobInset: CGFloat = 2
+    /// Minimum touch target the 34×20 capsule sits inside. Trailing slots in
+    /// other rows (the language checkmark) match this width so every row's
+    /// trailing control shares one visual right edge.
+    static let hitTargetSize: CGFloat = 44
 }
 
 /// Fixed colors for `PillSwitch`, pinned to the design.
@@ -89,7 +93,8 @@ struct PillSwitchStyle: ToggleStyle {
             // The capsule is 34×20 by design; the touch target is not. A
             // 34pt-wide button inside a card row lost most taps to the row
             // around it, which read as "this switch does nothing".
-            .frame(width: 44, height: 44)
+            .frame(width: PillSwitchMetrics.hitTargetSize,
+                   height: PillSwitchMetrics.hitTargetSize)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

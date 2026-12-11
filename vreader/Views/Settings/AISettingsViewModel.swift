@@ -63,12 +63,15 @@ final class AISettingsViewModel {
         }
     }
 
-    /// Whether the user has granted AI data consent. Pure pass-through to
-    /// AIConsentManager; the manager handles UserDefaults persistence.
+    /// Whether the user has granted AI data consent. Same shape as
+    /// `isAIEnabled`: a stored property the @Observable macro can instrument,
+    /// with didSet writing through to AIConsentManager's UserDefaults. A
+    /// computed pass-through read straight from UserDefaults left the switch
+    /// unable to redraw itself — it looked like the tap did nothing.
     var hasConsent: Bool {
-        get { consentManager.hasConsent }
-        set {
-            if newValue {
+        didSet {
+            guard oldValue != hasConsent else { return }
+            if hasConsent {
                 consentManager.grantConsent()
             } else {
                 consentManager.revokeConsent()
@@ -108,6 +111,7 @@ final class AISettingsViewModel {
         self.profileStore = profileStore
         self.urlSession = urlSession
         self.isAIEnabled = featureFlags.isEnabled(.aiAssistant)
+        self.hasConsent = consentManager.hasConsent
     }
 
     // MARK: - Profile List Operations (WI-6a)
