@@ -350,12 +350,15 @@ final class TXTReaderViewModel {
     func open(url: URL) async {
         let openStart = Date()
         defer { DiagLog.write("open \(url.lastPathComponent) took \(Int(Date().timeIntervalSince(openStart) * 1000))ms") }
-        guard !isLoading else { return }
 
-        // Guard against re-open: close previous state first
+        // Wait for an in-flight load instead of skipping: this is the fallback
+        // target of both layout opens, and returning here left the reader with
+        // an empty page it could never refill until a fresh navigation.
+        await awaitCurrentOpen()
         if textContent != nil {
             await close()
         }
+        isLoading = false
 
         openGeneration += 1
         let myGeneration = openGeneration
@@ -433,15 +436,16 @@ final class TXTReaderViewModel {
     /// Falls back to full-text open if chapter-based loading fails.
     func openChapterBased(url: URL) async {
         guard beginOpen() else { return }
-        // Claim the mode up front: the switch guard compares against it before
-        // any content has loaded.
-        openedContinuously = false
         defer { endOpen() }
-
-        guard !isLoading else { return }
         AppLogger.txt.debug("openChapterBased called")
 
+        // Same order as `openContinuous`: settle the in-flight load first, then
+        // close, then claim the mode. Claiming before the close let a bail-out
+        // leave the model describing a book it had just discarded.
+        await awaitCurrentOpen()
         if textContent != nil || chapterIndex != nil { await close() }
+        isLoading = false
+        openedContinuously = false
 
         openGeneration += 1
         let myGeneration = openGeneration
@@ -542,12 +546,23 @@ final class TXTReaderViewModel {
     func openContinuous(url: URL) async {
         guard beginOpen() else { return }
         defer { endOpen() }
-        openedContinuously = true
-
-        guard !isLoading else { return }
         AppLogger.txt.debug("openContinuous called")
 
+        // Wait out a load already in flight before touching any state. The
+        // close below wipes the book, and bailing out AFTER it would leave the
+        // reader with no content at all — the layout switch ran, the old book
+        // was thrown away, and nothing replaced it.
+        await awaitCurrentOpen()
         if textContent != nil || chapterIndex != nil { await close() }
+        // `close()` leaves the loading flag as it found it — a prior failed
+        // open could have parked it at true, which made this open bail out
+        // right after wiping the book.
+        isLoading = false
+
+        // The mode is claimed by `resetState()`/the success path, not here: a
+        // failed attempt that abandoned the previous layout would otherwise
+        // leave the model announcing a layout whose content does not exist.
+        openedContinuously = false
 
         openGeneration += 1
         let myGeneration = openGeneration
@@ -645,6 +660,9 @@ final class TXTReaderViewModel {
             await openChapterBased(url: url); return
         }
 
+        // Content exists from here on, so the mode is true at the same moment
+        // it becomes renderable.
+        openedContinuously = true
         chapterIndex = index
         chapterContentLoader = openResult.contentLoader
         chapterOffsetIndex = TXTChapterOffsetIndex.build(from: index)
