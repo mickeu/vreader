@@ -37,6 +37,11 @@ final class ReadiumReaderCoordinator: NSObject {
     /// chrome, matching the legacy reader's tap contract).
     var currentLayout: EPUBLayoutPreference = .paged
 
+    /// The reader's page-turn style, mirrored from `ReaderSettingsStore`.
+    /// The host animates turns; the navigator only has to know whether to run
+    /// its own transition (it must not, when the host is curling the page).
+    var pageTurnAnimation: PageTurnAnimation = .slide
+
     /// Feature #83: a cross-chapter continuous-scroll auto-advance is in flight.
     /// Set before `goForward`/`goBackward`, cleared when the navigation settles
     /// (in the same Task) and on `locationDidChange` / detach / layout change.
