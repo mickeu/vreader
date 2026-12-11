@@ -20,6 +20,12 @@ final class PaperCurlView: UIView {
     private var lastTouchY: CGFloat = 0
     private var currentProgress: CGFloat = 0
     private var isSettling = false
+    private var settleFrom: CGFloat = 0
+    private var settleTo: CGFloat = 0
+    private var settleStart: CFTimeInterval = 0
+    private var settleDuration: CFTimeInterval = 0
+    private var settleLink: CADisplayLink?
+    private var settleCompletion: (@MainActor () -> Void)?
 
     init(
         frame: CGRect,
@@ -49,6 +55,8 @@ final class PaperCurlView: UIView {
 
         backLayer.backgroundColor = paperColor.cgColor
         backLayer.contents = oldImage.cgImage
+        // Mirrored: bleed-through would read as print showing through paper.
+        backLayer.transform = CATransform3DMakeScale(-1, 1, 1)
         backLayer.contentsGravity = .resize
         backLayer.opacity = 0.10
         backLayer.mask = backMask
@@ -66,7 +74,8 @@ final class PaperCurlView: UIView {
             strip.contents = oldImage.cgImage
             strip.contentsGravity = .resize
             strip.contentsRect = CGRect(x: CGFloat(index) / visible, y: 0, width: 1 / visible, height: 1)
-            strip.anchorPoint = CGPoint(x: direction == .forward ? 1 : 0, y: 0.5)
+            // Hinge on the edge nearest the fold line.
+            strip.anchorPoint = CGPoint(x: direction == .forward ? 0 : 1, y: 0.5)
             strip.opacity = 0
             layer.addSublayer(strip)
             strips.append(strip)
@@ -88,7 +97,11 @@ final class PaperCurlView: UIView {
 
     /// Updates the curl geometry. `touchY` is in this view's coordinate space.
     func update(progress: CGFloat, touchY: CGFloat) {
-        guard !isSettling, bounds.width > 0, bounds.height > 0 else { return }
+        guard !isSettling else { return }
+        geometry(progress: progress, touchY: touchY)
+    }
+
+    private func geometry(progress: CGFloat, touchY: CGFloat) {
         let p = min(max(progress, 0), 1)
         currentProgress = p
         lastTouchY = min(max(touchY, 0), bounds.height)
@@ -135,27 +148,69 @@ final class PaperCurlView: UIView {
     }
 
     /// Completes the curl or springs it back, then removes this view.
-    func settle(committed: Bool, velocity: CGFloat, completion: @escaping @MainActor () -> Void) {
+    func settle(
+        committed: Bool,
+        velocity: CGFloat,
+        completion: @escaping @MainActor () -> Void
+    ) {
         guard !isSettling else { return }
         isSettling = true
+
         let start = currentProgress
         let target: CGFloat = committed ? 1 : 0
         let distance = abs(target - start)
         let speed = min(max(abs(velocity), 0), 2_000)
-        let duration = max(0.12, min(0.28, 0.16 + distance * 0.18 - speed / 20_000))
-        UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-            self.applySettledProgress(target)
-        } completion: { _ in
-            self.removeFromSuperview()
-            completion()
-        }
+        // A flick lands almost at once; a slow release gets a visible fold so
+        // the paper is never seen snapping to its final shape.
+        let duration = max(0.10, min(0.26, 0.14 + distance * 0.16 - speed / 24_000))
+
+        settleFrom = start
+        settleTo = target
+        settleStart = CACurrentMediaTime()
+        settleDuration = duration
+        settleCompletion = completion
+
+        // The geometry is written with implicit animations disabled, so the
+        // settle has to be driven frame by frame: `UIView.animate` would run
+        // its closure once and then interpolate nothing.
+        let link = CADisplayLink(target: self, selector: #selector(stepSettle(_:)))
+        link.add(to: .main, forMode: .common)
+        settleLink = link
+        PaperCurlView.ongoingSettles.insert(ObjectIdentifier(self))
     }
 
-    private func applySettledProgress(_ progress: CGFloat) {
+    @objc private func stepSettle(_ link: CADisplayLink) {
+        let elapsed = CACurrentMediaTime() - settleStart
+        let fraction = settleDuration > 0 ? min(1, elapsed / settleDuration) : 1
+        let eased = 1 - pow(1 - CGFloat(fraction), 2.2)
+        geometry(
+            progress: settleFrom + (settleTo - settleFrom) * eased,
+            touchY: lastTouchY
+        )
+        guard fraction >= 1 else { return }
+
+        link.invalidate()
+        settleLink = nil
         isSettling = false
-        update(progress: progress, touchY: lastTouchY)
-        isSettling = true
+        PaperCurlView.ongoingSettles.remove(ObjectIdentifier(self))
+        let completion = settleCompletion
+        settleCompletion = nil
+        removeFromSuperview()
+        completion?()
     }
+
+    /// Tears down without completing: used when the reader is dismantled
+    /// mid-turn, so the link never outlives the view.
+    func cancelSettle() {
+        settleLink?.invalidate()
+        settleLink = nil
+        settleCompletion = nil
+        isSettling = false
+        PaperCurlView.ongoingSettles.remove(ObjectIdentifier(self))
+    }
+
+    /// Keeps the view alive while a display link is running against it.
+    private static var ongoingSettles = Set<ObjectIdentifier>()
 
     private func oldPagePath(foldX: CGFloat, top: CGFloat, bottom: CGFloat) -> UIBezierPath {
         let path = UIBezierPath()

@@ -488,8 +488,11 @@ enum PageTurnAnimator {
             guard !settled else { return }
             settled = true
             let committed = progress >= threshold || abs(velocity) > 700
-            let exit = animation == .curl ? stillExit : slideExit
-            exit(committed)
+            if animation == .curl {
+                stillExit(committed, velocity: velocity)
+            } else {
+                slideExit(committed)
+            }
         }
 
         private func slideExit(_ committed: Bool) {
@@ -509,17 +512,18 @@ enum PageTurnAnimator {
             }
         }
 
-        private func stillExit(_ committed: Bool) {
+        private func stillExit(_ committed: Bool, velocity: CGFloat) {
             guard let curl else {
                 tearDown()
                 return
             }
-            curl.settle(committed: committed, velocity: 0) { @MainActor in
+            curl.settle(committed: committed, velocity: velocity) { @MainActor in
                 self.tearDown()
             }
         }
 
         private func tearDown() {
+            curl?.cancelSettle()
             front.removeFromSuperview()
             incomingSlot?.removeFromSuperview()
             curl?.removeFromSuperview()
