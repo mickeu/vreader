@@ -374,20 +374,16 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         // and a swipe recogniser here would turn the page instead of moving
         // the text. The flag is read at recognition time, so a layout change
         // takes effect without rebuilding the container.
-        for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
-            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
-            swipe.direction = direction
-            swipe.cancelsTouchesInView = false
-            swipe.delegate = self
-            addGestureRecognizer(swipe)
-            ownSwipes.append(swipe)
-        }
-        // UIKit runs the text view's own drag/selection recognisers alongside
-        // ours otherwise; waiting for them to fail keeps a text drag from
-        // turning the page.
-        for existing in gestureRecognizers ?? [] where existing is UIPanGestureRecognizer {
-            for swipe in ownSwipes { swipe.require(toFail: existing) }
-        }
+        // `UISwipeGestureRecognizer` needs the text view's own scroll pan to
+        // fail first, and that pan starts on the first horizontal movement
+        // instead of failing — which left swipes doing nothing at all in paged
+        // mode. A pan that claims itself only once the drag is clearly
+        // horizontal competes fairly with scrolling and wins on a page turn.
+        let horizontalPan = UIPanGestureRecognizer(target: self, action: #selector(handleHorizontalPan(_:)))
+        horizontalPan.maximumNumberOfTouches = 1
+        horizontalPan.cancelsTouchesInView = false
+        addGestureRecognizer(horizontalPan)
+        ownSwipes.append(horizontalPan)
 
         longPressWatch = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPressWatch(_:)))
         longPressWatch.cancelsTouchesInView = false
@@ -402,22 +398,32 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// text view's built-in selection gestures.
     private weak var ownTap: UITapGestureRecognizer?
     private weak var ownDoubleTap: UITapGestureRecognizer?
-    /// The two horizontal swipe recognisers, gated on paged layout.
-    private var ownSwipes: [UISwipeGestureRecognizer] = []
+    /// The horizontal drag that turns pages, gated on paged layout.
+    private var ownSwipes: [UIPanGestureRecognizer] = []
 
     /// Routes a horizontal swipe through the same tap-zone decision a tap
     /// would make, so swipe, tap and the animation setting all agree.
-    @objc private func handleSwipe(_ gesture: UISwipeGestureRecognizer) {
-        // Scroll layout gestures belong to the text, not to paging.
-        guard pagedLayout == .paged else { return }
-        guard let textView = gesture.view as? UITextView else { return }
+    @objc private func handleHorizontalPan(_ gesture: UIPanGestureRecognizer) {
         // A live selection owns the gesture until the reader dismisses it.
         if textView.selectedRange.length > 0 { return }
-        let forward = gesture.direction == .left
-        NotificationCenter.default.post(
-            name: forward ? .readerNextPage : .readerPreviousPage,
-            object: nil
-        )
+        switch gesture.state {
+        case .ended:
+            let drag = gesture.translation(in: self)
+            guard pagedLayout == .paged else { return }
+            // A quarter of the width, or a fast flick, is a page turn.
+            let width = bounds.width
+            let velocity = gesture.velocity(in: self).x
+            let farEnough = abs(drag.x) >= width * 0.25
+            let flicked = abs(velocity) >= 800
+            guard farEnough || flicked else { return }
+            let forward = drag.x < 0 || velocity < 0
+            NotificationCenter.default.post(
+                name: forward ? .readerNextPage : .readerPreviousPage,
+                object: nil
+            )
+        default:
+            break
+        }
     }
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {
@@ -437,6 +443,17 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     ) -> Bool {
         // Selection and paging share this surface; neither may block the other.
         true
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+              pan === ownSwipes.first else { return true }
+        // Paging is paged-layout-only, and never while text is selected.
+        guard pagedLayout == .paged, textView.selectedRange.length == 0 else { return false }
+        // Scroll layout is handled by the guard above; in paged layout a
+        // vertical drag still belongs to the text (and to any selection drag).
+        let velocity = pan.velocity(in: self)
+        return abs(velocity.x) > abs(velocity.y)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
