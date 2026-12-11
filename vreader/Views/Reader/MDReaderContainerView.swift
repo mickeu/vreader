@@ -85,7 +85,11 @@ struct MDReaderContainerView: View {
                     errorView(message: errorMessage)
                 } else if let attrStr = viewModel.renderedAttributedString {
                     if isPagedMode, let nav = uiState.pageNavigator {
-                        pagedReaderContent(attributedString: attrStr, navigator: nav)
+                        if settingsStore?.pageTurnAnimation == .curl {
+                            curlPagedReaderContent(attributedString: attrStr, navigator: nav)
+                        } else {
+                            pagedReaderContent(attributedString: attrStr, navigator: nav)
+                        }
                     } else {
                         readerContent(attributedString: attrStr)
                     }
@@ -492,6 +496,45 @@ struct MDReaderContainerView: View {
     /// when chrome is visible (the indicator is hidden by `if !chrome.bottomBarVisible`).
     /// Clamped to a positive minimum so the paginator never receives a
     /// degenerate size.
+    /// 仿真 for MD: the same full-screen system curl surface TXT uses. Kept
+    /// out of the paged VStack so the sheet folds from the display edge rather
+    /// than from the text box.
+    @MainActor
+    @ViewBuilder
+    private func curlPagedReaderContent(
+        attributedString: NSAttributedString,
+        navigator: NativeTextPageNavigator
+    ) -> some View {
+        ZStack(alignment: .bottom) {
+            CurlPagedTextView(
+                navigator: navigator,
+                fullAttributedText: attributedString,
+                fullText: attributedString.string,
+                config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
+                currentPage: uiState.pagedCurrentPage,
+                topInset: 0,
+                // Exactly what `paginatorViewportSize` reserved, indicator
+                // included: a page cut for less height repeats its last line.
+                bottomInset: Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible)
+                    + (chrome.bottomBarVisible ? 0 : 24),
+                onPageChanged: { newPage in
+                    navigator.jumpToPage(newPage)
+                    uiState.pagedCurrentPage = newPage
+                    _ = uiState.syncPagedState()
+                }
+            )
+            .ignoresSafeArea()
+
+            if navigator.totalPages > 0 && !chrome.bottomBarVisible {
+                Text(String(format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary.opacity(0.6))
+                    .padding(.bottom, 4)
+                    .accessibilityIdentifier("mdPageIndicator")
+            }
+        }
+    }
+
     static func paginatorViewportSize(
         proxy: CGSize,
         chromeVisible: Bool

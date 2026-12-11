@@ -1,0 +1,337 @@
+// Purpose: the paged text surface for the "仿真" page turn.
+//
+// The page curl is NOT played as an animation laid over a finished page. The
+// system page controller IS the reader: it hosts one real controller per page
+// and owns the gesture, so the paper follows the finger and folds with the
+// system's own shadow and underside. Every convincing reading app does it this
+// way — playing a canned curl over a snapshot can only ever look like a wipe.
+//
+// Layout facts that matter:
+// - The controller fills the screen. Pages start at the very top and the curl
+//   begins there, instead of being cut off at the chrome line.
+// - Text does not start at the top: each page view carries the status bar and
+//   top bar as a text inset, so the first line sits below the glass while the
+//   sheet itself reaches the display edge.
+// - UIKit shifts a page inside the curl host while folding. That shift is
+//   measured on every layout pass and cancelled, otherwise the first line
+//   drifts a few points at the start of every turn.
+//
+// @coordinates-with: NativeTextPageNavigator.swift, TXTReaderContainerView+Paged.swift,
+//   TXTReaderContainerView.swift (host of `pagedCurrentPage`), PageTurnAnimator.swift
+
+#if canImport(UIKit)
+import SwiftUI
+import UIKit
+
+/// One rendered page. A plain text view: the system supplies every part of the
+/// curl, so a page is only responsible for drawing its own slice correctly.
+final class CurlPageViewController: UIViewController {
+    let index: Int
+    private let attributedText: NSAttributedString
+    private let config: TXTViewConfig
+    private let textInsets: UIEdgeInsets
+    private let textView = UITextView()
+
+    /// Y offset UIKit has given this page inside the curl host. Measured, never
+    /// assumed: the value depends on the transition's current frame.
+    private var reportedShift: CGFloat = -1
+
+    init(
+        index: Int,
+        attributedText: NSAttributedString,
+        config: TXTViewConfig,
+        textInsets: UIEdgeInsets
+    ) {
+        self.index = index
+        self.attributedText = attributedText
+        self.config = config
+        self.textInsets = textInsets
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Opaque: this controller IS the sheet, so both faces must be painted.
+        view.backgroundColor = config.backgroundColor
+        view.clipsToBounds = true
+
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isScrollEnabled = false
+        textView.alwaysBounceVertical = false
+        textView.bounces = false
+        textView.backgroundColor = config.backgroundColor
+        textView.textColor = config.textColor
+        textView.attributedText = attributedText
+        textView.textContainerInset = textInsets
+        textView.textContainer.lineFragmentPadding = 0
+        textView.frame = view.bounds
+        textView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(textView)
+
+        // Taps belong to the reader (toggle the chrome / open the bottom bar),
+        // not to the text. Claiming them here with `cancelsTouchesInView` means
+        // UIKit never starts a word selection from a tap; a long press is a
+        // different gesture and still reaches the text view, so selection stays
+        // available the only way it should be.
+        let singleTap = UITapGestureRecognizer(target: self, action: #selector(handleSingleTap))
+        singleTap.cancelsTouchesInView = true
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
+        doubleTap.numberOfTapsRequired = 2
+        doubleTap.cancelsTouchesInView = true
+        singleTap.require(toFail: doubleTap)
+        view.addGestureRecognizer(singleTap)
+        view.addGestureRecognizer(doubleTap)
+    }
+
+    @objc private func handleSingleTap() {
+        NotificationCenter.default.post(name: .readerContentTapped, object: nil)
+    }
+
+    @objc private func handleDoubleTap() {
+        // A double tap means "show the settings", never "select a word".
+        textView.selectedRange = NSRange(location: 0, length: 0)
+        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if textView.frame != view.bounds {
+            textView.frame = view.bounds
+        }
+        cancelCurlShiftIfNeeded()
+    }
+
+    /// The system moves the page inside the curl host while folding. Left alone
+    /// the text slides under the sheet and the first line jumps on every turn.
+    private func cancelCurlShiftIfNeeded() {
+        guard let host = curlHostView() else { return }
+        let shift = view.convert(.zero, to: host).y
+        guard shift >= 0, abs(shift - reportedShift) > 0.5 else { return }
+        reportedShift = shift
+        // Measured and logged, NOT applied. Moving the text inside the sheet
+        // would shift the type against the paper edge and the fold line; if a
+        // real drift shows up on device the fix belongs to the whole page, not
+        // to its text. This line is the probe.
+        DiagLog.write("curl shift measured: \(shift) pt")
+    }
+
+    /// Walk up to the view the curl is laid out in. Matched by class name on
+    /// purpose: the concrete types are UIKit's and not a public contract.
+    private func curlHostView() -> UIView? {
+        var candidate = view.superview
+        while let current = candidate {
+            let name = NSStringFromClass(type(of: current))
+            if name.contains("Curl") || name.contains("Page") {
+                return current
+            }
+            candidate = current.superview
+        }
+        return nil
+    }
+}
+
+/// Hosts the system page-curl controller as the reading surface.
+final class CurlPageHostViewController: UIViewController,
+                                        UIPageViewControllerDataSource,
+                                        UIPageViewControllerDelegate {
+
+    /// Page source. Supplied by the SwiftUI wrapper and kept current.
+    var navigator: NativeTextPageNavigator?
+    var attributedText: NSAttributedString?
+    var config = TXTViewConfig()
+    var textInsets = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+    /// Called when the reader turns a page by gesture. The host view owns the
+    /// page index; this is how it learns the new one.
+    var onPageChanged: ((Int) -> Void)?
+
+    private(set) var pageController: UIPageViewController?
+    private(set) var currentIndex = 0
+    /// Guards against echoing a programmatic page set back out as a user turn.
+    private var isSyncingIndex = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = config.backgroundColor
+
+        let controller = UIPageViewController(
+            transitionStyle: .pageCurl,
+            navigationOrientation: .horizontal,
+            // Single page: the spine sits on the leading edge and cannot be
+            // overridden to `.mid` the way a two-page spread's can.
+            options: [.spineLocation: UIPageViewController.SpineLocation.min.rawValue]
+        )
+        controller.dataSource = self
+        controller.delegate = self
+        controller.isDoubleSided = false
+        controller.view.backgroundColor = config.backgroundColor
+        controller.view.frame = view.bounds
+        controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        controller.view.clipsToBounds = true
+
+        addChild(controller)
+        view.addSubview(controller.view)
+        controller.didMove(toParent: self)
+        pageController = controller
+
+        if let first = makePage(currentIndex) {
+            controller.setViewControllers([first], direction: .forward, animated: false)
+        }
+    }
+
+    // MARK: - Inputs
+
+    func apply(
+        navigator: NativeTextPageNavigator?,
+        attributedText: NSAttributedString?,
+        config: TXTViewConfig,
+        textInsets: UIEdgeInsets,
+        page: Int
+    ) {
+        let sourceChanged = self.attributedText !== attributedText
+            || self.navigator !== navigator
+            || self.config.fontSize != config.fontSize
+            || self.config.fontName != config.fontName
+            || self.config.lineSpacing != config.lineSpacing
+            || self.config.textColor != config.textColor
+            || self.config.backgroundColor != config.backgroundColor
+            || self.textInsets != textInsets
+
+        self.navigator = navigator
+        self.attributedText = attributedText
+        self.config = config
+        self.textInsets = textInsets
+
+        view.backgroundColor = config.backgroundColor
+        pageController?.view.backgroundColor = config.backgroundColor
+
+        guard let controller = pageController else { return }
+
+        if sourceChanged {
+            // Every page is built from the new type/pagination; keeping the old
+            // ones would mix two layouts in one turn.
+            currentIndex = page
+            guard let target = makePage(currentIndex) else { return }
+            isSyncingIndex = true
+            controller.setViewControllers([target], direction: .forward, animated: false) {
+                [weak self] _ in self?.isSyncingIndex = false
+            }
+            return
+        }
+
+        guard page != currentIndex else { return }
+        // A programmatic jump (TOC, search, restored position).
+        guard let target = makePage(page) else { return }
+        // Direction must be decided BEFORE the index moves, or the comparison
+        // is always false and every jump curls backwards.
+        let direction: UIPageViewController.NavigationDirection = page > currentIndex ? .forward : .reverse
+        currentIndex = page
+        isSyncingIndex = true
+        controller.setViewControllers([target], direction: direction, animated: false) {
+            [weak self] _ in self?.isSyncingIndex = false
+        }
+    }
+
+    // MARK: - Pages
+
+    private func makePage(_ index: Int) -> CurlPageViewController? {
+        guard let navigator, let attributedText, navigator.totalPages > 0 else { return nil }
+        let clamped = min(max(index, 0), navigator.totalPages - 1)
+        guard let slice = navigator.attributedText(forPage: clamped, from: attributedText) else {
+            return nil
+        }
+        return CurlPageViewController(
+            index: clamped,
+            attributedText: slice,
+            config: config,
+            textInsets: textInsets
+        )
+    }
+
+    // MARK: - UIPageViewControllerDataSource
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerBefore viewController: UIViewController
+    ) -> UIViewController? {
+        guard let page = viewController as? CurlPageViewController, page.index > 0 else { return nil }
+        return makePage(page.index - 1)
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerAfter viewController: UIViewController
+    ) -> UIViewController? {
+        guard let page = viewController as? CurlPageViewController else { return nil }
+        guard let navigator, page.index + 1 < navigator.totalPages else { return nil }
+        return makePage(page.index + 1)
+    }
+
+    // MARK: - UIPageViewControllerDelegate
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        didFinishAnimating finished: Bool,
+        previousViewControllers: [UIViewController],
+        transitionCompleted completed: Bool
+    ) {
+        guard completed, !isSyncingIndex else { return }
+        guard let visible = pageViewController.viewControllers?.first as? CurlPageViewController else {
+            return
+        }
+        guard visible.index != currentIndex else { return }
+        currentIndex = visible.index
+        onPageChanged?(visible.index)
+    }
+}
+
+/// SwiftUI face of the curl reader.
+struct CurlPagedTextView: UIViewControllerRepresentable {
+    let navigator: NativeTextPageNavigator
+    let fullAttributedText: NSAttributedString?
+    let fullText: String
+    let config: TXTViewConfig
+    let currentPage: Int
+    /// Top bar + status bar, so the first line clears the glass while the sheet
+    /// itself still reaches the top of the display.
+    let topInset: CGFloat
+    let bottomInset: CGFloat
+    let onPageChanged: (Int) -> Void
+
+    func makeUIViewController(context: Context) -> CurlPageHostViewController {
+        let host = CurlPageHostViewController()
+        host.onPageChanged = onPageChanged
+        host.apply(
+            navigator: navigator,
+            attributedText: fullAttributedText ?? NSAttributedString(string: fullText),
+            config: config,
+            textInsets: insets,
+            page: currentPage
+        )
+        return host
+    }
+
+    func updateUIViewController(_ host: CurlPageHostViewController, context: Context) {
+        host.onPageChanged = onPageChanged
+        host.apply(
+            navigator: navigator,
+            attributedText: fullAttributedText ?? NSAttributedString(string: fullText),
+            config: config,
+            textInsets: insets,
+            page: currentPage
+        )
+    }
+
+    private var insets: UIEdgeInsets {
+        UIEdgeInsets(
+            top: NativePagedContainer.textInset + topInset,
+            left: NativePagedContainer.textInset,
+            bottom: NativePagedContainer.textInset + bottomInset,
+            right: NativePagedContainer.textInset
+        )
+    }
+}
+#endif

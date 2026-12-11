@@ -120,6 +120,65 @@ extension TXTReaderContainerView {
         .accessibilityIdentifier("txtReaderPagedChapterContent")
     }
 
+    /// 仿真 reader: the system page-curl controller IS the surface, laid out
+    /// edge to edge so the sheet folds from the top of the display. Kept out of
+    /// the paged VStack on purpose — anything inside a stack is constrained to
+    /// the text box and the curl would start at the chrome line again.
+    @MainActor
+    func curlPagedReaderContent(
+        text: String,
+        attributedText: NSAttributedString,
+        scheme: ColorScheme
+    ) -> some View {
+        ZStack(alignment: .bottom) {
+            if let nav = uiState.pageNavigator {
+                CurlPagedTextView(
+                    navigator: nav,
+                    fullAttributedText: attributedText,
+                    fullText: text,
+                    config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
+                    currentPage: uiState.pagedCurrentPage,
+                    topInset: Self.pagedTopPadding(chromeVisible: isChromeVisible),
+                    // Equal to what the paginator reserved, indicator included:
+                    // a page that fits one line more than it was cut for shows
+                    // that line twice on the next page.
+                    bottomInset: Self.pagedBottomPadding(chromeVisible: isChromeVisible)
+                        + (chrome.bottomBarVisible ? 0 : Self.pageIndicatorHeight),
+                    onPageChanged: { newPage in
+                        // The navigator's own cursor must move with the paper.
+                        // Left behind, every later notification-driven turn
+                        // (side tap, auto-turn, chapter wrap) computed from the
+                        // stale index and yanked the page back.
+                        nav.jumpToPage(newPage)
+                        uiState.pagedCurrentPage = newPage
+                        if let range = nav.charRange(page: newPage) {
+                            viewModel.updateScrollPosition(charOffsetUTF16: range.location)
+                        }
+                    }
+                )
+                .ignoresSafeArea()
+
+                if nav.totalPages > 0 && !chrome.bottomBarVisible {
+                    Text(String(
+                        format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
+                        uiState.pagedCurrentPage + 1,
+                        nav.totalPages
+                    ))
+                        .font(.caption)
+                        .foregroundStyle(
+                            Color(settingsStore?.txtViewConfig(for: scheme).textColor ?? .label)
+                        )
+                        .padding(.bottom, ReaderSafeAreaResolver.windowSafeAreaBottom + 2)
+                        .accessibilityIdentifier("txtPageIndicator")
+                }
+            } else {
+                ProgressView()
+                    .accessibilityIdentifier("txtPaginationLoading")
+            }
+        }
+        .accessibilityIdentifier("txtReaderCurlContent")
+    }
+
     /// Coalesce same-run-loop geometry / chrome / attributed-text changes, then
     /// debounce layout-affecting slider updates for 150 ms. This keeps the first
     /// open immediate while allowing rapid font/spacing/theme changes to settle

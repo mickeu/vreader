@@ -84,6 +84,17 @@ final class NativeTextPageNavigator: PageNavigator {
         return nsString.substring(with: range)
     }
 
+    /// Attributed slice for an explicit page. The curl reader builds each page
+    /// view from this, so a page never has to become "current" to be rendered.
+    func attributedText(forPage page: Int, from attributedText: NSAttributedString) -> NSAttributedString? {
+        guard page >= 0, page < paginator.pages.count else { return nil }
+        let range = paginator.pages[page].charRange
+        guard range.location >= 0, range.location + range.length <= attributedText.length else {
+            return nil
+        }
+        return attributedText.attributedSubstring(from: range)
+    }
+
     /// Returns the attributed text for the current page, or nil if no pages.
     func currentPageAttributedText(from attributedText: NSAttributedString) -> NSAttributedString? {
         guard currentPage < paginator.pages.count else { return nil }

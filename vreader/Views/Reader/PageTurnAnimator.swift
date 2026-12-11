@@ -124,17 +124,37 @@ enum PageTurnAnimator {
         let screenSize = window?.bounds.size ?? container.bounds.size
         let sheet = UIView(frame: CGRect(origin: .zero, size: screenSize))
         sheet.backgroundColor = container.backgroundColor ?? .clear
-        guard let source = firstTextView(in: container) else { return sheet }
         let origin = container.convert(container.bounds, to: window ?? container).origin
-        let copy = UITextView(frame: CGRect(origin: origin, size: container.bounds.size))
-        copy.isEditable = false
-        copy.isSelectable = false
-        copy.isScrollEnabled = false
-        copy.backgroundColor = source.backgroundColor
-        copy.textContainerInset = source.textContainerInset
-        copy.textContainer.lineFragmentPadding = 0
-        copy.attributedText = source.attributedText
-        sheet.addSubview(copy)
+        let placed = CGRect(origin: origin, size: container.bounds.size)
+
+        if let source = firstTextView(in: container) {
+            // Text: copy the rendered string — sharp under the fold's
+            // perspective, and no rasterising step.
+            let copy = UITextView(frame: placed)
+            copy.isEditable = false
+            copy.isSelectable = false
+            copy.isScrollEnabled = false
+            copy.backgroundColor = source.backgroundColor
+            copy.textContainerInset = source.textContainerInset
+            copy.textContainer.lineFragmentPadding = 0
+            copy.attributedText = source.attributedText
+            sheet.addSubview(copy)
+            return sheet
+        }
+
+        // Every other format (EPUB's WKWebView, PDFView, AZW3's web view) has
+        // no text view to copy. A live snapshot view is the general answer: it
+        // is still a view, still composited, so the fold stays sharp instead of
+        // being a flattened image.
+        if let snapshot = container.snapshotView(afterScreenUpdates: false) {
+            snapshot.frame = placed
+            sheet.addSubview(snapshot)
+            return sheet
+        }
+
+        let block = UIView(frame: placed)
+        block.backgroundColor = container.backgroundColor
+        sheet.addSubview(block)
         return sheet
     }
 

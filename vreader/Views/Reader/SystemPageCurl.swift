@@ -65,11 +65,41 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
             view.addSubview(content)
         }
 
+        /// Y offset this page has been given relative to UIKit's curl host.
+        /// The system moves the page inside the sheet while folding; without
+        /// measuring it the text drifts against the fold and the first line
+        /// appears to jump at the start of every turn.
+        private var reportedShift: CGFloat = -1
+
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
             if content.frame != view.bounds {
                 content.frame = view.bounds
             }
+            guard let host = curlHostView() else { return }
+            let shift = view.convert(.zero, to: host).y
+            guard shift >= 0, abs(shift - reportedShift) > 0.5 else { return }
+            reportedShift = shift
+            DiagLog.write("curl shift measured: \(shift) pt")
+            // Cancel the drift: the page keeps the exact position it had
+            // before the fold moved it.
+            content.transform = CGAffineTransform(translationX: 0, y: -shift)
+        }
+
+        /// Walks up to the view the curl is actually laid out in. Matched by
+        /// class name on purpose — the concrete types are UIKit's and not part
+        /// of any public contract, so anything stricter would break on an OS
+        /// update.
+        private func curlHostView() -> UIView? {
+            var candidate = view.superview
+            while let current = candidate {
+                let name = NSStringFromClass(type(of: current))
+                if name.contains("Curl") || name.contains("Page") {
+                    return current
+                }
+                candidate = current.superview
+            }
+            return nil
         }
     }
 
@@ -155,15 +185,11 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         // because a curl that begins at the chrome line looks like it was cut
         // off. The top bar is drawn above this layer, so it stays put while the
         // paper peels away underneath it.
-        let window = container.window
-        let screenBounds = window?.bounds ?? container.bounds
-        let screenFrame = container.convert(container.bounds, to: window ?? container)
-        controller.view.frame = CGRect(
-            x: 0,
-            y: 0,
-            width: screenBounds.width,
-            height: max(screenFrame.maxY, container.bounds.height)
-        )
+        // One coordinate system for everything: whichever view the sheet is
+        // mounted on. Mixing the container's local size with its window-space
+        // frame produced heights that were neither.
+        let hostView = container.window ?? container
+        controller.view.frame = hostView.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         controller.view.clipsToBounds = true
         pageController = controller
@@ -172,7 +198,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         // container's own bounds; the chrome is a later SwiftUI layer and still
         // rides on top of anything added here.
         host.addChild(controller)
-        (window ?? container).addSubview(controller.view)
+        hostView.addSubview(controller.view)
         controller.didMove(toParent: host)
 
         // Open on the page that has a neighbour in the turn's direction, so

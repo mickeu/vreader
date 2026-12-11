@@ -467,6 +467,17 @@ struct TXTReaderContainerView: View {
             // readable continuous content until chapterless pagination exists.
             chapterlessPagedFallbackView
         } else if isPagedChapterMode,
+                  settingsStore?.pageTurnAnimation == .curl,
+                  let chapterText = viewModel.currentChapterText,
+                  let attrStr = chapterAttrString {
+            // 仿真 has its own full-screen surface; it must not go through the
+            // paged stack, which would clip the curl to the text box.
+            curlPagedReaderContent(
+                text: chapterText,
+                attributedText: attrStr,
+                scheme: colorScheme
+            )
+        } else if isPagedChapterMode,
                   let chapterText = viewModel.currentChapterText,
                   let attrStr = chapterAttrString {
             // Bug #284 / GH #1261: paged layout renders the current chapter one
