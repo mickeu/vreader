@@ -42,7 +42,7 @@ struct LanguageSettingsSection: View {
                         .foregroundStyle(.tint)
                         // Line the tick up with the toggle switches in the AI
                         // card below, which sit 34pt from the card edge.
-                        .frame(width: PillSwitch.trackWidth, alignment: .center)
+                        .frame(width: PillSwitchMetrics.trackWidth, alignment: .center)
                 }
             }
             // Own the whole row as the hit target. Without this the stacked

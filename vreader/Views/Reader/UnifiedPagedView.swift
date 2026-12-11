@@ -27,8 +27,8 @@ struct UnifiedPagedView: UIViewRepresentable {
     let pageText: String?
     /// Attributed text for the current page (rich formatting from MD/EPUB).
     let pageAttributedText: NSAttributedString?
-    /// Page turn animation style (B11). Defaults to .none for backward compatibility.
-    var pageTurnAnimation: PageTurnAnimation = .none
+    /// Page turn animation style (B11). Defaults to .slide — the only non-curl style.
+    var pageTurnAnimation: PageTurnAnimation = .slide
 
     func makeUIView(context: Context) -> UnifiedPagedContainer {
         let container = UnifiedPagedContainer()

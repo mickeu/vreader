@@ -1207,8 +1207,7 @@ struct ReaderContainerView: View {
                 modelContainer: modelContext.container,
                 settingsStore: settingsStore,
                 readerToken: readerToken,
-                ttsService: ttsService,
-                isChromeVisible: isChromeVisible
+                ttsService: ttsService
             )
         case .pdfKit:
             PDFReaderHost(

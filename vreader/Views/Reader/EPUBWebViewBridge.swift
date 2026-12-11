@@ -137,7 +137,7 @@ struct EPUBWebViewBridge: UIViewRepresentable {
     /// while feeding the windowed spine-index + fraction to `onProgressChange`.
     var continuousScroll: EPUBContinuousScrollConfig?
     /// Chosen page-turn style, supplied by the reader container.
-    var pageTurnAnimation: PageTurnAnimation = .none
+    var pageTurnAnimation: PageTurnAnimation = .slide
     /// Whether paged layout is enabled (CSS multi-column pagination).
     var isPaged: Bool = false
     /// Page index to navigate to in paged mode (0-based).

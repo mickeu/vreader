@@ -54,11 +54,6 @@ struct ReadiumEPUBHost: View {
     /// WI-10b: shared TTS service (from `ReaderContainerView`), observed by
     /// `+TTSFollow` to auto-advance the navigator. Optional → existing call sites compat.
     var ttsService: TTSService?
-    /// Bug #299: the dispatcher's shared chrome-visibility (same source of truth
-    /// as the top chrome) — gates the bottom chrome (scrubber + toolbar) this
-    /// host mounts in its own `bottomOverlay`. Default `true` keeps existing test
-    /// call sites compiling; the live dispatcher always passes its `isChromeVisible`.
-    var isChromeVisible: Bool = true
     /// Asked to hide the chrome (the bottom bar's close button). The host does
     /// not own that state — the dispatcher does — so it bubbles up.
     var onRequestHideChrome: (() -> Void)? = nil

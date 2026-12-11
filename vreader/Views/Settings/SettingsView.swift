@@ -151,6 +151,9 @@ struct SettingsView: View {
                         .foregroundStyle(Color.red)
                         .frame(width: 30, height: 30)
                         .glassEffect(.clear.interactive(), in: Circle())
+                        // The glass disc is 30pt; HIG wants 44. The extra area
+                        // is invisible and only widens the touch target.
+                        .contentShape(Circle().inset(by: -7))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10n.text("settings.close"))

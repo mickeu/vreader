@@ -297,9 +297,9 @@ targets:
         CFBundleDocumentTypes:
           - CFBundleTypeName: EPUB Book
             CFBundleTypeRole: Viewer
-            # Alternate, like the formats that already show up in the share
-            # sheet. Owner collides with the system Books app, which keeps
-            # vreader out of the list.
+            # Default, not Alternate: on iOS 27 Alternate keeps vreader out of
+            # the share sheet entirely. Owner collides with the system Books
+            # app, so Default is the only rank that lists us.
             LSHandlerRank: Default
             CFBundleTypeExtensions:
               - epub

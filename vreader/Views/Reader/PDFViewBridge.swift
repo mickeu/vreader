@@ -57,7 +57,7 @@ struct PDFViewBridge: UIViewRepresentable {
     /// to `.readerContentTapped` — the legacy chrome-toggle behavior.
     var layout: EPUBLayoutPreference?
     /// Selected page-turn style for programmatic page changes.
-    var pageTurnAnimation: PageTurnAnimation = .none
+    var pageTurnAnimation: PageTurnAnimation = .slide
 
     func makeUIView(context: Context) -> PDFView {
         let pdfView = PDFView()

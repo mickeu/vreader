@@ -563,6 +563,7 @@ final class TXTReaderViewModel {
             AppLogger.txt.error("openContinuous failed, falling back: \(error)")
             await txtService.close()
             guard consumeOpenFallback() else {
+                openedContinuously = false
                 isLoading = false
                 errorMessage = L10n.text("error.file.open")
                 return
@@ -571,6 +572,8 @@ final class TXTReaderViewModel {
         }
 
         guard myGeneration == openGeneration else {
+            // A newer open owns the state; this one never built continuous data.
+            openedContinuously = false
             await txtService.close(); isLoading = false; return
         }
 
@@ -587,6 +590,7 @@ final class TXTReaderViewModel {
             AppLogger.txt.debug("openContinuous: <2 chapters, falling back to chapter-based")
             await txtService.close()
             guard consumeOpenFallback() else {
+                openedContinuously = false
                 isLoading = false
                 errorMessage = L10n.text("error.file.open")
                 return
@@ -605,6 +609,7 @@ final class TXTReaderViewModel {
             AppLogger.txt.error("openContinuous full decode failed, falling back: \(error)")
             await txtService.close()
             guard consumeOpenFallback() else {
+                openedContinuously = false
                 isLoading = false
                 errorMessage = L10n.text("error.file.open")
                 return
@@ -614,6 +619,8 @@ final class TXTReaderViewModel {
         }
 
         guard myGeneration == openGeneration else {
+            // A newer open owns the state; this one never built continuous data.
+            openedContinuously = false
             await txtService.close(); isLoading = false; return
         }
 
@@ -624,6 +631,7 @@ final class TXTReaderViewModel {
             AppLogger.txt.debug("openContinuous: empty book, falling back to chapter-based")
             await txtService.close()
             guard consumeOpenFallback() else {
+                openedContinuously = false
                 isLoading = false
                 errorMessage = L10n.text("error.file.open")
                 return
@@ -938,6 +946,9 @@ final class TXTReaderViewModel {
     // MARK: - Private: State Reset
 
     private func resetState() {
+        // A closed book has no mode. Leaving the flag set made a reopened or
+        // reused model claim "still continuous" and skip the layout switch.
+        openedContinuously = false
         textContent = nil
         totalTextLengthUTF16 = 0
         totalWordCount = 0

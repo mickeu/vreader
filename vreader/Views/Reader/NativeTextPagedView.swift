@@ -358,6 +358,8 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         tap.require(toFail: doubleTap)
         addGestureRecognizer(tap)
         addGestureRecognizer(doubleTap)
+        ownTap = tap
+        ownDoubleTap = doubleTap
         // UITextView ships its own double-tap recogniser that selects a word.
         // Ours must win, otherwise a double tap in TXT reading silently turns
         // into text selection and the bottom settings never appear.
@@ -368,21 +370,24 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
             builtIn.require(toFail: doubleTap)
         }
 
-        // The text view owns long-press selection and the selection menu.
-        // Without a delegate saying otherwise, our taps fight its internal
-        // recognisers and a long press can end up cancelling both, leaving the
-        // reader with no card and no chrome. Let them run together and drop
-        // our taps as soon as a long press begins.
-        // Swipe is the gesture readers reach for first. Until now paging was
-        // tap-only, so a left/right swipe did nothing.
-        let swipeLeft = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
-        swipeLeft.direction = .left
-        swipeLeft.cancelsTouchesInView = false
-        addGestureRecognizer(swipeLeft)
-        let swipeRight = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
-        swipeRight.direction = .right
-        swipeRight.cancelsTouchesInView = false
-        addGestureRecognizer(swipeRight)
+        // Swipe is the gesture readers reach for first. Paged layout only: in scroll layout the same drag is the scroll,
+        // and a swipe recogniser here would turn the page instead of moving
+        // the text. The flag is read at recognition time, so a layout change
+        // takes effect without rebuilding the container.
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
+            swipe.direction = direction
+            swipe.cancelsTouchesInView = false
+            swipe.delegate = self
+            addGestureRecognizer(swipe)
+            ownSwipes.append(swipe)
+        }
+        // UIKit runs the text view's own drag/selection recognisers alongside
+        // ours otherwise; waiting for them to fail keeps a text drag from
+        // turning the page.
+        for existing in gestureRecognizers ?? [] where existing is UIPanGestureRecognizer {
+            for swipe in ownSwipes { swipe.require(toFail: existing) }
+        }
 
         longPressWatch = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPressWatch(_:)))
         longPressWatch.cancelsTouchesInView = false
@@ -393,10 +398,18 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// Tracks long-press starts so a tap recogniser still waiting for its
     /// second tap can be cancelled, instead of swallowing the gesture.
     private var longPressWatch: UILongPressGestureRecognizer?
+    /// Our own tap recognisers, so long-press handling never touches the
+    /// text view's built-in selection gestures.
+    private weak var ownTap: UITapGestureRecognizer?
+    private weak var ownDoubleTap: UITapGestureRecognizer?
+    /// The two horizontal swipe recognisers, gated on paged layout.
+    private var ownSwipes: [UISwipeGestureRecognizer] = []
 
     /// Routes a horizontal swipe through the same tap-zone decision a tap
     /// would make, so swipe, tap and the animation setting all agree.
     @objc private func handleSwipe(_ gesture: UISwipeGestureRecognizer) {
+        // Scroll layout gestures belong to the text, not to paging.
+        guard pagedLayout == .paged else { return }
         guard let textView = gesture.view as? UITextView else { return }
         // A live selection owns the gesture until the reader dismisses it.
         if textView.selectedRange.length > 0 { return }
@@ -409,14 +422,16 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
-        for case let tap as UITapGestureRecognizer in gestureRecognizers ?? []
-        where tap !== gesture {
+        // Only our own recognisers. Flipping every tap on the view also reset
+        // the text view's built-in selection recognisers mid-drag, which made
+        // selections and the edit menu drop out intermittently.
+        for tap in [ownTap, ownDoubleTap].compactMap({ $0 }) {
             tap.isEnabled = false
             tap.isEnabled = true
         }
     }
 
-    override func gestureRecognizer(
+    func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {

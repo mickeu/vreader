@@ -22,7 +22,7 @@ struct ReaderSettingsStore_PageTurnAnimationTests {
         ReaderSettingsStore(defaults: UserDefaults(suiteName: "RSS-PTA-\(UUID().uuidString)")!)
     }
 
-    @Test func defaultPageTurnAnimation_isNone() {
+    @Test func defaultPageTurnAnimation_isSlide() {
         let store = makeStore()
         #expect(store.pageTurnAnimation == .slide)
     }

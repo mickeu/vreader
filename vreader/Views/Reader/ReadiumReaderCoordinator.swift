@@ -234,15 +234,32 @@ extension ReadiumReaderCoordinator: EPUBNavigatorDelegate {
            now.timeIntervalSince(lastTapTime) < Self.doubleTapWindow,
            abs(point.x - lastTapPoint.x) < Self.doubleTapSlop,
            abs(point.y - lastTapPoint.y) < Self.doubleTapSlop {
-            lastTapTime = nil
-            lastTapPoint = nil
+            // Second tap: it was a double tap, so cancel the single tap the
+            // first one queued and reveal the settings bar instead.
+            pendingSingleTap?.cancel()
+            pendingSingleTap = nil
+            self.lastTapTime = nil
+            self.lastTapPoint = point
             NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
             return
         }
-        lastTapTime = now
-        lastTapPoint = point
-        ReaderTapZoneRouter.dispatch(
-            x: point.x, totalWidth: width, layout: currentLayout
+        self.lastTapTime = now
+        self.lastTapPoint = point
+        // Hold the single tap for the double-tap window. Dispatching it
+        // immediately made the first half of a double tap turn a page (or
+        // toggle the chrome) before the second half opened the settings bar.
+        pendingSingleTap?.cancel()
+        // Capture the layout now: by the time the window closes the reader may
+        // have switched to scrolling, and a deferred paged tap would turn a
+        // page the user was about to scroll.
+        let layout = currentLayout
+        let scheduled = DispatchWorkItem { [weak self] in
+            self?.pendingSingleTap = nil
+            ReaderTapZoneRouter.dispatch(x: point.x, totalWidth: width, layout: layout)
+        }
+        pendingSingleTap = scheduled
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + Self.doubleTapWindow, execute: scheduled
         )
     }
 
@@ -255,6 +272,9 @@ extension ReadiumReaderCoordinator: EPUBNavigatorDelegate {
     /// detection. Cleared once a pair is matched.
     private var lastTapTime: Date?
     private var lastTapPoint: CGPoint?
+    /// The single tap waiting out the double-tap window. Cancelled when the
+    /// second tap arrives.
+    private var pendingSingleTap: DispatchWorkItem?
 
     /// WI-8 (new-highlight): Readium fires this once when a text selection is
     /// finalized, carrying the `Selection` (its `locator.text` highlight/before/
