@@ -110,6 +110,15 @@ struct NativeTextPagedView: UIViewRepresentable {
                     scratchText.backgroundColor = .clear
                     scratchText.textContainerInset = container.textView.textContainerInset
                     scratchText.textContainer.lineFragmentPadding = 0
+                    scratchText.alwaysBounceVertical = false
+                    scratchText.bounces = false
+                    // Attach and size it BEFORE the text lands, so the offset
+                    // `applyContent` parks is computed against the real
+                    // viewport. Filling a zero-sized, unattached text view and
+                    // sizing it afterwards risks the snapshot drawing the new
+                    // page a few points off.
+                    scratch.addSubview(scratchText)
+                    scratchText.frame = scratch.bounds
                     Self.applyContent(
                         to: scratchText,
                         coordinator: coordinator,
@@ -118,8 +127,6 @@ struct NativeTextPagedView: UIViewRepresentable {
                         fullText: targetPlain,
                         navigator: targetNavigator
                     )
-                    scratch.addSubview(scratchText)
-                    scratchText.frame = scratch.bounds
                 }
             ) {
                 Self.applyContent(
@@ -342,12 +349,6 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         tv.isEditable = false
         tv.isSelectable = true
         tv.isScrollEnabled = false
-        // A paged text view never scrolls, yet `alwaysBounceVertical` and a
-        // non-zero offset still let UIKit nudge it during a text swap. Both
-        // off means the only offset it can have is the one this file parks it
-        // at, which is what keeps the first line pinned under the top bar.
-        tv.alwaysBounceVertical = false
-        tv.bounces = false
         tv.textContainerInset = UIEdgeInsets(
             top: NativePagedContainer.textInset,
             left: NativePagedContainer.textInset,
@@ -702,12 +703,18 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// pagination and rendering agree on the usable interior.
     func applyContentInsets(_ insets: EdgeInsets) {
         let base = Self.textInset
-        textView.textContainerInset = UIEdgeInsets(
+        let next = UIEdgeInsets(
             top: base + insets.top,
             left: base + insets.leading,
             bottom: base + insets.bottom,
             right: base + insets.trailing
         )
+        // Changing the inset moves the text origin. Re-park the content offset
+        // in the same step, otherwise the first line shifts on every layout
+        // pass that only re-applies insets (chrome toggle, rotation, resize).
+        guard textView.textContainerInset != next else { return }
+        textView.textContainerInset = next
+        textView.contentOffset = CGPoint(x: 0, y: -next.top)
     }
 
     func animatePageChange(
