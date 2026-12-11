@@ -403,8 +403,8 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         // instead of failing — which left swipes doing nothing at all in paged
         // mode. A pan that claims itself only once the drag is clearly
         // horizontal competes fairly with scrolling and wins on a page turn.
-        let horizontalPan = UIPanGestureRecognizer(target: self, action: #selector(handleHorizontalPan(_:)))
-        horizontalPan.maximumNumberOfTouches = 1
+        let horizontalPan = HorizontalDragRecognizer(target: self, action: #selector(handleHorizontalPan(_:)))
+        horizontalPan.delegate = self
         // A screenshot taken the instant the finger moves is wasted work for
         // every accidental nudge; the pan only claims the touch once it is
         // clearly a drag, and `beginFollowingTurn` then captures the sheet.
@@ -429,7 +429,7 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     private weak var ownTap: UITapGestureRecognizer?
     private weak var ownDoubleTap: UITapGestureRecognizer?
     /// The horizontal drag that turns pages, gated on paged layout.
-    private weak var horizontalPagingPan: UIPanGestureRecognizer?
+    private weak var horizontalPagingPan: HorizontalDragRecognizer?
     /// Sheet currently following the finger, nil between gestures.
     private var followingTurn: PageTurnAnimator.DragTurn?
     /// Which way the in-flight drag is pulling.
@@ -444,38 +444,34 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
 
     /// Routes a horizontal swipe through the same tap-zone decision a tap
     /// would make, so swipe, tap and the animation setting all agree.
-    @objc private func handleHorizontalPan(_ pan: UIPanGestureRecognizer) {
-        // A live selection owns the gesture until the reader dismisses it.
-        if textView.selectedRange.length > 0 {
-            releaseFollowingTurnIfNeeded()
-            return
-        }
-        // `gestureRecognizerShouldBegin` already refused anything that is not
-        // a clear horizontal drag, so this handler never has to guess.
-        switch pan.state {
+    @objc private func handleHorizontalPan(_ drag: HorizontalDragRecognizer) {
+        // The recogniser has already refused vertical travel and a live
+        // selection, so every callback here is a page turn in progress.
+        switch drag.state {
         case .began:
             dragDirectionLocked = true
             peakHorizontalVelocity = 0
             let direction: PageTurnAnimator.Direction =
-                pan.translation(in: self).x < 0 ? .forward : .backward
+                drag.direction > 0 ? .forward : .backward
             beginFollowingTurn(direction: direction)
         case .changed:
-            let velocityX = pan.velocity(in: self).x
-            if abs(velocityX) > abs(peakHorizontalVelocity) {
-                peakHorizontalVelocity = velocityX
-            }
-            updateFollowingTurn(pan)
+            peakHorizontalVelocity = drag.horizontalVelocity
+            updateFollowingTurn(drag)
         case .ended:
             defer {
                 dragDirectionLocked = false
                 peakHorizontalVelocity = 0
             }
-            if settleFollowingTurn(pan) { return }
-            let translationX = pan.translation(in: self).x
-            let farEnough = abs(translationX) >= bounds.width * 0.25
+            if settleFollowingTurn(drag) { return }
+            let width = bounds.width
+            guard width > 0 else { return }
+            let translationX = drag.translation.x
+            let farEnough = abs(translationX) >= width * 0.25
             let flicked = abs(peakHorizontalVelocity) >= 800
             guard farEnough || flicked else { return }
-            let forward = farEnough ? translationX < 0 : peakHorizontalVelocity < 0
+            let forward = farEnough
+                ? translationX < 0
+                : peakHorizontalVelocity < 0
             NotificationCenter.default.post(
                 name: forward ? .readerNextPage : .readerPreviousPage,
                 object: nil
@@ -500,31 +496,31 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         )
     }
 
-    private func updateFollowingTurn(_ gesture: UIPanGestureRecognizer) {
+    private func updateFollowingTurn(_ drag: HorizontalDragRecognizer) {
         guard let followingTurn, bounds.width > 0 else { return }
-        let drag = gesture.translation(in: self).x
+        let dx = drag.translation.x
         // A drag against the current direction pulls the sheet back to rest
         // instead of following past the edge.
         let progress = followingTurnIsForward
-            ? -drag / bounds.width
-            : drag / bounds.width
+            ? -dx / bounds.width
+            : dx / bounds.width
         followingTurn.update(progress: progress)
     }
 
     /// Applies the release decision. Returns true when a page turn was started,
     /// so the caller stops before posting the old notification path.
     @discardableResult
-    private func settleFollowingTurn(_ gesture: UIPanGestureRecognizer) -> Bool {
+    private func settleFollowingTurn(_ drag: HorizontalDragRecognizer) -> Bool {
         guard let turn = followingTurn, pagedLayout == .paged else {
             followingTurn = nil
             return false
         }
         followingTurn = nil
         let width = bounds.width
-        let drag = gesture.translation(in: self).x
+        let dx = drag.translation.x
         let peak = peakHorizontalVelocity
         peakHorizontalVelocity = 0
-        let progress = followingTurnIsForward ? -drag / width : drag / width
+        let progress = followingTurnIsForward ? -dx / width : dx / width
         let committed = progress >= 0.25 || abs(peak) >= 800
         turn.settle(progress: committed ? 1 : 0, threshold: 0.25, velocity: peak)
         guard committed else { return false }
@@ -557,35 +553,19 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
-        // Paging and text dragging must take turns. Letting them run together
-        // turned the page while the words moved under the finger.
-        let paging = gestureRecognizer === horizontalPagingPan || other === horizontalPagingPan
-        let textPan = gestureRecognizer === textView.panGestureRecognizer
-            || other === textView.panGestureRecognizer
-        if paging && textPan { return false }
-        // Everything else — long press vs selection, tap vs tap — may share.
-        return true
+        // The paging drag decides for itself, and only after the finger has
+        // committed to a horizontal line. Until then it is `.possible` and
+        // holds nothing back, so the text view's own pan is free to run. Once
+        // it has claimed the touch this answer never comes into play — the
+        // text pan has already been cancelled.
+        true
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
-              pan === horizontalPagingPan else { return true }
-        // Paging is paged-layout-only, and never while text is selected.
-        guard pagedLayout == .paged, textView.selectedRange.length == 0 else { return false }
-        // Paged layout only, and never while text is selected.
-        guard pagedLayout == .paged, textView.selectedRange.length == 0 else {
-            return false
-        }
-        // This is the one place the direction can be decided without stealing
-        // the touch from the text: UIKit asks *before* the pan starts, and by
-        // then the first movement has already produced a usable velocity.
-        // Refusing here is what keeps a vertical drag a text gesture — once a
-        // pan has begun there is no way back.
-        let velocity = pan.velocity(in: self)
-        let horizontal = abs(velocity.x)
-        let vertical = abs(velocity.y)
-        // A tiny or diagonal movement is not a page turn.
-        return horizontal >= 40 && horizontal > vertical * 1.2
+        guard gestureRecognizer === horizontalPagingPan else { return true }
+        // Paging is paged-layout-only, and never while text is selected:
+        // a live selection owns the gesture until the reader dismisses it.
+        return pagedLayout == .paged && textView.selectedRange.length == 0
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
