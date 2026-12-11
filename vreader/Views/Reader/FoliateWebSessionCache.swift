@@ -82,8 +82,10 @@ final class FoliateWebSessionCache {
     }
 
     /// A warm WebView costs far more than the file it came from, so the count
-    /// is capped independently of the memory budget.
-    private static let maximumSessions = 2
+    /// is capped independently of the memory budget — but at the same twelve
+    /// books the reader cache keeps, so reopening a book you read recently
+    /// never reloads it.
+    private static let maximumSessions = BookOpenCache.maximumEntries
 
     private func trimToCount(_ limit: Int) {
         guard sessions.count > limit else { return }

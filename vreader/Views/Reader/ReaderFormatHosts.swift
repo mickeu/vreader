@@ -111,6 +111,14 @@ struct PDFReaderHost: View {
             viewModel = loaded as? PDFReaderViewModel
         }
         .onDisappear {
+            // Persist the last position even when the book stays cached: the
+            // relocate debounce may not have fired yet, and a book reopened
+            // after the app is killed would otherwise start from an older CFI.
+            if let session = BookOpenCache.shared.value(
+                for: fingerprint.canonicalKey, as: FoliateReaderSession.self
+            ) {
+                session.lastLocationCFI = session.viewModel.currentCFI
+            }
             BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
             BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
         }
@@ -328,9 +336,10 @@ struct FoliateReaderHost: View {
             ) {
                 viewModel = cached.viewModel
                 // A fresh WebView is created on every mount and needs a CFI to
-                // position itself, so the last known location travels with the
-                // cached model.
-                lastLocationCFI = cached.lastLocationCFI ?? cached.viewModel.currentCFI
+                // position itself. The model's live CFI is the authority — the
+                // session field is only a fallback for the moment before the
+                // first relocate arrives.
+                lastLocationCFI = cached.viewModel.currentCFI ?? cached.lastLocationCFI
                 return
             }
             let persistence = PersistenceActor(modelContainer: modelContainer)

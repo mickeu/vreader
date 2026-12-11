@@ -326,11 +326,13 @@ struct PDFViewBridge: UIViewRepresentable {
         }
 
         Task {
-            // Parsing happens off the main actor inside the helper; only the
-            // finished document crosses back. `PDFDocument` is not sendable, so
-            // it must not be captured by the task itself — the helper returns
-            // it directly into this main-actor context.
-            guard let document = await Self.loadDocumentOffMainThread(url: fileURL) else {
+            // Only the raw bytes cross the actor boundary: `Data` is sendable,
+            // `PDFDocument` is not. Reading the file off the main thread keeps
+            // a large PDF from stalling the open, and the document itself is
+            // built here on the main actor where PDFKit is safe to use.
+            let data = await Self.readFileOffMainThread(url: fileURL)
+            guard let document = data.flatMap(PDFDocument.init(data:))
+                    ?? PDFDocument(url: fileURL) else {
                 viewModel.documentDidFailToLoad(error: L10n.text("error.pdf.document.load"))
                 return
             }
@@ -358,12 +360,14 @@ struct PDFViewBridge: UIViewRepresentable {
         }
     }
 
-    /// Parses the PDF away from the main thread. The returned document is
-    /// created inside the detached scope and handed straight back, which keeps
-    /// the non-sendable PDFKit object out of any cross-actor capture.
-    nonisolated private static func loadDocumentOffMainThread(url: URL) async -> PDFDocument? {
+    /// Reads the file away from the main thread.
+    ///
+    /// Returns `Data` rather than a `PDFDocument`: the document is not sendable
+    /// and may not cross an actor boundary, so it is constructed on the main
+    /// actor from these bytes. The read is what costs time on a large file.
+    nonisolated private static func readFileOffMainThread(url: URL) async -> Data? {
         await Task.detached(priority: .userInitiated) {
-            PDFDocument(url: url)
+            try? Data(contentsOf: url, options: .mappedIfSafe)
         }.value
     }
 

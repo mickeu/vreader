@@ -39,7 +39,7 @@ final class BookOpenCache {
     private static let trimTargetBytes: UInt64 = 300 * 1024 * 1024
     /// A hard ceiling on cached books regardless of memory, so "no limit" can
     /// never turn into an unbounded object graph on a large-memory device.
-    private static let maximumEntries = 12
+    static let maximumEntries = 12
     /// Trimming walks the whole process's footprint, so it is throttled: only
     /// every `trimInterval` between checks.
     private static let trimInterval: TimeInterval = 20
