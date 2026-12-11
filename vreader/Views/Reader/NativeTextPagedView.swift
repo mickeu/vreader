@@ -402,6 +402,10 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     private weak var ownDoubleTap: UITapGestureRecognizer?
     /// The horizontal drag that turns pages, gated on paged layout.
     private weak var horizontalPagingPan: UIPanGestureRecognizer?
+    /// Sheet currently following the finger, nil between gestures.
+    private var followingTurn: PageTurnAnimator.DragTurn?
+    /// Which way the in-flight drag is pulling.
+    private var followingTurnIsForward = true
     /// Peak horizontal speed seen during this drag, so a flick still registers
     /// when the finger has already slowed by the time it lifts.
     private var peakHorizontalVelocity: CGFloat = 0
@@ -410,18 +414,24 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// would make, so swipe, tap and the animation setting all agree.
     @objc private func handleHorizontalPan(_ gesture: UIPanGestureRecognizer) {
         // A live selection owns the gesture until the reader dismisses it.
-        if textView.selectedRange.length > 0 { return }
+        if textView.selectedRange.length > 0 {
+            releaseFollowingTurnIfNeeded()
+            return
+        }
         switch gesture.state {
         case .began:
             // Reset first: a previous drag can leave a stale peak behind when
             // its .ended never reached this handler (selection early-return).
             peakHorizontalVelocity = gesture.velocity(in: self).x
+            beginFollowingTurn(gesture)
         case .changed:
             let velocity = gesture.velocity(in: self).x
             if abs(velocity) > abs(peakHorizontalVelocity) {
                 peakHorizontalVelocity = velocity
             }
+            updateFollowingTurn(gesture)
         case .ended:
+            if settleFollowingTurn(gesture) { break }
             let drag = gesture.translation(in: self)
             let peak = peakHorizontalVelocity
             peakHorizontalVelocity = 0
@@ -441,9 +451,68 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
             )
         case .cancelled, .failed:
             peakHorizontalVelocity = 0
+            followingTurn?.settle(progress: 0, threshold: 1, velocity: 0)
+            followingTurn = nil
         default:
             break
         }
+    }
+
+    /// Abandons a half-dragged sheet without turning the page.
+    private func releaseFollowingTurnIfNeeded() {
+        guard let turn = followingTurn else { return }
+        followingTurn = nil
+        turn.settle(progress: 0, threshold: 1, velocity: 0)
+    }
+
+    /// Starts a sheet the finger can drag. Nothing turns until the drag ends,
+    /// so a hesitant sideways touch does not flip a page.
+    private func beginFollowingTurn(_ gesture: UIPanGestureRecognizer) {
+        followingTurn = nil
+        guard pagedLayout == .paged else { return }
+        let direction: PageTurnAnimator.Direction =
+            gesture.velocity(in: self).x < 0 ? .forward : .backward
+        followingTurnIsForward = direction == .forward
+        followingTurn = PageTurnAnimator.beginDragTurn(
+            container: self,
+            animation: pageTurnAnimation,
+            direction: direction
+        )
+    }
+
+    private func updateFollowingTurn(_ gesture: UIPanGestureRecognizer) {
+        guard let followingTurn, bounds.width > 0 else { return }
+        let drag = gesture.translation(in: self).x
+        // A drag against the current direction pulls the sheet back to rest
+        // instead of following past the edge.
+        let progress = followingTurnIsForward
+            ? -drag / bounds.width
+            : drag / bounds.width
+        followingTurn.update(progress: progress)
+    }
+
+    /// Applies the release decision. Returns true when a page turn was started,
+    /// so the caller stops before posting the old notification path.
+    @discardableResult
+    private func settleFollowingTurn(_ gesture: UIPanGestureRecognizer) -> Bool {
+        guard let turn = followingTurn, pagedLayout == .paged else {
+            followingTurn = nil
+            return false
+        }
+        followingTurn = nil
+        let width = bounds.width
+        let drag = gesture.translation(in: self).x
+        let peak = peakHorizontalVelocity
+        peakHorizontalVelocity = 0
+        let progress = followingTurnIsForward ? -drag / width : drag / width
+        let committed = progress >= 0.25 || abs(peak) >= 800
+        turn.settle(progress: committed ? 1 : 0, threshold: 0.25, velocity: peak)
+        guard committed else { return false }
+        NotificationCenter.default.post(
+            name: followingTurnIsForward ? .readerNextPage : .readerPreviousPage,
+            object: nil
+        )
+        return true
     }
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {

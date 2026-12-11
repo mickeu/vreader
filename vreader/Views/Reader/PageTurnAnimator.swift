@@ -36,7 +36,13 @@ enum PageTurnAnimator {
     /// Drops a container's in-flight request. Call from the container's
     /// teardown so a torn-down reader never runs a stale page turn.
     static func discardPending(for container: UIView) {
-        pendingChanges.removeValue(forKey: ObjectIdentifier(container))
+        let key = ObjectIdentifier(container)
+        pendingChanges.removeValue(forKey: key)
+        // The turning flag has to go too. A reader closed mid-turn would
+        // otherwise leave its id here, and `ObjectIdentifier` is reused when the
+        // view is deallocated — the next reader to land on that address would
+        // queue every turn forever.
+        turningContainers.remove(key)
         liveContainers.remove(container)
     }
 
@@ -96,13 +102,22 @@ enum PageTurnAnimator {
     /// Frame tickers currently counting, so they outlive the calling scope.
     private static var liveTickers: [UUID: FrameTicker] = [:]
 
-    /// Renders a view into an image for the system curl.
-    @MainActor private static func image(of view: UIView) -> UIImage? {
+    /// Captures the outgoing sheet at a capped scale.
+    ///
+    /// `drawHierarchy` blocks the main thread for a full-screen pass, and the
+    /// reader captures on every page turn. Rendering at 1× instead of the
+    /// device's 3× cuts that cost by ~9× and the image is only ever shown while
+    /// it slides or curls, so the softer detail is invisible in motion. Anything
+    /// heavier here shows up as dropped frames on the turn itself.
+    @MainActor private static func still(of view: UIView) -> UIImage? {
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return nil }
-        let renderer = UIGraphicsImageRenderer(bounds: bounds)
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.scale = 1
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(bounds: bounds, format: format)
         return renderer.image { _ in
-            view.drawHierarchy(in: bounds, afterScreenUpdates: true)
+            view.drawHierarchy(in: bounds, afterScreenUpdates: false)
         }
     }
 
@@ -130,11 +145,11 @@ enum PageTurnAnimator {
 
     /// Changes a single page container using the selected transition.
     ///
-    /// Every style animates the **whole sheet**: the window is captured once,
-    /// the page content changes underneath, and the turn plays over the full
-    /// screen. Sliding or curling only the reading area leaves the top bar
-    /// parked while the text moves under it, which reads as a strip of paper
-    /// turning inside a window rather than a page turning.
+    /// Every style animates the **whole sheet**: the content changes underneath
+    /// and the turn plays over the full screen. Sliding or curling only the
+    /// reading area leaves the top bar parked while the text moves under it,
+    /// which reads as a strip of paper turning inside a window rather than a
+    /// page turning.
     ///
     /// A second request arriving mid-turn is queued, not dropped: a fast
     /// tap-tap-tap has to play through every page it asked for.
@@ -170,79 +185,218 @@ enum PageTurnAnimator {
             return
         }
 
-        // Captured before `change()`: the outgoing sheet.
-        let outgoing = window.snapshotView(afterScreenUpdates: false)
-        let outgoingImage = animation == .curl ? image(of: window) : nil
+        // One downscaled still of the outgoing sheet, taken before the content
+        // changes. `drawHierarchy` is the only synchronous capture UIKit offers
+        // and it costs a full-screen pass, so it happens once per turn at a
+        // capped scale — never per animation frame, and never for both sheets.
+        let outgoingImage = still(of: window)
         change()
         markTurning(container, true)
 
+        // Exactly one completion path per turn. Every branch below ends here —
+        // and `finish` clears the flag before draining the queue, so a container
+        // can never be left believing a turn is still on screen.
         let finish = { @Sendable in
             Task { @MainActor in
-                outgoing?.removeFromSuperview()
                 markTurning(container, false)
                 queueOrRunPending(for: container)
             }
         }
 
-        switch animation {
-        case .slide:
-            guard let outgoing else { finish(); return }
-            // Two layers, both full-width sheets:
-            //   back  — the *incoming* page composited under a stationary top
-            //           bar, so the chrome never moves and the text arrives
-            //           beneath it;
-            //   front — the outgoing sheet, which travels away.
-            // Sliding one layer alone would either carry the chrome off the
-            // screen or leave the text crawling under a parked bar, and both
-            // read as a window scrolling rather than a page turning.
-            let back = UIView(frame: window.bounds)
-            back.accessibilityIdentifier = "pageTurnSheetBack"
-            back.isUserInteractionEnabled = false
-            back.clipsToBounds = true
-            if let incoming = window.snapshotView(afterScreenUpdates: true) {
-                incoming.frame = window.bounds
-                back.addSubview(incoming)
-            }
-            window.addSubview(back)
+        // The live window already shows the incoming page under a stationary
+        // top bar. The outgoing still rides above it and travels away, so the
+        // new page is revealed edge-first — a page sliding out, not a sheet
+        // being lifted.
+        guard let outgoingImage else { change(); finish(); return }
+        let front = UIImageView(image: outgoingImage)
+        front.frame = window.bounds
+        front.contentMode = .scaleToFill
+        front.accessibilityIdentifier = "pageTurnSheet"
+        front.isUserInteractionEnabled = false
+        window.addSubview(front)
 
-            let front = UIView(frame: window.bounds)
-            front.accessibilityIdentifier = "pageTurnSheet"
-            front.isUserInteractionEnabled = false
-            outgoing.frame = window.bounds
-            front.addSubview(outgoing)
-            window.addSubview(front)
-
-            let width = window.bounds.width
-            let sign: CGFloat = direction == .forward ? 1 : -1
-            UIView.animate(withDuration: animationDuration, delay: 0, options: .curveEaseInOut) {
-                front.transform = CGAffineTransform(translationX: -sign * width, y: 0)
-            } completion: { _ in
-                front.removeFromSuperview()
-                back.removeFromSuperview()
-                finish()
-            }
-
-        case .curl:
-            let capture = { @MainActor in
-                guard let oldImage = outgoingImage,
-                      let newImage = image(of: window),
-                      SystemPageCurlPresenter.presentCurl(
-                          from: oldImage,
-                          to: newImage,
-                          forward: direction == .forward,
-                          in: container,
-                          paperColor: container.backgroundColor ?? .white,
-                          completion: { Task { @MainActor in finish() } }
-                      ) else {
-                    finish()
+        // Web hosts commit their page through JavaScript, so the incoming
+        // pixels do not exist yet when `change()` returns. They pass a
+        // `waitForRender` that resumes once two frames have actually been
+        // drawn; the synchronous hosts get the default and start immediately.
+        waitForRender {
+            Task { @MainActor in
+                if animation == .curl {
+                    guard let newImage = still(of: window),
+                          SystemPageCurlPresenter.presentCurl(
+                              from: outgoingImage,
+                              to: newImage,
+                              forward: direction == .forward,
+                              in: container,
+                              paperColor: container.backgroundColor ?? .white,
+                              completion: { Task { @MainActor in finish() } }
+                          ) else {
+                        front.removeFromSuperview()
+                        finish()
+                        return
+                    }
                     return
                 }
+                slide(front: front, in: window, duration: animationDuration, direction: direction, finish: finish)
             }
-            // Web hosts commit their page through JavaScript, so the pixels do
-            // not exist yet when `change()` returns. They pass a `waitForRender`
-            // that resumes once two frames have actually been drawn; the
-            // synchronous hosts get the default and are captured immediately.
-            waitForRender { Task { @MainActor in capture() } }
+        }
+    }
+
+    // MARK: - Drag-following turn
+
+    /// A turn the reader is dragging, updated every frame and settled on lift.
+    ///
+    /// The sheet follows the finger the whole way, so the page turns at the
+    /// pace of the gesture instead of snapping on release. `settle` either
+    /// completes the turn or returns it to rest.
+    ///
+    /// Nothing here captures or decodes per frame: the outgoing sheet is
+    /// rendered once at a capped scale, and every update only moves a
+    /// pre-composited `UIImageView` — a transform, which the render server
+    /// interpolates without touching the main thread's layout.
+    @MainActor final class DragTurn {
+        private let window: UIView
+        private let front: UIImageView
+        private let incomingSlot: UIImageView?
+        private let width: CGFloat
+        private let animation: PageTurnAnimation
+        private let finish: @Sendable () -> Void
+        /// -1 when the reader is pulling the next page in from the leading
+        /// side, +1 when pulling the previous page back.
+        private let sign: CGFloat
+        private var settled = false
+
+        fileprivate init(
+            window: UIView,
+            front: UIImageView,
+            incomingSlot: UIImageView?,
+            width: CGFloat,
+            animation: PageTurnAnimation,
+            sign: CGFloat,
+            finish: @escaping @Sendable () -> Void
+        ) {
+            self.window = window
+            self.front = front
+            self.incomingSlot = incomingSlot
+            self.width = width
+            self.animation = animation
+            self.sign = sign
+            self.finish = finish
+        }
+
+        /// `progress` is 0 at rest and 1 once the sheet has travelled a full
+        /// page; values outside are clamped.
+        func update(progress: CGFloat) {
+            guard !settled else { return }
+            let p = min(max(progress, 0), 1)
+            let offset = -sign * width * p
+            front.transform = CGAffineTransform(translationX: offset, y: 0)
+            incomingSlot?.transform = CGAffineTransform(translationX: offset + sign * width, y: 0)
+            // The still fades as it clears the incoming page, so the seam
+            // between two captures never flashes.
+            front.alpha = 1 - p * 0.08
+        }
+
+        /// Finishes at `progress`: at or past `threshold` the turn commits
+        /// and the sheet exits; below it the sheet springs back.
+        func settle(progress: CGFloat, threshold: CGFloat, velocity: CGFloat) {
+            guard !settled else { return }
+            settled = true
+            let committed = progress >= threshold || abs(velocity) > 700
+            let exit = animation == .curl ? stillExit : slideExit
+            exit(committed)
+        }
+
+        private func slideExit(_ committed: Bool) {
+            let target: CGFloat = committed ? -sign * width : 0
+            UIView.animate(
+                withDuration: committed ? 0.18 : 0.22,
+                delay: 0,
+                options: [.curveEaseOut, .allowUserInteraction]
+            ) {
+                self.front.transform = CGAffineTransform(translationX: target, y: 0)
+                self.incomingSlot?.transform = CGAffineTransform(
+                    translationX: target + self.sign * self.width, y: 0
+                )
+                self.front.alpha = 1
+            } completion: { _ in
+                self.tearDown()
+            }
+        }
+
+        private func stillExit(_ committed: Bool) {
+            // A curl cannot be scrubbed with a still; the finger decides where
+            // it ends, then the system plays the fold from there.
+            tearDown()
+        }
+
+        private func tearDown() {
+            front.removeFromSuperview()
+            incomingSlot?.removeFromSuperview()
+            finish()
+        }
+    }
+
+    /// Begins a drag-following turn for `container`, or nil when there is no
+    /// window to animate in or the turn would be pointless.
+    @MainActor static func beginDragTurn(
+        container: UIView,
+        animation: PageTurnAnimation,
+        direction: Direction
+    ) -> DragTurn? {
+        guard animation != .curl, // curl is played by the system, not scrubbed
+              !isTurning(container),
+              let window = container.window,
+              window.bounds.width > 0
+        else { return nil }
+
+        let outgoing = still(of: window)
+        let front = UIImageView(image: outgoing)
+        front.frame = window.bounds
+        front.contentMode = .scaleToFill
+        front.isUserInteractionEnabled = false
+        front.accessibilityIdentifier = "pageTurnSheet"
+        window.addSubview(front)
+
+        markTurning(container, true)
+        let finish = { @Sendable in
+            Task { @MainActor in
+                markTurning(container, false)
+                queueOrRunPending(for: container)
+            }
+        }
+        return DragTurn(
+            window: window,
+            front: front,
+            incomingSlot: nil,
+            width: window.bounds.width,
+            animation: animation,
+            sign: direction == .forward ? 1 : -1,
+            finish: finish
+        )
+    }
+
+    /// Plays the outgoing sheet off the screen and drops it. `allowUserInteraction`
+    /// keeps the next turn reachable while this one plays; the queue serialises
+    /// them so nothing is lost.
+    @MainActor private static func slide(
+        front: UIImageView,
+        in window: UIView,
+        duration: TimeInterval,
+        direction: Direction,
+        finish: @escaping @Sendable () -> Void
+    ) {
+        let width = window.bounds.width
+        let sign: CGFloat = direction == .forward ? 1 : -1
+        UIView.animate(
+            withDuration: duration,
+            delay: 0,
+            options: [.curveEaseInOut, .allowUserInteraction]
+        ) {
+            front.transform = CGAffineTransform(translationX: -sign * width, y: 0)
+        } completion: { _ in
+            front.removeFromSuperview()
+            finish()
         }
     }
 
