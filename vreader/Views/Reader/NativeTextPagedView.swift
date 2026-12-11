@@ -412,7 +412,11 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         // A live selection owns the gesture until the reader dismisses it.
         if textView.selectedRange.length > 0 { return }
         switch gesture.state {
-        case .began, .changed:
+        case .began:
+            // Reset first: a previous drag can leave a stale peak behind when
+            // its .ended never reached this handler (selection early-return).
+            peakHorizontalVelocity = gesture.velocity(in: self).x
+        case .changed:
             let velocity = gesture.velocity(in: self).x
             if abs(velocity) > abs(peakHorizontalVelocity) {
                 peakHorizontalVelocity = velocity
