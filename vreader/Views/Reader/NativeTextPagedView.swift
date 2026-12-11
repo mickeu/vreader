@@ -508,7 +508,10 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         let progress = followingTurnIsForward
             ? -dx / bounds.width
             : dx / bounds.width
-        followingTurn.update(progress: progress)
+        followingTurn.update(
+            progress: progress,
+            touchY: drag.location.y
+        )
     }
 
     /// Applies the release decision. Returns true when a page turn was started,

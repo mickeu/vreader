@@ -120,4 +120,8 @@ final class HorizontalDragRecognizer: UIGestureRecognizer {
     var translation: CGPoint {
         CGPoint(x: latest.x - origin.x, y: latest.y - origin.y)
     }
+
+    /// Where the tracked finger is now, in this recogniser's coordinate space.
+    /// The curl uses this to bend the paper towards the finger.
+    var location: CGPoint { latest }
 }

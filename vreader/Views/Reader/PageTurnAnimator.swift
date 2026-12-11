@@ -63,7 +63,9 @@ enum PageTurnAnimator {
         } else {
             pendingChanges[key] = queue
         }
-        Task { @MainActor in next() }
+        DispatchQueue.main.async { @MainActor in
+            next()
+        }
     }
 
     // MARK: - Types
@@ -436,7 +438,8 @@ enum PageTurnAnimator {
         private let incomingSlot: UIImageView?
         private let width: CGFloat
         private let animation: PageTurnAnimation
-        private let finish: @Sendable () -> Void
+        private let curl: PaperCurlView?
+        private let finish: @MainActor () -> Void
         /// -1 when the reader is pulling the next page in from the leading
         /// side, +1 when pulling the previous page back.
         private let sign: CGFloat
@@ -449,7 +452,8 @@ enum PageTurnAnimator {
             width: CGFloat,
             animation: PageTurnAnimation,
             sign: CGFloat,
-            finish: @escaping @Sendable () -> Void
+            finish: @escaping @MainActor () -> Void,
+            curl: PaperCurlView? = nil
         ) {
             self.window = window
             self.front = front
@@ -458,13 +462,18 @@ enum PageTurnAnimator {
             self.animation = animation
             self.sign = sign
             self.finish = finish
+            self.curl = curl
         }
 
         /// `progress` is 0 at rest and 1 once the sheet has travelled a full
         /// page; values outside are clamped.
-        func update(progress: CGFloat) {
+        func update(progress: CGFloat, touchY: CGFloat? = nil) {
             guard !settled else { return }
             let p = min(max(progress, 0), 1)
+            if let curl {
+                curl.update(progress: p, touchY: touchY ?? curl.bounds.midY)
+                return
+            }
             let offset = -sign * width * p
             front.transform = CGAffineTransform(translationX: offset, y: 0)
             incomingSlot?.transform = CGAffineTransform(translationX: offset + sign * width, y: 0)
@@ -501,14 +510,19 @@ enum PageTurnAnimator {
         }
 
         private func stillExit(_ committed: Bool) {
-            // A curl cannot be scrubbed with a still; the finger decides where
-            // it ends, then the system plays the fold from there.
-            tearDown()
+            guard let curl else {
+                tearDown()
+                return
+            }
+            curl.settle(committed: committed, velocity: 0) { @MainActor in
+                self.tearDown()
+            }
         }
 
         private func tearDown() {
             front.removeFromSuperview()
             incomingSlot?.removeFromSuperview()
+            curl?.removeFromSuperview()
             finish()
         }
     }
@@ -520,15 +534,17 @@ enum PageTurnAnimator {
         animation: PageTurnAnimation,
         direction: Direction
     ) -> DragTurn? {
-        guard animation != .curl, // curl is played by the system, not scrubbed
-              !isTurning(container),
+        guard !isTurning(container),
               let window = container.window,
               window.bounds.width > 0
         else { return nil }
 
         let outgoing = still(of: container)
-        // Same rule as the animated turn: the sheet covers the whole reading
-        // area, and the chrome floats above it untouched.
+        // The interactive curl needs both sheets before the real page is
+        // committed. The current screen is used for both at drag start: the
+        // destination remains covered until the notification-driven commit
+        // paints the real incoming page underneath on release.
+        guard let outgoing else { return nil }
         let front = UIImageView(image: outgoing)
         front.frame = container.bounds
         front.contentMode = .scaleToFill
@@ -537,11 +553,35 @@ enum PageTurnAnimator {
         container.addSubview(front)
 
         markTurning(container, true)
-        let finish = { @Sendable in
-            Task { @MainActor in
-                markTurning(container, false)
-                queueOrRunPending(for: container)
-            }
+        let finish = { @MainActor in
+            markTurning(container, false)
+            queueOrRunPending(for: container)
+        }
+        if animation == .curl {
+            let curl = PaperCurlView(
+                frame: container.bounds,
+                oldImage: outgoing,
+                // The destination page does not exist yet: it is only painted
+                // when the release commits. Until then the paper is the old
+                // page on both faces, which is what a real page looks like
+                // while the corner is being lifted.
+                newImage: outgoing,
+                direction: direction,
+                paperColor: container.backgroundColor ?? .white
+            )
+            curl.accessibilityIdentifier = "interactivePaperCurl"
+            container.addSubview(curl)
+            front.removeFromSuperview()
+            return DragTurn(
+                window: window,
+                front: UIImageView(),
+                incomingSlot: nil,
+                width: container.bounds.width,
+                animation: animation,
+                sign: direction == .forward ? 1 : -1,
+                finish: finish,
+                curl: curl
+            )
         }
         return DragTurn(
             window: window,
@@ -550,7 +590,8 @@ enum PageTurnAnimator {
             width: container.bounds.width,
             animation: animation,
             sign: direction == .forward ? 1 : -1,
-            finish: finish
+            finish: finish,
+            curl: nil
         )
     }
 
