@@ -340,13 +340,16 @@ enum PageTurnAnimator {
 
             // The incoming page is rendered off-screen, where TextKit may take
             // as long as it likes.
-            let incomingLayer = container.snapshotView(afterScreenUpdates: false)
-            var incomingImage: UIImage?
-            if let incomingLayer {
-                incomingLayer.frame = container.bounds
-                prepare(incomingLayer)
-                incomingImage = still(of: incomingLayer)
-            }
+            // A plain off-screen container, not a snapshot: a snapshot view
+            // already carries the old page's pixels, so the new page would be
+            // drawn on top of the old one.
+            let incomingLayer = UIView(frame: container.bounds)
+            incomingLayer.backgroundColor = container.backgroundColor
+            incomingLayer.isOpaque = container.isOpaque
+            prepare(incomingLayer)
+            incomingLayer.setNeedsLayout()
+            incomingLayer.layoutIfNeeded()
+            let incomingImage = still(of: incomingLayer)
             guard let incomingImage else {
                 commit()
                 markTurning(container, false)
@@ -405,11 +408,12 @@ enum PageTurnAnimator {
                 outgoingView.transform = CGAffineTransform(translationX: -dx, y: 0)
                 incomingView.transform = .identity
             } completion: { _ in
-                // The real page is committed only now: the two stills have
-                // landed, so the TextKit re-layout happens off-screen.
-                finish()
+                // Take the stills down first: `finish()` commits the real page
+                // and immediately drains the queue, and the next turn must not
+                // snapshot a container that still has these views in it.
                 incomingView.removeFromSuperview()
                 outgoingView.removeFromSuperview()
+                finish()
             }
         }
     }

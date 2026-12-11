@@ -183,7 +183,7 @@ final class LibraryViewModel {
         await BookTranslationCoordinator.shared.cancelAndPurgeThrowing(
             bookFingerprintKey: fingerprintKey
         )
-        SearchIndexPurger.removeBook(fingerprintKey: fingerprintKey)
+        await SearchIndexPurger.cancelAndRemoveIndex(fingerprintKey: fingerprintKey)
         PerBookSettingsStore.delete(
             for: fingerprintKey,
             baseURL: PerBookSettingsStore.baseURL

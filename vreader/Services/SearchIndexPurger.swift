@@ -15,4 +15,22 @@ enum SearchIndexPurger {
         guard let store = try? PersistentSearchIndex.makeStore() else { return }
         try? store.removeBook(fingerprintKey: fingerprintKey)
     }
+
+    /// Removes a book that a background index job may still be writing.
+    ///
+    /// Cancelling first is not optional: the job awaits the indexer, so a
+    /// deletion that only wiped the rows would be undone the moment the
+    /// in-flight job resumed. `waitForQueueToDrain` gives it a chance to stop.
+    static func cancelAndRemoveIndex(fingerprintKey: String) async {
+        guard let fingerprint = DocumentFingerprint(canonicalKey: fingerprintKey) else {
+            removeBook(fingerprintKey: fingerprintKey)
+            return
+        }
+        if let store = try? PersistentSearchIndex.makeStore() {
+            let service = SearchService(store: store)
+            let coordinator = BackgroundIndexingCoordinator(searchService: service)
+            await coordinator.cancelIndexing(fingerprint: fingerprint)
+        }
+        removeBook(fingerprintKey: fingerprintKey)
+    }
 }
