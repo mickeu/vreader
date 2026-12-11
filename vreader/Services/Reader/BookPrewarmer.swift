@@ -31,17 +31,27 @@ enum BookPrewarmer {
     /// opening a book) can stop the old ones instead of decoding the same
     /// files twice in the background.
     private static var tasks: [String: Task<Void, Never>] = [:]
+    /// Identity of each warm task, so a finished one only clears its own slot.
+    private static var tokens: [String: UUID] = [:]
+
+    private static func releaseTask(for key: String, token: UUID) {
+        guard tokens[key] == token else { return }
+        tasks[key] = nil
+        tokens[key] = nil
+    }
 
     /// Stops every warm in flight. Called when the library goes away: a warm
     /// whose screen is gone is pure cost.
     static func cancelAll() {
         for (_, task) in tasks { task.cancel() }
         tasks.removeAll()
+        tokens.removeAll()
     }
 
     /// Stops the warm for one book, so the user's own open does not queue
     /// behind a background decode of the same file.
     static func cancelWarm(for key: String) {
+        tokens[key] = nil
         tasks.removeValue(forKey: key)?.cancel()
     }
 
@@ -53,9 +63,11 @@ enum BookPrewarmer {
         // A fresh set replaces the previous one: its books may no longer be on
         // screen, and two generations warming at once doubles the CPU.
         let wanted = Set(books.prefix(prefetchLimit).map(\.fingerprintKey))
-        for (key, task) in tasks where !wanted.contains(key) {
-            task.cancel()
-            tasks[key] = nil
+        let stale = tasks.keys.filter { !wanted.contains($0) }
+        for key in stale {
+            tokens[key] = nil
+            tasks.removeValue(forKey: key)?.cancel()
+            tokens[key] = nil
         }
         let candidates = books
             .filter { $0.fileState == .local && !$0.isFileMissing }
@@ -69,11 +81,15 @@ enum BookPrewarmer {
             // Replacing a task for the same book cancels the old one: two
             // warms of one file would fight over the same cache key.
             tasks.removeValue(forKey: key)?.cancel()
-            let task = Task(priority: .background) {
+            // The handle is identified by a token, not by state: a finished
+            // task is not cancelled, so `isCancelled` cannot tell "still me"
+            // from "replaced by a newer warm".
+            let token = UUID()
+            tokens[key] = token
+            let task = Task(priority: .background) { [weak self] in
                 guard !Task.isCancelled else { return }
                 await warm(book: book, fingerprint: fingerprint, modelContainer: modelContainer)
-                // Clear our own handle, but only when it is still ours.
-                if tasks[key]?.isCancelled ?? false { tasks[key] = nil }
+                self?.releaseTask(for: key, token: token)
             }
             tasks[key] = task
         }

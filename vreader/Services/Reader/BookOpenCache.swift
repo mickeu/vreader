@@ -5,9 +5,9 @@
 // Key decisions:
 // - One entry per book (`DocumentFingerprint.canonicalKey`), shared by every
 //   format, so TXT / MD / EPUB / PDF / AZW3-MOBI behave the same way.
-// - No count-based eviction: the user's expectation is that a book they have
-//   opened stays warm. Entries are dropped only under memory pressure, and
-//   never while the book is on screen.
+// - A book the user has opened stays warm: entries are dropped oldest-first
+//   under memory pressure, and never while the book is on screen. A hard cap
+//   of 12 books bounds the object graph even when memory is plentiful.
 // - The book currently being read is marked active and is skipped by every
 //   eviction path; closing its parser underneath a live reader would break
 //   the page that is still displaying it.
