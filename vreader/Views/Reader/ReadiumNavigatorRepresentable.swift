@@ -73,6 +73,9 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
     var selectionAccentCSS: String = ""
     var selectionTextCSS: String = ""
     var selectionTintColor: UIColor?
+    /// The reader's page-turn style. Readium animates its own slide; see the
+    /// coordinator for why the host needs to know which one was chosen.
+    var pageTurnAnimation: PageTurnAnimation = .slide
 
     func makeCoordinator() -> ReadiumReaderCoordinator {
         ReadiumReaderCoordinator(
@@ -132,6 +135,7 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // WI-9a: tell the coordinator the current layout so `didTapAt`
             // routes side-taps to page-turns only in `.paged` mode.
             context.coordinator.currentLayout = resolvedLayout
+            context.coordinator.pageTurnAnimation = pageTurnAnimation
             context.coordinator.attach(navigator: navigator)
             // WI-8: bind the highlight adapter to the same navigator + the
             // publication's spine hrefs so stored decorations render on the live
@@ -183,6 +187,7 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
         // switch re-routes the tap behavior immediately.
         // Feature #83: a layout change clears the continuous-scroll in-flight
         // guard (a scroll→paged→scroll switch must not carry a stale flag).
+        context.coordinator.pageTurnAnimation = pageTurnAnimation
         if context.coordinator.currentLayout != resolvedLayout {
             context.coordinator.continuousScrollAdvancing = false
         }

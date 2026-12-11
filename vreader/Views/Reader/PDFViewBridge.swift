@@ -117,6 +117,19 @@ struct PDFViewBridge: UIViewRepresentable {
         pdfView.addGestureRecognizer(tapGesture)
         pdfView.addGestureRecognizer(doubleTapGesture)
 
+        // Paging by swipe, like the other four formats. PDFKit's own pan keeps
+        // its scroll/zoom; this one only claims a drag that is clearly
+        // horizontal, unselected and in paged layout, and it never runs
+        // simultaneously with PDFView's pan (see the delegate below).
+        let swipePan = UIPanGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleHorizontalPan(_:))
+        )
+        swipePan.maximumNumberOfTouches = 1
+        swipePan.delegate = context.coordinator
+        context.coordinator.pagingPan = swipePan
+        pdfView.addGestureRecognizer(swipePan)
+
         // Observe page changes
         NotificationCenter.default.addObserver(
             context.coordinator,
@@ -495,6 +508,45 @@ struct PDFViewBridge: UIViewRepresentable {
             )
         }
 
+        /// The horizontal drag that turns a page. `pagingPan` is weak on the
+        /// coordinator so a re-created bridge does not keep a dead recogniser.
+        weak var pagingPan: UIPanGestureRecognizer?
+        private var peakHorizontalVelocity: CGFloat = 0
+
+        @objc func handleHorizontalPan(_ gesture: UIPanGestureRecognizer) {
+            switch gesture.state {
+            case .began:
+                peakHorizontalVelocity = gesture.velocity(in: pdfView).x
+            case .changed:
+                let velocity = gesture.velocity(in: pdfView).x
+                if abs(velocity) > abs(peakHorizontalVelocity) {
+                    peakHorizontalVelocity = velocity
+                }
+            case .ended:
+                guard let pdfView, pagedLayout == .paged,
+                      pdfView.currentSelection == nil else {
+                    peakHorizontalVelocity = 0
+                    return
+                }
+                let drag = gesture.translation(in: pdfView).x
+                let peak = peakHorizontalVelocity
+                peakHorizontalVelocity = 0
+                // Same thresholds as the native text reader: a quarter of the
+                // width, or a fast flick, turns the page.
+                let farEnough = abs(drag) >= pdfView.bounds.width * 0.25
+                guard farEnough || abs(peak) >= 800 else { return }
+                let forward = farEnough ? drag < 0 : peak < 0
+                NotificationCenter.default.post(
+                    name: forward ? .readerNextPage : .readerPreviousPage,
+                    object: nil
+                )
+            case .cancelled, .failed:
+                peakHorizontalVelocity = 0
+            default:
+                break
+            }
+        }
+
         @objc func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
             guard let pdfView, pdfView.currentSelection == nil else { return }
             NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
@@ -588,7 +640,24 @@ struct PDFViewBridge: UIViewRepresentable {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
-            true
+            // Paging and PDFKit's own pan must take turns: running both turned
+            // the page while the document scrolled under the finger.
+            let paging = gestureRecognizer === pagingPan || otherGestureRecognizer === pagingPan
+            let documentPan = gestureRecognizer === pdfView?.panGestureRecognizer
+                || otherGestureRecognizer === pdfView?.panGestureRecognizer
+            if paging && documentPan { return false }
+            return true
+        }
+
+        nonisolated func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  pan === pagingPan else { return true }
+            // Paged layout only, never while text is selected, and only when
+            // the drag is unambiguously horizontal.
+            guard pagedLayout == .paged, pdfView?.currentSelection == nil else { return false }
+            guard let pdfView else { return false }
+            let velocity = pan.velocity(in: pdfView)
+            return abs(velocity.x) > abs(velocity.y)
         }
 
         /// PDFKit installs its own double-tap recognizer for zoom. This makes

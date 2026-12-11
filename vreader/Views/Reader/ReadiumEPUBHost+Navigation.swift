@@ -95,16 +95,21 @@ extension ReadiumReaderCoordinator {
     /// so a deallocated navigator also reads nil.
     func goToNextPage() {
         Task { [weak self] in
-            guard let navigator = self?.boundNavigator else { return }
-            _ = await navigator.goForward(options: NavigatorGoOptions(animated: true))
+            guard let self, let navigator = self.boundNavigator else { return }
+            // Readium's own transition is a slide. Animating one while the
+            // reader chose "curl" would move the page twice — natively, then
+            // again in the host's overlay.
+            let animated = self.pageTurnAnimation == .slide
+            _ = await navigator.goForward(options: NavigatorGoOptions(animated: animated))
         }
     }
 
     /// Turns to the previous page / scrolls backward via `goBackward`.
     func goToPreviousPage() {
         Task { [weak self] in
-            guard let navigator = self?.boundNavigator else { return }
-            _ = await navigator.goBackward(options: NavigatorGoOptions(animated: true))
+            guard let self, let navigator = self.boundNavigator else { return }
+            let animated = self.pageTurnAnimation == .slide
+            _ = await navigator.goBackward(options: NavigatorGoOptions(animated: animated))
         }
     }
 

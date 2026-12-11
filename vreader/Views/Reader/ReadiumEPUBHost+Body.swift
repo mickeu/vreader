@@ -206,7 +206,8 @@ extension ReadiumEPUBHost {
             // legacy engine's ::selection rule and #324's UITextView tint).
             selectionAccentCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.accent,
             selectionTextCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.text,
-            selectionTintColor: settingsStore.effectiveTheme(for: colorScheme).accentColor
+            selectionTintColor: settingsStore.effectiveTheme(for: colorScheme).accentColor,
+            pageTurnAnimation: settingsStore.pageTurnAnimation
         )
         .ignoresSafeArea()
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
