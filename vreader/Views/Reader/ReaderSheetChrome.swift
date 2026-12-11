@@ -58,6 +58,10 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     /// empty default, the title bar shows the design's circular close
     /// button — matching the design `Sheet`'s fallback affordance.
     let onClose: (() -> Void)?
+    /// Accessibility identifier for the default close button. Callers that
+    /// had their own identifier before switching to this shared button pass
+    /// it here so existing UI tests keep resolving.
+    let closeAccessibilityIdentifier: String
     /// The scrollable sheet body.
     @ViewBuilder let content: () -> Body
 
@@ -65,6 +69,7 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         theme: ReaderThemeV2,
         title: String?,
         onClose: (() -> Void)? = nil,
+        closeAccessibilityIdentifier: String = "sheetCloseButton",
         @ViewBuilder leading: () -> Leading = { EmptyView() },
         @ViewBuilder trailing: () -> Trailing = { EmptyView() },
         @ViewBuilder content: @escaping () -> Body
@@ -72,6 +77,7 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         self.theme = theme
         self.title = title
         self.onClose = onClose
+        self.closeAccessibilityIdentifier = closeAccessibilityIdentifier
         self.leading = leading()
         self.trailing = trailing()
         self.content = content
@@ -127,7 +133,7 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     @ViewBuilder
     private var trailingSlot: some View {
         if Trailing.self == EmptyView.self, let onClose {
-            closeButton(onClose)
+            closeButton(onClose, identifier: closeAccessibilityIdentifier)
         } else {
             trailing
         }
@@ -136,7 +142,7 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     /// The design's default sheet close button — a 28pt circular
     /// faint-wash disc with an `xmark` glyph (`vreader-panels.jsx`
     /// `Sheet`).
-    private func closeButton(_ action: @escaping () -> Void) -> some View {
+    private func closeButton(_ action: @escaping () -> Void, identifier: String) -> some View {
         Button(action: action) {
             // 44pt is the button; 30pt is the glass disc drawn inside it.
             // A `contentShape` on the image itself cannot grow the button's
@@ -154,7 +160,7 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.text("reader.close")))
-        .accessibilityIdentifier("sheetCloseButton")
+        .accessibilityIdentifier(identifier)
     }
 }
 

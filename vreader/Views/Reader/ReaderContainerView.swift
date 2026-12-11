@@ -917,6 +917,9 @@ struct ReaderContainerView: View {
         // task — kill it so a late result tap can never post
         // `.readerNavigateToLocator` after the reader closes.
         .onDisappear {
+            // Leaving the reader takes the TTS control bar away with it, so
+            // anything still speaking would have no way to be stopped.
+            ttsService.stop()
             azw3ExtractionTask?.cancel()
             azw3ExtractionTask = nil
             #if DEBUG

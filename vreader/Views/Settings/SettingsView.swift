@@ -142,7 +142,10 @@ struct SettingsView: View {
         ReaderSheetChrome(
             theme: theme,
             title: ReaderSheetKind.appSettings.designTitle,
-            onClose: { dismiss() }
+            onClose: { dismiss() },
+            // Existing UI tests look for this identifier on the settings
+            // sheet's close button.
+            closeAccessibilityIdentifier: "settingsDoneButton"
         ) {
             settingsStack
         }
