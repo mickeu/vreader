@@ -159,6 +159,7 @@ struct SettingsView: View {
         ) {
             settingsStack
         }
+
         .accessibilityIdentifier("settingsView")
         .task {
             await headerViewModel.load(persistence: persistenceActor)

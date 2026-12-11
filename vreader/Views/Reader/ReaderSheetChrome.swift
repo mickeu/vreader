@@ -108,6 +108,10 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                 .frame(maxWidth: .infinity)
             trailingSlot
                 .frame(width: 50, alignment: .trailing)
+                // Sheets below draw cards at a 16pt edge; the bar's own inset is
+                // 18. Pull the trailing slot out by the difference so the close
+                // button's right edge sits on the same line as the cards.
+                .padding(.trailing, -2)
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
