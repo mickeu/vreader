@@ -86,10 +86,12 @@ enum BookPrewarmer {
             // from "replaced by a newer warm".
             let token = UUID()
             tokens[key] = token
-            let task = Task(priority: .background) { [weak self] in
+            // BookPrewarmer is an enum, so there is no `self` to capture
+            // weakly; the static helpers are reachable directly.
+            let task = Task(priority: .background) {
                 guard !Task.isCancelled else { return }
-                await self?.warm(book: book, fingerprint: fingerprint, modelContainer: modelContainer)
-                self?.releaseTask(for: key, token: token)
+                await Self.warm(book: book, fingerprint: fingerprint, modelContainer: modelContainer)
+                Self.releaseTask(for: key, token: token)
             }
             tasks[key] = task
         }

@@ -493,13 +493,10 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
 
     /// Drops the live curl when the drag ends without a committed turn.
     private func releaseFollowingTurnIfNeeded() {
-        guard let turn = followingTurn else {
-            followingTurnIsForward = nil
-            return
-        }
+        followingTurnIsForward = true
+        guard let turn = followingTurn else { return }
         followingTurn = nil
         turn.cancel()
-        followingTurnIsForward = nil
     }
 
     private func beginFollowingTurn(direction: PageTurnAnimator.Direction) {

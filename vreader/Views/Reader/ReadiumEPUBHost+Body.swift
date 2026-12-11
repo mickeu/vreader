@@ -20,6 +20,7 @@ extension ReadiumEPUBHost {
 
     @ViewBuilder
     var coreBody: some View {
+        let nav = navCommander
         Group {
             switch viewModel?.state {
             case .ready(let publication):
@@ -145,7 +146,7 @@ extension ReadiumEPUBHost {
                         // post-inject re-assert can re-apply it (the inject
                         // shifts this position too).
                         crossEngineRestoreReadiumTarget = target
-                        navCommander.navigate(to: target)
+                        nav.navigate(to: target)
                         return
                     }
                 }
@@ -216,25 +217,25 @@ extension ReadiumEPUBHost {
         // so "平移 / 仿真" makes the same picture here. Without this the Readium
         // navigator moved on its own and neither setting had any effect.
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
-            guard let target = navCommander.wrappedValue.navigatorView else { return }
+            guard let target = nav.navigatorView else { return }
             PageTurnAnimator.perform(
                 container: target,
                 animation: settingsStore.pageTurnAnimation,
                 direction: .forward,
                 waitForRender: { done in PageTurnAnimator.waitForFrames(2, then: done) }
             ) {
-                navCommander.nextPage()
+                nav.nextPage()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerPreviousPage)) { _ in
-            guard let target = navCommander.wrappedValue.navigatorView else { return }
+            guard let target = nav.navigatorView else { return }
             PageTurnAnimator.perform(
                 container: target,
                 animation: settingsStore.pageTurnAnimation,
                 direction: .backward,
                 waitForRender: { done in PageTurnAnimator.waitForFrames(2, then: done) }
             ) {
-                navCommander.previousPage()
+                nav.previousPage()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNavigateToLocator)) { notification in
@@ -243,7 +244,7 @@ extension ReadiumEPUBHost {
                     fromVReader: vLocator,
                     spineHrefs: publication.readingOrder.map(\.href)
                   ) else { return }
-            navCommander.navigate(to: readiumLocator)
+            nav.navigate(to: readiumLocator)
         }
     }
 
