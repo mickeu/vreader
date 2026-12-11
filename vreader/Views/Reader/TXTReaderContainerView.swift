@@ -1362,6 +1362,24 @@ struct TXTReaderContainerView: View {
         return min(clamped / max(sample.charsPerPage, 1), sample.total - 1)
     }
 
+    /// The same font and spacing the paged layout paginates with, so the
+    /// sampled rate is measured on the type the reader is actually seeing.
+    static func scrollPageAttributedText(text: String, config: TXTViewConfig?) -> NSAttributedString {
+        let cfg = config ?? TXTViewConfig()
+        let font: UIFont = cfg.fontName.flatMap { UIFont(name: $0, size: cfg.fontSize) }
+            ?? UIFont.systemFont(ofSize: cfg.fontSize)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = cfg.lineSpacing
+        return NSAttributedString(
+            string: text,
+            attributes: [
+                .font: font,
+                .paragraphStyle: paragraph,
+                .kern: cfg.letterSpacing,
+            ]
+        )
+    }
+
     /// WI-1: Translates global highlight ranges to chapter-local for TXTTextViewBridge rendering.
     /// Persisted ranges are filtered and clipped to the chapter; the temp range is treated the
     /// same way (wrapped + clipped, unwrapped to a single NSRange or nil).
