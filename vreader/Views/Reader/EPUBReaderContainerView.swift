@@ -776,12 +776,13 @@ struct EPUBReaderContainerView: View {
                 // below the glass too, or the first line sits behind it.
                 // Same source as TXT's scroll layout: the live
                 // GeometryReader safe area (with the cached window value as a
-                // fallback). The window probe alone can report a smaller inset
-                // than the reader actually sits under, which left a strip of
-                // dead space between the chrome and the first line.
+                // fallback). This is the WKWebView scroll view's own inset —
+                // continuous mode pins that scroll view and scrolls the
+                // document's inner column instead, so it must not add up to a
+                // reserved strip the text can never scroll under.
                 safeAreaTopInset: ReaderSafeAreaResolver.topInsetWithFallback(
                     proxy.safeAreaInsets.top
-                ) + ReaderTopChrome.barHeight,
+                ),
                 scrollFraction: seekScrollFraction,
                 currentHref: viewModel.currentPosition?.href,
                 fingerprintKey: fingerprintKey,

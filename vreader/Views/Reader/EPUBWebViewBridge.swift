@@ -338,8 +338,13 @@ struct EPUBWebViewBridge: UIViewRepresentable {
         // EPUBWebViewBridgeSafeAreaInsetTests; deleting this line would
         // silently re-introduce content clipped behind the Dynamic Island
         // because representable-context plumbing isn't covered by tests.
-        Self.applySafeAreaTopInset(to: webView.scrollView, top: safeAreaTopInset)
-        context.coordinator.safeAreaTopInset = safeAreaTopInset
+        // Continuous mode pins this scroll view and scrolls the document's own
+        // inner column, so an inset here is a strip of dead space that content
+        // can never scroll under — text must run edge to edge beneath the
+        // floating chrome, exactly like TXT's scroll layout.
+        let scrollInset: CGFloat = continuousScroll != nil ? 0 : safeAreaTopInset
+        Self.applySafeAreaTopInset(to: webView.scrollView, top: scrollInset)
+        context.coordinator.safeAreaTopInset = scrollInset
         context.coordinator.themeCSS = themeCSS
         // Feature #54 Phase D-1: thread the replacement JS so `didFinish` applies it.
         context.coordinator.replacementJS = replacementJS
@@ -401,6 +406,13 @@ struct EPUBWebViewBridge: UIViewRepresentable {
         // continuous-stitch path also disables the outer scroller — see makeUIView).
         webView.scrollView.isScrollEnabled = Self.outerScrollEnabled(
             isPaged: isPaged, hasContinuousConfig: continuousScroll != nil)
+        // A toggle into continuous mode must drop the inset the previous layout
+        // left on this scroll view, otherwise the dead strip comes back.
+        let liveInset: CGFloat = continuousScroll != nil ? 0 : safeAreaTopInset
+        if webView.scrollView.contentInset.top != liveInset {
+            Self.applySafeAreaTopInset(to: webView.scrollView, top: liveInset)
+        }
+        context.coordinator.safeAreaTopInset = liveInset
 
         // Feature #71 WI-6b-i: continuous mode loads ONE bootstrap document and
         // then stitches chapter sections into it via the coordinator's evaluator
@@ -590,10 +602,13 @@ struct EPUBWebViewBridge: UIViewRepresentable {
         // background path: the seam is unit-tested but this call site is
         // not — deleting the call would silently re-introduce DI clipping
         // when the user rotates the device mid-read.
-        let safeAreaChanged = context.coordinator.safeAreaTopInset != safeAreaTopInset
+        // Continuous mode keeps this scroll view at zero: its document column
+        // carries the layout, and any inset here is unreachable dead space.
+        let liveTopInset: CGFloat = continuousScroll != nil ? 0 : safeAreaTopInset
+        let safeAreaChanged = context.coordinator.safeAreaTopInset != liveTopInset
         if safeAreaChanged {
-            context.coordinator.safeAreaTopInset = safeAreaTopInset
-            Self.applySafeAreaTopInset(to: webView.scrollView, top: safeAreaTopInset)
+            context.coordinator.safeAreaTopInset = liveTopInset
+            Self.applySafeAreaTopInset(to: webView.scrollView, top: liveTopInset)
         }
 
         // Bug #163 paged-mode rebuild: pagination CSS pins column height
@@ -646,13 +661,7 @@ struct EPUBWebViewBridge: UIViewRepresentable {
     /// access to the whole extracted tree (chapters + resources). The theme CSS
     /// is baked into the bootstrap at construction (`bootstrapDocumentHTML`).
     private func loadContinuousBootstrap(into webView: WKWebView) {
-        // The column scrolls itself in continuous mode, so the chrome inset
-        // has to be baked in as padding: the scroll view's contentInset only
-        // moves the outer document, which this mode keeps pinned.
-        let html = EPUBContinuousScrollJS.bootstrapDocumentHTML(
-            themeCSS: themeCSS ?? "",
-            topInset: safeAreaTopInset
-        )
+        let html = EPUBContinuousScrollJS.bootstrapDocumentHTML(themeCSS: themeCSS ?? "")
         let bootstrapURL = baseDirectory.appendingPathComponent("__vreader_continuous_bootstrap.html")
         guard let data = html.data(using: .utf8) else {
             AppLogger.epub.error("continuous bootstrap: failed to encode HTML")
