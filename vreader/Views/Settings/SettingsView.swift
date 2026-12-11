@@ -142,23 +142,7 @@ struct SettingsView: View {
         ReaderSheetChrome(
             theme: theme,
             title: ReaderSheetKind.appSettings.designTitle,
-            trailing: {
-                // A glass close button instead of a word: the sheet is dismissed
-                // far more often than it is read, and the x reads at a glance.
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.red)
-                        .frame(width: 30, height: 30)
-                        .glassEffect(.clear.interactive(), in: Circle())
-                        // The glass disc is 30pt; HIG wants 44. The extra area
-                        // is invisible and only widens the touch target.
-                        .contentShape(Circle().inset(by: -7))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.text("settings.close"))
-                .accessibilityIdentifier("settingsDoneButton")
-            }
+            onClose: { dismiss() }
         ) {
             settingsStack
         }

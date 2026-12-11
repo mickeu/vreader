@@ -138,20 +138,19 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     /// `Sheet`).
     private func closeButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(theme.subColor))
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle().fill(
-                        theme.isDark
-                            ? Color.white.opacity(0.08)
-                            : Color.black.opacity(0.06)
-                    )
-                )
-                // The disc is 28pt by design; the touch target must not be.
-                // Sheets had a close button that missed half of the taps.
-                .contentShape(Circle().inset(by: -8))
+            // 44pt is the button; 30pt is the glass disc drawn inside it.
+            // A `contentShape` on the image itself cannot grow the button's
+            // own layout, so the extra target has to be an outer frame.
+            ZStack {
+                Color.clear
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.red)
+                    .frame(width: 30, height: 30)
+                    .glassEffect(.clear.interactive(), in: Circle())
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.text("reader.close")))
