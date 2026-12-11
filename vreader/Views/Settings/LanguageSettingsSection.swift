@@ -26,23 +26,30 @@ struct LanguageSettingsSection: View {
     @ViewBuilder
     private func row(for option: LanguagePreference) -> some View {
         let isSelected = preference == option
+        let spec = Self.spec(for: option)
         Button {
             storedPreference = option.rawValue
         } label: {
-            HStack {
+            HStack(spacing: SettingsRowMetrics.tileToTitleSpacing) {
+                iconTile(spec)
                 Text(L10n.text(option.displayKey))
+                    .font(.system(size: SettingsRowMetrics.titleFontSize))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if isSelected {
                     Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.tint)
+                        // Line the tick up with the toggle switches in the AI
+                        // card below, which sit 34pt from the card edge.
+                        .frame(width: PillSwitch.trackWidth, alignment: .center)
                 }
             }
             // Own the whole row as the hit target. Without this the stacked
             // buttons inside one glass card collapse into a single hit region
             // and any tap in the card selects the first option only.
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(minHeight: 44)
+            .padding(.vertical, SettingsRowMetrics.verticalPadding)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -51,10 +58,32 @@ struct LanguageSettingsSection: View {
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
+    /// Design-faithful 30pt rounded tile, identical to the AI and Reading
+    /// rows below so the whole sheet shares one icon vocabulary.
+    private func iconTile(_ spec: SettingsRowSpec) -> some View {
+        RoundedRectangle(cornerRadius: SettingsRowMetrics.iconTileCornerRadius, style: .continuous)
+            .fill(spec.background.color)
+            .frame(width: SettingsRowMetrics.iconTileSize, height: SettingsRowMetrics.iconTileSize)
+            .overlay {
+                Image(systemName: spec.symbolName)
+                    .font(.system(size: SettingsRowMetrics.iconGlyphSize, weight: .regular))
+                    .foregroundStyle(.white)
+            }
+    }
+
+    private static func spec(for option: LanguagePreference) -> SettingsRowSpec {
+        switch option {
+        case .system: return SettingsRowPalette.languageSystem
+        case .zhHans: return SettingsRowPalette.languageZhHans
+        }
+    }
+
     private var rowSeparator: some View {
         Rectangle()
             .fill(Color.primary.opacity(0.22))
             .frame(height: 1 / UIScreen.main.scale)
-            .padding(.leading, 16)
+            // Start the rule at the title, not the card edge, so the icon
+            // column reads as one continuous strip.
+            .padding(.leading, SettingsRowMetrics.iconTileSize + SettingsRowMetrics.tileToTitleSpacing)
     }
 }

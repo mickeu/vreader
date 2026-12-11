@@ -1146,3 +1146,4 @@
 "booksource.field.next.content.url" = "Next Content URL";
 "booksource.field.replace.regex" = "Replace Regex";
 "settings.provider.max.tokens" = "Max Tokens: %d";
+"settings.close" = "Close";

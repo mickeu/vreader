@@ -1146,3 +1146,4 @@
 "booksource.field.next.content.url" = "下一页正文网址";
 "booksource.field.replace.regex" = "替换正则";
 "settings.provider.max.tokens" = "最大 Token 数：%d";
+"settings.close" = "关闭";

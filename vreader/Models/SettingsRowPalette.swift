@@ -130,6 +130,24 @@ enum SettingsRowPalette {
         background: RGBComponents(r: 0x5b, g: 0x67, b: 0x70)
     )
 
+    // MARK: - Language group
+
+    /// Follow-system language row — a display glyph on the neutral-gray
+    /// family, so it reads as "the device decides" rather than a brand.
+    static let languageSystem = SettingsRowSpec(
+        paletteKey: "languageSystem",
+        symbolName: "circle.lefthalf.filled",
+        background: RGBComponents(r: 0x5a, g: 0x5a, b: 0x5a)
+    )
+
+    /// Simplified-Chinese row — the globe glyph on the readable-indigo
+    /// family, distinct from the neutral system row above.
+    static let languageZhHans = SettingsRowSpec(
+        paletteKey: "languageZhHans",
+        symbolName: "globe",
+        background: RGBComponents(r: 0x3a, g: 0x3a, b: 0x8c)
+    )
+
     // MARK: - AI group (WI-5 provider + WI-6 toggle rows)
 
     /// AI Provider — the design's `Icons.Sparkle` glyph + `#8c2f2f`
