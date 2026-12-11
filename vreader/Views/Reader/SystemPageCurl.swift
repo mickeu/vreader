@@ -8,12 +8,19 @@
 // between those two images. The real content underneath is already the new
 // page, so dismissing the overlay completes the turn with no flicker.
 //
-// Driving it correctly matters more than it looks. `setViewControllers(…)`
-// only animates a curl when the direction agrees with the data source: a page
-// that has a "before" neighbour must be entered going forward, and one with an
-// "after" neighbour going reverse. Getting that backwards makes UIKit swap the
-// images with a cross-fade — the page changes, but with no curl at all, which
-// is exactly what "仿真翻页不生效" looks like.
+// Three details decide whether a curl happens at all, and all three were wrong
+// before this file was rewritten:
+//
+// 1. The data source must agree with the direction. `setViewControllers` only
+//    curls when the entering page has a neighbour on the side it comes from.
+//    With the neighbour missing UIKit silently cross-fades — the page changes
+//    with no curl, which reads as "仿真翻页不生效".
+// 2. A single-sided page controller must use `spineLocation: .min`. `.mid` is
+//    the two-page spread, and with `isDoubleSided == false` UIKit overrides it,
+//    flattening the fold.
+// 3. The presenting controller has to be opaque. The overlay owns both page
+//    images; letting the window show through turns the curled underside into
+//    the already-committed new page instead of the old one.
 
 #if canImport(UIKit)
 import UIKit
@@ -34,7 +41,6 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            view.backgroundColor = .clear
             let imageView = UIImageView(image: image)
             // The snapshot is taken at the container's own size, so it must
             // neither be cropped nor letterboxed inside the curl page.
@@ -58,14 +64,14 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     private var pageController: UIPageViewController?
     private weak var presenterHost: UIViewController?
     private var finished = false
-    /// Colour flashed as the curl's gutter. Clear paper is a hole in the
-    /// page; the reader's own background keeps it looking like one sheet.
-    private let gutterColor: UIColor?
+    /// Colour shown behind the fold. Clear paper is a hole in the page; the
+    /// reader's own background keeps it looking like one sheet.
+    private let gutterColor: UIColor
     /// Keeps the presenter alive for the duration of the animation; UIKit does
     /// not retain a page controller's delegate chain beyond its own lifetime.
     private static var active: [SystemPageCurlPresenter] = []
 
-    private init(old: Page, new: Page, forward: Bool, gutterColor: UIColor?, completion: @escaping () -> Void) {
+    private init(old: Page, new: Page, forward: Bool, gutterColor: UIColor, completion: @escaping () -> Void) {
         self.oldPage = old
         self.newPage = new
         self.forward = forward
@@ -94,7 +100,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
             old: Page(image: oldImage),
             new: Page(image: newImage),
             forward: forward,
-            gutterColor: container.backgroundColor,
+            gutterColor: container.backgroundColor ?? .clear,
             completion: completion
         )
         presenter.presenterHost = host
@@ -104,7 +110,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     }
 
     private func start() {
-        guard presenterHost != nil else {
+        guard let host = presenterHost else {
             finish()
             return
         }
@@ -112,15 +118,18 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         let controller = UIPageViewController(
             transitionStyle: .pageCurl,
             navigationOrientation: .horizontal,
-            options: nil
+            // Single page: the spine sits on the leading edge and cannot be
+            // overridden to `.mid` the way a double-sided controller's can.
+            options: [.spineLocation: UIPageViewController.SpineLocation.min.rawValue]
         )
         controller.dataSource = self
         controller.delegate = self
         controller.isDoubleSided = false
-        controller.view.backgroundColor = .clear
+        // Opaque: the overlay, not the reader underneath, must supply both
+        // faces of the sheet the curl folds.
+        controller.view.backgroundColor = gutterColor
         controller.view.isUserInteractionEnabled = true
         controller.modalPresentationStyle = .overFullScreen
-        controller.modalTransitionStyle = .crossDissolve
         pageController = controller
 
         // Open on the page that has a neighbour in the turn's direction, so
@@ -128,16 +137,18 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         let first = forward ? oldPage : newPage
         let target = forward ? newPage : oldPage
         let direction: UIPageViewController.NavigationDirection = forward ? .forward : .reverse
-        controller.setViewControllers([first], direction: direction, animated: false) { [weak self] _ in
-            guard let self, let host = self.presenterHost, let controller = self.pageController else { return }
-            host.present(controller, animated: false) {
-                // Repaint the controller's own background before the fold runs,
-                // otherwise the first frames of the curl show the window under
-                // the overlay.
-                controller.view.backgroundColor = self.gutterColor ?? .clear
-                controller.setViewControllers([target], direction: direction, animated: true) { [weak self] _ in
-                    self?.finish()
-                }
+        controller.setViewControllers([first], direction: direction, animated: false)
+        // Presenting inside the non-animated `setViewControllers` completion is
+        // not reliable — UIKit may skip it and strand the cover snapshot, which
+        // would queue every later turn behind this one. The page is already
+        // installed synchronously, so present straight away instead.
+        host.present(controller, animated: false) {
+            guard self.pageController != nil else { return }
+            // Re-applied here: presenting can reset the controller's view
+            // background on first layout.
+            controller.view.backgroundColor = self.gutterColor
+            controller.setViewControllers([target], direction: direction, animated: true) { [weak self] _ in
+                self?.finish()
             }
         }
     }
@@ -148,18 +159,29 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     private func complete() {
         guard !finished else { return }
         finished = true
-        completion()
         Self.active.removeAll { $0 === self }
+        completion()
     }
 
     /// Clean up first, then ask UIKit to dismiss best-effort. This guarantees
     /// a failed dismissal cannot strand the snapshot or retain this presenter.
+    ///
+    /// The caller's completion runs only after the overlay is gone: it releases
+    /// the cover snapshot and may start the next queued turn, and that turn
+    /// presents a new controller — which fails while this one is still on
+    /// screen, degrading it to an unanimated swap.
     private func finish() {
+        guard !finished else { return }
+        finished = true
+        Self.active.removeAll { $0 === self }
         let controller = pageController
         pageController = nil
-        complete()
-        if controller?.presentingViewController != nil {
-            controller?.dismiss(animated: false)
+        guard let controller, controller.presentingViewController != nil else {
+            completion()
+            return
+        }
+        controller.dismiss(animated: false) { [self] in
+            completion()
         }
     }
 
@@ -190,48 +212,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         _ pageViewController: UIPageViewController,
         spineLocationFor orientation: UIInterfaceOrientation
     ) -> UIPageViewController.SpineLocation {
-        // A single spine down the middle is what gives the curled corner room
-        // to travel. `min` pins the spine to the leading edge and flattens the
-        // fold into a sliver on a full-screen page.
-        .mid
-    }
-
-    func pageViewController(
-        _ pageViewController: UIPageViewController,
-        didFinishAnimating finished: Bool,
-        previousViewControllers: [UIViewController],
-        transitionCompleted completed: Bool
-    ) {
-        if finished { finish() }
-    }
-
-    func pageViewController(
-        _ pageViewController: UIPageViewController,
-        willTransitionTo pendingViewControllers: [UIViewController]
-    ) {
-        // The gutter showing through the fold is otherwise the presenting
-        // window's background, a bright seam under a dark reading theme.
-        pageViewController.view.backgroundColor = gutterColor ?? .clear
-    }
-}
-
-private extension UIView {
-    /// Nearest enclosing controller, so the overlay presents above the reader
-    /// without needing a presenter reference threaded through every host.
-    var topMostViewController: UIViewController? {
-        var base: UIViewController?
-        var responder: UIResponder? = self
-        while let current = responder {
-            if let controller = current as? UIViewController { base = controller; break }
-            responder = current.next
-        }
-        var controller = base ?? window?.rootViewController
-        // Walk down any already-presented stack: presenting on an ancestor of
-        // the visible modal fails with "already presenting".
-        while let presented = controller?.presentedViewController, !presented.isBeingDismissed {
-            controller = presented
-        }
-        return controller
+        .min
     }
 }
 #endif
