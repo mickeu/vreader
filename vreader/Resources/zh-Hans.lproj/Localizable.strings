@@ -720,7 +720,6 @@
 "library.import.added.batch" = "%lld 本书";
 
 
-"reader.animation.cover" = "翻盖";
 "reader.conversion.none" = "无";
 "reader.follow.system" = "跟随系统外观";
 "reader.follow.system.footer" = "阅读主题跟随设备的浅色/深色外观。关闭后可手动选择主题。";
@@ -831,7 +830,6 @@
 "ui.conversation.meta" = "%@ 条消息 · %@";
 "ui.debug.top.inset" = "顶部安全区";
 "ui.debug.bottom.inset" = "底部安全区";
-"reader.animation.none" = "无动画";
 "reader.animation.slide" = "平移";
 "reader.animation.curl" = "仿真";
 "reader.animation.a11y" = "翻页动画";

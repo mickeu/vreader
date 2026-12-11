@@ -317,8 +317,7 @@ struct ReaderSettingsPanel: View {
     private var pageTurnAnimationSection: some View {
         Section {
             ThemedSegmentedPicker(
-                options: [(L10n.text("reader.animation.none"), PageTurnAnimation.none),
-                          (L10n.text("reader.animation.slide"), PageTurnAnimation.slide),
+                options: [(L10n.text("reader.animation.slide"), PageTurnAnimation.slide),
                           (L10n.text("reader.animation.curl"), PageTurnAnimation.curl)],
                 selection: $store.pageTurnAnimation,
                 theme: sheetTheme,

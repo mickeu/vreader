@@ -720,7 +720,6 @@
 "library.import.added.batch" = "%lld books";
 
 
-"reader.animation.cover" = "Cover";
 "reader.conversion.none" = "None";
 "reader.follow.system" = "Follow system appearance";
 "reader.follow.system.footer" = "The reader theme follows your device Light/Dark appearance. Turn off to pick a theme manually.";
@@ -831,7 +830,6 @@
 "ui.conversation.meta" = "%@ messages · %@";
 "ui.debug.top.inset" = "Top inset";
 "ui.debug.bottom.inset" = "Bottom inset";
-"reader.animation.none" = "No animation";
 "reader.animation.slide" = "Slide";
 "reader.animation.curl" = "Page curl";
 "reader.animation.a11y" = "Page turn animation";

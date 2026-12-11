@@ -1,12 +1,10 @@
 // Purpose: Page turn animation types and transition logic.
-// Supports none (instant), slide (translate X), and cover (3D transform).
+// Supports slide (translate X) and curl (system page curl).
 // Respects UIAccessibility.isReduceMotionEnabled.
 //
 // Key decisions:
 // - Enum-based API — no instances, all static methods.
-// - Animations are UIView-based (UIView.animate).
-// - Reduce motion collapses all animations to instant swap.
-// - 300ms duration for slide and cover matches iOS conventions.
+// - Reduce motion collapses every style to an instant swap.
 //
 // @coordinates-with ReaderContainerView.swift, AutoPageTurner.swift
 
@@ -15,14 +13,21 @@ import UIKit
 
 /// Available page turn animation styles.
 enum PageTurnAnimation: String, Codable, Sendable, CaseIterable {
-    /// Instant swap — no transition ("无动画").
-    case none
     /// Both pages translate together ("平移").
     case slide
-    /// New page slides over the old one (legacy "翻盖").
-    case cover
-    /// 3D page curl about the spine — the real book flip ("仿真").
+    /// System page curl about the spine ("仿真").
     case curl
+
+    /// Older builds persisted "none" / "cover". Decode them as the nearest
+    /// surviving style instead of failing the whole settings blob.
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "curl": self = .curl
+        case "slide", "none", "cover": self = .slide
+        default: self = .slide
+        }
+    }
 }
 
 /// Performs page turn transitions between views.
@@ -94,9 +99,7 @@ enum PageTurnAnimator {
         if isReduced { return 0 }
 
         switch animation {
-        case .none: return 0
         case .slide: return 0.3
-        case .cover: return 0.3
         case .curl: return 0.4
         }
     }
@@ -186,7 +189,7 @@ enum PageTurnAnimator {
             return
         }
 
-        guard animation != .none, duration(for: animation) > 0,
+        guard duration(for: animation) > 0,
               container.bounds.width > 0, container.bounds.height > 0,
               container.subviews.contains(where: { $0.accessibilityIdentifier == "pageTurnSnapshot" }) == false
         else {
@@ -223,18 +226,6 @@ enum PageTurnAnimator {
         case .curl:
             // Handled at the top of this method.
             finish()
-        case .cover:
-            // Preserve legacy cover behavior as an outgoing-page reveal.
-            let width = container.bounds.width
-            let sign: CGFloat = direction == .forward ? 1 : -1
-            UIView.animate(withDuration: duration(for: animation), delay: 0, options: .curveEaseInOut) {
-                snapshot.transform = CGAffineTransform(translationX: -sign * width, y: 0)
-            } completion: { _ in
-                snapshot.transform = .identity
-                finish()
-            }
-        case .none:
-            change()
         }
     }
 
@@ -271,11 +262,6 @@ enum PageTurnAnimator {
         let sign: CGFloat = direction == .forward ? 1 : -1
 
         switch animation {
-        case .none:
-            from.isHidden = true
-            to.isHidden = false
-            completion()
-
         case .slide:
             // Incoming view starts off-screen
             to.transform = CGAffineTransform(translationX: sign * containerWidth, y: 0)
@@ -294,22 +280,6 @@ enum PageTurnAnimator {
             curlTransition(from: from, to: to, direction: direction,
                            duration: dur, completion: completion)
 
-        case .cover:
-            // Incoming view slides over outgoing with shadow
-            to.transform = CGAffineTransform(translationX: sign * containerWidth, y: 0)
-            to.layer.shadowColor = UIColor.black.cgColor
-            to.layer.shadowOpacity = 0.3
-            to.layer.shadowOffset = CGSize(width: -sign * 4, height: 0)
-            to.layer.shadowRadius = 8
-            to.isHidden = false
-
-            UIView.animate(withDuration: dur, delay: 0, options: .curveEaseInOut) {
-                to.transform = .identity
-            } completion: { _ in
-                from.isHidden = true
-                to.layer.shadowOpacity = 0
-                completion()
-            }
         }
     }
 }

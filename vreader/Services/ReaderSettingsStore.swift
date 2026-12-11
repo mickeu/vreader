@@ -161,7 +161,7 @@ final class ReaderSettingsStore {
         EPUBLayoutPreference(rawValue: defaults.string(forKey: epubLayoutKey) ?? "") ?? .scroll
     }
     private static func loadPageTurnAnimation(_ defaults: UserDefaults) -> PageTurnAnimation {
-        PageTurnAnimation(rawValue: defaults.string(forKey: pageTurnAnimationKey) ?? "") ?? .none
+        PageTurnAnimation(rawValue: defaults.string(forKey: pageTurnAnimationKey) ?? "") ?? .slide
     }
     private static func loadChineseConversion(_ defaults: UserDefaults) -> ChineseConversionDirection {
         ChineseConversionDirection(rawValue: defaults.string(forKey: chineseConversionKey) ?? "") ?? .none

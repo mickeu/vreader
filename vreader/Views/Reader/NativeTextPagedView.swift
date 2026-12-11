@@ -373,6 +373,17 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         // recognisers and a long press can end up cancelling both, leaving the
         // reader with no card and no chrome. Let them run together and drop
         // our taps as soon as a long press begins.
+        // Swipe is the gesture readers reach for first. Until now paging was
+        // tap-only, so a left/right swipe did nothing.
+        let swipeLeft = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
+        swipeLeft.direction = .left
+        swipeLeft.cancelsTouchesInView = false
+        addGestureRecognizer(swipeLeft)
+        let swipeRight = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
+        swipeRight.direction = .right
+        swipeRight.cancelsTouchesInView = false
+        addGestureRecognizer(swipeRight)
+
         longPressWatch = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPressWatch(_:)))
         longPressWatch.cancelsTouchesInView = false
         longPressWatch.delegate = self
@@ -382,6 +393,19 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// Tracks long-press starts so a tap recogniser still waiting for its
     /// second tap can be cancelled, instead of swallowing the gesture.
     private var longPressWatch: UILongPressGestureRecognizer?
+
+    /// Routes a horizontal swipe through the same tap-zone decision a tap
+    /// would make, so swipe, tap and the animation setting all agree.
+    @objc private func handleSwipe(_ gesture: UISwipeGestureRecognizer) {
+        guard let textView = gesture.view as? UITextView else { return }
+        // A live selection owns the gesture until the reader dismisses it.
+        if textView.selectedRange.length > 0 { return }
+        let forward = gesture.direction == .left
+        NotificationCenter.default.post(
+            name: forward ? .readerNextPage : .readerPreviousPage,
+            object: nil
+        )
+    }
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
