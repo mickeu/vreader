@@ -204,7 +204,10 @@ enum PageTurnAnimator {
         // already being built and shows up as a stutter on every turn. One hop
         // later the frame is done and the capture lands between frames.
         markTurning(container, true)
-        Task { @MainActor in
+        // A main-queue hop, not a `Task`: the closures below are not sendable,
+        // and a `Task` promises they are. The hop still leaves the current
+        // layout pass, which is all that is needed.
+        DispatchQueue.main.async { @MainActor in
             guard container.window != nil else {
                 change()
                 markTurning(container, false)
@@ -217,11 +220,9 @@ enum PageTurnAnimator {
             // Exactly one completion path per turn. Every branch below ends
             // here — and `finish` clears the flag before draining the queue, so
             // a container can never be left believing a turn is still on screen.
-            let finish = { @Sendable in
-                Task { @MainActor in
-                    markTurning(container, false)
-                    queueOrRunPending(for: container)
-                }
+            let finish = { @MainActor in
+                markTurning(container, false)
+                queueOrRunPending(for: container)
             }
 
             guard let outgoingImage else { finish(); return }
@@ -244,7 +245,7 @@ enum PageTurnAnimator {
             // `waitForRender` that resumes once two frames have actually been
             // drawn; the synchronous hosts get the default and start at once.
             waitForRender {
-                Task { @MainActor in
+                DispatchQueue.main.async { @MainActor in
                     if animation == .curl {
                         guard let newImage = still(of: container),
                               SystemPageCurlPresenter.presentCurl(
@@ -253,7 +254,7 @@ enum PageTurnAnimator {
                                   forward: direction == .forward,
                                   in: container,
                                   paperColor: container.backgroundColor ?? .white,
-                                  completion: { Task { @MainActor in finish() } }
+                                  completion: { finish() }
                               ) else {
                             front.removeFromSuperview()
                             finish()
