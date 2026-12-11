@@ -195,8 +195,13 @@ final class PaperCurlView: UIView {
         PaperCurlView.ongoingSettles.remove(ObjectIdentifier(self))
         let completion = settleCompletion
         settleCompletion = nil
-        removeFromSuperview()
-        completion?()
+        // Let the committed page hit the screen before the paper disappears:
+        // one extra frame costs nothing and removes any chance of the old page
+        // flashing through under a finished fold.
+        DispatchQueue.main.async { @MainActor [weak self] in
+            self?.removeFromSuperview()
+            completion?()
+        }
     }
 
     /// Tears down without completing: used when the reader is dismantled

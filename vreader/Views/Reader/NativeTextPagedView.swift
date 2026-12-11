@@ -529,13 +529,18 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         peakHorizontalVelocity = 0
         let progress = followingTurnIsForward ? -dx / width : dx / width
         let committed = progress >= 0.25 || abs(peak) >= 800
+        // Post first, settle second: the new page must already be queued for
+        // the next run loop before the paper starts folding away, otherwise the
+        // fold can finish over content that has not been committed yet and the
+        // old page shows through for a frame.
+        if committed {
+            NotificationCenter.default.post(
+                name: followingTurnIsForward ? .readerNextPage : .readerPreviousPage,
+                object: nil
+            )
+        }
         turn.settle(progress: committed ? 1 : 0, threshold: 0.25, velocity: peak)
-        guard committed else { return false }
-        NotificationCenter.default.post(
-            name: followingTurnIsForward ? .readerNextPage : .readerPreviousPage,
-            object: nil
-        )
-        return true
+        return committed
     }
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {
