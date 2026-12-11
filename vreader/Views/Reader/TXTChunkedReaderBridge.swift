@@ -273,6 +273,12 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             action: #selector(Coordinator.handleContentDoubleTap)
         )
         doubleTapRecognizer.numberOfTapsRequired = 2
+        // Claims the touch the moment it lands, before UIKit's own text view
+        // recognisers see it, so the word never gets selected in the first
+        // place. `delaysTouchesEnded` holds the text view's reaction until this
+        // one has decided.
+        doubleTapRecognizer.cancelsTouchesInView = true
+        doubleTapRecognizer.delaysTouchesEnded = true
         doubleTapRecognizer.delegate = context.coordinator
         tapRecognizer.require(toFail: doubleTapRecognizer)
         tableView.addGestureRecognizer(doubleTapRecognizer)
@@ -962,8 +968,14 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             // UIKit selects on the second tap before our recogniser fires, so
             // clear that selection and dismiss the edit menu it opened —
             // otherwise the user gets a selection card plus the settings card.
-            if let textView = gesture.view as? UITextView {
-                textView.selectedRange = NSRange(location: 0, length: 0)
+            // The tap lands on the table, not the text view inside the cell, so
+            // the selection has to be found through the point rather than cast
+            // from the gesture's own view.
+            let point = gesture.location(in: gesture.view)
+            if let table = gesture.view as? UITableView,
+               let indexPath = table.indexPathForRow(at: point),
+               let cell = table.cellForRow(at: indexPath) as? ChunkedTextCell {
+                cell.textContentView.selectedRange = NSRange(location: 0, length: 0)
             }
             if #available(iOS 16.0, *) {
                 UIMenuController.shared.hideMenu()
@@ -1172,11 +1184,23 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
+            // The content double tap owns the gesture exclusively. Running it
+            // alongside the text view's own double tap let the word get
+            // selected and its menu open before ours fired, so a double tap
+            // showed a selection card on top of the settings.
+            if Self.isDoubleTap(gestureRecognizer) || Self.isDoubleTap(otherGestureRecognizer) {
+                return false
+            }
             // Feature #64 WI-6: with the feature #53 highlight long-press
             // removed, the only custom recognizer is the content-tap, which
             // keeps the legacy "always simultaneous" answer alongside the
             // cell UITextView's native gestures.
             return TXTBridgeShared.gestureRecognizerShouldRecognizeSimultaneously()
+        }
+
+        private static func isDoubleTap(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let tap = recognizer as? UITapGestureRecognizer else { return false }
+            return tap.numberOfTapsRequired >= 2
         }
 
         // MARK: - UITextViewDelegate
