@@ -78,6 +78,13 @@ extension PersistenceActor: LibraryPersisting {
         let book = try? context.fetch(descriptor).first
         let format = book?.format
 
+        // The file goes first, while the row still says which format it was and
+        // can therefore find every candidate path. A file left behind after its
+        // row is gone is an orphan the library can never show or delete again.
+        if let format {
+            removeSandboxFileIfPresent(fingerprintKey: fingerprintKey, format: format)
+        }
+
         deleteAuxiliaryRows(for: fingerprintKey, in: context)
 
         // Remove custom cover file (if any). Non-fatal — don't block book deletion.
@@ -91,10 +98,6 @@ extension PersistenceActor: LibraryPersisting {
             context.rollback()
             deleteAuxiliaryRows(for: fingerprintKey, in: context)
             try context.save()
-        }
-
-        if let format {
-            removeSandboxFileIfPresent(fingerprintKey: fingerprintKey, format: format)
         }
     }
 
