@@ -14,7 +14,24 @@ import WebKit
 import ReadiumShared
 import ReadiumNavigator
 
+/// Extra insets the paged navigator must keep its pages inside, published by
+/// the host. Applied as `additionalSafeAreaInsets` so the navigator still fills
+/// the screen (theme background to every edge) while Readium pages against the
+/// band the reader can actually see.
+private struct ReadiumViewportInsetsKey: EnvironmentKey {
+    static let defaultValue = EdgeInsets()
+}
+
+extension EnvironmentValues {
+    var readiumViewportInsets: EdgeInsets {
+        get { self[ReadiumViewportInsetsKey.self] }
+        set { self[ReadiumViewportInsetsKey.self] = newValue }
+    }
+}
+
 struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
+
+    @Environment(\.readiumViewportInsets) private var viewportInsets
     let publication: Publication
     let preferences: EPUBPreferences
     let fingerprintKey: String
@@ -131,6 +148,12 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
                 initialLocation: initialLocation,
                 config: config
             )
+            navigator.additionalSafeAreaInsets = UIEdgeInsets(
+                top: viewportInsets.top,
+                left: viewportInsets.leading,
+                bottom: viewportInsets.bottom,
+                right: viewportInsets.trailing
+            )
             navigator.delegate = context.coordinator
             // WI-9a: tell the coordinator the current layout so `didTapAt`
             // routes side-taps to page-turns only in `.paged` mode.
@@ -161,6 +184,15 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // Bug #348: no system scroll indicator on the reading surface —
             // walk the navigator's spine webviews (private wrapping).
             ReaderScrollIndicatorPolicy.hideIndicators(in: navigator.view)
+            let wantInsets = UIEdgeInsets(
+                top: viewportInsets.top,
+                left: viewportInsets.leading,
+                bottom: viewportInsets.bottom,
+                right: viewportInsets.trailing
+            )
+            if navigator.additionalSafeAreaInsets != wantInsets {
+                navigator.additionalSafeAreaInsets = wantInsets
+            }
             return navigator
         } catch {
             context.coordinator.log.error(

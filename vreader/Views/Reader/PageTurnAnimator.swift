@@ -562,6 +562,9 @@ enum PageTurnAnimator {
         DiagLog.write("drag START anim=\(animation.rawValue)")
 
         let outgoing = still(of: container)
+        if outgoing == nil {
+            DiagLog.write("drag REFUSED: still capture failed bounds=\(container.bounds)")
+        }
         // The interactive curl needs both sheets before the real page is
         // committed. The current screen is used for both at drag start: the
         // destination remains covered until the notification-driven commit

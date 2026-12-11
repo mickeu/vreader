@@ -897,12 +897,10 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             // config, so the refresh path is covered too.
             TXTChunkedReaderBridge.applyTintColor(to: cell.textContentView, config: config)
             cell.textContentView.delegate = self
-            // TextKit answers a tap with a word selection; it only asks this
-            // delegate, so route its own recognisers through the coordinator
-            // for the "long press only" rule to apply per cell.
-            for recognizer in cell.textContentView.gestureRecognizers ?? [] {
-                recognizer.delegate = self
-            }
+            // Gesture ownership is set up once inside the text view itself, not
+            // here: reassigning recognizer delegates while the table is handing
+            // out a cell threw an ObjC exception and killed the app on every
+            // TXT open.
             cell.textContentView.tag = index  // Store chunk index for offset calculation
 
             // Bug #99 cause #1: kick off the deferred auto-clear timer
