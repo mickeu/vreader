@@ -455,7 +455,11 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
                 drag.direction > 0 ? .forward : .backward
             beginFollowingTurn(direction: direction)
         case .changed:
-            peakHorizontalVelocity = drag.horizontalVelocity
+            // Keep the largest magnitude, not the latest sample: a flick
+            // registers on its peak speed even after the finger has eased off.
+            if abs(drag.horizontalVelocity) > abs(peakHorizontalVelocity) {
+                peakHorizontalVelocity = drag.horizontalVelocity
+            }
             updateFollowingTurn(drag)
         case .ended:
             defer {
@@ -553,12 +557,12 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
-        // The paging drag decides for itself, and only after the finger has
-        // committed to a horizontal line. Until then it is `.possible` and
-        // holds nothing back, so the text view's own pan is free to run. Once
-        // it has claimed the touch this answer never comes into play — the
-        // text pan has already been cancelled.
-        true
+        // The paging drag decides for itself and only claims the touch once
+        // the finger has committed to a horizontal line. While it is still
+        // `.possible` it holds nothing back, so the text view's own pan and
+        // selection gestures are free to run; once it has claimed the touch,
+        // `cancelsTouchesInView` ends them. Nothing needs to run in parallel.
+        false
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

@@ -24,13 +24,15 @@ final class HorizontalDragRecognizer: UIGestureRecognizer {
 
     private var origin: CGPoint = .zero
     private var latest: CGPoint = .zero
-    private var previous: CGPoint = .zero
+    private var sampledLocation: CGPoint = .zero
     private var sampledAt = CACurrentMediaTime()
     /// Horizontal speed in points per second, refreshed on every move.
     private(set) var horizontalVelocity: CGFloat = 0
 
     /// +1 for a leftward drag (next page), -1 for rightward, 0 before locking.
     private(set) var direction: CGFloat = 0
+    /// The one finger this drag follows; extra fingers are ignored.
+    private weak var trackedTouch: UITouch?
 
     override init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
@@ -41,12 +43,14 @@ final class HorizontalDragRecognizer: UIGestureRecognizer {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesBegan(touches, with: event)
-        guard state == .possible, let location = touches.first?.location(in: view) else {
-            return
-        }
+        guard state == .possible,
+              trackedTouch == nil,
+              let touch = touches.first else { return }
+        trackedTouch = touch
+        let location = touch.location(in: view)
         origin = location
         latest = location
-        previous = location
+        sampledLocation = location
         sampledAt = CACurrentMediaTime()
         horizontalVelocity = 0
         direction = 0
@@ -54,13 +58,16 @@ final class HorizontalDragRecognizer: UIGestureRecognizer {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesMoved(touches, with: event)
-        guard let location = touches.first?.location(in: view) else { return }
-        previous = latest
+        guard let touch = trackedTouch, touches.contains(touch) else { return }
+        let location = touch.location(in: view)
         latest = location
         let now = CACurrentMediaTime()
         let elapsed = now - sampledAt
+        // The window on both sides of the division must match: measure from
+        // the last *sample*, not from the last move, or fast flicks read low.
         if elapsed > 0.004 {
-            horizontalVelocity = (latest.x - previous.x) / CGFloat(elapsed)
+            horizontalVelocity = (location.x - sampledLocation.x) / CGFloat(elapsed)
+            sampledLocation = location
             sampledAt = now
         }
 
@@ -94,7 +101,8 @@ final class HorizontalDragRecognizer: UIGestureRecognizer {
         super.touchesCancelled(touches, with: event)
         switch state {
         case .began, .changed: state = .cancelled
-        default: state = .failed
+        case .possible: state = .failed
+        default: break
         }
     }
 
@@ -102,6 +110,7 @@ final class HorizontalDragRecognizer: UIGestureRecognizer {
         super.reset()
         direction = 0
         horizontalVelocity = 0
+        trackedTouch = nil
         origin = .zero
         latest = .zero
     }
