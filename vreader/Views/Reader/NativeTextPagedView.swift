@@ -100,7 +100,27 @@ struct NativeTextPagedView: UIViewRepresentable {
             coordinator.claimPage(targetPage)
             container.animatePageChange(
                 animation: pageTurnAnimation,
-                direction: direction
+                direction: direction,
+                prepareContent: { (scratch: UIView) in
+                    // Render the next page into a throwaway view. TextKit does
+                    // its re-layout here, off the animation's critical path.
+                    let scratchText = UITextView()
+                    scratchText.isEditable = false
+                    scratchText.isSelectable = false
+                    scratchText.backgroundColor = .clear
+                    scratchText.textContainerInset = container.textView.textContainerInset
+                    scratchText.textContainer.lineFragmentPadding = 0
+                    Self.applyContent(
+                        to: scratchText,
+                        coordinator: coordinator,
+                        page: targetPage,
+                        fullAttributedText: targetText,
+                        fullText: targetPlain,
+                        navigator: targetNavigator
+                    )
+                    scratch.addSubview(scratchText)
+                    scratchText.frame = scratch.bounds
+                }
             ) {
                 Self.applyContent(
                     to: container.textView,
@@ -678,16 +698,21 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     func animatePageChange(
         animation: PageTurnAnimation,
         direction: PageTurnAnimator.Direction,
+        prepareContent: @escaping (UIView) -> Void,
         applyContent: @escaping () -> Void
     ) {
-        // `perform` is the sole page-turn entry point. It serializes a second
-        // request while its snapshot is alive and routes `.curl` through the
-        // system presenter rather than UIKit's generic transition API.
-        PageTurnAnimator.perform(
+        // Native text is the one host whose "new page" costs real main-thread
+        // time: TextKit re-lays out the whole page when `attributedText` is
+        // assigned. Doing that before the animation started is what made a
+        // turn feel stuck, so the animator draws the incoming page into a
+        // throwaway layer, animates between two stills, and only commits the
+        // real text once the stills have landed.
+        PageTurnAnimator.performTwoSheet(
             container: self,
             animation: animation,
             direction: direction,
-            change: applyContent
+            prepare: prepareContent,
+            commit: applyContent
         )
     }
 }

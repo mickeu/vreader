@@ -65,7 +65,8 @@ struct UnifiedPagedView: UIViewRepresentable {
             let direction: PageTurnAnimator.Direction = currentPage > oldPage ? .forward : .backward
             container.animatePageChange(
                 animation: pageTurnAnimation,
-                direction: direction
+                direction: direction,
+                prepareContent: { _ in }
             ) {
                 self.applyContent(to: container.textView)
             }
@@ -138,13 +139,15 @@ final class UnifiedPagedContainer: UIView {
     func animatePageChange(
         animation: PageTurnAnimation,
         direction: PageTurnAnimator.Direction,
+        prepareContent: @escaping (UIView) -> Void,
         applyContent: @escaping () -> Void
     ) {
-        PageTurnAnimator.perform(
+        PageTurnAnimator.performTwoSheet(
             container: self,
             animation: animation,
             direction: direction,
-            change: applyContent
+            prepare: prepareContent,
+            commit: applyContent
         )
     }
 }

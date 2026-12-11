@@ -267,6 +267,152 @@ enum PageTurnAnimator {
         }
     }
 
+    // MARK: - Two-sheet turn (native text)
+
+    /// Turns a page by animating **two stills** and only then changing the real
+    /// content.
+    ///
+    /// Native text is the one host whose "commit the new page" work is real
+    /// main-thread work: assigning `attributedText` makes TextKit lay out a
+    /// full page again, a few to a dozen milliseconds. Running that before the
+    /// animation starts is exactly what made tapping a page feel stuck — the
+    /// code would capture the screen, re-lay out the text, and only then move
+    /// anything.
+    ///
+    /// So the order is inverted: capture the outgoing page, let the caller draw
+    /// the incoming page into a throwaway layer (`prepare`), animate between
+    /// the two images, and *only then* commit the real content underneath,
+    /// where nobody can see the re-layout.
+    @MainActor static func performTwoSheet(
+        container: UIView,
+        animation: PageTurnAnimation,
+        direction: PageTurnAnimator.Direction,
+        prepare: @escaping (UIView) -> Void,
+        commit: @escaping () -> Void
+    ) {
+        liveContainers.add(container)
+        if isTurning(container) {
+            let key = ObjectIdentifier(container)
+            pendingChanges[key, default: []].append { @MainActor in
+                performTwoSheet(
+                    container: container,
+                    animation: animation,
+                    direction: direction,
+                    prepare: prepare,
+                    commit: commit
+                )
+            }
+            if var queue = pendingChanges[key], queue.count > Self.maximumPendingTurns {
+                queue = Array(queue.suffix(1))
+                pendingChanges[key] = queue
+            }
+            return
+        }
+
+        let animationDuration = duration(for: animation)
+        guard animationDuration > 0,
+              container.window != nil,
+              container.bounds.width > 0, container.bounds.height > 0 else {
+            commit()
+            queueOrRunPending(for: container)
+            return
+        }
+
+        markTurning(container, true)
+        // One hop, so a capture never lands inside the layout pass that is
+        // still building the current frame.
+        DispatchQueue.main.async { @MainActor in
+            guard container.window != nil else {
+                commit()
+                markTurning(container, false)
+                queueOrRunPending(for: container)
+                return
+            }
+
+            let size = container.bounds.size
+            guard let outgoing = still(of: container) else {
+                commit()
+                markTurning(container, false)
+                queueOrRunPending(for: container)
+                return
+            }
+
+            // The incoming page is rendered off-screen, where TextKit may take
+            // as long as it likes.
+            let incomingLayer = container.snapshotView(afterScreenUpdates: false)
+            var incomingImage: UIImage?
+            if let incomingLayer {
+                incomingLayer.frame = container.bounds
+                prepare(incomingLayer)
+                incomingImage = still(of: incomingLayer)
+            }
+            guard let incomingImage else {
+                commit()
+                markTurning(container, false)
+                queueOrRunPending(for: container)
+                return
+            }
+
+            let finish = { @MainActor in
+                commit()
+                markTurning(container, false)
+                queueOrRunPending(for: container)
+            }
+
+            if animation == .curl {
+                guard SystemPageCurlPresenter.presentCurl(
+                    from: outgoing,
+                    to: incomingImage,
+                    forward: direction == .forward,
+                    in: container,
+                    paperColor: container.backgroundColor ?? .white,
+                    completion: finish
+                ) else {
+                    commit()
+                    markTurning(container, false)
+                    queueOrRunPending(for: container)
+                    return
+                }
+                return
+            }
+
+            // Slide: the outgoing still rides over the view and leaves; the
+            // incoming still is what the reader sees arrive.
+            let outgoingView = UIImageView(image: outgoing)
+            outgoingView.frame = container.bounds
+            outgoingView.contentMode = .scaleToFill
+            outgoingView.isUserInteractionEnabled = false
+            outgoingView.accessibilityIdentifier = "pageTurnSheet"
+
+            let incomingView = UIImageView(image: incomingImage)
+            incomingView.frame = container.bounds
+            incomingView.contentMode = .scaleToFill
+            incomingView.isUserInteractionEnabled = false
+
+            container.addSubview(incomingView)
+            container.addSubview(outgoingView)
+
+            let sign: CGFloat = direction == .forward ? 1 : -1
+            let dx = sign * container.bounds.width
+            incomingView.transform = CGAffineTransform(translationX: dx, y: 0)
+
+            UIView.animate(
+                withDuration: animationDuration,
+                delay: 0,
+                options: [.curveEaseInOut]
+            ) {
+                outgoingView.transform = CGAffineTransform(translationX: -dx, y: 0)
+                incomingView.transform = .identity
+            } completion: { _ in
+                // The real page is committed only now: the two stills have
+                // landed, so the TextKit re-layout happens off-screen.
+                finish()
+                incomingView.removeFromSuperview()
+                outgoingView.removeFromSuperview()
+            }
+        }
+    }
+
     // MARK: - Drag-following turn
 
     /// A turn the reader is dragging, updated every frame and settled on lift.
