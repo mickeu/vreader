@@ -478,6 +478,12 @@ actor TXTService: TXTServiceProtocol {
 
     /// Returns a cache directory for chapter index persistence.
     /// Uses a stable key derived from filename + file size (audit fix: hashValue is randomized per process).
+    /// Drops the chapter index for one book. The cache key is the file name
+    /// and size, so this has to run while the book file still exists.
+    static func removeChapterIndexCache(for url: URL) {
+        try? FileManager.default.removeItem(at: cacheDirectory(for: url))
+    }
+
     private static func cacheDirectory(for url: URL) -> URL {
         let cacheBase = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory

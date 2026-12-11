@@ -326,6 +326,13 @@ actor BookTranslationCoordinator {
     /// Cancels the running job AND removes every cached translation row
     /// for the book — used when the user deletes the book itself (plan
     /// edge case (g)).
+    /// Non-throwing wrapper for callers that cannot surface an error
+    /// (the library's delete path). A failed purge must never keep the book.
+    @MainActor
+    func cancelAndPurgeThrowing(bookFingerprintKey: String) async {
+        try? await cancelAndPurge(bookFingerprintKey: bookFingerprintKey)
+    }
+
     func cancelAndPurge(bookFingerprintKey: String) async throws {
         cancel(bookFingerprintKey: bookFingerprintKey)
         // Wait for the cancellation to land so we don't race the loop's

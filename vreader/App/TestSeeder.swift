@@ -743,7 +743,7 @@ enum TestSeeder {
     /// GH #804 (Codex audit): `clearKnownPreferences` wipes only
     /// UserDefaults, but per-book overrides are JSON files under
     /// `Application Support/PerBookSettings` (see
-    /// `ReaderContainerView.perBookSettingsBaseURL`). Feature #37's
+    /// `PerBookSettingsStore.baseURL`). Feature #37's
     /// isolation / persistence tests reopen books with fixed fingerprint
     /// keys, so a leftover override from a prior run would make the
     /// "toggle starts OFF" assertions nondeterministic. `seedTwoBooks`

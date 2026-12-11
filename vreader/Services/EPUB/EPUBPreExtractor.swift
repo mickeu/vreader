@@ -43,6 +43,13 @@ enum EPUBPreExtractor {
 
     /// Computes the persistent cache directory for a given EPUB file.
     /// Cache key: "{filename}-{fileSize}-{modDateInt}"
+    /// Drops the extracted copy of one book. Must run before the book file is
+    /// deleted: the cache key is derived from the file's size and mtime.
+    static func removeCache(for epubURL: URL) {
+        guard let directory = try? cacheDirectory(for: epubURL) else { return }
+        try? FileManager.default.removeItem(at: directory)
+    }
+
     static func cacheDirectory(for epubURL: URL) throws -> URL {
         let attrs = try FileManager.default.attributesOfItem(atPath: epubURL.path)
         let fileSize = (attrs[.size] as? Int64) ?? 0

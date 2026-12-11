@@ -211,7 +211,7 @@ struct VReaderApp: App {
             // per-book directory + UserDefaults. Idempotent.
             ReadingModeMigration.run(
                 defaults: .standard,
-                perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+                perBookBaseURL: PerBookSettingsStore.baseURL
             )
 
             #if DEBUG

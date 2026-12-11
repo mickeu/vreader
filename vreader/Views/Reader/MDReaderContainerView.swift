@@ -125,7 +125,7 @@ struct MDReaderContainerView: View {
                     trailingLabel: pagedLeadingLabel(),
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
-                    perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
+                    perBookBaseURL: PerBookSettingsStore.baseURL,
                     onClose: { chrome.closeBottomBar() }
                 )
             }

@@ -102,7 +102,7 @@ extension PDFReaderContainerView {
             viewModel: viewModel, fileURL: fileURL) else { return }
         let vm = BilingualReadingViewModel(
             bookFingerprintKey: viewModel.bookFingerprintKey,
-            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+            perBookBaseURL: PerBookSettingsStore.baseURL
         )
         vm.attachProvider(textProvider)
         vm.attachPrefetcher(

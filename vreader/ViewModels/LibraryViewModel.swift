@@ -171,6 +171,34 @@ final class LibraryViewModel {
         isInitialLoad = false
     }
 
+    /// Removes everything that belongs to a book but not to its `Book` row.
+    ///
+    /// Deleting the row and the file leaves a surprising amount behind: the
+    /// per-book reading settings, the chapter index, the EPUB extraction
+    /// cache, the search index, the translation rows (and any translation job
+    /// still running, which would otherwise write those rows straight back),
+    /// and the in-memory reading position. All of it is keyed by the same
+    /// fingerprint, so one pass here covers every format.
+    private func purgeDerivedData(for fingerprintKey: String) async {
+        await BookTranslationCoordinator.shared.cancelAndPurgeThrowing(
+            bookFingerprintKey: fingerprintKey
+        )
+        SearchIndexPurger.removeBook(fingerprintKey: fingerprintKey)
+        PerBookSettingsStore.delete(
+            for: fingerprintKey,
+            baseURL: PerBookSettingsStore.baseURL
+        )
+        ReaderPositionHandoff.shared.remove(forKey: fingerprintKey)
+        for format in ["epub", "txt", "md"] {
+            let url = ImportedBookFileURL.resolve(
+                fingerprintKey: fingerprintKey,
+                format: format
+            )
+            EPUBPreExtractor.removeCache(for: url)
+            TXTService.removeChapterIndexCache(for: url)
+        }
+    }
+
     /// Refreshes the book list, throttled to prevent rapid consecutive calls.
     /// Re-entrant calls (while already refreshing) are coalesced into one
     /// trailing refresh — see `hasPendingRefresh` above for the rationale.
@@ -244,6 +272,7 @@ final class LibraryViewModel {
         // Stop the background warm first: a load already past its cancel check
         // would otherwise store the deleted book back into the cache.
         BookPrewarmer.cancelWarm(for: fingerprintKey)
+        await purgeDerivedData(for: fingerprintKey)
         BookOpenCache.shared.removeForced(for: fingerprintKey)
         FoliateWebSessionCache.shared.remove(for: fingerprintKey)
     }
@@ -277,6 +306,7 @@ final class LibraryViewModel {
         books.removeAll { removed.contains($0.fingerprintKey) }
         for key in removed {
             BookPrewarmer.cancelWarm(for: key)
+            await purgeDerivedData(for: key)
             BookOpenCache.shared.removeForced(for: key)
             FoliateWebSessionCache.shared.remove(for: key)
         }

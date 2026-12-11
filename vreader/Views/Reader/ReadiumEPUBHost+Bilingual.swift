@@ -92,7 +92,7 @@ extension ReadiumEPUBHost {
         )
         let vm = BilingualReadingViewModel(
             bookFingerprintKey: fingerprint.canonicalKey,
-            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+            perBookBaseURL: PerBookSettingsStore.baseURL
         )
         vm.attachProvider(textProvider)
         vm.attachPrefetcher(

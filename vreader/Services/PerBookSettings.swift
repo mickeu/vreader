@@ -80,6 +80,14 @@ struct ResolvedSettings: Sendable, Equatable {
 
 /// Namespace for per-book settings persistence and resolution.
 enum PerBookSettingsStore {
+    /// Where the per-book JSON files live. Defined here rather than on the
+    /// reader view so the library's delete path can reach it without a view.
+    static let baseURL: URL = {
+        FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PerBookSettings", isDirectory: true)
+    }()
+
 
     // MARK: - Read
 

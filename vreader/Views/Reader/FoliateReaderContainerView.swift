@@ -264,7 +264,7 @@ struct FoliateReaderContainerView: View {
             trailingLabel: String(format: "%.0f%%", viewModel.currentProgress * 100),
             timeTrailingLabel: viewModel.sessionTimeDisplay,
             bookFingerprintKey: viewModel.bookFingerprintKey,
-            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL,
+            perBookBaseURL: PerBookSettingsStore.baseURL,
             onClose: { chrome.closeBottomBar() }
         )
         .accessibilityIdentifier("foliateBottomOverlay")

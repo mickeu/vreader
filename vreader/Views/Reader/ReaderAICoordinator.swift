@@ -270,7 +270,7 @@ final class ReaderAICoordinator {
         // default. Sets the language only — no translation kicks at setup (there
         // is no summary yet).
         if let override = PerBookSettingsStore.settings(
-            for: fingerprintKey, baseURL: ReaderContainerView.perBookSettingsBaseURL),
+            for: fingerprintKey, baseURL: PerBookSettingsStore.baseURL),
            let langKey = override.bilingualTargetLanguage {
             summaryVM.setSummaryTargetLanguage(BilingualLanguage.findOrDefault(key: langKey))
         }

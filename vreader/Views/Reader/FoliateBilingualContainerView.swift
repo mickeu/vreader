@@ -412,7 +412,7 @@ struct FoliateBilingualContainerView: View {
         let textProvider = FoliateChapterTextProvider(extractor: extractor)
         let vm = BilingualReadingViewModel(
             bookFingerprintKey: fingerprintKey,
-            perBookBaseURL: ReaderContainerView.perBookSettingsBaseURL
+            perBookBaseURL: PerBookSettingsStore.baseURL
         )
         vm.attachProvider(textProvider)
         vm.attachPrefetcher(

@@ -46,6 +46,11 @@ final class ReaderPositionHandoff {
     /// this process lifetime. Does NOT clear on read — a re-open in the same
     /// mode should still see it; persistence is the durable across-launch
     /// fallback.
+    /// Forgets a book's hand-off position (used when the book is deleted).
+    func remove(forKey key: String) {
+        latest.removeValue(forKey: key)
+    }
+
     func latestLocator(forKey key: String) -> Locator? {
         guard !key.isEmpty else { return nil }
         return latest[key]

@@ -659,7 +659,7 @@ struct ReaderContainerView: View {
             guard let userInfo = notification.userInfo else { return }
             let perBook = PerBookSettingsStore.settings(
                 for: book.fingerprintKey,
-                baseURL: Self.perBookSettingsBaseURL
+                baseURL: PerBookSettingsStore.baseURL
             )
             // Theme: skip when per-book themeName is explicitly set.
             // Feature #60 WI-11: decode the bridge's `mode` string via
@@ -795,7 +795,7 @@ struct ReaderContainerView: View {
             // Per-book settings (bug #84) — fast file read, do first
             let perBook = PerBookSettingsStore.settings(
                 for: book.fingerprintKey,
-                baseURL: Self.perBookSettingsBaseURL
+                baseURL: PerBookSettingsStore.baseURL
             )
             if perBook != nil {
                 let resolved = PerBookSettingsStore.resolve(
@@ -828,7 +828,7 @@ struct ReaderContainerView: View {
             ReaderSettingsPanel(
                 store: settingsStore,
                 bookFingerprintKey: book.fingerprintKey,
-                perBookBaseURL: Self.perBookSettingsBaseURL,
+                perBookBaseURL: PerBookSettingsStore.baseURL,
                 formatCapabilities: resolvedFingerprintFormat.capabilities,
                 // The reader engine dispatches on the canonical fingerprint
                 // format, not the denormalized `book.format` column. Pass that
@@ -1123,11 +1123,6 @@ struct ReaderContainerView: View {
     // MARK: - Per-Book Settings Base URL (A05)
 
     /// Directory where per-book settings JSON files are stored.
-    static let perBookSettingsBaseURL: URL = {
-        FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PerBookSettings", isDirectory: true)
-    }()
 
     // MARK: - Device ID
 
