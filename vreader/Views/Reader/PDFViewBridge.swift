@@ -325,15 +325,16 @@ struct PDFViewBridge: UIViewRepresentable {
             return
         }
 
-        Task.detached {
-            guard let document = PDFDocument(url: fileURL) else {
-                await MainActor.run {
-                    viewModel.documentDidFailToLoad(error: L10n.text("error.pdf.document.load"))
-                }
+        Task {
+            // Parsing happens off the main actor inside the helper; only the
+            // finished document crosses back. `PDFDocument` is not sendable, so
+            // it must not be captured by the task itself — the helper returns
+            // it directly into this main-actor context.
+            guard let document = await Self.loadDocumentOffMainThread(url: fileURL) else {
+                viewModel.documentDidFailToLoad(error: L10n.text("error.pdf.document.load"))
                 return
             }
-
-            await MainActor.run {
+            do {
                 pdfView.document = document
                 viewModel.adoptDocument(document)
 
@@ -355,6 +356,15 @@ struct PDFViewBridge: UIViewRepresentable {
                 }
             }
         }
+    }
+
+    /// Parses the PDF away from the main thread. The returned document is
+    /// created inside the detached scope and handed straight back, which keeps
+    /// the non-sendable PDFKit object out of any cross-actor capture.
+    nonisolated private static func loadDocumentOffMainThread(url: URL) async -> PDFDocument? {
+        await Task.detached(priority: .userInitiated) {
+            PDFDocument(url: url)
+        }.value
     }
 
     // MARK: - Theme application (bug #198)
@@ -637,7 +647,7 @@ struct PDFViewBridge: UIViewRepresentable {
         // long-press recognizer (the unified popover is tap-triggered), so
         // the tap is the only recognizer this coordinator owns — it always
         // recognizes simultaneously with PDFKit's gestures.
-        nonisolated func gestureRecognizer(
+        func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
@@ -650,7 +660,7 @@ struct PDFViewBridge: UIViewRepresentable {
             return true
         }
 
-        nonisolated func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
                   pan === pagingPan else { return true }
             // Paged layout only, never while text is selected, and only when
@@ -667,7 +677,7 @@ struct PDFViewBridge: UIViewRepresentable {
         /// PDFKit installs its own double-tap recognizer for zoom. This makes
         /// that recognizer yield to VReader's double-tap chrome gesture without
         /// imposing a failure dependency on the single-tap recognizer.
-        nonisolated func gestureRecognizer(
+        func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
