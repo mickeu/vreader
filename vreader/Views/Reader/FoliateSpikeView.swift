@@ -803,7 +803,7 @@ extension FoliateSpikeView {
                         animation: self.pageTurnAnimation,
                         direction: .forward,
                         waitForRender: { done in
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { done() }
+                            PageTurnAnimator.waitForFrames(2, then: done)
                         }
                     ) {
                         // Foliate commits pagination asynchronously; defer its JS
@@ -827,7 +827,7 @@ extension FoliateSpikeView {
                         animation: self.pageTurnAnimation,
                         direction: .backward,
                         waitForRender: { done in
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { done() }
+                            PageTurnAnimator.waitForFrames(2, then: done)
                         }
                     ) {
                         // See next-page: WebKit/Foliate does not expose a

@@ -63,6 +63,21 @@ enum PageTurnAnimator {
         case backward
     }
 
+    /// Calls `done` once the screen has drawn `frames` more frames, or after a
+    /// short ceiling if the display never ticks (backgrounded, off-screen).
+    ///
+    /// Web hosts use this as a paint boundary. A fixed delay is a guess, and
+    /// guessing short captures the outgoing page as the incoming one, so the
+    /// turn appears to curl a page onto itself.
+    @MainActor static func waitForFrames(
+        _ frames: Int,
+        ceiling: TimeInterval = 0.35,
+        then done: @escaping () -> Void
+    ) {
+        let ticker = FrameTicker(frames: max(frames, 1), ceiling: ceiling, done: done)
+        ticker.start()
+    }
+
     /// Renders a view into an image for the system curl.
     @MainActor private static func image(of view: UIView) -> UIImage? {
         let bounds = view.bounds
@@ -128,58 +143,17 @@ enum PageTurnAnimator {
             return
         }
 
-        // Curl is delegated to the system transition, which needs both pages as
-        // images. It also has to capture them in the right order: the outgoing
-        // image before the change, the incoming image after — with the covering
-        // snapshot hidden so it does not get baked into the second capture.
-        if animation == .curl,
-           container.bounds.width > 0, container.bounds.height > 0,
-           container.subviews.contains(where: { $0.accessibilityIdentifier == "pageTurnSnapshot" }) == false {
-            guard let oldImage = image(of: container),
-                  let cover = container.snapshotView(afterScreenUpdates: false) else {
-                change()
-                queueOrRunPending(for: container)
-                return
-            }
-            cover.accessibilityIdentifier = "pageTurnSnapshot"
-            cover.frame = container.bounds
-            container.addSubview(cover)
+        // Reduce Motion collapses every style to an instant swap, curl
+        // included. The curl path used to run before this check and animate
+        // anyway.
+        let animationDuration = duration(for: animation)
+        guard animationDuration > 0 else {
             change()
-
-            // Web hosts (EPUB / Foliate) commit their page through JavaScript,
-            // so the new pixels do not exist yet when `change()` returns. Those
-            // callers pass a `waitForRender` that resumes once the web view has
-            // actually painted; the synchronous hosts get the default and are
-            // captured immediately.
-            let captureAndPresent = { @MainActor in
-                cover.isHidden = true
-                let newImage = image(of: container)
-                cover.isHidden = false
-
-                guard let newImage,
-                      SystemPageCurlPresenter.presentCurl(
-                          from: oldImage,
-                          to: newImage,
-                          forward: direction == .forward,
-                          in: container,
-                          completion: {
-                              Task { @MainActor in
-                                  cover.removeFromSuperview()
-                                  queueOrRunPending(for: container)
-                              }
-                          }
-                      ) else {
-                    cover.removeFromSuperview()
-                    queueOrRunPending(for: container)
-                    return
-                }
-            }
-            waitForRender { Task { @MainActor in captureAndPresent() } }
+            queueOrRunPending(for: container)
             return
         }
 
-        guard duration(for: animation) > 0,
-              container.bounds.width > 0, container.bounds.height > 0,
+        guard container.bounds.width > 0, container.bounds.height > 0,
               container.subviews.contains(where: { $0.accessibilityIdentifier == "pageTurnSnapshot" }) == false
         else {
             change()
@@ -194,7 +168,6 @@ enum PageTurnAnimator {
         snapshot.accessibilityIdentifier = "pageTurnSnapshot"
         snapshot.frame = container.bounds
         container.addSubview(snapshot)
-        change()
 
         let finish = { @Sendable in
             Task { @MainActor in
@@ -202,74 +175,78 @@ enum PageTurnAnimator {
                 queueOrRunPending(for: container)
             }
         }
+
         switch animation {
         case .slide:
+            change()
             let width = container.bounds.width
             let sign: CGFloat = direction == .forward ? 1 : -1
-            UIView.animate(withDuration: duration(for: animation), delay: 0, options: .curveEaseInOut) {
+            UIView.animate(withDuration: animationDuration, delay: 0, options: .curveEaseInOut) {
                 snapshot.transform = CGAffineTransform(translationX: -sign * width, y: 0)
             } completion: { _ in
                 snapshot.transform = .identity
                 finish()
             }
+
         case .curl:
-            // Handled at the top of this method.
-            finish()
+            // The system's own curl, applied to the reading container only.
+            // Handing the transition to `UIView` this way keeps the top and
+            // bottom chrome out of the animation and needs one snapshot, not
+            // the two full-screen images the modal page controller required.
+            UIView.transition(
+                with: container,
+                duration: animationDuration,
+                // `.beginFromCurrentState` lets a turn that is still running be
+                // settled rather than queued a second time; `.allowAnimatedContent`
+                // lets UIKit animate the incoming content itself.
+                options: [direction == .forward ? .transitionCurlUp : .transitionCurlDown,
+                          .beginFromCurrentState, .allowAnimatedContent],
+                animations: { change() },
+                completion: { _ in finish() }
+            )
         }
     }
 
-    // MARK: - Transition
+}
+/// Counts display frames for `PageTurnAnimator.waitForFrames` and fires once.
+/// Main-actor isolated: it is only ever driven by a main-run-loop display link.
+@MainActor
+private final class FrameTicker: NSObject {
+    private var remaining: Int
+    private let ceiling: TimeInterval
+    private let done: () -> Void
+    private var link: CADisplayLink?
+    private var finished = false
 
-    /// Perform a page turn transition from one view to another.
-    ///
-    /// - Parameters:
-    ///   - from: The current (outgoing) view.
-    ///   - to: The new (incoming) view.
-    ///   - animation: The animation style.
-    ///   - direction: Forward or backward.
-    ///   - reduceMotion: Override for reduce-motion check. Defaults to system setting.
-    ///   - completion: Called when the transition finishes.
-    @MainActor static func transition(
-        from: UIView,
-        to: UIView,
-        animation: PageTurnAnimation,
-        direction: Direction,
-        reduceMotion: Bool? = nil,
-        completion: @escaping @Sendable () -> Void
-    ) {
-        let dur = duration(for: animation, reduceMotion: reduceMotion)
+    init(frames: Int, ceiling: TimeInterval, done: @escaping () -> Void) {
+        self.remaining = frames
+        self.ceiling = ceiling
+        self.done = done
+    }
 
-        guard dur > 0 else {
-            // Instant swap
-            from.isHidden = true
-            to.isHidden = false
-            completion()
-            return
+    func start() {
+        // A first hop lets the committed page reach the render tree; the link
+        // then counts actual draws.
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        // Ceiling: never leave the caller waiting when the display never draws.
+        DispatchQueue.main.asyncAfter(deadline: .now() + ceiling) { [weak self] in
+            self?.finish()
         }
+    }
 
-        let containerWidth = from.superview?.bounds.width ?? from.bounds.width
-        let sign: CGFloat = direction == .forward ? 1 : -1
+    @objc private func tick() {
+        remaining -= 1
+        if remaining <= 0 { finish() }
+    }
 
-        switch animation {
-        case .slide:
-            // Incoming view starts off-screen
-            to.transform = CGAffineTransform(translationX: sign * containerWidth, y: 0)
-            to.isHidden = false
-
-            UIView.animate(withDuration: dur, delay: 0, options: .curveEaseInOut) {
-                from.transform = CGAffineTransform(translationX: -sign * containerWidth, y: 0)
-                to.transform = .identity
-            } completion: { _ in
-                from.isHidden = true
-                from.transform = .identity
-                completion()
-            }
-
-        case .curl:
-            curlTransition(from: from, to: to, direction: direction,
-                           duration: dur, completion: completion)
-
-        }
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        link?.invalidate()
+        link = nil
+        done()
     }
 }
 #endif

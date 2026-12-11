@@ -509,11 +509,12 @@ struct EPUBWebViewBridge: UIViewRepresentable {
                 container: webView,
                 animation: pageTurnAnimation,
                 direction: page >= oldPage ? .forward : .backward,
-                // WKWebView paints scrollLeft on its own schedule; give it a
-                // beat before the incoming snapshot, or the curl would show the
-                // outgoing page twice.
+                // WKWebView commits scrollLeft and paints on its own schedule.
+                // Waiting two frames is a real paint boundary rather than a
+                // guessed delay: commit the page, let WebKit lay out, let it
+                // draw once, then let the curl capture what is on screen.
                 waitForRender: { done in
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { done() }
+                    PageTurnAnimator.waitForFrames(2, then: done)
                 }
             ) {
                 DispatchQueue.main.async {
