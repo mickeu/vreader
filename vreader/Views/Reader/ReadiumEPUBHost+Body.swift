@@ -212,11 +212,30 @@ extension ReadiumEPUBHost {
         .ignoresSafeArea()
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
         // `Locator` href against the publication's reading-order.
+        // Page turns run through the shared animator like every other format,
+        // so "平移 / 仿真" makes the same picture here. Without this the Readium
+        // navigator moved on its own and neither setting had any effect.
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
-            navCommander.nextPage()
+            guard let target = navCommander.navigatorView else { return }
+            PageTurnAnimator.perform(
+                container: target,
+                animation: settingsStore.pageTurnAnimation,
+                direction: .forward,
+                waitForRender: { done in PageTurnAnimator.waitForFrames(2, then: done) }
+            ) {
+                navCommander.nextPage()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerPreviousPage)) { _ in
-            navCommander.previousPage()
+            guard let target = navCommander.navigatorView else { return }
+            PageTurnAnimator.perform(
+                container: target,
+                animation: settingsStore.pageTurnAnimation,
+                direction: .backward,
+                waitForRender: { done in PageTurnAnimator.waitForFrames(2, then: done) }
+            ) {
+                navCommander.previousPage()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNavigateToLocator)) { notification in
             guard let vLocator = notification.object as? Locator,

@@ -50,6 +50,10 @@ final class ReadiumNavCommander {
     /// a highlight is created, so the native Readium edit menu clears with the
     /// popover. Bound by the coordinator on `attach`; no-op after `detach`.
     private var onClearSelection: (@MainActor @Sendable () -> Void)?
+    /// The live navigator view, so a page turn can animate the reading area
+    /// the same way every other format does. Weak: the coordinator owns the
+    /// controller.
+    @MainActor weak var navigatorView: UIView?
 
     init() {}
 

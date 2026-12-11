@@ -524,7 +524,8 @@ struct PDFViewBridge: UIViewRepresentable {
                 }
             case .ended:
                 guard let pdfView, pagedLayout == .paged,
-                      pdfView.currentSelection == nil else {
+                      pdfView.currentSelection == nil,
+                      pdfView.scaleFactor <= pdfView.minScaleFactor + 0.01 else {
                     peakHorizontalVelocity = 0
                     return
                 }
@@ -656,6 +657,9 @@ struct PDFViewBridge: UIViewRepresentable {
             // the drag is unambiguously horizontal.
             guard pagedLayout == .paged, pdfView?.currentSelection == nil else { return false }
             guard let pdfView else { return false }
+            // Zoomed in, a horizontal drag is how the reader pans across the
+            // page — turning it instead would make zoomed reading unusable.
+            guard pdfView.scaleFactor <= pdfView.minScaleFactor + 0.01 else { return false }
             let velocity = pan.velocity(in: pdfView)
             return abs(velocity.x) > abs(velocity.y)
         }

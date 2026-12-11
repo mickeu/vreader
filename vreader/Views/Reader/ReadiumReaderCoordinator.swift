@@ -132,6 +132,9 @@ final class ReadiumReaderCoordinator: NSObject {
 
     func attach(navigator: EPUBNavigatorViewController) {
         self.boundNavigator = navigator
+        // The host animates page turns over the reading area, so it needs the
+        // view; detach clears it via the same weak reference going nil.
+        navCommander?.navigatorView = navigator.view
         // WI-9a: bind the host's nav sink to this coordinator's nav methods so
         // the host's `.readerNextPage` / `.readerPreviousPage` /
         // `.readerNavigateToLocator` observers drive the live navigator.

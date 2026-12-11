@@ -771,7 +771,11 @@ struct EPUBReaderContainerView: View {
                 // Bug #340: accent selection handles/caret (the ::selection
                 // wash already ships inside themeCSS).
                 themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,
-                safeAreaTopInset: proxy.safeAreaInsets.top,
+                // The chrome is an overlay drawn on top of the page, so the
+                // status area alone is not enough: chapter content must start
+                // below the glass too, or the first line sits behind it.
+                safeAreaTopInset: ReaderSafeAreaResolver.windowSafeAreaTop
+                    + ReaderTopChrome.barHeight,
                 scrollFraction: seekScrollFraction,
                 currentHref: viewModel.currentPosition?.href,
                 fingerprintKey: fingerprintKey,
