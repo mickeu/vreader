@@ -70,6 +70,8 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     /// Pending timeout for whichever UIKit callback is currently awaited, so
     /// a skipped callback cannot strand this presenter.
     private var deadline: DispatchWorkItem?
+    /// Set by the first teardown request; later ones are duplicates.
+    private var isTearingDown = false
     /// Keeps the presenter alive for the duration of the animation; UIKit does
     /// not retain a page controller's delegate chain beyond its own lifetime.
     private static var active: [SystemPageCurlPresenter] = []
@@ -170,19 +172,26 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     /// Upper bound for the dismissal itself, which UIKit can also skip.
     private static let dismissalTimeout: TimeInterval = 0.4
 
-    /// Runs `work` after `delay`, cancellable through `finish()`.
+    /// Runs `work` after `delay`, cancellable through `finish()`. An older
+    /// deadline is cancelled first: two live timers would let the stale one
+    /// fire into a teardown that is already under way.
     @MainActor
-    private func armDeadline(_ delay: TimeInterval, then work: @escaping @MainActor () -> Void) -> DispatchWorkItem {
-        let item = DispatchWorkItem { MainActor.assumeIsolated { work() } }
+    private func armDeadline(_ delay: TimeInterval, then work: @escaping @MainActor () -> Void) {
+        deadline?.cancel()
+        let item = DispatchWorkItem { Task { @MainActor in work() } }
         deadline = item
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
-        return item
     }
 
     /// Single entry point for "the animation is over". Takes the overlay down
     /// and only then tells the caller, so the next queued turn presents into a
     /// free window instead of degrading to an unanimated swap.
     private func beginTeardown() {
+        // The animation completion and its backstop can both land; the second
+        // must not finish the turn while the overlay is still dismissing, or
+        // the caller would start the next page against a busy presenter.
+        guard !isTearingDown else { return }
+        isTearingDown = true
         guard pageController != nil else { return finish() }
         deadline?.cancel()
         deadline = nil
@@ -206,6 +215,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     private func finish() {
         guard !finished else { return }
         finished = true
+        isTearingDown = true
         deadline?.cancel()
         deadline = nil
         Self.active.removeAll { $0 === self }
