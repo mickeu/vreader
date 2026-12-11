@@ -271,10 +271,12 @@ struct ReaderContainerView: View {
 
     var body: some View {
         ZStack {
+            // The theme surface, full bleed, always. Anything the reader
+            // content is inset away from shows this rather than a system white
+            // strip (which is what made dark mode look broken).
+            Color(settingsStore.effectiveTheme(for: colorScheme).backgroundColor)
+                .ignoresSafeArea()
             if settingsStore.useCustomBackground {
-                // Full-bleed: the reader content is inset for the chrome, and
-                // without this the theme background stopped at the safe area,
-                // leaving a bare strip under the last line.
                 ThemeBackgroundView(settingsStore: settingsStore)
                     .ignoresSafeArea()
             }

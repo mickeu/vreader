@@ -246,12 +246,11 @@ extension ReadiumEPUBHost {
         // one opens mid-sentence — the "first line does not continue" break. The
         // padding gives the paginator the box the reader can actually see.
         // Scroll layout keeps the edge-to-edge look, so it gets nothing here.
-        // Handed to the navigator as extra safe area instead of a SwiftUI
-        // padding: the navigator keeps the full screen (so the theme background
-        // reaches every edge) while paginating inside the visible band. A
-        // padding shrank the view itself, which put the reader's own safe area
-        // on top of ours and made the pages break in the wrong place.
-        .environment(\.readiumViewportInsets, viewportInsets)
+        // Inset the navigator to the band the reader can actually see. The
+        // theme background is painted behind it at full bleed (see
+        // ReaderContainerView), so the inset never shows as a bare strip.
+        .padding(.top, viewportInsets.top)
+        .padding(.bottom, viewportInsets.bottom)
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
         // `Locator` href against the publication's reading-order.
         // Page turns run through the shared animator like every other format,

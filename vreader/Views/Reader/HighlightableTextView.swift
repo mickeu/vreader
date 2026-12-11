@@ -182,7 +182,7 @@ final class HighlightingLayoutManager: NSLayoutManager {
 ///
 /// Text storage is only modified for source text changes (initial load, config
 /// change) via setSourceText(), never during active selection.
-final class HighlightableTextView: UITextView, UIGestureRecognizerDelegate {
+final class HighlightableTextView: UITextView {
 
     /// Guard flag to suppress delegate callbacks during source text replacement.
     var isReplacingText = false
@@ -197,35 +197,6 @@ final class HighlightableTextView: UITextView, UIGestureRecognizerDelegate {
         lm.addTextContainer(container)
         storage.addLayoutManager(lm)
         self.init(frame: .zero, textContainer: container)
-    }
-
-    /// Only a deliberate long press may start a selection. TextKit also answers
-    /// a tap, a double tap and a swipe with one, and those gestures are the
-    /// reader's (chrome toggle / bottom bar / page turn), not a selection.
-    /// Owning the delegate here, once, is what makes the rule stick: doing it
-    /// from the table's `cellForRowAt` threw while the table was vending cells.
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        adoptOwnGestures()
-    }
-
-    private func adoptOwnGestures() {
-        for recognizer in gestureRecognizers ?? [] where recognizer.delegate !== self {
-            // Leave UIKit's own recognisers alone if they refuse: the text
-            // view is selectable and its long press must keep working.
-            recognizer.delegate = self
-        }
-    }
-
-    /// Long press starts a selection; a drag may extend one that already
-    /// exists; every other gesture is refused so taps stay with the reader.
-    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if gestureRecognizer is UILongPressGestureRecognizer { return true }
-        if gestureRecognizer is UIPanGestureRecognizer {
-            return selectedRange.length > 0
-        }
-        if gestureRecognizer is UITapGestureRecognizer { return false }
-        return true
     }
 
     /// Sets source text (for initial load and config changes only).

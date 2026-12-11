@@ -413,10 +413,8 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         // TextKit's own recognisers answer taps with a word selection. They
         // only consult the delegate, so route them through this container for
         // the "long press only" rule to reach them.
-        for existing in gestureRecognizers ?? [] {
-            existing.delegate = self
+        for existing in textView.gestureRecognizers ?? [] {
             guard let builtIn = existing as? UITapGestureRecognizer,
-                  builtIn !== doubleTap,
                   builtIn.numberOfTapsRequired == 2 else { continue }
             builtIn.require(toFail: doubleTap)
         }
