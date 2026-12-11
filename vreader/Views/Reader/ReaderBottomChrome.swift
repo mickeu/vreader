@@ -218,7 +218,8 @@ struct ReaderBottomChrome: View {
     @MainActor static var contentHeight: CGFloat {
         let metrics = UIFontMetrics(forTextStyle: .footnote)
             .scaledValue(for: UIFont.preferredFont(forTextStyle: .footnote).lineHeight)
-        let button = 22 + 3 + 10 + 8
+        // CGFloat throughout: `metrics` is scaled and already fractional.
+        let button: CGFloat = 22 + 3 + 10 + 8
         return 14 + metrics + 14 + button
     }
 
