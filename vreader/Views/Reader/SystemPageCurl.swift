@@ -145,8 +145,9 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         controller.view.backgroundColor = paperColor
         controller.view.frame = container.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        // Hard-clipped to the reading area: the top bar is a separate surface
-        // drawn above, and the sheet must not paint over it.
+        // Sized to the reading view, which runs the full height of the screen.
+        // The chrome is a separate surface floating above, so the sheet folds
+        // beneath it rather than over it.
         controller.view.clipsToBounds = true
         pageController = controller
 

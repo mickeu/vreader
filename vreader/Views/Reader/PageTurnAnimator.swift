@@ -208,9 +208,11 @@ enum PageTurnAnimator {
         // page is revealed edge-first — a page sliding out, not a sheet being
         // lifted.
         guard let outgoingImage else { change(); finish(); return }
-        // The sheet lives *inside* the reading container, below the chrome that
-        // is drawn above it. Attaching it to the window would put it over the
-        // top bar — the window sits above the whole SwiftUI tree.
+        // The sheet is the whole screen: the reading area runs behind the
+        // chrome, which is only a layer floating on top of it. That floating
+        // layer is what must not move, and it must not be covered either — so
+        // the sheet is attached *under* it, inside the reading view's own
+        // hierarchy rather than to the window (which sits above everything).
         let front = UIImageView(image: outgoingImage)
         front.frame = container.bounds
         front.contentMode = .scaleToFill
@@ -354,7 +356,8 @@ enum PageTurnAnimator {
         else { return nil }
 
         let outgoing = still(of: container)
-        // Inside the reading container, below the chrome drawn above it.
+        // Same rule as the animated turn: the sheet covers the whole reading
+        // area, and the chrome floats above it untouched.
         let front = UIImageView(image: outgoing)
         front.frame = container.bounds
         front.contentMode = .scaleToFill
