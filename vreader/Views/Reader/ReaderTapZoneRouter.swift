@@ -78,21 +78,19 @@ enum ReaderTapZoneRouter {
     /// Resolves a tap at `x` on a surface of width `totalWidth` to a
     /// `TapAction`, gated by the layout preference.
     ///
-    /// - In `.paged` layout, the zone the tap falls in (per
-    ///   `TapZoneConfig.zone(atX:totalWidth:)`) maps to the action defined
-    ///   by `config` — by default left → previousPage, center → toggleChrome,
-    ///   right → nextPage.
-    /// - In `.scroll` layout (or when `layout` is nil), every tap returns
-    ///   `.toggleChrome`. Page-turn is paged-mode-only.
+    /// Every tap returns `.toggleChrome`. Side taps used to turn pages; page
+    /// turning is now a gesture (drag), and a tap only shows or hides the
+    /// reading chrome.
     static func action(
         x: CGFloat,
         totalWidth: CGFloat,
         layout: EPUBLayoutPreference?,
         config: TapZoneConfig = .default
     ) -> TapAction {
-        guard layout == .paged else { return .toggleChrome }
-        let zone = TapZoneConfig.zone(atX: x, totalWidth: totalWidth)
-        return config.action(for: zone)
+        // Page turns are gestures now. A tap on the page itself — anywhere,
+        // either side — only toggles the chrome, so a stray tap can never
+        // move the reader somewhere they did not ask to go.
+        return .toggleChrome
     }
 
     /// Dispatches the resolved action over `NotificationCenter`, posting one
