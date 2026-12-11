@@ -380,6 +380,11 @@ final class TXTReaderViewModel {
         } catch {
             resetState()
             isLoading = false
+            let exists = FileManager.default.fileExists(atPath: url.path)
+            let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
+            DiagLog.write(
+                "txt open FAILED url=\(url.lastPathComponent) exists=\(exists) size=\(size ?? -1) err=\(String(describing: error))"
+            )
             errorMessage = (error as? TXTServiceError).map(describeServiceError)
                 ?? L10n.text("error.file.open")
             return

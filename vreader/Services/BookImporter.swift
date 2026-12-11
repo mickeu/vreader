@@ -129,6 +129,13 @@ final class BookImporter: BookImporting, Sendable {
         // existence and metadata check done earlier would fail for exactly the
         // files that need it most — which is why EPUB imports never arrived.
         let accessGranted = fileURL.startAccessingSecurityScopedResource()
+        if !accessGranted {
+            // A picker copy is already inside our container, so the scope can
+            // legitimately be refused; only an unreadable file is fatal, and
+            // that is caught below. Recorded because a refused scope used to
+            // be silently followed by a failed existence check.
+            DiagLog.write("import scope refused \(fileURL.lastPathComponent) exists=\(FileManager.default.fileExists(atPath: fileURL.path))")
+        }
         defer {
             if accessGranted {
                 fileURL.stopAccessingSecurityScopedResource()

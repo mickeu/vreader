@@ -28,14 +28,12 @@ import SwiftUI
 /// continue-reading block.
 struct ContinueReadingRail: View {
     /// In-progress books for the rail. The parent passes the already-
-    /// filtered set; this view caps it at the design's first 5.
+    /// filtered set; every one of them is shown, in a horizontally
+    /// scrolling rail — the design's "first five" was a static mock-up.
     let books: [LibraryBookItem]
     /// Bumped by the parent when a custom cover changes.
     var coverVersion: Int = 0
     let onOpen: (LibraryBookItem) -> Void
-
-    /// Design caps the rail at the first 5 cards (`recent.slice(0, 5)`).
-    private static let maxCards = 5
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -80,7 +78,7 @@ struct ContinueReadingRail: View {
                 alignment: .top,
                 spacing: LibraryCardTokens.continueRailSpacing
             ) {
-                ForEach(books.prefix(Self.maxCards)) { book in
+                ForEach(books) { book in
                     LibraryContinueCard(
                         book: book,
                         coverVersion: coverVersion,

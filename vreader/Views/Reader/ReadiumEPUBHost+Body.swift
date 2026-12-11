@@ -32,7 +32,13 @@ extension ReadiumEPUBHost {
                 // the spoken position.
                 ttsFollowObservers(readyNavigator(publication: publication),
                                    spineHrefs: publication.readingOrder.map(\.href))
-            case .failed:
+            case .failed(let reason):
+                // The reason never reaches the screen, so it goes to the log:
+                // without it "unable to open" is indistinguishable from a
+                // corrupt file, a missing file, or a RAM squeeze.
+                let _ = DiagLog.write(
+                    "readium open FAILED \(fingerprint.canonicalKey) exists=\(FileManager.default.fileExists(atPath: fileURL.path)) reason=\(reason)"
+                )
                 // Reuse the existing reader's failure messaging (rule 51 — no
                 // new chrome): the same copy the dispatcher shows when a book
                 // cannot be opened.

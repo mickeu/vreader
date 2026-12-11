@@ -8,6 +8,18 @@
 
 import Foundation
 
+/// Free space on the device, for the import/open failure lines. A refused
+/// write is the most common silent import failure and looks identical to a
+/// corrupt file in the log without this number.
+enum FreeSpace {
+    static func mb() -> Int {
+        let url = URL(fileURLWithPath: NSHomeDirectory())
+        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        guard let bytes = values?.volumeAvailableCapacityForImportantUsage else { return -1 }
+        return Int(bytes / 1_048_576)
+    }
+}
+
 enum DiagLog {
     private static let queue = DispatchQueue(label: "com.vreader.app.diag")
     private static let maxBytes = 200_000
@@ -18,7 +30,8 @@ enum DiagLog {
         return base.appendingPathComponent("diag.log", isDirectory: false)
     }
 
-    static func write(_ message: String) {
+    @discardableResult
+    static func write(_ message: String) -> Bool {
         queue.async {
             let formatter = DateFormatter()
             formatter.dateFormat = "HH:mm:ss.SSS"
@@ -39,5 +52,6 @@ enum DiagLog {
                 try? data.write(to: fileURL)
             }
         }
+        return true
     }
 }

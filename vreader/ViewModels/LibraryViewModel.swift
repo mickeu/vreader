@@ -156,7 +156,10 @@ final class LibraryViewModel {
             unsortedBooks = annotated
             books = Self.sorted(annotated, by: sortOrder)
             DiagLog.write("loadBooks count=\(books.count) missing=\(books.filter(\.isFileMissing).count)")
-            errorMessage = nil
+            // A successful reload says nothing about a failed import: clearing
+            // here hid the only explanation the user could get, because the
+            // import path sets its error and then reloads. The banner now
+            // stays until the user dismisses it.
             // Warm the books the user is most likely to open next while the
             // library is on screen, so the next tap does not wait on a decode.
             // The container comes from the view layer; see `LibraryView`.
@@ -335,7 +338,9 @@ final class LibraryViewModel {
                 // Don't surface cancellation as user-facing error
                 continue
             } catch {
-                DiagLog.write("importFile error \(error)")
+                DiagLog.write(
+                    "importFile error \(error) spaceFree=\(FreeSpace.mb())"
+                )
                 if firstError == nil {
                     firstError = error
                 }
