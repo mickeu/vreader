@@ -325,7 +325,7 @@ final class BookImporter: BookImporting, Sendable {
 
         // Step 8: Copy to sandbox (atomic: temp + rename). Copies the WORKING
         // file — the converted EPUB when convert-on-import ran.
-        let sandboxCopy = try atomicCopyToSandbox(
+        let sandboxCopy = try await atomicCopyToSandbox(
             sourceURL: workingURL,
             fingerprintKey: fingerprintKey,
             format: workingFormat
@@ -485,11 +485,49 @@ final class BookImporter: BookImporting, Sendable {
 
     /// Atomically copies the source file to the sandbox directory.
     /// Uses temp file + rename for crash safety.
+    /// Makes sure an iCloud-hosted file has actually been downloaded.
+    ///
+    /// A file handed over from iCloud or another provider can be a placeholder
+    /// whose contents live only in the cloud; reading it before it is
+    /// materialised fails. Waits up to a minute, then gives up with a message
+    /// that says what is wrong instead of "unsupported format".
+    private func waitForUbiquitousDownload(at url: URL) async throws {
+        let keys: Set<URLResourceKey> = [
+            .isUbiquitousItemKey,
+            .ubiquitousItemDownloadingStatusKey,
+        ]
+        guard let values = try? url.resourceValues(forKeys: keys),
+              values.isUbiquitousItem == true else { return }
+        if values.ubiquitousItemDownloadingStatus == .current { return }
+
+        do {
+            try FileManager.default.startDownloadingUbiquitousItem(at: url)
+        } catch {
+            throw ImportError.fileNotReadable("iCloud download could not start")
+        }
+
+        let deadline = ContinuousClock.now + .seconds(60)
+        while ContinuousClock.now < deadline {
+            if let now = try? url.resourceValues(forKeys: keys),
+               now.ubiquitousItemDownloadingStatus == .current {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        throw ImportError.fileNotReadable("iCloud download did not finish in time")
+    }
+
     private func atomicCopyToSandbox(
         sourceURL: URL,
         fingerprintKey: String,
         format: BookFormat
-    ) throws -> SandboxCopyResult {
+    ) async throws -> SandboxCopyResult {
+        // An EPUB shared out of iCloud arrives as a placeholder: the bytes are
+        // not on the device until something asks for them, so copying it now
+        // fails or produces an empty file. That is why TXT (always local)
+        // imported and EPUB never did.
+        try await waitForUbiquitousDownload(at: sourceURL)
+
         // Ensure sandbox directory exists
         try FileManager.default.createDirectory(
             at: sandboxBooksDirectory,

@@ -99,6 +99,45 @@ enum BookFormat: String, Codable, Hashable, Sendable, CaseIterable {
             return byContentType
         }
         #endif
+        // A shared EPUB sometimes arrives with no extension and a generic
+        // `public.data` type, and both checks above miss it. Ask the file
+        // itself: an EPUB is a ZIP whose first entry is a stored `mimetype`
+        // reading `application/epub+zip`. Only the first 128 bytes are read,
+        // and only after every cheaper check has failed.
+        if isEPUBContainer(at: fileURL) {
+            return .epub
+        }
         return nil
+    }
+
+    /// True when the bytes at `url` start like an EPUB container.
+    private static func isEPUBContainer(at url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: 128), data.count >= 30 else {
+            return false
+        }
+
+        let bytes = [UInt8](data)
+        func u16(_ offset: Int) -> Int {
+            Int(bytes[offset]) | (Int(bytes[offset + 1]) << 8)
+        }
+
+        // ZIP local file header, with the mimetype entry stored uncompressed.
+        guard bytes[0] == 0x50, bytes[1] == 0x4B,
+              bytes[2] == 0x03, bytes[3] == 0x04,
+              u16(8) == 0 else { return false }
+
+        let nameLength = u16(26)
+        let extraLength = u16(28)
+        let dataStart = 30 + nameLength + extraLength
+        let epubMIME = Array("application/epub+zip".utf8)
+
+        guard bytes.count >= dataStart + epubMIME.count,
+              Array(bytes[30..<(30 + nameLength)]) == Array("mimetype".utf8),
+              Array(bytes[dataStart..<(dataStart + epubMIME.count)]) == epubMIME else {
+            return false
+        }
+        return true
     }
 }
