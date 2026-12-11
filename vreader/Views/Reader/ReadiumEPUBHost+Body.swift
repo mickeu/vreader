@@ -18,6 +18,12 @@ import ReadiumShared
 
 extension ReadiumEPUBHost {
 
+    /// True when the reader is in the scroll layout, in which the navigator is
+    /// meant to run edge to edge under the glass.
+    var scrollLayout: Bool {
+        settingsStore.epubLayout != .paged
+    }
+
     /// Reading `@State` through its projected value inside a `ViewBuilder`
     /// yields the wrapper, not the commander, so unwrap it once here.
     var liveNavCommander: ReadiumNavCommander { navCommander }
@@ -220,6 +226,16 @@ extension ReadiumEPUBHost {
             pageTurnAnimation: settingsStore.pageTurnAnimation
         )
         .ignoresSafeArea()
+        // Paged layout only: the navigator is laid out edge to edge, so it pages
+        // against the FULL screen height while the top glass and the bottom bar
+        // sit on top of it. Every page then ends under the chrome and the next
+        // one opens mid-sentence — the "first line does not continue" break. The
+        // padding gives the paginator the box the reader can actually see.
+        // Scroll layout keeps the edge-to-edge look, so it gets nothing here.
+        .padding(.top, scrollLayout ? 0 : ReaderSafeAreaResolver.windowSafeAreaTop + ReaderTopChrome.barHeight)
+        .padding(.bottom, scrollLayout ? 0 : (chrome.bottomBarVisible
+            ? ReaderBottomChrome.contentHeight + ReaderBottomChrome.bottomInset
+            : ReaderSafeAreaResolver.windowSafeAreaBottom))
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
         // `Locator` href against the publication's reading-order.
         // Page turns run through the shared animator like every other format,

@@ -26,7 +26,15 @@ enum EPUBPaginationHelper {
     ///   - viewportHeight: The WKWebView viewport height in points.
     /// - Returns: A CSS string with column layout rules.
     /// Column gap between pages (prevents text clipping at edges).
-    static let columnGap: Int = 40
+    /// No gutter between columns. The page stride used by `navigateToPageJS`
+    /// and `totalPagesJS` is the full viewport width, so a gap here made the
+    /// text column narrower than the step it was paged by — every turn skipped
+    /// or repeated a strip of text, which is exactly the "next page's first
+    /// line does not continue from the last" break readers reported. A gutter
+    /// would have to be measured and applied to the stride instead; with a
+    /// single pinned column there is nothing to separate, so the honest value
+    /// is 0.
+    static let columnGap: Int = 0
 
     static func paginationCSS(
         viewportWidth: CGFloat, viewportHeight: CGFloat, axis: PageAxis = .horizontalLTR
@@ -75,8 +83,7 @@ enum EPUBPaginationHelper {
             column-fill: auto !important;
             height: \(h)px !important;
             overflow: hidden !important;
-            margin: 0;
-            -webkit-column-break-inside: avoid;\(directionLine)
+            margin: 0;\(directionLine)
         }
         img, svg, video, figure {
             break-inside: avoid;
