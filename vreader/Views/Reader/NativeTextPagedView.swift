@@ -174,6 +174,15 @@ struct NativeTextPagedView: UIViewRepresentable {
         fullText: String,
         navigator: NativeTextPageNavigator
     ) {
+        // UIKit resets a text view to the top-left and re-runs layout every
+        // time its text is replaced. In a paged reader that is one flash and
+        // one jump per page turn, which reads as the lines bobbing under the
+        // top bar. Parking the content offset at the inset before AND after
+        // the swap keeps the scroll position out of the equation, so the only
+        // thing that changes between pages is which glyphs are shown.
+        let parked = CGPoint(x: 0, y: -textView.textContainerInset.top)
+        textView.contentOffset = parked
+
         if let attrText = fullAttributedText,
            let pageAttr = coordinator.attributedPage(
                currentPage: page,
@@ -185,6 +194,10 @@ struct NativeTextPagedView: UIViewRepresentable {
             textView.text = pageText
         } else {
             textView.text = ""
+        }
+
+        if textView.contentOffset != parked {
+            textView.contentOffset = parked
         }
     }
 
@@ -329,6 +342,12 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         tv.isEditable = false
         tv.isSelectable = true
         tv.isScrollEnabled = false
+        // A paged text view never scrolls, yet `alwaysBounceVertical` and a
+        // non-zero offset still let UIKit nudge it during a text swap. Both
+        // off means the only offset it can have is the one this file parks it
+        // at, which is what keeps the first line pinned under the top bar.
+        tv.alwaysBounceVertical = false
+        tv.bounces = false
         tv.textContainerInset = UIEdgeInsets(
             top: NativePagedContainer.textInset,
             left: NativePagedContainer.textInset,
