@@ -113,6 +113,39 @@ enum PageTurnAnimator {
     /// device's 3× cuts that cost by ~9× and the image is only ever shown while
     /// it slides or curls, so the softer detail is invisible in motion. Anything
     /// heavier here shows up as dropped frames on the turn itself.
+    /// A detached, fully rendered copy of what `container` is showing now.
+    /// Used as the outgoing face of a curl: a bitmap would soften under the
+    /// fold's perspective, and it would not reach the top of the screen.
+    @MainActor private static func liveSheet(of container: UIView) -> UIView {
+        // Sized to the SCREEN and positioned where the container really sits on
+        // it. The presenter stretches whatever it is handed to the full sheet,
+        // so handing it a text-box-sized view would squash the type.
+        let window = container.window
+        let screenSize = window?.bounds.size ?? container.bounds.size
+        let sheet = UIView(frame: CGRect(origin: .zero, size: screenSize))
+        sheet.backgroundColor = container.backgroundColor ?? .clear
+        guard let source = firstTextView(in: container) else { return sheet }
+        let origin = container.convert(container.bounds, to: window ?? container).origin
+        let copy = UITextView(frame: CGRect(origin: origin, size: container.bounds.size))
+        copy.isEditable = false
+        copy.isSelectable = false
+        copy.isScrollEnabled = false
+        copy.backgroundColor = source.backgroundColor
+        copy.textContainerInset = source.textContainerInset
+        copy.textContainer.lineFragmentPadding = 0
+        copy.attributedText = source.attributedText
+        sheet.addSubview(copy)
+        return sheet
+    }
+
+    @MainActor private static func firstTextView(in view: UIView) -> UITextView? {
+        if let text = view as? UITextView { return text }
+        for sub in view.subviews {
+            if let found = firstTextView(in: sub) { return found }
+        }
+        return nil
+    }
+
     @MainActor private static func still(of view: UIView) -> UIImage? {
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return nil }
@@ -247,19 +280,29 @@ enum PageTurnAnimator {
             waitForRender {
                 DispatchQueue.main.async { @MainActor in
                     if animation == .curl {
-                        guard let newImage = still(of: container),
-                              SystemPageCurlPresenter.presentCurl(
-                                  from: outgoingImage,
-                                  to: newImage,
-                                  forward: direction == .forward,
-                                  in: container,
-                                  paperColor: container.backgroundColor ?? .white,
-                                  completion: { finish() }
-                              ) else {
+                        // New face: a live copy of what the container now shows
+                        // (never the container itself — the presenter reparents
+                        // whatever it is handed). Old face: the capture taken
+                        // before `change()`, since the real view already moved on.
+                        let oldFace = UIImageView(image: outgoingImage)
+                        oldFace.contentMode = .scaleToFill
+                        oldFace.frame = container.bounds
+                        let newFace = Self.liveSheet(of: container)
+                        guard SystemPageCurlPresenter.presentCurl(
+                            from: oldFace,
+                            to: newFace,
+                            forward: direction == .forward,
+                            in: container,
+                            paperColor: container.backgroundColor ?? .white,
+                            completion: { finish() }
+                        ) else {
                             front.removeFromSuperview()
                             finish()
                             return
                         }
+                        // The overlay lives on the window now; the staging
+                        // still underneath would show at its edges.
+                        front.removeFromSuperview()
                         return
                     }
                     slide(front: front, of: container, duration: animationDuration, direction: direction, finish: finish)
@@ -365,9 +408,13 @@ enum PageTurnAnimator {
             }
 
             if animation == .curl {
+                // Both faces are live views, not bitmaps: the sheet the system
+                // folds is the real page, so the curl stays razor sharp through
+                // the whole fold and its underside shows the real old page.
+                let oldSheet = Self.liveSheet(of: container)
                 guard SystemPageCurlPresenter.presentCurl(
-                    from: outgoing,
-                    to: incomingImage,
+                    from: oldSheet,
+                    to: incomingLayer,
                     forward: direction == .forward,
                     in: container,
                     paperColor: container.backgroundColor ?? .white,

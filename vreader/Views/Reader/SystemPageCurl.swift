@@ -37,11 +37,15 @@ import UIKit
 @MainActor
 final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
 
+    /// One face of the sheet. It carries a LIVE view, not a bitmap: the paper
+    /// the curl folds is the real, crisply rendered page, which is what makes
+    /// the fold read as paper instead of as an image being wiped. (The reading
+    /// app Apple ships does the same — its curl pages are real content views.)
     private final class Page: UIViewController {
-        let image: UIImage
+        private let content: UIView
 
-        init(image: UIImage) {
-            self.image = image
+        init(content: UIView) {
+            self.content = content
             super.init(nibName: nil, bundle: nil)
         }
 
@@ -50,19 +54,22 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            let imageView = UIImageView(image: image)
-            // The image is the full window at its own scale, so it fills the
-            // page exactly — cropping or letterboxing would move the fold.
-            imageView.contentMode = .scaleToFill
-            imageView.clipsToBounds = true
-            imageView.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(imageView)
-            NSLayoutConstraint.activate([
-                imageView.topAnchor.constraint(equalTo: view.topAnchor),
-                imageView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                imageView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                imageView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            ])
+            // Opaque: this controller IS the sheet, so both faces must be fully
+            // painted — a translucent page would show the committed page
+            // through the curled underside.
+            view.backgroundColor = content.backgroundColor ?? .systemBackground
+            view.clipsToBounds = true
+            content.translatesAutoresizingMaskIntoConstraints = true
+            content.frame = view.bounds
+            content.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(content)
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            if content.frame != view.bounds {
+                content.frame = view.bounds
+            }
         }
     }
 
@@ -101,8 +108,8 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     @MainActor
     @discardableResult
     static func presentCurl(
-        from oldImage: UIImage,
-        to newImage: UIImage,
+        from oldView: UIView,
+        to newView: UIView,
         forward: Bool,
         in container: UIView,
         paperColor: UIColor,
@@ -111,8 +118,8 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         guard let host = container.viewControllerForEmbedding else { return false }
 
         let presenter = SystemPageCurlPresenter(
-            old: Page(image: oldImage),
-            new: Page(image: newImage),
+            old: Page(content: oldView),
+            new: Page(content: newView),
             forward: forward,
             paperColor: paperColor,
             completion: completion
@@ -143,19 +150,29 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         // Opaque: the overlay, not the page behind it, must supply both faces
         // of the sheet the curl folds.
         controller.view.backgroundColor = paperColor
-        controller.view.frame = container.bounds
+        // Full screen, not just the text box. The sheet is the whole page: it
+        // has to reach the very top of the display and start folding there,
+        // because a curl that begins at the chrome line looks like it was cut
+        // off. The top bar is drawn above this layer, so it stays put while the
+        // paper peels away underneath it.
+        let window = container.window
+        let screenBounds = window?.bounds ?? container.bounds
+        let screenFrame = container.convert(container.bounds, to: window ?? container)
+        controller.view.frame = CGRect(
+            x: 0,
+            y: 0,
+            width: screenBounds.width,
+            height: max(screenFrame.maxY, container.bounds.height)
+        )
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        // Sized to the reading view, which runs the full height of the screen.
-        // The chrome is a separate surface floating above, so the sheet folds
-        // beneath it rather than over it.
         controller.view.clipsToBounds = true
         pageController = controller
 
-        // A child controller, not a modal: the curl is clipped to the reading
-        // area, so the top bar above it keeps its own surface and its own
-        // touches while the page folds underneath.
+        // Mounted on the window so the sheet can paint above the reading
+        // container's own bounds; the chrome is a later SwiftUI layer and still
+        // rides on top of anything added here.
         host.addChild(controller)
-        container.addSubview(controller.view)
+        (window ?? container).addSubview(controller.view)
         controller.didMove(toParent: host)
 
         // Open on the page that has a neighbour in the turn's direction, so

@@ -267,18 +267,6 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         tapRecognizer.delegate = context.coordinator
         tableView.addGestureRecognizer(tapRecognizer)
 
-        // Long press is the only way a selection may start; this recognizer
-        // only flips a flag for the selection delegate. It answers
-        // "simultaneous" so UIKit's own long press still runs.
-        let selectionGate = UILongPressGestureRecognizer(
-            target: context.coordinator,
-            action: #selector(Coordinator.handleSelectionGate(_:))
-        )
-        selectionGate.minimumPressDuration = 0.3
-        selectionGate.cancelsTouchesInView = false
-        selectionGate.delegate = context.coordinator
-        tableView.addGestureRecognizer(selectionGate)
-
         // Double tap reveals the bottom chrome (single tap toggles it).
         let doubleTapRecognizer = UITapGestureRecognizer(
             target: context.coordinator,
@@ -1238,32 +1226,9 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         // MARK: - UITextViewDelegate
 
         /// Tracks selection changes for feature parity with TXTTextViewBridge (bug #54).
-        /// True only while a long press is in flight. A selection made outside
-        /// that window is discarded by the delegate below.
-        var selectionInProgress = false
-
-        @objc func handleSelectionGate(_ gesture: UILongPressGestureRecognizer) {
-            switch gesture.state {
-            case .began: selectionInProgress = true
-            case .ended, .cancelled, .failed: selectionInProgress = false
-            default: break
-            }
-        }
-
         func textViewDidChangeSelection(_ textView: UITextView) {
             // Suppress during text replacement to prevent crash (bug #47 v11)
             if let htv = textView as? HighlightableTextView, htv.isReplacingText { return }
-            // Only a long press may leave a word selected. A tap or a double
-            // tap that made UIKit select one is dropped here, before any
-            // selection card or highlight menu can appear.
-            if textView.selectedRange.length > 0, !selectionInProgress {
-                let dropped = textView.selectedRange
-                DispatchQueue.main.async { [weak textView] in
-                    guard let textView, textView.selectedRange == dropped else { return }
-                    textView.selectedRange = NSRange(location: 0, length: 0)
-                }
-                return
-            }
             let nsRange = textView.selectedRange
             guard nsRange.length > 0 else {
                 // Bug #350: a collapsed selection clears the fallback's
