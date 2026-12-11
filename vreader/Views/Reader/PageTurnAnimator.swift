@@ -677,6 +677,7 @@ private final class FrameTicker: NSObject {
         self.remaining = frames
         self.ceiling = ceiling
         self.onDone = onDone
+        self.ticket = ticket
     }
 
     func start() {
