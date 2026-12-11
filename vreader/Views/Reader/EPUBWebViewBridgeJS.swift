@@ -258,6 +258,8 @@ extension EPUBWebViewBridge {
         // test reads this one, so a word WebKit selects on the second tap can
         // no longer swallow the gesture.
         var lastClickAt = 0;
+        // The single tap waiting out the double-tap window.
+        var pendingTapTimer = null;
         // Track native text-selection initiation independently from clicks.
         // A browser double-click normally selects a word; it must never be
         // reinterpreted as the reader's chrome gesture.
@@ -315,6 +317,8 @@ extension EPUBWebViewBridge {
             var isDoubleClick = (now - lastClickAt < 350);
             lastClickAt = isDoubleClick ? 0 : now;
             if (isDoubleClick) {
+                // Cancel the single tap that was already scheduled.
+                if (pendingTapTimer) { clearTimeout(pendingTapTimer); pendingTapTimer = null; }
                 lastTapAt = 0;
                 selectionGestureActive = false;
                 // Drop the word WebKit just selected so the gesture reads as a
@@ -333,11 +337,20 @@ extension EPUBWebViewBridge {
             lastTapAt = now;
             var x = (typeof e.clientX === 'number') ? e.clientX : null;
             var w = document.documentElement.clientWidth || window.innerWidth || 0;
-            if (x === null || !isFinite(x) || w <= 0) {
-                window.webkit.messageHandlers.contentTapHandler.postMessage('tap');
-                return;
-            }
-            window.webkit.messageHandlers.contentTapHandler.postMessage({ x: x, w: w });
+            // A single tap is held for the double-tap window before it is
+            // reported. Without the delay the first tap of every double tap
+            // toggled the chrome (hiding the bar), and the second tap's
+            // `doubleTap` arrived to toggle it straight back — the bar never
+            // appeared to come up at all.
+            if (pendingTapTimer) { clearTimeout(pendingTapTimer); pendingTapTimer = null; }
+            pendingTapTimer = setTimeout(function() {
+                pendingTapTimer = null;
+                if (x === null || !isFinite(x) || w <= 0) {
+                    window.webkit.messageHandlers.contentTapHandler.postMessage('tap');
+                    return;
+                }
+                window.webkit.messageHandlers.contentTapHandler.postMessage({ x: x, w: w });
+            }, 300);
         }, false);
     })();
     """
