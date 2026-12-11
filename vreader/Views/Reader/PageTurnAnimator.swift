@@ -203,71 +203,79 @@ enum PageTurnAnimator {
         // Reduce Motion collapses every style to an instant swap.
         let animationDuration = duration(for: animation)
         guard animationDuration > 0,
-              let window = container.window,
+              container.window != nil,
               container.bounds.width > 0, container.bounds.height > 0 else {
             change()
             queueOrRunPending(for: container)
             return
         }
 
-        // One downscaled still of the outgoing sheet, taken before the content
-        // changes. `drawHierarchy` is the only synchronous capture UIKit offers
-        // and it costs a full-screen pass, so it happens once per turn at a
-        // capped scale — never per animation frame, and never for both sheets.
-        let outgoingImage = still(of: container)
-        change()
+        // Everything that costs real time happens on the next runloop turn.
+        //
+        // `perform` is called from inside a layout/update pass; capturing a
+        // full screen with `drawHierarchy` there spends the frame that is
+        // already being built and shows up as a stutter on every turn. One hop
+        // later the frame is done and the capture lands between frames.
         markTurning(container, true)
-
-        // Exactly one completion path per turn. Every branch below ends here —
-        // and `finish` clears the flag before draining the queue, so a container
-        // can never be left believing a turn is still on screen.
-        let finish = { @Sendable in
-            Task { @MainActor in
+        Task { @MainActor in
+            guard container.window != nil else {
+                change()
                 markTurning(container, false)
                 queueOrRunPending(for: container)
+                return
             }
-        }
+            let outgoingImage = still(of: container)
+            change()
 
-        // The live view already shows the incoming page under a stationary top
-        // bar. The outgoing still rides above it and travels away, so the new
-        // page is revealed edge-first — a page sliding out, not a sheet being
-        // lifted.
-        guard let outgoingImage else { change(); finish(); return }
-        // The sheet is the whole screen: the reading area runs behind the
-        // chrome, which is only a layer floating on top of it. That floating
-        // layer is what must not move, and it must not be covered either — so
-        // the sheet is attached *under* it, inside the reading view's own
-        // hierarchy rather than to the window (which sits above everything).
-        let front = UIImageView(image: outgoingImage)
-        front.frame = container.bounds
-        front.contentMode = .scaleToFill
-        front.accessibilityIdentifier = "pageTurnSheet"
-        front.isUserInteractionEnabled = false
-        container.addSubview(front)
+            // Exactly one completion path per turn. Every branch below ends
+            // here — and `finish` clears the flag before draining the queue, so
+            // a container can never be left believing a turn is still on screen.
+            let finish = { @Sendable in
+                Task { @MainActor in
+                    markTurning(container, false)
+                    queueOrRunPending(for: container)
+                }
+            }
 
-        // Web hosts commit their page through JavaScript, so the incoming
-        // pixels do not exist yet when `change()` returns. They pass a
-        // `waitForRender` that resumes once two frames have actually been
-        // drawn; the synchronous hosts get the default and start immediately.
-        waitForRender {
-            Task { @MainActor in
-                if animation == .curl {
-                    guard let newImage = still(of: container),
-                          SystemPageCurlPresenter.presentCurl(
-                              from: outgoingImage,
-                              to: newImage,
-                              forward: direction == .forward,
-                              in: container,
-                              paperColor: container.backgroundColor ?? .white,
-                              completion: { Task { @MainActor in finish() } }
-                          ) else {
-                        front.removeFromSuperview()
-                        finish()
+            guard let outgoingImage else { finish(); return }
+
+            // The sheet is the whole screen: the reading area runs behind the
+            // chrome, which is only a layer floating on top of it. That
+            // floating layer is what must not move, and it must not be covered
+            // either — so the sheet is attached *under* it, inside the reading
+            // view's own hierarchy rather than to the window (which sits above
+            // everything).
+            let front = UIImageView(image: outgoingImage)
+            front.frame = container.bounds
+            front.contentMode = .scaleToFill
+            front.accessibilityIdentifier = "pageTurnSheet"
+            front.isUserInteractionEnabled = false
+            container.addSubview(front)
+
+            // Web hosts commit their page through JavaScript, so the incoming
+            // pixels do not exist yet when `change()` returns. They pass a
+            // `waitForRender` that resumes once two frames have actually been
+            // drawn; the synchronous hosts get the default and start at once.
+            waitForRender {
+                Task { @MainActor in
+                    if animation == .curl {
+                        guard let newImage = still(of: container),
+                              SystemPageCurlPresenter.presentCurl(
+                                  from: outgoingImage,
+                                  to: newImage,
+                                  forward: direction == .forward,
+                                  in: container,
+                                  paperColor: container.backgroundColor ?? .white,
+                                  completion: { Task { @MainActor in finish() } }
+                              ) else {
+                            front.removeFromSuperview()
+                            finish()
+                            return
+                        }
                         return
                     }
-                    return
+                    slide(front: front, of: container, duration: animationDuration, direction: direction, finish: finish)
                 }
-                slide(front: front, of: container, duration: animationDuration, direction: direction, finish: finish)
             }
         }
     }

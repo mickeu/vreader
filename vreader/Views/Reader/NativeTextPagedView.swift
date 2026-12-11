@@ -385,6 +385,10 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         // horizontal competes fairly with scrolling and wins on a page turn.
         let horizontalPan = UIPanGestureRecognizer(target: self, action: #selector(handleHorizontalPan(_:)))
         horizontalPan.maximumNumberOfTouches = 1
+        // A screenshot taken the instant the finger moves is wasted work for
+        // every accidental nudge; the pan only claims the touch once it is
+        // clearly a drag, and `beginFollowingTurn` then captures the sheet.
+        horizontalPan.isEnabled = true
         // Once this pan claims a horizontal drag the text must stop following
         // the finger: without it the page turns while the words drift sideways.
         horizontalPan.cancelsTouchesInView = true
