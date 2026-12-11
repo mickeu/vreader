@@ -76,11 +76,10 @@ struct ReaderBottomChrome: View {
                 toolbar
             }
             .padding(.top, 14)
-            // Design baseline is 28pt (`vreader-reader.jsx` paddingBottom).
-            // On home-indicator devices the real inset (~34) is larger and
-            // wins; on zero-inset layouts we keep the 28pt design baseline
-            // rather than collapsing to a too-low value.
-            .padding(.bottom, max(ReaderSafeAreaResolver.windowSafeAreaBottom, 28))
+            // The bar sits on the home indicator and keeps a little air under
+            // the toolbar: the safe-area inset alone put the labels flush
+            // against the edge, which reads as clipped rather than floating.
+            .padding(.bottom, Self.bottomInset)
             // Native Liquid Glass: the page shows through the chrome band
             // instead of a painted theme colour plus a drawn hairline. A
             // photo background still needs a dark scrim for contrast.
@@ -210,6 +209,12 @@ struct ReaderBottomChrome: View {
     /// gap, and a toolbar button (22pt glyph + 3pt gap + 10pt label + 4pt
     /// padding each side). The safe-area padding is added by callers, because
     /// only they know whether the bar floats over the home indicator.
+    /// Room under the toolbar: the home-indicator inset plus a fixed gap, so
+    /// the labels never touch the screen edge on a zero-inset layout.
+    @MainActor static var bottomInset: CGFloat {
+        ReaderSafeAreaResolver.windowSafeAreaBottom + 10
+    }
+
     @MainActor static var contentHeight: CGFloat {
         let metrics = UIFontMetrics(forTextStyle: .footnote)
             .scaledValue(for: UIFont.preferredFont(forTextStyle: .footnote).lineHeight)

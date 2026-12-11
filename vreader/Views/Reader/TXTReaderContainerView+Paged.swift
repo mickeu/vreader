@@ -254,8 +254,9 @@ extension TXTReaderContainerView {
         // itself (never less than the 28pt design baseline). The flat 136 this
         // used to be was 30pt more than the bar actually occupies, which is the
         // band of empty page the reader saw under the last line.
-        let barPad = max(ReaderSafeAreaResolver.windowSafeAreaBottom, 28)
-        return ReaderBottomChrome.contentHeight + barPad
+        // Same pad the bar itself draws, so the reserved room and the bar
+        // always agree.
+        return ReaderBottomChrome.contentHeight + ReaderBottomChrome.bottomInset
     }
 
     /// Footprint of the page readout shown under the text when the bottom bar
