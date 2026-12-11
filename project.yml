@@ -342,6 +342,20 @@ targets:
         # AZW3/MOBI have no system UTI, so declare them; without this the file
         # picker greys those files out and an import looks like nothing happens.
         UTImportedTypeDeclarations:
+          # EPUB is a system type, but providers hand it over with wildly
+          # different metadata — Books, Pages and iCloud often label the file
+          # public.data or a dynamic type. Declaring it here is what makes the
+          # share sheet list vreader at all; without it only TXT ever arrived.
+          - UTTypeIdentifier: org.idpf.epub-container
+            UTTypeDescription: EPUB Publication
+            UTTypeConformsTo:
+              - public.data
+              - public.archive
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - epub
+              public.mime-type:
+                - application/epub+zip
           - UTTypeIdentifier: com.amazon.azw3
             UTTypeDescription: Amazon Kindle AZW3
             UTTypeConformsTo:

@@ -458,6 +458,7 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
             // Nothing starts here. Direction is not knowable until the finger
             // has actually moved, and a vertical drag must stay a text scroll.
             dragDirectionLocked = false
+            dragRejected = false
             peakHorizontalVelocity = 0
         case .changed:
             let translation = gesture.translation(in: self)
@@ -487,6 +488,7 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
                 dragRejected = false
                 dragDirectionLocked = false
                 peakHorizontalVelocity = 0
+                releaseFollowingTurnIfNeeded()
                 return
             }
             if !dragDirectionLocked {

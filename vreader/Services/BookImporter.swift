@@ -119,25 +119,29 @@ final class BookImporter: BookImporting, Sendable {
             guard !trimmed.isEmpty else { return nil }
             return String(trimmed.prefix(255))
         }()
-        // Step 0: Reject non-file and directory URLs
+        // Step 0: Reject non-file URLs
         guard fileURL.isFileURL else {
             throw ImportError.fileNotReadable("Not a file URL")
         }
-        var isDir: ObjCBool = false
-        if FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDir), isDir.boolValue {
-            throw ImportError.fileNotReadable("Cannot import a directory")
-        }
 
-        // Step 1: Validate format
-        let format = try resolveFormat(fileURL: fileURL)
-
-        // Step 2: Access security-scoped resource
+        // Step 1: Take the security scope FIRST. A file coming from Books,
+        // Pages or an iCloud provider is not readable before this, so every
+        // existence and metadata check done earlier would fail for exactly the
+        // files that need it most — which is why EPUB imports never arrived.
         let accessGranted = fileURL.startAccessingSecurityScopedResource()
         defer {
             if accessGranted {
                 fileURL.stopAccessingSecurityScopedResource()
             }
         }
+
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDir), isDir.boolValue {
+            throw ImportError.fileNotReadable("Cannot import a directory")
+        }
+
+        // Step 2: Validate format
+        let format = try resolveFormat(fileURL: fileURL)
 
         // Step 3: Verify file is readable (security scope failure may cause this)
         guard FileManager.default.isReadableFile(atPath: fileURL.path) else {
