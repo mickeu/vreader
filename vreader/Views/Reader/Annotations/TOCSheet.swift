@@ -158,7 +158,7 @@ struct TOCSheet: View {
             selectedTab = tab
         } label: {
             HStack(spacing: 6) {
-                Text(tab.rawValue)
+                Text(L10n.text(tab.rawValue))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color(theme.inkColor))
                 Text(String(format: L10n.text("reader.badgecount.tab", comment: ""), String(badgeCount(tab))))

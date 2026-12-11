@@ -182,7 +182,7 @@ struct HighlightsSheet: View {
             activeFilter = filter
         } label: {
             HStack(spacing: 6) {
-                Text(filter.rawValue)
+                Text(L10n.text(filter.rawValue))
                     .font(.system(size: 12, weight: .medium))
                 Text(String(format: L10n.text("reader.filtercounts.filter.0", comment: ""), String(filterCounts[filter] ?? 0)))
                     .font(.system(size: 10.5))
