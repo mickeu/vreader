@@ -203,19 +203,20 @@ enum PageTurnAnimator {
             }
         }
 
-        // The live window already shows the incoming page under a stationary
-        // top bar. The outgoing still rides above it and travels away, so the
-        // new page is revealed edge-first — a page sliding out, not a sheet
-        // being lifted.
+        // The live view already shows the incoming page under a stationary top
+        // bar. The outgoing still rides above it and travels away, so the new
+        // page is revealed edge-first — a page sliding out, not a sheet being
+        // lifted.
         guard let outgoingImage else { change(); finish(); return }
+        // The sheet lives *inside* the reading container, below the chrome that
+        // is drawn above it. Attaching it to the window would put it over the
+        // top bar — the window sits above the whole SwiftUI tree.
         let front = UIImageView(image: outgoingImage)
-        // Over the reading area only: the top bar is its own surface and keeps
-        // its place while the sheet moves beneath it.
-        front.frame = container.convert(container.bounds, to: window)
+        front.frame = container.bounds
         front.contentMode = .scaleToFill
         front.accessibilityIdentifier = "pageTurnSheet"
         front.isUserInteractionEnabled = false
-        window.addSubview(front)
+        container.addSubview(front)
 
         // Web hosts commit their page through JavaScript, so the incoming
         // pixels do not exist yet when `change()` returns. They pass a
@@ -239,7 +240,7 @@ enum PageTurnAnimator {
                     }
                     return
                 }
-                slide(front: front, of: container, in: window, duration: animationDuration, direction: direction, finish: finish)
+                slide(front: front, of: container, duration: animationDuration, direction: direction, finish: finish)
             }
         }
     }
@@ -353,13 +354,13 @@ enum PageTurnAnimator {
         else { return nil }
 
         let outgoing = still(of: container)
+        // Inside the reading container, below the chrome drawn above it.
         let front = UIImageView(image: outgoing)
-        // Reading area only; the chrome above it does not move.
-        front.frame = container.convert(container.bounds, to: window)
+        front.frame = container.bounds
         front.contentMode = .scaleToFill
         front.isUserInteractionEnabled = false
         front.accessibilityIdentifier = "pageTurnSheet"
-        window.addSubview(front)
+        container.addSubview(front)
 
         markTurning(container, true)
         let finish = { @Sendable in
@@ -385,7 +386,6 @@ enum PageTurnAnimator {
     @MainActor private static func slide(
         front: UIImageView,
         of container: UIView,
-        in window: UIView,
         duration: TimeInterval,
         direction: Direction,
         finish: @escaping @Sendable () -> Void
