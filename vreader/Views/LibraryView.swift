@@ -156,6 +156,10 @@ struct LibraryView: View {
                 collectionRecords = (try? await persistence.fetchAllCollections()) ?? []
             }
             .onChange(of: navigationPath) { _, newPath in
+                // A warm running while the reader opens competes with it for
+                // the main actor; the books it would fill are not on screen
+                // any more.
+                if !newPath.isEmpty { BookPrewarmer.cancelAll() }
                 // Reset chrome visibility when returning from reader (bug #72)
                 if newPath.isEmpty { isPushingReader = false }
             }

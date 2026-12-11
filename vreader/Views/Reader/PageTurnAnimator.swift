@@ -46,6 +46,22 @@ enum PageTurnAnimator {
         liveContainers.remove(container)
     }
 
+    /// How many turns may wait behind the one on screen before older ones are
+    /// dropped and folded into the next.
+    private static let maximumPendingTurns = 1
+
+    /// Turns dropped while one was running, per container, so the next queued
+    /// request can advance by that many pages instead.
+    private static var coalescedTurns: [ObjectIdentifier: Int] = [:]
+
+    /// Drops the oldest queued turns, keeping only the newest. Returns how many
+    /// were dropped so the caller can fold them into its own target.
+    @MainActor static func dropQueuedTurns(for container: UIView) -> Int {
+        let key = ObjectIdentifier(container)
+        let dropped = coalescedTurns.removeValue(forKey: key) ?? 0
+        return dropped
+    }
+
     private static func queueOrRunPending(for container: UIView) {
         let key = ObjectIdentifier(container)
         guard var queue = pendingChanges[key], !queue.isEmpty else { return }
@@ -171,6 +187,15 @@ enum PageTurnAnimator {
                     waitForRender: waitForRender,
                     change: change
                 )
+            }
+            // A reader who taps five times wants to be five pages on, not to
+            // watch five animations back to back. Keep only the newest request
+            // and let it run the skipped pages in one go.
+            if var queue = pendingChanges[key], queue.count > Self.maximumPendingTurns {
+                let skipped = queue.count - 1
+                queue = Array(queue.suffix(1))
+                pendingChanges[key] = queue
+                coalescedTurns[key, default: 0] += skipped
             }
             return
         }

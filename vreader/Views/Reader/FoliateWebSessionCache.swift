@@ -95,8 +95,7 @@ final class FoliateWebSessionCache {
         var excess = sessions.count - limit
         for (key, session) in candidates where excess > 0 {
             sessions.removeValue(forKey: key)
-            session.webView.stopLoading()
-            session.webView.removeFromSuperview()
+            Self.dispose(session.webView)
             excess -= 1
         }
     }
@@ -113,8 +112,7 @@ final class FoliateWebSessionCache {
         for (key, session) in candidates {
             guard processFootprint() > Self.footprintCeiling * 7 / 10 else { break }
             sessions.removeValue(forKey: key)
-            session.webView.stopLoading()
-            session.webView.removeFromSuperview()
+            Self.dispose(session.webView)
         }
     }
 
@@ -150,18 +148,29 @@ final class FoliateWebSessionCache {
             deferredRemovals[key] = session
             return
         }
-        session.webView.stopLoading()
-        session.webView.removeFromSuperview()
+        Self.dispose(session.webView)
     }
 
     /// Drops the session for `key` (book deleted) or for every book but the
     /// one on screen (memory pressure). The WebView is stopped and detached.
+    /// Tears a warm page down for good.
+    ///
+    /// `stopLoading` ends navigation and `removeFromSuperview` drops the view,
+    /// but neither empties the document: a WebKit content process can hold the
+    /// DOM, images and JS heap for a long time after that. Loading a blank
+    /// document is what actually releases the page's memory.
+    @MainActor
+    private static func dispose(_ webView: WKWebView) {
+        webView.stopLoading()
+        webView.removeFromSuperview()
+        webView.loadHTMLString("<!DOCTYPE html><html><head></head><body></body></html>", baseURL: nil)
+    }
+
     func removeAll(exceptActive: Bool = true) {
         let doomed = sessions.filter { !(exceptActive && $0.key == activeKey) }
         for (key, session) in doomed {
             sessions.removeValue(forKey: key)
-            session.webView.stopLoading()
-            session.webView.removeFromSuperview()
+            Self.dispose(session.webView)
         }
     }
 
@@ -183,8 +192,7 @@ final class FoliateWebSessionCache {
         let pending = deferredRemovals
         deferredRemovals.removeAll()
         for session in pending.values {
-            session.webView.stopLoading()
-            session.webView.removeFromSuperview()
+            Self.dispose(session.webView)
         }
     }
 
@@ -194,12 +202,10 @@ final class FoliateWebSessionCache {
     func discardDeadSession(for key: String) {
         if deferredRemovals[key] != nil {
             let session = deferredRemovals.removeValue(forKey: key)
-            session?.webView.stopLoading()
-            session?.webView.removeFromSuperview()
+            if let web = session?.webView { Self.dispose(web) }
         }
         guard let session = sessions.removeValue(forKey: key) else { return }
-        session.webView.stopLoading()
-        session.webView.removeFromSuperview()
+        Self.dispose(session.webView)
     }
 
     /// Records the title a book reported when it opened, so a warm session can
