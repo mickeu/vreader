@@ -44,7 +44,13 @@ enum EPUBContinuousScrollJS {
     /// The bootstrap HTML document loaded once into the WKWebView: an empty
     /// `#vreader-scroll-root` overflow column plus the chapter-divider styling
     /// (per design §2.3 `ChapterDivider`) and the caller-supplied theme CSS.
-    static func bootstrapDocumentHTML(themeCSS: String) -> String {
+    /// - Parameter topInset: the chrome's height in CSS pixels. The stitched
+    ///   document scrolls its own `#vreader-scroll-root` column, not the
+    ///   WKWebView, so the inset the other readers apply to their scroll view
+    ///   has to be carried by the column itself: without it the text starts at
+    ///   y=0 and the top of the page hides behind the glass until the user
+    ///   scrolls past it.
+    static func bootstrapDocumentHTML(themeCSS: String, topInset: CGFloat = 0) -> String {
         """
         <!DOCTYPE html>
         <html><head>
@@ -66,6 +72,10 @@ enum EPUBContinuousScrollJS {
             -webkit-overflow-scrolling: touch;
             height: 100vh; width: 100%; max-width: 100%;
             box-sizing: border-box; touch-action: pan-y;
+            /* Content parking space under the floating top chrome. It lives on
+               the column (which is what scrolls), not on the outer WKWebView
+               scroll view, which continuous mode keeps pinned. */
+            padding-top: \(Int(max(0, topInset.rounded())))px;
             /* Bug #348: the stitched window's overlay scrollbar tracks the
                LOADED WINDOW, not the book (it jumps on every append/evict)
                — the bottom scrubber is the designed progress affordance. */

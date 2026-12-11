@@ -646,7 +646,13 @@ struct EPUBWebViewBridge: UIViewRepresentable {
     /// access to the whole extracted tree (chapters + resources). The theme CSS
     /// is baked into the bootstrap at construction (`bootstrapDocumentHTML`).
     private func loadContinuousBootstrap(into webView: WKWebView) {
-        let html = EPUBContinuousScrollJS.bootstrapDocumentHTML(themeCSS: themeCSS ?? "")
+        // The column scrolls itself in continuous mode, so the chrome inset
+        // has to be baked in as padding: the scroll view's contentInset only
+        // moves the outer document, which this mode keeps pinned.
+        let html = EPUBContinuousScrollJS.bootstrapDocumentHTML(
+            themeCSS: themeCSS ?? "",
+            topInset: safeAreaTopInset
+        )
         let bootstrapURL = baseDirectory.appendingPathComponent("__vreader_continuous_bootstrap.html")
         guard let data = html.data(using: .utf8) else {
             AppLogger.epub.error("continuous bootstrap: failed to encode HTML")

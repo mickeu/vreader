@@ -774,8 +774,14 @@ struct EPUBReaderContainerView: View {
                 // The chrome is an overlay drawn on top of the page, so the
                 // status area alone is not enough: chapter content must start
                 // below the glass too, or the first line sits behind it.
-                safeAreaTopInset: ReaderSafeAreaResolver.windowSafeAreaTop
-                    + ReaderTopChrome.barHeight,
+                // Same source as TXT's scroll layout: the live
+                // GeometryReader safe area (with the cached window value as a
+                // fallback). The window probe alone can report a smaller inset
+                // than the reader actually sits under, which left a strip of
+                // dead space between the chrome and the first line.
+                safeAreaTopInset: ReaderSafeAreaResolver.topInsetWithFallback(
+                    proxy.safeAreaInsets.top
+                ) + ReaderTopChrome.barHeight,
                 scrollFraction: seekScrollFraction,
                 currentHref: viewModel.currentPosition?.href,
                 fingerprintKey: fingerprintKey,
