@@ -176,8 +176,14 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     /// deadline is cancelled first: two live timers would let the stale one
     /// fire into a teardown that is already under way.
     @MainActor
-    private func armDeadline(_ delay: TimeInterval, then work: @escaping @MainActor () -> Void) {
+    private func armDeadline(_ delay: TimeInterval, then work: @escaping @MainActor @Sendable () -> Void) {
         deadline?.cancel()
+        // `DispatchWorkItem` runs its block as a `@Sendable` one, so `work` is
+        // declared `@Sendable` at the boundary rather than smuggled through a
+        // `Task` — with strict concurrency a non-Sendable capture here is a
+        // compile error, not a warning. `cancel()` only stops an item that has
+        // not started; one already dequeued still runs, which `isTearingDown`
+        // and `finished` absorb.
         let item = DispatchWorkItem { Task { @MainActor in work() } }
         deadline = item
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
