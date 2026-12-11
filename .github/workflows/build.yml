@@ -10,7 +10,10 @@ jobs:
   build:
     # Xcode 26 is required: the project targets iOS 27 and SwiftUI's
     # Liquid Glass chrome only exists in that SDK.
-    runs-on: macos-26
+    # Same macOS 26 image and Xcode 26.6 toolchain (Liquid Glass SDK) as
+    # `macos-26`; only the CPU architecture differs, which puts it in a
+    # different runner pool. The arm64 pool was refusing to hand out a machine.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
