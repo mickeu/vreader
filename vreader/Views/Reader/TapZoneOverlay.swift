@@ -31,7 +31,6 @@ enum TapZoneDispatcher {
 /// The bottom `bottomInset` points pass touches directly to interactive controls
 /// (progress bar Slider, bottom overlay) without interference. (bug #63)
 struct TapZoneModifier: ViewModifier {
-    let config: TapZoneConfig
     /// Height of bottom controls to exclude from the tap-zone overlay.
     /// Defaults to 100pt — covers ReadingProgressBar (~60pt) + ReaderBottomOverlay (~36pt).
     var bottomInset: CGFloat = 100
@@ -44,12 +43,11 @@ struct TapZoneModifier: ViewModifier {
                     // Reading surface — handles tap zone detection
                     Color.clear
                         .contentShape(Rectangle())
-                        .onTapGesture { location in
-                            let zone = TapZoneConfig.zone(
-                                atX: location.x,
-                                totalWidth: geometry.size.width
-                            )
-                            TapZoneDispatcher.dispatch(config.action(for: zone))
+                        .onTapGesture { _ in
+                            // Tapping the page never turns it any more; it only
+                            // toggles the chrome. Kept config-driven dispatch out
+                            // on purpose so this overlay can never page-turn.
+                            TapZoneDispatcher.dispatch(.toggleChrome)
                         }
                         .accessibilityIdentifier("tapZoneOverlay")
                         .accessibilityElement(children: .ignore)
@@ -67,7 +65,7 @@ struct TapZoneModifier: ViewModifier {
 }
 
 extension View {
-    func tapZoneOverlay(config: TapZoneConfig, bottomInset: CGFloat = 100) -> some View {
-        modifier(TapZoneModifier(config: config, bottomInset: bottomInset))
+    func tapZoneOverlay(bottomInset: CGFloat = 100) -> some View {
+        modifier(TapZoneModifier(bottomInset: bottomInset))
     }
 }
