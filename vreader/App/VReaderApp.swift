@@ -783,7 +783,14 @@ struct TestLaunchModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .preferredColorScheme(config.colorSchemeOverride)
+            // Only override when a test actually asks for one. Passing nil still
+            // installs the modifier, which freezes this subtree's color scheme at
+            // the value it had when the hierarchy settled — the EPUB reader then
+            // ignores system Light/Dark for the rest of the session while every
+            // other format keeps following it.
+            .ifLet(config.colorSchemeOverride) { view, scheme in
+                view.preferredColorScheme(scheme)
+            }
             .ifLet(config.dynamicTypeOverride) { view, size in
                 view.dynamicTypeSize(size)
             }
