@@ -232,10 +232,13 @@ extension ReadiumEPUBHost {
         // one opens mid-sentence — the "first line does not continue" break. The
         // padding gives the paginator the box the reader can actually see.
         // Scroll layout keeps the edge-to-edge look, so it gets nothing here.
-        .padding(.top, scrollLayout ? 0 : ReaderSafeAreaResolver.windowSafeAreaTop + ReaderTopChrome.barHeight)
+        // The navigator already keeps its own safe-area padding, so this only
+        // trims the glass and the bar themselves — adding the safe area again
+        // left a band of empty page above the first line.
+        .padding(.top, scrollLayout ? 0 : ReaderTopChrome.barHeight)
         .padding(.bottom, scrollLayout ? 0 : (chrome.bottomBarVisible
-            ? ReaderBottomChrome.contentHeight + ReaderBottomChrome.bottomInset
-            : ReaderSafeAreaResolver.windowSafeAreaBottom))
+            ? ReaderBottomChrome.contentHeight
+            : 0))
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
         // `Locator` href against the publication's reading-order.
         // Page turns run through the shared animator like every other format,

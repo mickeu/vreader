@@ -624,7 +624,7 @@ struct TXTReaderContainerView: View {
     /// derived from where the reader is: paginate the chapter once at the
     /// current text size and viewport, then find the page that holds the
     /// top-of-screen offset. Cleared whenever either input changes.
-    @State private var scrollPageLayout: (pages: [(range: NSRange, start: Int)], total: Int)?
+    @State private var scrollPageSample: (charsPerPage: Int, total: Int)?
     @State private var scrollPageReadout: String?
 
     private var chapterPagesReadout: String {
@@ -1255,7 +1255,7 @@ struct TXTReaderContainerView: View {
                         length: viewModel.totalTextLengthUTF16,
                         chromeVisible: chrome.bottomBarVisible
                     )) {
-                        scrollPageLayout = Self.scrollPageLayout(
+                        scrollPageSample = Self.scrollPageSample(
                             text: viewModel.currentChapterText,
                             config: settingsStore?.txtViewConfig(for: colorScheme),
                             viewport: proxy.size,
@@ -1275,18 +1275,18 @@ struct TXTReaderContainerView: View {
         }
     }
 
-    /// Turns the cached page list into "Page N / M" for the current offset.
-    /// Cheap enough to run on every scroll tick: it is a binary search.
+    /// Turns the cached sample rate into "Page N / M" for the current offset.
+    /// Cheap enough to run on every scroll tick: one division and a clamp.
     private func updateScrollPageReadout() {
-        guard let layout = scrollPageLayout else {
+        guard let sample = scrollPageSample else {
             scrollPageReadout = nil
             return
         }
-        let page = Self.scrollPageNumber(in: layout, offset: viewModel.currentOffsetUTF16)
+        let page = Self.scrollPageNumber(in: sample, offset: viewModel.currentOffsetUTF16)
         scrollPageReadout = String(
             format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
-            min(page + 1, layout.total),
-            layout.total
+            min(page + 1, sample.total),
+            sample.total
         )
     }
 
@@ -1303,13 +1303,16 @@ struct TXTReaderContainerView: View {
         return "\(Int(size.width))x\(Int(size.height))|\(cfg.fontName ?? "-")|\(cfg.fontSize)|\(cfg.lineSpacing)|\(cfg.letterSpacing)|\(length)|\(chromeVisible)"
     }
 
-    /// "Page N / M" for the scroll layout, by the paged layout's own ruler:
-    /// same font, same spacing, and the same usable box (chrome and the bottom
-    /// bar excluded) — so the number means the same thing in both layouts.
-    /// Returns the total page count alongside, so the caller can hold on to it.
-    @MainActor static func scrollPageLayout(
+    /// Page readout for the scroll layout, measured on a SMALL sample.
+    ///
+    /// A whole-book TextKit pass is not an option here: the paginator is
+    /// main-actor bound, and a multi-million-character TXT took long enough to
+    /// get the app killed by the watchdog before the first screen appeared.
+    /// Laying out a few thousand characters gives the characters-per-page rate
+    /// for this font and box, and the rest is arithmetic.
+    @MainActor static func scrollPageSample(
         text: String?, config: TXTViewConfig?, viewport: CGSize, chromeVisible: Bool
-    ) -> (pages: [(range: NSRange, start: Int)], total: Int)? {
+    ) -> (charsPerPage: Int, total: Int)? {
         guard let text, !text.isEmpty, viewport.width > 1, viewport.height > 1 else {
             return nil
         }
@@ -1324,53 +1327,39 @@ struct TXTReaderContainerView: View {
                 1
             )
         )
+        // 4000 units is a few screens: enough to average over paragraph
+        // spacing, short enough to lay out in a single frame. UTF-16 units, the
+        // same unit the reading offset is reported in — mixing characters and
+        // UTF-16 offsets would skew every page number on emoji/CJK text.
+        let ns = text as NSString
+        var sampleLength = min(ns.length, 4_000)
+        // 4000 can land between the two halves of a surrogate pair (an emoji or
+        // a rare CJK glyph). Slicing there yields an ill-formed string, so step
+        // back one unit while the cut sits on a high surrogate.
+        if sampleLength > 0, sampleLength < ns.length {
+            let unit = ns.character(at: sampleLength - 1)
+            if unit >= 0xD800, unit <= 0xDBFF { sampleLength -= 1 }
+        }
+        guard sampleLength > 0 else { return nil }
+        let sample = ns.substring(to: sampleLength)
         let navigator = NativeTextPageNavigator()
         navigator.paginateAttributed(
-            attributedText: Self.scrollPageAttributedText(text: text, config: config),
+            attributedText: Self.scrollPageAttributedText(text: sample, config: config),
             viewportSize: usable
         )
-        let total = navigator.totalPages
-        guard total > 0 else { return nil }
-        // Character ranges are monotonic, so the offset lookup below is a
-        // binary search over this list — no TextKit work per scroll tick.
-        let ranges = (0..<total).compactMap { page -> (NSRange, Int)? in
-            guard let range = navigator.charRange(page: page) else { return nil }
-            return (range, range.location)
-        }
-        guard ranges.count == total else { return nil }
-        return (ranges, total)
+        let samplePages = navigator.totalPages
+        guard samplePages > 0 else { return nil }
+        let charsPerPage = max(Int(Double(sampleLength) / Double(samplePages)), 1)
+        let total = max(Int(ceil(Double(ns.length) / Double(charsPerPage))), 1)
+        return (charsPerPage, total)
     }
 
-    /// Page number for `offset` inside a layout produced above.
+    /// Page number for `offset` given the sampled rate.
     static func scrollPageNumber(
-        in layout: (pages: [(range: NSRange, start: Int)], total: Int), offset: Int
+        in sample: (charsPerPage: Int, total: Int), offset: Int
     ) -> Int {
         let clamped = max(0, offset)
-        var low = 0
-        var high = layout.pages.count - 1
-        while low < high {
-            let mid = (low + high + 1) / 2
-            if layout.pages[mid].start <= clamped { low = mid } else { high = mid - 1 }
-        }
-        return low
-    }
-
-    /// The same font and spacing the paged layout paginates with, so "page 4"
-    /// means the same thing in both layouts.
-    static func scrollPageAttributedText(text: String, config: TXTViewConfig?) -> NSAttributedString {
-        let cfg = config ?? TXTViewConfig()
-        let font: UIFont = cfg.fontName.flatMap { UIFont(name: $0, size: cfg.fontSize) }
-            ?? UIFont.systemFont(ofSize: cfg.fontSize)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = cfg.lineSpacing
-        return NSAttributedString(
-            string: text,
-            attributes: [
-                .font: font,
-                .paragraphStyle: paragraph,
-                .kern: cfg.letterSpacing,
-            ]
-        )
+        return min(clamped / max(sample.charsPerPage, 1), sample.total - 1)
     }
 
     /// WI-1: Translates global highlight ranges to chapter-local for TXTTextViewBridge rendering.

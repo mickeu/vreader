@@ -272,7 +272,11 @@ struct ReaderContainerView: View {
     var body: some View {
         ZStack {
             if settingsStore.useCustomBackground {
+                // Full-bleed: the reader content is inset for the chrome, and
+                // without this the theme background stopped at the safe area,
+                // leaving a bare strip under the last line.
                 ThemeBackgroundView(settingsStore: settingsStore)
+                    .ignoresSafeArea()
             }
 
             Group {
