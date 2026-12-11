@@ -139,8 +139,6 @@ private struct ReplacementRuleRow: View {
             }
             .buttonStyle(.plain)
             .contentShape(Rectangle())
-
-            Spacer()
         }
         .padding(.vertical, 2)
     }

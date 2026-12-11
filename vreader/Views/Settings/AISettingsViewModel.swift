@@ -79,6 +79,14 @@ final class AISettingsViewModel {
         }
     }
 
+    /// Re-reads consent from the manager. The settings page caches the value
+    /// so the switch can redraw, but the AI assistant grants consent through
+    /// its own manager instance — without this, returning to settings could
+    /// show the stale answer.
+    func refreshConsentFromStore() {
+        hasConsent = consentManager.hasConsent
+    }
+
     // MARK: - Profile List State
 
     /// Current saved profiles, loaded on the most recent `loadProfiles()`.

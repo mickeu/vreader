@@ -213,6 +213,10 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
+            // Consent can be granted from the AI assistant's own sheet; re-read
+            // it every time this page appears so the switch never shows the
+            // answer from before that.
+            .onAppear { viewModel.refreshConsentFromStore() }
         }
     }
 
