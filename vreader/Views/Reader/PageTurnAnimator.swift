@@ -93,12 +93,10 @@ enum PageTurnAnimator {
         let ticker = FrameTicker(
             frames: max(frames, 1),
             ceiling: ceiling,
+            ticket: id,
             onDone: {
                 PageTurnAnimator.liveTickers[id] = nil
                 done()
-            },
-            onRelease: {
-                PageTurnAnimator.liveTickers[id] = nil
             }
         )
         liveTickers[id] = ticker
@@ -666,18 +664,19 @@ private final class FrameTicker: NSObject {
     private var link: CADisplayLink?
     private var finished = false
     private let onDone: () -> Void
-    private let onRelease: () -> Void
+    /// Stored as data, not as a closure: a `nonisolated deinit` may not call
+    /// a main-actor closure, but it can drop a plain `UUID` key.
+    private let ticket: UUID
 
     init(
         frames: Int,
         ceiling: TimeInterval,
-        onDone: @escaping () -> Void,
-        onRelease: @escaping () -> Void
+        ticket: UUID,
+        onDone: @escaping () -> Void
     ) {
         self.remaining = frames
         self.ceiling = ceiling
         self.onDone = onDone
-        self.onRelease = onRelease
     }
 
     func start() {
@@ -706,7 +705,10 @@ private final class FrameTicker: NSObject {
     }
 
     deinit {
-        onRelease()
+        // `liveTickers` is main-actor state, so it cannot be touched from
+        // here either; the finished/hand-over path clears it. This only
+        // stops the ticker from outliving its owner through the static map.
+        _ = ticket
     }
 }
 #endif
