@@ -601,8 +601,13 @@ struct TXTReaderContainerView: View {
                     // Feature #101: book-level percent as the pages readout
                     // (the leading shows the TOC-chapter fraction when TOC
                     // entries exist); session time moved into the time readout.
-                    trailingLabel: ScrollProgressHelper.readingProgressLabel(
-                        viewModel.totalProgression ?? 0),
+                    // Scroll layout: the real page position when the paginator
+                    // could measure the chapter, otherwise the book percentage.
+                    trailingLabel: (isPagedMode
+                        ? nil
+                        : scrollPageReadout)
+                        ?? ScrollProgressHelper.readingProgressLabel(
+                            viewModel.totalProgression ?? 0),
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: PerBookSettingsStore.baseURL,
@@ -615,6 +620,12 @@ struct TXTReaderContainerView: View {
     /// Feature #101: the chapter-mode readout for the trailing chrome slot.
     /// Paged TXT shows the chapter-local page position; scrolling TXT shows a
     /// human-readable read percentage (or the completed state).
+    /// Scroll layout has no paginator of its own, so the page readout is
+    /// derived from where the reader is: paginate the chapter once at the
+    /// current text size and viewport, then find the page that holds the
+    /// top-of-screen offset. Cleared whenever either input changes.
+    @State private var scrollPageReadout: String?
+
     private var chapterPagesReadout: String {
         if isPagedMode, let nav = uiState.pageNavigator, nav.totalPages > 0 {
             return String(
@@ -1229,6 +1240,82 @@ struct TXTReaderContainerView: View {
         }
         .ignoresSafeArea(edges: .bottom)
         .accessibilityIdentifier("txtReaderContinuousContent")
+        // The page readout is a viewport-level fact: it needs the size the
+        // text is laid out in and the offset the reader is at, both of which
+        // are only known after layout.
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .task(id: Self.scrollReadoutKey(
+                        offset: viewModel.currentOffsetUTF16,
+                        size: proxy.size,
+                        fontSize: settingsStore?.txtViewConfig(for: colorScheme).fontSize ?? 0,
+                        length: viewModel.totalTextLengthUTF16
+                    )) {
+                        scrollPageReadout = Self.scrollPageReadout(
+                            text: viewModel.currentChapterText,
+                            config: settingsStore?.txtViewConfig(for: colorScheme),
+                            viewport: proxy.size,
+                            offset: viewModel.currentOffsetUTF16
+                        )
+                    }
+            }
+        }
+    }
+
+    /// Identity of the inputs the scroll page readout is derived from. A new
+    /// value re-runs the pagination; an unchanged one leaves it alone.
+    static func scrollReadoutKey(
+        offset: Int, size: CGSize, fontSize: CGFloat, length: Int
+    ) -> String {
+        "\(offset)|\(Int(size.width))x\(Int(size.height))|\(fontSize)|\(length)"
+    }
+
+    /// "Page N / M" for the scroll layout. The paginator measures the chapter
+    /// at the same font and viewport the paged layout uses, so the number means
+    /// the same thing in both layouts. Nil when there is nothing to measure.
+    @MainActor static func scrollPageReadout(
+        text: String?,
+        config: TXTViewConfig?,
+        viewport: CGSize,
+        offset: Int
+    ) -> String? {
+        guard let text, !text.isEmpty, viewport.width > 1, viewport.height > 1 else {
+            return nil
+        }
+        let navigator = NativeTextPageNavigator()
+        navigator.paginateAttributed(
+            attributedText: Self.scrollPageAttributedText(text: text, config: config),
+            viewportSize: CGSize(
+                width: max(viewport.width - 2 * NativePagedContainer.textInset, 1),
+                height: max(viewport.height - 2 * NativePagedContainer.textInset, 1)
+            )
+        )
+        guard navigator.totalPages > 0 else { return nil }
+        let page = navigator.pageContainingOffset(utf16Offset: max(0, offset)) ?? 0
+        return String(
+            format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
+            min(page + 1, navigator.totalPages),
+            navigator.totalPages
+        )
+    }
+
+    /// The same font and spacing the paged layout paginates with, so "page 4"
+    /// means the same thing in both layouts.
+    static func scrollPageAttributedText(text: String, config: TXTViewConfig?) -> NSAttributedString {
+        let cfg = config ?? TXTViewConfig()
+        let font: UIFont = cfg.fontName.flatMap { UIFont(name: $0, size: cfg.fontSize) }
+            ?? UIFont.systemFont(ofSize: cfg.fontSize)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = cfg.lineSpacing
+        return NSAttributedString(
+            string: text,
+            attributes: [
+                .font: font,
+                .paragraphStyle: paragraph,
+                .kern: cfg.letterSpacing,
+            ]
+        )
     }
 
     /// WI-1: Translates global highlight ranges to chapter-local for TXTTextViewBridge rendering.
