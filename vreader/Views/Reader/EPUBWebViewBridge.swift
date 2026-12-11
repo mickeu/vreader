@@ -245,11 +245,18 @@ struct EPUBWebViewBridge: UIViewRepresentable {
             userContentController.add(weakHandler, name: "progressHandler")
         }
 
-        // Add content tap tracking for toolbar toggle
+        // Add content tap tracking for toolbar toggle.
+        //
+        // Injected into EVERY frame. Continuous scroll stitches the chapters
+        // into same-origin frames, so the words the user taps live in a child
+        // document; a main-frame-only script never ran there and a double tap
+        // on text did nothing while a tap on the gaps between sections (the
+        // parent document) still worked. The script re-reads the selection per
+        // frame, so per-frame copies do not fight each other.
         let tapScript = WKUserScript(
             source: Self.contentTapTrackingJS,
             injectionTime: .atDocumentEnd,
-            forMainFrameOnly: true
+            forMainFrameOnly: false
         )
         userContentController.addUserScript(tapScript)
         userContentController.add(weakHandler, name: "contentTapHandler")
@@ -268,11 +275,14 @@ struct EPUBWebViewBridge: UIViewRepresentable {
         userContentController.addUserScript(swipeScript)
         userContentController.add(weakHandler, name: "pagedSwipeHandler")
 
-        // Add selection tracking and highlight API JS (WI-007)
+        // Add selection tracking and highlight API JS (WI-007). Every frame:
+        // with continuous scroll the text lives in child documents, and a
+        // double tap on words there is only distinguishable from a word
+        // selection if this frame's own script sees it.
         let selectionScript = WKUserScript(
             source: EPUBHighlightBridge.selectionTrackingJS,
             injectionTime: .atDocumentEnd,
-            forMainFrameOnly: true
+            forMainFrameOnly: false
         )
         userContentController.addUserScript(selectionScript)
         userContentController.add(weakHandler, name: "selectionChanged")

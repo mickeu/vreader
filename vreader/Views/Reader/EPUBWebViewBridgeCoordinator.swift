@@ -164,6 +164,7 @@ extension EPUBWebViewBridge {
         ) {
             if message.name == "contentTapHandler" {
                 if let body = message.body as? String, body == "doubleTap" {
+                    DiagLog.write("epub doubleTap paged=\(isPaged) continuous=\(continuousScroll != nil)")
                     NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
                     return
                 }
