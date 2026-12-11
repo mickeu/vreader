@@ -26,6 +26,12 @@
 import UIKit
 
 /// Hosts the system curl between two page images.
+///
+/// Main-actor isolated as a type, not just where it happens to be called from:
+/// the deadline closures capture `self` weakly into a `@Sendable` block, and a
+/// plain `NSObject` subclass is not sendable — under strict concurrency that is
+/// a compile error, and every member here touches UIKit anyway.
+@MainActor
 final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
 
     private final class Page: UIViewController {
