@@ -564,8 +564,19 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         guard pagedLayout == .paged, textView.selectedRange.length == 0 else { return false }
         // Scroll layout is handled by the guard above; in paged layout a
         // vertical drag still belongs to the text (and to any selection drag).
-        let velocity = pan.velocity(in: self)
-        return abs(velocity.x) > abs(velocity.y)
+        //
+        // The direction has to come from `translation`, not `velocity`:
+        // UIKit asks this question before the pan is allowed to start, and at
+        // that moment the velocity is still zero in both axes. Comparing them
+        // made the answer "no" every single time, which is why dragging never
+        // turned a page on this screen.
+        let translation = pan.translation(in: self)
+        guard abs(translation.x) > 0 || abs(translation.y) > 0 else {
+            // No movement has been reported yet: let it begin and decide on
+            // the first `.changed` tick instead of refusing outright.
+            return true
+        }
+        return abs(translation.x) > abs(translation.y)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
