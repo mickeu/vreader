@@ -356,6 +356,11 @@ final class TXTReaderViewModel {
         // the very call that is running — the reader would hang on its first
         // page forever. External callers that must serialise (a layout switch)
         // wait before they call in.
+        //
+        // A hard `guard` on a load that is genuinely in flight is different
+        // from waiting: it drops a duplicate tap instead of queueing it. The
+        // fallback path arrives with the flag already cleared, so it passes.
+        guard !isLoading else { return }
         if textContent != nil {
             await close()
         }
@@ -443,7 +448,11 @@ final class TXTReaderViewModel {
         // Close first, claim the mode after: claiming before the close let a
         // bail-out leave the model describing a book it had just discarded.
         // No `awaitCurrentOpen()` — this entry owns `beginOpen()`, so waiting
-        // on that flag would wait on itself and the book never loads.
+        // on that flag would wait on itself and the book never loads. A plain
+        // guard is different: it rejects a second, competing open instead of
+        // letting both wipe each other's state. The fallback path arrives with
+        // the flag already cleared, so it passes.
+        guard !isLoading else { return }
         if textContent != nil || chapterIndex != nil { await close() }
         isLoading = false
         openedContinuously = false
@@ -550,9 +559,10 @@ final class TXTReaderViewModel {
         AppLogger.txt.debug("openContinuous called")
 
         // The close below wipes the book, so a bail-out after it would leave
-        // the reader with nothing. That is why nothing here waits on
-        // `isOpening`: this entry holds `beginOpen()` itself, and waiting on
-        // that flag is waiting on itself.
+        // the reader with nothing. Nothing here waits on `isOpening`: this
+        // entry holds `beginOpen()` itself, and waiting on that flag is waiting
+        // on itself. The guard rejects a competing open instead.
+        guard !isLoading else { return }
         if textContent != nil || chapterIndex != nil { await close() }
         // `close()` leaves the loading flag as it found it — a prior failed
         // open could have parked it at true, which made this open bail out
