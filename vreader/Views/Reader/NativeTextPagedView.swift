@@ -485,14 +485,15 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         case .cancelled, .failed:
             dragDirectionLocked = false
             peakHorizontalVelocity = 0
-            releaseFollowingTurnIfNeeded()
+            cancelFollowingTurn()
         default:
             break
         }
     }
 
-    /// Drops the live curl when the drag ends without a committed turn.
-    private func releaseFollowingTurnIfNeeded() {
+    /// Abandons the live turn: nothing was committed, so the sheet folds back
+    /// to rest over the page the host still holds.
+    private func cancelFollowingTurn() {
         followingTurnIsForward = true
         guard let turn = followingTurn else { return }
         followingTurn = nil
@@ -532,24 +533,35 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
             followingTurn = nil
             return false
         }
-        followingTurn = nil
         let width = bounds.width
+        guard width > 0 else {
+            followingTurn = nil
+            turn.cancel()
+            return false
+        }
         let dx = drag.translation.x
         let peak = peakHorizontalVelocity
         peakHorizontalVelocity = 0
         let progress = followingTurnIsForward ? -dx / width : dx / width
+        let forward = followingTurnIsForward
         let committed = progress >= 0.25 || abs(peak) >= 800
-        // Post first, settle second: the new page must already be queued for
-        // the next run loop before the paper starts folding away, otherwise the
-        // fold can finish over content that has not been committed yet and the
-        // old page shows through for a frame.
         if committed {
+            // The page itself is never advanced here: the host owns the index
+            // (`currentPage`), the notification asks for exactly one turn, and
+            // the settle below only animates the paper away. Dragging from the
+            // view used to advance the navigator's page on its own, so the
+            // rendered page and the host's index drifted apart and returning to
+            // the book reopened at the page it had been left on before.
+            followingTurn = nil
             NotificationCenter.default.post(
-                name: followingTurnIsForward ? .readerNextPage : .readerPreviousPage,
+                name: forward ? .readerNextPage : .readerPreviousPage,
                 object: nil
             )
+            turn.settle(progress: 1, threshold: 0.25, velocity: peak)
+        } else {
+            followingTurn = nil
+            turn.cancel()
         }
-        turn.settle(progress: committed ? 1 : 0, threshold: 0.25, velocity: peak)
         return committed
     }
 

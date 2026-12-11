@@ -266,9 +266,28 @@ extension ReadiumEPUBHost {
             // host owns still has to be rebuilt for the new mount: the
             // highlight coordinator and this mount's replacement rules.
             let persistence = PersistenceActor(modelContainer: modelContainer)
+            // The navigator is rebuilt on every mount and always opens at the
+            // spine start; without the saved position it drags the stored one
+            // back to page one. A cached model keeps its publication, not its
+            // place, so feed it the same locator a cold open resolves.
+            if let envelope = await cached.restoredReadiumLocator() {
+                restoredLocator = envelope
+            } else if let handoff = ReaderPositionHandoff.shared
+                .latestLocator(forKey: cacheKey) {
+                pendingCrossEngineRestore = handoff
+            } else {
+                pendingCrossEngineRestore = try? await persistence.loadPosition(
+                    bookFingerprintKey: cacheKey)
+            }
+            if restoredLocator != nil || pendingCrossEngineRestore != nil {
+                bilingualRestoreReassertGate.arm()
+            }
             replacementRules = await MDReplacementRuleFetcher.rules(
                 container: modelContainer, bookKey: cacheKey
             )
+            // An await above can hand the earlier view model back: a cached
+            // model that was closed (dropped from the cache) cannot reopen.
+            guard viewModel == nil else { return }
             highlightCoordinator = HighlightCoordinator(
                 renderer: highlightAdapter,
                 persistence: persistence,
@@ -415,6 +434,18 @@ extension ReadiumEPUBHost {
         // AND cancel the delayed navigate so it can't fire against a
         // re-mounted host (Codex round-1/3 Medium).
         cancelBilingualRestoreReassert()
+        // The first location of the next mount arrives late; until it does the
+        // host needs this mount's last page, or the navigator's start position
+        // is what gets recorded and the stored place walks back to page one.
+        if let live = lastKnownReadiumLocator,
+           let neutral = ReadiumEPUBReaderViewModel.makeVReaderLocator(
+               from: live,
+               fingerprintKey: fingerprint.canonicalKey,
+               fingerprint: fingerprint,
+               originalFormat: fingerprint.format
+           )?.legacyLocator {
+            ReaderPositionHandoff.shared.record(neutral, forKey: fingerprint.canonicalKey)
+        }
         BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
         BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
         guard let viewModel else { return }
