@@ -415,10 +415,11 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         addGestureRecognizer(horizontalPan)
         horizontalPagingPan = horizontalPan
 
-        longPressWatch = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPressWatch(_:)))
-        longPressWatch.cancelsTouchesInView = false
-        longPressWatch.delegate = self
-        addGestureRecognizer(longPressWatch)
+        let watch = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPressWatch(_:)))
+        watch.cancelsTouchesInView = false
+        watch.delegate = self
+        addGestureRecognizer(watch)
+        longPressWatch = watch
     }
 
     /// Tracks long-press starts so a tap recogniser still waiting for its
@@ -431,6 +432,7 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// The horizontal drag that turns pages, gated on paged layout.
     private weak var horizontalPagingPan: HorizontalDragRecognizer?
     /// Sheet currently following the finger, nil between gestures.
+    var pageTurnAnimation: PageTurnAnimation = .slide
     private var followingTurn: PageTurnAnimator.DragTurn?
     /// Which way the in-flight drag is pulling.
     private var followingTurnIsForward = true
@@ -487,6 +489,17 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         default:
             break
         }
+    }
+
+    /// Drops the live curl when the drag ends without a committed turn.
+    private func releaseFollowingTurnIfNeeded() {
+        guard let turn = followingTurn else {
+            followingTurnIsForward = nil
+            return
+        }
+        followingTurn = nil
+        turn.cancel()
+        followingTurnIsForward = nil
     }
 
     private func beginFollowingTurn(direction: PageTurnAnimator.Direction) {
@@ -573,7 +586,7 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         false
     }
 
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === horizontalPagingPan else { return true }
         // Paging is paged-layout-only, and never while text is selected:
         // a live selection owns the gesture until the reader dismisses it.

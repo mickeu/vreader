@@ -222,12 +222,12 @@ final class PaperCurlView: UIView {
         if direction == .forward {
             path.move(to: .zero)
             path.addLine(to: CGPoint(x: foldX, y: 0))
-            path.addQuadCurve(to: CGPoint(x: foldX, y: height), controlPoint: CGPoint(x: foldX + (top - bottom) * 0.08, y: (top + bottom) / 2))
-            path.addLine(to: CGPoint(x: 0, y: height))
+            path.addQuadCurve(to: CGPoint(x: foldX, y: bounds.height), controlPoint: CGPoint(x: foldX + (top - bottom) * 0.08, y: (top + bottom) / 2))
+            path.addLine(to: CGPoint(x: 0, y: bounds.height))
         } else {
             path.move(to: CGPoint(x: foldX, y: 0))
             path.addLine(to: CGPoint(x: bounds.width, y: 0))
-            path.addLine(to: CGPoint(x: bounds.width, y: height))
+            path.addLine(to: CGPoint(x: bounds.width, y: bounds.height))
             path.addQuadCurve(to: CGPoint(x: foldX, y: 0), controlPoint: CGPoint(x: foldX + (bottom - top) * 0.08, y: (top + bottom) / 2))
         }
         path.close()
@@ -238,8 +238,8 @@ final class PaperCurlView: UIView {
         let path = UIBezierPath()
         path.move(to: CGPoint(x: start, y: 0))
         path.addLine(to: CGPoint(x: end, y: 0))
-        path.addQuadCurve(to: CGPoint(x: end, y: height), controlPoint: CGPoint(x: end + (top - bottom) * 0.12, y: (top + bottom) / 2))
-        path.addLine(to: CGPoint(x: start, y: height))
+        path.addQuadCurve(to: CGPoint(x: end, y: bounds.height), controlPoint: CGPoint(x: end + (top - bottom) * 0.12, y: (top + bottom) / 2))
+        path.addLine(to: CGPoint(x: start, y: bounds.height))
         path.close()
         return path
     }

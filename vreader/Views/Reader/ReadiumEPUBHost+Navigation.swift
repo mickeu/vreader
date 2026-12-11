@@ -32,6 +32,7 @@
 import Foundation
 import ReadiumShared
 import ReadiumNavigator
+import UIKit
 
 /// Host-owned sink for reader navigation intents. The host holds it via `@State`
 /// and posts page-turn / jump intents into it; the coordinator binds its

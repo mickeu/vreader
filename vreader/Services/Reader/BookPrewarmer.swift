@@ -88,7 +88,7 @@ enum BookPrewarmer {
             tokens[key] = token
             let task = Task(priority: .background) { [weak self] in
                 guard !Task.isCancelled else { return }
-                await warm(book: book, fingerprint: fingerprint, modelContainer: modelContainer)
+                await self?.warm(book: book, fingerprint: fingerprint, modelContainer: modelContainer)
                 self?.releaseTask(for: key, token: token)
             }
             tasks[key] = task

@@ -18,6 +18,20 @@ import ReadiumNavigator
 
 @MainActor
 final class ReadiumReaderCoordinator: NSObject {
+    /// Maximum gap between two taps that still counts as a double tap. Shared
+    /// with the native paged view so a tap feels the same in every format.
+    private static let doubleTapWindow: TimeInterval = NativePagedContainer.tapDoubleTapWindow
+    /// Maximum distance (pt) between two taps that still counts as one.
+    private static let doubleTapSlop: CGFloat = 30
+
+    /// Timestamp and location of the previous single tap, for double-tap
+    /// detection. Cleared once a pair is matched.
+    private var lastTapTime: Date?
+    private var lastTapPoint: CGPoint?
+    /// The single tap waiting out the double-tap window. Cancelled when the
+    /// second tap arrives.
+    private var pendingSingleTap: DispatchWorkItem?
+
     private let fingerprintKey: String
     private let readerToken: UUID
     // Not `private`/`fileprivate` so the WI-9a `+Navigation` extension's nav
@@ -270,20 +284,6 @@ extension ReadiumReaderCoordinator: EPUBNavigatorDelegate {
             deadline: .now() + Self.doubleTapWindow, execute: scheduled
         )
     }
-
-    /// Maximum gap between two taps that still counts as a double tap. Shared
-    /// with the native paged view so a tap feels the same in every format.
-    private static let doubleTapWindow: TimeInterval = NativePagedContainer.tapDoubleTapWindow
-    /// Maximum distance (pt) between two taps that still counts as one.
-    private static let doubleTapSlop: CGFloat = 30
-
-    /// Timestamp and location of the previous single tap, for double-tap
-    /// detection. Cleared once a pair is matched.
-    private var lastTapTime: Date?
-    private var lastTapPoint: CGPoint?
-    /// The single tap waiting out the double-tap window. Cancelled when the
-    /// second tap arrives.
-    private var pendingSingleTap: DispatchWorkItem?
 
     /// WI-8 (new-highlight): Readium fires this once when a text selection is
     /// finalized, carrying the `Selection` (its `locator.text` highlight/before/

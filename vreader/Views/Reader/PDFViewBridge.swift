@@ -658,8 +658,10 @@ struct PDFViewBridge: UIViewRepresentable {
             // Paging and PDFKit's own pan must take turns: running both turned
             // the page while the document scrolled under the finger.
             let paging = gestureRecognizer === pagingPan || otherGestureRecognizer === pagingPan
-            let documentPan = gestureRecognizer === pdfView?.panGestureRecognizer
-                || otherGestureRecognizer === pdfView?.panGestureRecognizer
+            // PDFView exposes no pan handle of its own, so recognise "the
+            // document scroller" by type instead of by identity.
+            let documentPan = (gestureRecognizer as? UIPanGestureRecognizer)?.view is UIScrollView
+                || (otherGestureRecognizer as? UIPanGestureRecognizer)?.view is UIScrollView
             if paging && documentPan { return false }
             return true
         }

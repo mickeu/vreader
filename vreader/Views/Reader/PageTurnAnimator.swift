@@ -84,7 +84,7 @@ enum PageTurnAnimator {
     @MainActor static func waitForFrames(
         _ frames: Int,
         ceiling: TimeInterval = 0.35,
-        then done: @escaping () -> Void
+        then done: @escaping @MainActor () -> Void
     ) {
         // Held in a static dictionary until it fires: a ticker that only lives
         // in this scope is released the moment it returns, and the page turn
@@ -163,7 +163,7 @@ enum PageTurnAnimator {
         container: UIView,
         animation: PageTurnAnimation,
         direction: Direction,
-        waitForRender: @escaping (@escaping () -> Void) -> Void = { $0() },
+        waitForRender: @escaping (@escaping @MainActor () -> Void) -> Void = { done in done() },
         change: @escaping () -> Void
     ) {
         liveContainers.add(container)
@@ -482,6 +482,21 @@ enum PageTurnAnimator {
             front.alpha = 1 - p * 0.08
         }
 
+        /// Abandons the turn without committing: the sheets go back to rest
+        /// and the reader keeps the page it started on.
+        func cancel() {
+            guard !settled else { return }
+            settled = true
+            if animation == .curl {
+                curl?.settle(committed: false, velocity: 0) {
+                    self.curl?.removeFromSuperview()
+                    self.finish()
+                }
+            } else {
+                slideExit(false)
+            }
+        }
+
         /// Finishes at `progress`: at or past `threshold` the turn commits
         /// and the sheet exits; below it the sheet springs back.
         func settle(progress: CGFloat, threshold: CGFloat, velocity: CGFloat) {
@@ -607,7 +622,7 @@ enum PageTurnAnimator {
         of container: UIView,
         duration: TimeInterval,
         direction: Direction,
-        finish: @escaping @Sendable () -> Void
+        finish: @escaping @MainActor () -> Void
     ) {
         let width = container.bounds.width
         let sign: CGFloat = direction == .forward ? 1 : -1
@@ -618,8 +633,10 @@ enum PageTurnAnimator {
         ) {
             front.transform = CGAffineTransform(translationX: -sign * width, y: 0)
         } completion: { _ in
-            front.removeFromSuperview()
-            finish()
+            MainActor.assumeIsolated {
+                front.removeFromSuperview()
+                finish()
+            }
         }
     }
 

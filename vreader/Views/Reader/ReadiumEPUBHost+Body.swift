@@ -216,7 +216,7 @@ extension ReadiumEPUBHost {
         // so "平移 / 仿真" makes the same picture here. Without this the Readium
         // navigator moved on its own and neither setting had any effect.
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
-            guard let target = navCommander.navigatorView else { return }
+            guard let target = navCommander.wrappedValue.navigatorView else { return }
             PageTurnAnimator.perform(
                 container: target,
                 animation: settingsStore.pageTurnAnimation,
@@ -227,7 +227,7 @@ extension ReadiumEPUBHost {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerPreviousPage)) { _ in
-            guard let target = navCommander.navigatorView else { return }
+            guard let target = navCommander.wrappedValue.navigatorView else { return }
             PageTurnAnimator.perform(
                 container: target,
                 animation: settingsStore.pageTurnAnimation,
