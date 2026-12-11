@@ -30,6 +30,12 @@ struct UnifiedPagedView: UIViewRepresentable {
     /// Page turn animation style (B11). Defaults to .slide — the only non-curl style.
     var pageTurnAnimation: PageTurnAnimation = .slide
 
+    static func dismantleUIView(_ container: UnifiedPagedContainer, coordinator: Coordinator) {
+        // Never leave a container flagged as mid-turn after it is gone: the
+        // address gets reused and the next reader would queue forever.
+        PageTurnAnimator.discardPending(for: container)
+    }
+
     func makeUIView(context: Context) -> UnifiedPagedContainer {
         let container = UnifiedPagedContainer()
         applyContent(to: container.textView)

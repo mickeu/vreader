@@ -190,6 +190,9 @@ extension EPUBWebViewBridge {
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        // The real teardown hook for this representable. Leaving a turn flagged
+        // here would strand the renderer's bookkeeping after the view is gone.
+        PageTurnAnimator.discardPending(for: webView)
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: "progressHandler"
         )

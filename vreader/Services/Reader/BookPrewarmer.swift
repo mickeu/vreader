@@ -27,12 +27,36 @@ enum BookPrewarmer {
     /// Books warmed per library appearance. Kept small: warming everything
     /// would spend the whole session on books the user may never open.
     private static let prefetchLimit = 3
+    /// Warming tasks in flight, so a new library appearance (or the user
+    /// opening a book) can stop the old ones instead of decoding the same
+    /// files twice in the background.
+    private static var tasks: [String: Task<Void, Never>] = [:]
+
+    /// Stops every warm in flight. Called when the library goes away: a warm
+    /// whose screen is gone is pure cost.
+    static func cancelAll() {
+        for (_, task) in tasks { task.cancel() }
+        tasks.removeAll()
+    }
+
+    /// Stops the warm for one book, so the user's own open does not queue
+    /// behind a background decode of the same file.
+    static func cancelWarm(for key: String) {
+        tasks.removeValue(forKey: key)?.cancel()
+    }
 
     /// Warms the most recently read books that are not cached yet.
     /// - Parameters:
     ///   - books: library items, newest first.
     ///   - modelContainer: the app's SwiftData container, for position lookups.
     static func warmRecentlyRead(_ books: [LibraryBookItem], modelContainer: ModelContainer) {
+        // A fresh set replaces the previous one: its books may no longer be on
+        // screen, and two generations warming at once doubles the CPU.
+        let wanted = Set(books.prefix(prefetchLimit).map(\.fingerprintKey))
+        for (key, task) in tasks where !wanted.contains(key) {
+            task.cancel()
+            tasks[key] = nil
+        }
         let candidates = books
             .filter { $0.fileState == .local && !$0.isFileMissing }
             .prefix(prefetchLimit)
@@ -42,9 +66,16 @@ enum BookPrewarmer {
             guard !BookOpenCache.shared.contains(key),
                   !BookOpenCache.shared.isLoading(key) else { continue }
             guard let fingerprint = makeFingerprint(for: book) else { continue }
-            Task(priority: .background) {
+            // Replacing a task for the same book cancels the old one: two
+            // warms of one file would fight over the same cache key.
+            tasks.removeValue(forKey: key)?.cancel()
+            let task = Task(priority: .background) {
+                guard !Task.isCancelled else { return }
                 await warm(book: book, fingerprint: fingerprint, modelContainer: modelContainer)
+                // Clear our own handle, but only when it is still ours.
+                if tasks[key]?.isCancelled ?? false { tasks[key] = nil }
             }
+            tasks[key] = task
         }
     }
 
@@ -72,8 +103,10 @@ enum BookPrewarmer {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         let key = book.fingerprintKey
 
+        guard !Task.isCancelled else { return }
         _ = await BookOpenCache.shared.loadIfNeeded(key, allowsBackgroundWork: true) { [self] in
-            await load(book: book, fingerprint: fingerprint, url: url, key: key, modelContainer: modelContainer)
+            guard !Task.isCancelled else { return nil }
+            return await load(book: book, fingerprint: fingerprint, url: url, key: key, modelContainer: modelContainer)
         }
     }
 

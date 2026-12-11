@@ -24,6 +24,7 @@
 //   (composition site), BilingualPill.swift, BilingualLanguage.swift
 
 import SwiftUI
+import UIKit
 
 /// Re-skinned top reader chrome (Feature #60 WI-6b). Composed once,
 /// format-agnostic, in `ReaderContainerView`'s chrome overlay.
@@ -133,6 +134,19 @@ struct ReaderTopChrome: View {
     /// (e.g., XCUITest harnesses asserting the resolved key).
     static func resolvedPillLanguage(for language: String) -> String {
         BilingualLanguage.findOrDefault(key: language).key
+    }
+
+    /// Height of the bar below the status area.
+    ///
+    /// The reading text starts below this, and the page index is computed from
+    /// the same number — they must not be allowed to drift apart, or the first
+    /// line hides under the glass and every page loses a line. Measured from
+    /// the tallest control plus the 12pt bottom pad; scaled text grows it too.
+    static var barHeight: CGFloat {
+        let buttonHeight: CGFloat = 22 + 12 // glyph line + 6pt vertical pad each side
+        let titleHeight = UIFont.preferredFont(forTextStyle: .headline).lineHeight
+        let content = max(buttonHeight, titleHeight)
+        return content + 12
     }
 
     // MARK: - Background

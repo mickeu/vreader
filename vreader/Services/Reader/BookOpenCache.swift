@@ -30,7 +30,20 @@ final class BookOpenCache {
     /// A book's decoded text and pagination state are the largest things a
     /// reader holds, so the cache stops growing once the process passes this
     /// budget. Books beyond it are dropped oldest-first.
-    private static let softMemoryLimitBytes: UInt64 = 512 * 1024 * 1024
+    ///
+    /// 512MB was the old trigger and left nothing for the renderer, WebKit and
+    /// PDF decode that run on top of the cached bytes — the system killed the
+    /// app before the cache ever reacted. Trim now starts at 380MB and stops
+    /// once the process is back under 300MB.
+    private static let softMemoryLimitBytes: UInt64 = 380 * 1024 * 1024
+    private static let trimTargetBytes: UInt64 = 300 * 1024 * 1024
+    /// A hard ceiling on cached books regardless of memory, so "no limit" can
+    /// never turn into an unbounded object graph on a large-memory device.
+    private static let maximumEntries = 12
+    /// Trimming walks the whole process's footprint, so it is throttled: only
+    /// every `trimInterval` between checks.
+    private static let trimInterval: TimeInterval = 20
+    private var lastTrimAt = Date.distantPast
 
     private final class Entry {
         let value: AnyObject
@@ -90,6 +103,11 @@ final class BookOpenCache {
             return nil
         }
         entry.lastUsed = Date()
+        // A hit is the only thing that happens when the reader keeps opening
+        // already-cached books, so this is where the budget has to be
+        // re-checked — waiting for a new store or a memory warning meant the
+        // cache could sit over budget indefinitely.
+        trimIfNeeded(keepingActiveBook: true)
         return typed
     }
 
@@ -234,15 +252,33 @@ final class BookOpenCache {
 
     /// Drops the oldest books while the process is over its soft budget.
     /// `keepingActiveBook` also protects the book on screen.
+    /// Throttled budget check, safe to call on any path.
+    @MainActor
+    private func trimIfNeeded(keepingActiveBook: Bool) {
+        let now = Date()
+        guard now.timeIntervalSince(lastTrimAt) >= Self.trimInterval else { return }
+        lastTrimAt = now
+        trimForMemoryPressure(keepingActiveBook: keepingActiveBook)
+    }
+
     private func trimForMemoryPressure(keepingActiveBook: Bool) {
-        guard processFootprint() > Self.softMemoryLimitBytes else { return }
-        let candidates = entries
+        var candidates = entries
             .filter { !(keepingActiveBook && $0.key == activeKey) }
             .sorted { $0.value.lastUsed < $1.value.lastUsed }
+
+        // Too many books: drop the oldest few until the count fits, even when
+        // memory is fine. Cached books cost more than the sum of their text.
+        while entries.count > Self.maximumEntries, let victim = candidates.first {
+            candidates.removeFirst()
+            entries.removeValue(forKey: victim.key)
+            releaseOnce(victim.value)
+        }
+
+        guard processFootprint() > Self.softMemoryLimitBytes else { return }
         for (key, entry) in candidates {
             entries.removeValue(forKey: key)
             releaseOnce(entry)
-            if processFootprint() <= Self.softMemoryLimitBytes { return }
+            if processFootprint() <= Self.trimTargetBytes { return }
         }
     }
 

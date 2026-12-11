@@ -98,7 +98,14 @@ struct PDFReaderHost: View {
                     fingerprint: fingerprint,
                     modelContainer: modelContainer
                 )
-                BookOpenCache.shared.store(created, for: cacheKey)
+                // A cached PDF holds the whole decoded document. Without this
+                // the eviction only dropped the reference while the document
+                // stayed alive behind it — hundreds of MB per large file.
+                BookOpenCache.shared.store(
+                    created,
+                    for: cacheKey,
+                    onEvict: { await created.dropCachedDocument() }
+                )
                 return created
             }
             viewModel = loaded as? PDFReaderViewModel

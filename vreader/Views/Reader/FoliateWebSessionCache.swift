@@ -65,13 +65,38 @@ final class FoliateWebSessionCache {
     func webView(for key: String) -> WKWebView? {
         guard let session = sessions[key] else { return nil }
         session.lastUsed = Date()
+        // A hit is the only event on a reader who keeps opening cached books,
+        // so the budget has to be re-checked here too — waiting for the next
+        // store or a memory warning let it sit over budget indefinitely.
+        trimForFootprint()
         return session.webView
     }
 
     /// Stores `webView` for `key`, replacing any previous one.
     func store(_ webView: WKWebView, for key: String) {
         sessions[key] = Session(webView: webView)
+        // Two warm pages is the useful number: the current book and the one
+        // just left. More than that is memory spent on books nobody reopens.
+        trimToCount(Self.maximumSessions)
         trimForFootprint()
+    }
+
+    /// A warm WebView costs far more than the file it came from, so the count
+    /// is capped independently of the memory budget.
+    private static let maximumSessions = 2
+
+    private func trimToCount(_ limit: Int) {
+        guard sessions.count > limit else { return }
+        let candidates = sessions
+            .filter { $0.key != activeKey }
+            .sorted { $0.value.lastUsed < $1.value.lastUsed }
+        var excess = sessions.count - limit
+        for (key, session) in candidates where excess > 0 {
+            sessions.removeValue(forKey: key)
+            session.webView.stopLoading()
+            session.webView.removeFromSuperview()
+            excess -= 1
+        }
     }
 
     /// Books stay warm without a count limit; the only guard is the process

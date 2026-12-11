@@ -234,18 +234,29 @@ extension TXTReaderContainerView {
     /// chrome adds its own bar on top of it.
     @MainActor static func pagedTopPadding(chromeVisible: Bool) -> CGFloat {
         let safeTop = ReaderSafeAreaResolver.windowSafeAreaTop
-        return safeTop + (chromeVisible ? 56 : 8)
+        return safeTop + (chromeVisible ? ReaderTopChrome.barHeight : 8)
     }
 
     /// Height the paged text must leave free below it. When the chrome is
     /// hidden only the page readout and the home indicator remain — the old
     /// flat 56pt left a quarter-screen of black under the last line.
     @MainActor static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
-        chromeVisible ? 136 : ReaderSafeAreaResolver.windowSafeAreaBottom + 28
+        // With the bottom bar away the readout below carries the home-indicator
+        // room itself (`pageIndicatorHeight`), so adding it again here would
+        // leave a gap the paginator counts twice.
+        chromeVisible ? 136 : 28
+    }
+
+    /// Footprint of the page readout shown under the text when the bottom bar
+    /// is away. The paginator subtracts exactly this, and the readout occupies
+    /// exactly this, so a page never ends with a clipped or repeated line.
+    @MainActor static var pageIndicatorHeight: CGFloat {
+        UIFont.preferredFont(forTextStyle: .caption1).lineHeight
+            + ReaderSafeAreaResolver.windowSafeAreaBottom + 4
     }
 
     @MainActor static func paginatorViewportSize(proxy: CGSize, chromeVisible: Bool) -> CGSize {
-        let indicatorHeight: CGFloat = chromeVisible ? 0 : 24
+        let indicatorHeight: CGFloat = chromeVisible ? 0 : pageIndicatorHeight
         let inset = NativePagedContainer.textInset
         return CGSize(
             width: max(proxy.width - 2 * inset, 1),
