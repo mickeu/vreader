@@ -473,6 +473,10 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: FoliateSpikeView.Coordinator) {
+        // A page turn in flight would otherwise leave this view's identity in
+        // the animator's bookkeeping; the address gets reused and the next
+        // reader queues every turn behind a flag that never clears.
+        PageTurnAnimator.discardPending(for: webView)
         // The weak proxy prevents a Coordinator retain cycle, but explicitly
         // unregistering all channels releases the controller's registrations
         // immediately when SwiftUI dismantles the reader WebView.

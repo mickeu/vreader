@@ -178,8 +178,6 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     /// this; overshooting only means the overlay is dismissed a moment after
     /// it was already invisible.
     private static let animationTimeout: TimeInterval = 1.2
-    /// Upper bound for taking the sheet down, which UIKit can also skip.
-    private static let dismissalTimeout: TimeInterval = 0.4
 
     /// Runs `work` after `delay`. An older deadline is cancelled first: two
     /// live timers would let the stale one fire into a teardown already under

@@ -59,6 +59,11 @@ struct PDFViewBridge: UIViewRepresentable {
     /// Selected page-turn style for programmatic page changes.
     var pageTurnAnimation: PageTurnAnimation = .slide
 
+    static func dismantleUIView(_ pdfView: PDFView, coordinator: Coordinator) {
+        // Never leave a container flagged as turning after it is gone.
+        PageTurnAnimator.discardPending(for: pdfView)
+    }
+
     func makeUIView(context: Context) -> PDFView {
         let pdfView = PDFView()
         pdfView.autoScales = true

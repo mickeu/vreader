@@ -166,6 +166,11 @@ struct EPUBWebViewBridge: UIViewRepresentable {
         !(isPaged || hasContinuousConfig)
     }
 
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        // Same reason as Foliate: never leave a container flagged as turning.
+        PageTurnAnimator.discardPending(for: webView)
+    }
+
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         let userContentController = WKUserContentController()
