@@ -42,6 +42,12 @@ extension TXTReaderContainerView {
         GeometryReader { proxy in
             VStack(spacing: 0) {
                 if let nav = uiState.pageNavigator {
+                    // Field diag: which animation the paged host actually hands
+                    // down, and whether the settings store reached this view at
+                    // all. "仿真 plays like 平移" is unguessable without this.
+                    let _ = DiagLog.write(
+                        "paged host store=\(settingsStore == nil ? "nil" : "ok") anim=\(settingsStore?.pageTurnAnimation.rawValue ?? "nil")"
+                    )
                     NativeTextPagedView(
                         navigator: nav,
                         fullText: attributedText.string,

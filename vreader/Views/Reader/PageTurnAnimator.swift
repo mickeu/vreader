@@ -291,6 +291,7 @@ enum PageTurnAnimator {
         prepare: @escaping (UIView) -> Void,
         commit: @escaping () -> Void
     ) {
+        DiagLog.write("turn START anim=\(animation.rawValue)")
         liveContainers.add(container)
         if isTurning(container) {
             let key = ObjectIdentifier(container)
@@ -554,7 +555,11 @@ enum PageTurnAnimator {
         guard !isTurning(container),
               let window = container.window,
               window.bounds.width > 0
-        else { return nil }
+        else {
+            DiagLog.write("drag REFUSED anim=\(animation.rawValue)")
+            return nil
+        }
+        DiagLog.write("drag START anim=\(animation.rawValue)")
 
         let outgoing = still(of: container)
         // The interactive curl needs both sheets before the real page is

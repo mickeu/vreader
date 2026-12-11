@@ -53,6 +53,10 @@ struct NativeTextPagedView: UIViewRepresentable {
         container.coordinator = context.coordinator
         container.applyConfig(config)
         container.pagedLayout = layout
+        // The drag path reads this off the container, not the struct. Without
+        // it the container kept its `.slide` default and "仿真" never ran —
+        // every drag played a slide no matter what the setting said.
+        container.pageTurnAnimation = pageTurnAnimation
         container.applyContentInsets(contentInsets)
         Self.applyContent(
             to: container.textView,
@@ -76,6 +80,8 @@ struct NativeTextPagedView: UIViewRepresentable {
 
         container.applyConfig(config)
         container.pagedLayout = layout
+        // A settings change lands here, not in `makeUIView`.
+        container.pageTurnAnimation = pageTurnAnimation
         container.applyContentInsets(contentInsets)
 
         // Apply only when a page, attributed-text identity, or render config
