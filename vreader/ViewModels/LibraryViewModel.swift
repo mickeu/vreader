@@ -241,6 +241,9 @@ final class LibraryViewModel {
         books.removeAll { $0.fingerprintKey == fingerprintKey }
         // Drop the warm copy too: the file is gone, so a cached reader would
         // still be showing a book the library no longer has.
+        // Stop the background warm first: a load already past its cancel check
+        // would otherwise store the deleted book back into the cache.
+        BookPrewarmer.cancelWarm(for: fingerprintKey)
         BookOpenCache.shared.removeForced(for: fingerprintKey)
         FoliateWebSessionCache.shared.remove(for: fingerprintKey)
     }
@@ -273,6 +276,7 @@ final class LibraryViewModel {
         unsortedBooks.removeAll { removed.contains($0.fingerprintKey) }
         books.removeAll { removed.contains($0.fingerprintKey) }
         for key in removed {
+            BookPrewarmer.cancelWarm(for: key)
             BookOpenCache.shared.removeForced(for: key)
             FoliateWebSessionCache.shared.remove(for: key)
         }

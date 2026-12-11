@@ -268,7 +268,11 @@ final class BookOpenCache {
 
         // Too many books: drop the oldest few until the count fits, even when
         // memory is fine. Cached books cost more than the sum of their text.
-        while entries.count > Self.maximumEntries, let victim = candidates.first {
+        // The cap covers everything this cache still holds, deferred releases
+        // included: a book waiting for its reader to go away keeps its whole
+        // parser alive and must not be free headroom.
+        while entries.count + deferredReleases.count > Self.maximumEntries,
+              let victim = candidates.first {
             candidates.removeFirst()
             entries.removeValue(forKey: victim.key)
             releaseOnce(victim.value)
@@ -283,9 +287,17 @@ final class BookOpenCache {
     }
 
     /// Claims the entry's single eviction and runs its close handler.
+    ///
+    /// The handler tears down a parser or a WebView, which is the most
+    /// expensive thing this class does. Closing several books in one trim used
+    /// to run them back to back on the main actor and drop frames; each now
+    /// yields once so the run loop gets a turn between books.
     private func releaseOnce(_ entry: Entry) {
         guard entry.claimEviction(), let onEvict = entry.onEvict else { return }
-        Task { await onEvict() }
+        Task { @MainActor in
+            await Task.yield()
+            await onEvict()
+        }
     }
 
     /// Resident memory of this process, in bytes. Replaced with the

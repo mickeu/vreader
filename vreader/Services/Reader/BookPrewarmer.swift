@@ -142,6 +142,10 @@ enum BookPrewarmer {
             )
             if BookOpenCache.shared.contains(key) { return nil }
             await model.openChapterBased(url: url)
+            // Cancelled while parsing (the book was deleted, or the user opened
+            // something else): storing now would put a deleted book back.
+            guard !Task.isCancelled,
+                  FileManager.default.fileExists(atPath: url.path) else { return nil }
             // Only a model that actually loaded may enter the cache: a failed
             // warm would otherwise leave an empty reader that shows as loaded.
             guard model.textContent != nil || model.currentChapterText != nil else { return nil }
@@ -154,6 +158,8 @@ enum BookPrewarmer {
             )
             if BookOpenCache.shared.contains(key) { return nil }
             await model.open(url: url)
+            guard !Task.isCancelled,
+                  FileManager.default.fileExists(atPath: url.path) else { return nil }
             guard model.renderedText != nil else { return nil }
             BookOpenCache.shared.store(model, for: key)
             return model
