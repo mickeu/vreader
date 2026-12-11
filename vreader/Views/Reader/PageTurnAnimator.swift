@@ -187,19 +187,38 @@ enum PageTurnAnimator {
         switch animation {
         case .slide:
             guard let outgoing else { finish(); return }
-            let overlay = UIView(frame: window.bounds)
-            overlay.accessibilityIdentifier = "pageTurnSheet"
-            overlay.isUserInteractionEnabled = false
+            // Two layers, both full-width sheets:
+            //   back  — the *incoming* page composited under a stationary top
+            //           bar, so the chrome never moves and the text arrives
+            //           beneath it;
+            //   front — the outgoing sheet, which travels away.
+            // Sliding one layer alone would either carry the chrome off the
+            // screen or leave the text crawling under a parked bar, and both
+            // read as a window scrolling rather than a page turning.
+            let back = UIView(frame: window.bounds)
+            back.accessibilityIdentifier = "pageTurnSheetBack"
+            back.isUserInteractionEnabled = false
+            back.clipsToBounds = true
+            if let incoming = window.snapshotView(afterScreenUpdates: true) {
+                incoming.frame = window.bounds
+                back.addSubview(incoming)
+            }
+            window.addSubview(back)
+
+            let front = UIView(frame: window.bounds)
+            front.accessibilityIdentifier = "pageTurnSheet"
+            front.isUserInteractionEnabled = false
             outgoing.frame = window.bounds
-            overlay.addSubview(outgoing)
-            window.addSubview(overlay)
+            front.addSubview(outgoing)
+            window.addSubview(front)
 
             let width = window.bounds.width
             let sign: CGFloat = direction == .forward ? 1 : -1
             UIView.animate(withDuration: animationDuration, delay: 0, options: .curveEaseInOut) {
-                overlay.transform = CGAffineTransform(translationX: -sign * width, y: 0)
+                front.transform = CGAffineTransform(translationX: -sign * width, y: 0)
             } completion: { _ in
-                overlay.removeFromSuperview()
+                front.removeFromSuperview()
+                back.removeFromSuperview()
                 finish()
             }
 
