@@ -24,7 +24,7 @@ struct ReaderSettingsStore_PageTurnAnimationTests {
 
     @Test func defaultPageTurnAnimation_isNone() {
         let store = makeStore()
-        #expect(store.pageTurnAnimation == .none)
+        #expect(store.pageTurnAnimation == .slide)
     }
 
     @Test func pageTurnAnimation_persistsToDefaults() {
@@ -46,7 +46,7 @@ struct ReaderSettingsStore_PageTurnAnimationTests {
         defaults.set("fancy", forKey: ReaderSettingsStore.pageTurnAnimationKey)
 
         let store = ReaderSettingsStore(defaults: defaults)
-        #expect(store.pageTurnAnimation == .none)
+        #expect(store.pageTurnAnimation == .slide)
 
         defaults.removePersistentDomain(forName: suiteName)
     }

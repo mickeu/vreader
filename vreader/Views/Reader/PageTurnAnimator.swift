@@ -17,17 +17,6 @@ enum PageTurnAnimation: String, Codable, Sendable, CaseIterable {
     case slide
     /// System page curl about the spine ("仿真").
     case curl
-
-    /// Older builds persisted "none" / "cover". Decode them as the nearest
-    /// surviving style instead of failing the whole settings blob.
-    init(from decoder: Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        switch raw {
-        case "curl": self = .curl
-        case "slide", "none", "cover": self = .slide
-        default: self = .slide
-        }
-    }
 }
 
 /// Performs page turn transitions between views.
