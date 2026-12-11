@@ -313,7 +313,7 @@ struct NativeTextPagedView: UIViewRepresentable {
 
 /// Container UIView that holds a UITextView and supports page turn animations.
 @MainActor
-final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
+final class NativePagedContainer: UIView, UIGestureRecognizerDelegate, UITextViewDelegate {
     /// Drops an in-flight page turn when this view leaves the hierarchy, so a
     /// queued page never runs against detached geometry.
     override func didMoveToWindow() {
@@ -387,6 +387,12 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
             textView.trailingAnchor.constraint(equalTo: trailingAnchor),
             textView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+
+        // The container observes its own text view's selection so a tap can
+        // never leave a word selected: only the long-press watcher below may
+        // start one. This is a normal delegate, not a gesture-recognizer
+        // delegate — hijacking UIKit's own recognizers is what crashed.
+        textView.delegate = self
 
         // Bug #215 — install a single-tap recognizer that routes through
         // `ReaderTapZoneRouter`. The textView keeps `isSelectable = true`
@@ -588,6 +594,16 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
             turn.cancel()
         }
         return committed
+    }
+
+    /// Any selection that did not come from a long press is dropped at once.
+    /// A double tap on text made WebKit select a word and open its menu before
+    /// the bottom bar appeared; refusing the selection here means nothing is
+    /// ever shown to take back.
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        guard textView.selectedRange.length > 0 else { return }
+        guard !selectionInProgress else { return }
+        textView.selectedRange = NSRange(location: 0, length: 0)
     }
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {

@@ -740,8 +740,13 @@ struct EPUBReaderContainerView: View {
                 // 5-token surface. WI-11 migrated `ReaderSettingsStore.theme`
                 // to `ReaderThemeV2`, so `epubOverrideCSS` is read directly
                 // off the stored theme — Paper / Sepia / Dark / OLED / Photo.
+                // `effectiveTheme`, not `theme`: with "follow system
+                // appearance" on, the stored theme stays Paper while the system
+                // is dark. Using the stored one painted the scroll layout's
+                // page white in a dark session — the app looked like dark mode
+                // had been removed.
                 themeCSS: settingsStore.map {
-                    $0.theme.epubOverrideCSS(
+                    $0.effectiveTheme(for: colorScheme).epubOverrideCSS(
                         // Feature #70 WI-3: route the EPUB body font size
                         // through the calibrator's `.epub` target (see
                         // `calibratedEPUBFontSize(for:)`) so EPUB (CSS px in

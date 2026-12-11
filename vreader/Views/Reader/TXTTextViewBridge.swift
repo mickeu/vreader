@@ -118,6 +118,19 @@ struct TXTTextViewBridge: UIViewRepresentable {
         // system default blue, which clashes with sepia/paper backgrounds.
         Self.applyTintColor(to: textView, config: config)
 
+        // Only a long press may start a selection. This recognizer runs
+        // alongside UIKit's own (its delegate answers "yes, simultaneous") and
+        // only flips a flag the selection delegate reads — it never touches
+        // UIKit's recognizers, which is what crashed the app.
+        let selectionGate = UILongPressGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleSelectionGate(_:))
+        )
+        selectionGate.minimumPressDuration = 0.3
+        selectionGate.cancelsTouchesInView = false
+        selectionGate.delegate = context.coordinator
+        textView.addGestureRecognizer(selectionGate)
+
         // Tap gesture for toolbar toggle — fires alongside UITextView's own gestures
         let tapRecognizer = UITapGestureRecognizer(
             target: context.coordinator,

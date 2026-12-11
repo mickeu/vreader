@@ -246,11 +246,12 @@ extension ReadiumEPUBHost {
         // one opens mid-sentence — the "first line does not continue" break. The
         // padding gives the paginator the box the reader can actually see.
         // Scroll layout keeps the edge-to-edge look, so it gets nothing here.
-        // Inset the navigator to the band the reader can actually see. The
-        // theme background is painted behind it at full bleed (see
-        // ReaderContainerView), so the inset never shows as a bare strip.
-        .padding(.top, viewportInsets.top)
-        .padding(.bottom, viewportInsets.bottom)
+        // Extra SAFE AREA, not padding. Padding only moves the navigator's
+        // frame while Readium keeps laying pages out from its own safe-area
+        // inset, so the two cancelled out and the first line never moved.
+        // `safeAreaPadding` grows the inset Readium actually reads.
+        .safeAreaPadding(.top, viewportInsets.top)
+        .safeAreaPadding(.bottom, viewportInsets.bottom)
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
         // `Locator` href against the publication's reading-order.
         // Page turns run through the shared animator like every other format,

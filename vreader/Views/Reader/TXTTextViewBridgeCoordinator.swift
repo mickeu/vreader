@@ -459,9 +459,28 @@ extension TXTTextViewBridge {
             return UIMenu(children: [])
         }
 
+        /// True between a long press starting and the finger lifting. Only a
+        /// selection born in that window is allowed to survive.
+        var selectionInProgress = false
+
+        @objc func handleSelectionGate(_ gesture: UILongPressGestureRecognizer) {
+            switch gesture.state {
+            case .began: selectionInProgress = true
+            case .ended, .cancelled, .failed: selectionInProgress = false
+            default: break
+            }
+        }
+
         func textViewDidChangeSelection(_ textView: UITextView) {
             // Suppress during text replacement to prevent crash (bug #47 v11)
             if let htv = textView as? HighlightableTextView, htv.isReplacingText { return }
+            // A tap or a double tap must never leave a word selected: drop it
+            // before anything downstream sees it, so no selection card and no
+            // blue flash can appear.
+            if textView.selectedRange.length > 0, !selectionInProgress {
+                textView.selectedRange = NSRange(location: 0, length: 0)
+                return
+            }
             let nsRange = textView.selectedRange
             if let utf16Range = TXTOffsetMapper.selectionToUTF16Range(
                 nsRange: nsRange,
