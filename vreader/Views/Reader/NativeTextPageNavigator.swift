@@ -107,6 +107,14 @@ final class NativeTextPageNavigator: PageNavigator {
         }
     }
 
+    /// Returns the UTF-16 character range for an explicit page, or nil.
+    /// Used by the scroll layout's page readout, which builds the page list
+    /// once and then only searches it as the reader scrolls.
+    func charRange(page: Int) -> NSRange? {
+        guard page >= 0, page < paginator.pages.count else { return nil }
+        return paginator.pages[page].charRange
+    }
+
     /// Returns the UTF-16 character range for the current page, or nil.
     var currentPageCharRange: NSRange? {
         guard currentPage < paginator.pages.count else { return nil }

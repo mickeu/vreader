@@ -624,6 +624,7 @@ struct TXTReaderContainerView: View {
     /// derived from where the reader is: paginate the chapter once at the
     /// current text size and viewport, then find the page that holds the
     /// top-of-screen offset. Cleared whenever either input changes.
+    @State private var scrollPageLayout: (pages: [(range: NSRange, start: Int)], total: Int)?
     @State private var scrollPageReadout: String?
 
     private var chapterPagesReadout: String {
@@ -1246,58 +1247,112 @@ struct TXTReaderContainerView: View {
         .background {
             GeometryReader { proxy in
                 Color.clear
-                    .task(id: Self.scrollReadoutKey(
-                        offset: viewModel.currentOffsetUTF16,
+                    // Layout work: only when the text, the type, or the box
+                    // changes. Scrolling must never trigger this.
+                    .task(id: Self.scrollReadoutLayoutKey(
                         size: proxy.size,
-                        fontSize: settingsStore?.txtViewConfig(for: colorScheme).fontSize ?? 0,
-                        length: viewModel.totalTextLengthUTF16
+                        config: settingsStore?.txtViewConfig(for: colorScheme),
+                        length: viewModel.totalTextLengthUTF16,
+                        chromeVisible: chrome.bottomBarVisible
                     )) {
-                        scrollPageReadout = Self.scrollPageReadout(
+                        scrollPageLayout = Self.scrollPageLayout(
                             text: viewModel.currentChapterText,
                             config: settingsStore?.txtViewConfig(for: colorScheme),
                             viewport: proxy.size,
-                            offset: viewModel.currentOffsetUTF16
+                            chromeVisible: chrome.bottomBarVisible
                         )
+                        updateScrollPageReadout()
                     }
+                    // Lookup only: a page index out of the cached list. The
+                    // chrome flip is NOT observed here — it is part of the
+                    // task key above, and rebuilding is the only correct
+                    // answer to it (the usable height changed).
+                    .onChange(of: viewModel.currentOffsetUTF16) { _, _ in
+                        updateScrollPageReadout()
+                    }
+                    .onAppear { updateScrollPageReadout() }
             }
         }
     }
 
-    /// Identity of the inputs the scroll page readout is derived from. A new
-    /// value re-runs the pagination; an unchanged one leaves it alone.
-    static func scrollReadoutKey(
-        offset: Int, size: CGSize, fontSize: CGFloat, length: Int
-    ) -> String {
-        "\(offset)|\(Int(size.width))x\(Int(size.height))|\(fontSize)|\(length)"
+    /// Turns the cached page list into "Page N / M" for the current offset.
+    /// Cheap enough to run on every scroll tick: it is a binary search.
+    private func updateScrollPageReadout() {
+        guard let layout = scrollPageLayout else {
+            scrollPageReadout = nil
+            return
+        }
+        let page = Self.scrollPageNumber(in: layout, offset: viewModel.currentOffsetUTF16)
+        scrollPageReadout = String(
+            format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
+            min(page + 1, layout.total),
+            layout.total
+        )
     }
 
-    /// "Page N / M" for the scroll layout. The paginator measures the chapter
-    /// at the same font and viewport the paged layout uses, so the number means
-    /// the same thing in both layouts. Nil when there is nothing to measure.
-    @MainActor static func scrollPageReadout(
-        text: String?,
-        config: TXTViewConfig?,
-        viewport: CGSize,
-        offset: Int
-    ) -> String? {
+    /// What the scroll page readout's pagination depends on. Deliberately
+    /// EXCLUDES the reading offset: laying a whole book out is expensive, and
+    /// scrolling reports a new offset ten times a second. The offset only moves
+    /// a lookup inside the cached page list.
+    static func scrollReadoutLayoutKey(
+        size: CGSize, config: TXTViewConfig?, length: Int, chromeVisible: Bool
+    ) -> String {
+        let cfg = config ?? TXTViewConfig()
+        // Chrome visibility is in the key too: it changes the usable height,
+        // so the page list has to be rebuilt when the bottom bar comes back.
+        return "\(Int(size.width))x\(Int(size.height))|\(cfg.fontName ?? "-")|\(cfg.fontSize)|\(cfg.lineSpacing)|\(cfg.letterSpacing)|\(length)|\(chromeVisible)"
+    }
+
+    /// "Page N / M" for the scroll layout, by the paged layout's own ruler:
+    /// same font, same spacing, and the same usable box (chrome and the bottom
+    /// bar excluded) — so the number means the same thing in both layouts.
+    /// Returns the total page count alongside, so the caller can hold on to it.
+    @MainActor static func scrollPageLayout(
+        text: String?, config: TXTViewConfig?, viewport: CGSize, chromeVisible: Bool
+    ) -> (pages: [(range: NSRange, start: Int)], total: Int)? {
         guard let text, !text.isEmpty, viewport.width > 1, viewport.height > 1 else {
             return nil
         }
+        let inset = NativePagedContainer.textInset
+        let usable = CGSize(
+            width: max(viewport.width - 2 * inset, 1),
+            height: max(
+                viewport.height
+                    - pagedTopPadding(chromeVisible: chromeVisible)
+                    - pagedBottomPadding(chromeVisible: chromeVisible)
+                    - 2 * inset,
+                1
+            )
+        )
         let navigator = NativeTextPageNavigator()
         navigator.paginateAttributed(
             attributedText: Self.scrollPageAttributedText(text: text, config: config),
-            viewportSize: CGSize(
-                width: max(viewport.width - 2 * NativePagedContainer.textInset, 1),
-                height: max(viewport.height - 2 * NativePagedContainer.textInset, 1)
-            )
+            viewportSize: usable
         )
-        guard navigator.totalPages > 0 else { return nil }
-        let page = navigator.pageContainingOffset(utf16Offset: max(0, offset)) ?? 0
-        return String(
-            format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
-            min(page + 1, navigator.totalPages),
-            navigator.totalPages
-        )
+        let total = navigator.totalPages
+        guard total > 0 else { return nil }
+        // Character ranges are monotonic, so the offset lookup below is a
+        // binary search over this list — no TextKit work per scroll tick.
+        let ranges = (0..<total).compactMap { page -> (NSRange, Int)? in
+            guard let range = navigator.charRange(page: page) else { return nil }
+            return (range, range.location)
+        }
+        guard ranges.count == total else { return nil }
+        return (ranges, total)
+    }
+
+    /// Page number for `offset` inside a layout produced above.
+    static func scrollPageNumber(
+        in layout: (pages: [(range: NSRange, start: Int)], total: Int), offset: Int
+    ) -> Int {
+        let clamped = max(0, offset)
+        var low = 0
+        var high = layout.pages.count - 1
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if layout.pages[mid].start <= clamped { low = mid } else { high = mid - 1 }
+        }
+        return low
     }
 
     /// The same font and spacing the paged layout paginates with, so "page 4"
