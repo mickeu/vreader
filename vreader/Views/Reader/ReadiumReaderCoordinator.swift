@@ -263,8 +263,9 @@ extension ReadiumReaderCoordinator: EPUBNavigatorDelegate {
         )
     }
 
-    /// Maximum gap between two taps that still counts as a double tap.
-    private static let doubleTapWindow: TimeInterval = 0.35
+    /// Maximum gap between two taps that still counts as a double tap. Shared
+    /// with the native paged view so a tap feels the same in every format.
+    private static let doubleTapWindow: TimeInterval = NativePagedContainer.tapDoubleTapWindow
     /// Maximum distance (pt) between two taps that still counts as one.
     private static let doubleTapSlop: CGFloat = 30
 

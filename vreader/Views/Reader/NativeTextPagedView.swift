@@ -295,6 +295,10 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// clipped (Cause 1 in the bug doc).
     static let textInset: CGFloat = 16
 
+    /// Gap that still counts as a double tap. Readium's host waits its own
+    /// 0.35s window; both read this so a tap feels the same in every format.
+    static let tapDoubleTapWindow: TimeInterval = 0.35
+
     /// The representable's coordinator for the current mount. Weak: the
     /// representable owns it, and the container only needs it to forget a page
     /// target that never rendered.
@@ -409,6 +413,8 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     /// Peak horizontal speed seen during this drag, so a flick still registers
     /// when the finger has already slowed by the time it lifts.
     private var peakHorizontalVelocity: CGFloat = 0
+    /// True between a long press starting and the finger lifting.
+    private var selectionInProgress = false
 
     /// Routes a horizontal swipe through the same tap-zone decision a tap
     /// would make, so swipe, tap and the animation setting all agree.
@@ -516,13 +522,20 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began else { return }
-        // Only our own recognisers. Flipping every tap on the view also reset
-        // the text view's built-in selection recognisers mid-drag, which made
-        // selections and the edit menu drop out intermittently.
-        for tap in [ownTap, ownDoubleTap].compactMap({ $0 }) {
-            tap.isEnabled = false
-            tap.isEnabled = true
+        switch gesture.state {
+        case .began:
+            // Remember that this touch became a selection. Toggling the tap
+            // recognisers here only reset them to `.possible` and swallowed the
+            // gesture that was already in flight, so the next tap after a
+            // selection sometimes did nothing at all.
+            selectionInProgress = true
+        case .ended, .cancelled, .failed:
+            // The text view keeps its selection after the finger lifts, so the
+            // very next tap is the one that should dismiss it — decided in
+            // `handleContentTap`, not by re-enabling recognisers mid-touch.
+            selectionInProgress = false
+        default:
+            break
         }
     }
 
@@ -589,6 +602,17 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc func handleContentTap(_ gesture: UITapGestureRecognizer) {
+        // While text is selected, a tap is how the reader dismisses it. Routing
+        // it would turn the page and leave the selection behind — the tap felt
+        // like it did nothing because the selection swallowed the first one and
+        // the page moved under a highlighted word.
+        if textView.selectedRange.length > 0 || selectionInProgress {
+            textView.selectedRange = NSRange(location: 0, length: 0)
+            if #available(iOS 16.0, *) {
+                UIMenuController.shared.hideMenu()
+            }
+            return
+        }
         let location = gesture.location(in: self)
         ReaderTapZoneRouter.dispatch(
             x: location.x,
@@ -596,6 +620,7 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
             layout: pagedLayout
         )
     }
+
 
     /// Performs page turn animation: snapshots current content, applies new content,
     /// then animates the transition.
