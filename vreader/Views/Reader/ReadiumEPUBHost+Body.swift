@@ -18,9 +18,12 @@ import ReadiumShared
 
 extension ReadiumEPUBHost {
 
+    /// Reading `@State` through its projected value inside a `ViewBuilder`
+    /// yields the wrapper, not the commander, so unwrap it once here.
+    var liveNavCommander: ReadiumNavCommander { navCommander }
+
     @ViewBuilder
     var coreBody: some View {
-        let nav = navCommander
         Group {
             switch viewModel?.state {
             case .ready(let publication):
@@ -146,7 +149,7 @@ extension ReadiumEPUBHost {
                         // post-inject re-assert can re-apply it (the inject
                         // shifts this position too).
                         crossEngineRestoreReadiumTarget = target
-                        nav.navigate(to: target)
+                        liveNavCommander.navigate(to: target)
                         return
                     }
                 }
@@ -217,25 +220,25 @@ extension ReadiumEPUBHost {
         // so "平移 / 仿真" makes the same picture here. Without this the Readium
         // navigator moved on its own and neither setting had any effect.
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
-            guard let target = nav.navigatorView else { return }
+            guard let target = liveNavCommander.navigatorView else { return }
             PageTurnAnimator.perform(
                 container: target,
                 animation: settingsStore.pageTurnAnimation,
                 direction: .forward,
                 waitForRender: { done in PageTurnAnimator.waitForFrames(2, then: done) }
             ) {
-                nav.nextPage()
+                liveNavCommander.nextPage()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerPreviousPage)) { _ in
-            guard let target = nav.navigatorView else { return }
+            guard let target = liveNavCommander.navigatorView else { return }
             PageTurnAnimator.perform(
                 container: target,
                 animation: settingsStore.pageTurnAnimation,
                 direction: .backward,
                 waitForRender: { done in PageTurnAnimator.waitForFrames(2, then: done) }
             ) {
-                nav.previousPage()
+                liveNavCommander.previousPage()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNavigateToLocator)) { notification in
@@ -244,7 +247,7 @@ extension ReadiumEPUBHost {
                     fromVReader: vLocator,
                     spineHrefs: publication.readingOrder.map(\.href)
                   ) else { return }
-            nav.navigate(to: readiumLocator)
+            liveNavCommander.navigate(to: readiumLocator)
         }
     }
 
