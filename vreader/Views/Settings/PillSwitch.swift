@@ -86,8 +86,14 @@ struct PillSwitchStyle: ToggleStyle {
                     .padding(.horizontal, PillSwitchMetrics.knobInset)
             }
             .animation(.easeInOut(duration: 0.15), value: configuration.isOn)
+            // The capsule is 34×20 by design; the touch target is not. A
+            // 34pt-wide button inside a card row lost most taps to the row
+            // around it, which read as "this switch does nothing".
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityValue(configuration.isOn ? "1" : "0")
     }
 }
 

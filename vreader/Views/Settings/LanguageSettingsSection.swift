@@ -85,5 +85,7 @@ struct LanguageSettingsSection: View {
             // Start the rule at the title, not the card edge, so the icon
             // column reads as one continuous strip.
             .padding(.leading, SettingsRowMetrics.iconTileSize + SettingsRowMetrics.tileToTitleSpacing)
+            // A hairline must not eat taps meant for the row beside it.
+            .allowsHitTesting(false)
     }
 }

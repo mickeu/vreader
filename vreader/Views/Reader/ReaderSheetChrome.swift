@@ -149,7 +149,11 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                             : Color.black.opacity(0.06)
                     )
                 )
+                // The disc is 28pt by design; the touch target must not be.
+                // Sheets had a close button that missed half of the taps.
+                .contentShape(Circle().inset(by: -8))
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.text("reader.close")))
         .accessibilityIdentifier("sheetCloseButton")
     }

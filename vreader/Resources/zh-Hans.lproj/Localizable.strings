@@ -1146,4 +1146,6 @@
 "booksource.field.next.content.url" = "下一页正文网址";
 "booksource.field.replace.regex" = "替换正则";
 "settings.provider.max.tokens" = "最大令牌数：%d";
+"settings.tts.provider.azure" = "Azure";
+"settings.tts.provider.custom" = "自定义";
 "settings.close" = "关闭";

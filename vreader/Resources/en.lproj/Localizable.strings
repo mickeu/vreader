@@ -1146,4 +1146,6 @@
 "booksource.field.next.content.url" = "Next Content URL";
 "booksource.field.replace.regex" = "Replace Regex";
 "settings.provider.max.tokens" = "Max Tokens: %d";
+"settings.tts.provider.azure" = "Azure";
+"settings.tts.provider.custom" = "Custom";
 "settings.close" = "Close";

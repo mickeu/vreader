@@ -29,8 +29,17 @@ struct HTTPTTSSettingsView: View {
     private static let configKey = "httpTTSConfig"
 
     enum ProviderSelection: String, CaseIterable {
-        case azure = "Azure"
-        case custom = "Custom"
+        case azure
+        case custom
+
+        /// Shown in the picker. The raw value stays a stable storage key; the
+        /// label is localized, so Chinese builds do not display "Custom".
+        var displayKey: String {
+            switch self {
+            case .azure: "settings.tts.provider.azure"
+            case .custom: "settings.tts.provider.custom"
+            }
+        }
     }
 
     var body: some View {
@@ -39,7 +48,7 @@ struct HTTPTTSSettingsView: View {
             GlassSettingsSection(title: L10n.text("settings.provider")) {
                 Picker(L10n.text("booksource.type"), selection: $providerType) {
                     ForEach(ProviderSelection.allCases, id: \.self) { type in
-                        Text(type.rawValue).tag(type)
+                        Text(L10n.text(type.displayKey)).tag(type)
                     }
                 }
                 .glassSettingsRow()
