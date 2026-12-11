@@ -179,7 +179,7 @@ enum PageTurnAnimator {
         let animationDuration = duration(for: animation)
         guard animationDuration > 0,
               let window = container.window,
-              window.bounds.width > 0, window.bounds.height > 0 else {
+              container.bounds.width > 0, container.bounds.height > 0 else {
             change()
             queueOrRunPending(for: container)
             return
@@ -189,7 +189,7 @@ enum PageTurnAnimator {
         // changes. `drawHierarchy` is the only synchronous capture UIKit offers
         // and it costs a full-screen pass, so it happens once per turn at a
         // capped scale — never per animation frame, and never for both sheets.
-        let outgoingImage = still(of: window)
+        let outgoingImage = still(of: container)
         change()
         markTurning(container, true)
 
@@ -209,7 +209,9 @@ enum PageTurnAnimator {
         // being lifted.
         guard let outgoingImage else { change(); finish(); return }
         let front = UIImageView(image: outgoingImage)
-        front.frame = window.bounds
+        // Over the reading area only: the top bar is its own surface and keeps
+        // its place while the sheet moves beneath it.
+        front.frame = container.convert(container.bounds, to: window)
         front.contentMode = .scaleToFill
         front.accessibilityIdentifier = "pageTurnSheet"
         front.isUserInteractionEnabled = false
@@ -222,7 +224,7 @@ enum PageTurnAnimator {
         waitForRender {
             Task { @MainActor in
                 if animation == .curl {
-                    guard let newImage = still(of: window),
+                    guard let newImage = still(of: container),
                           SystemPageCurlPresenter.presentCurl(
                               from: outgoingImage,
                               to: newImage,
@@ -237,7 +239,7 @@ enum PageTurnAnimator {
                     }
                     return
                 }
-                slide(front: front, in: window, duration: animationDuration, direction: direction, finish: finish)
+                slide(front: front, of: container, in: window, duration: animationDuration, direction: direction, finish: finish)
             }
         }
     }
@@ -350,9 +352,10 @@ enum PageTurnAnimator {
               window.bounds.width > 0
         else { return nil }
 
-        let outgoing = still(of: window)
+        let outgoing = still(of: container)
         let front = UIImageView(image: outgoing)
-        front.frame = window.bounds
+        // Reading area only; the chrome above it does not move.
+        front.frame = container.convert(container.bounds, to: window)
         front.contentMode = .scaleToFill
         front.isUserInteractionEnabled = false
         front.accessibilityIdentifier = "pageTurnSheet"
@@ -369,7 +372,7 @@ enum PageTurnAnimator {
             window: window,
             front: front,
             incomingSlot: nil,
-            width: window.bounds.width,
+            width: container.bounds.width,
             animation: animation,
             sign: direction == .forward ? 1 : -1,
             finish: finish
@@ -381,12 +384,13 @@ enum PageTurnAnimator {
     /// them so nothing is lost.
     @MainActor private static func slide(
         front: UIImageView,
+        of container: UIView,
         in window: UIView,
         duration: TimeInterval,
         direction: Direction,
         finish: @escaping @Sendable () -> Void
     ) {
-        let width = window.bounds.width
+        let width = container.bounds.width
         let sign: CGFloat = direction == .forward ? 1 : -1
         UIView.animate(
             withDuration: duration,

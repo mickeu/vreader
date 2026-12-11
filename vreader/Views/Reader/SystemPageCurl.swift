@@ -7,11 +7,10 @@
 // snapshot the incoming page, then let `UIPageViewController` animate between
 // those two images.
 //
-// The curl covers the whole screen, not just the reading area. A page torn at
-// the chrome line reads as a strip of paper turning inside a window: the top
-// bar stays put while half a sheet curls under it. So the presenter takes
-// full-window images and the reader hides its chrome for the turn — one sheet,
-// one fold, chrome back on the settled page.
+// The curl covers the reading area only, up to the chrome line. The top bar is
+// a separate surface layered above it, so it never moves and never gets folded
+// into the sheet — the curl layer is a child of the reading container, sized to
+// it, and the chrome stays where it is.
 //
 // Three details decide whether a curl happens at all:
 //
@@ -22,9 +21,9 @@
 // 2. A single-sided page controller must use `spineLocation: .min`. `.mid` is
 //    the two-page spread, and with `isDoubleSided == false` UIKit overrides it,
 //    flattening the fold.
-// 3. The presenting controller has to be opaque. The overlay owns both page
-//    images; letting the window show through turns the curled underside into
-//    the already-committed new page instead of the old one.
+// 3. The hosting controller has to be opaque. The overlay owns both page
+//    images; letting the view behind show through turns the curled underside
+//    into the already-committed new page instead of the old one.
 
 #if canImport(UIKit)
 import UIKit
@@ -73,6 +72,9 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     private let completion: () -> Void
     private var pageController: UIPageViewController?
     private weak var presenterHost: UIViewController?
+    /// The reading area the curl is confined to. The top bar sits above it and
+    /// is never part of the sheet.
+    private weak var presenterContainer: UIView?
     private var finished = false
     private var isTearingDown = false
     /// Backdrop behind the fold — the page's own paper colour, so the fold's
@@ -106,10 +108,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         paperColor: UIColor,
         completion: @escaping () -> Void
     ) -> Bool {
-        guard let host = container.topMostViewController,
-              !host.isBeingPresented,
-              !host.isBeingDismissed,
-              host.presentedViewController == nil else { return false }
+        guard let host = container.viewControllerForEmbedding else { return false }
 
         let presenter = SystemPageCurlPresenter(
             old: Page(image: oldImage),
@@ -119,13 +118,14 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
             completion: completion
         )
         presenter.presenterHost = host
+        presenter.presenterContainer = container
         active.append(presenter)
         presenter.start()
         return true
     }
 
     private func start() {
-        guard let host = presenterHost else {
+        guard let host = presenterHost, let container = presenterContainer else {
             finish()
             return
         }
@@ -140,12 +140,19 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         controller.dataSource = self
         controller.delegate = self
         controller.isDoubleSided = false
-        // Opaque: the overlay, not the reader underneath, must supply both
-        // faces of the sheet the curl folds.
+        // Opaque: the overlay, not the page behind it, must supply both faces
+        // of the sheet the curl folds.
         controller.view.backgroundColor = paperColor
-        controller.view.isUserInteractionEnabled = true
-        controller.modalPresentationStyle = .overFullScreen
+        controller.view.frame = container.bounds
+        controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         pageController = controller
+
+        // A child controller, not a modal: the curl is clipped to the reading
+        // area, so the top bar above it keeps its own surface and its own
+        // touches while the page folds underneath.
+        host.addChild(controller)
+        container.addSubview(controller.view)
+        controller.didMove(toParent: host)
 
         // Open on the page that has a neighbour in the turn's direction, so
         // the animated step that follows is the one UIKit will actually curl.
@@ -153,19 +160,13 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         let target = forward ? newPage : oldPage
         let direction: UIPageViewController.NavigationDirection = forward ? .forward : .reverse
         controller.setViewControllers([first], direction: direction, animated: false)
-        // Armed before presenting: UIKit is not obliged to call either the
-        // presentation completion or the animation completion when the turn is
-        // interrupted. Without this backstop the presenter would stay in
-        // `Self.active` forever and the caller would never get its page back.
+        // Armed before animating: UIKit is not obliged to call the animation
+        // completion when the turn is interrupted. Without this backstop the
+        // presenter would stay in `Self.active` forever and the caller would
+        // never get its page back.
         armDeadline(Self.animationTimeout) { [weak self] in self?.beginTeardown() }
-        host.present(controller, animated: false) {
-            guard self.pageController != nil else { return }
-            // Re-applied here: presenting can reset the controller's view
-            // background on first layout.
-            controller.view.backgroundColor = self.paperColor
-            controller.setViewControllers([target], direction: direction, animated: true) { [weak self] _ in
-                self?.beginTeardown()
-            }
+        controller.setViewControllers([target], direction: direction, animated: true) { [weak self] _ in
+            self?.beginTeardown()
         }
     }
 
@@ -173,7 +174,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     /// this; overshooting only means the overlay is dismissed a moment after
     /// it was already invisible.
     private static let animationTimeout: TimeInterval = 1.2
-    /// Upper bound for the dismissal itself, which UIKit can also skip.
+    /// Upper bound for taking the sheet down, which UIKit can also skip.
     private static let dismissalTimeout: TimeInterval = 0.4
 
     /// Runs `work` after `delay`. An older deadline is cancelled first: two
@@ -187,13 +188,13 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
-    /// Single entry point for "the animation is over". Takes the overlay down
-    /// and only then tells the caller, so the next queued turn presents into a
-    /// free window instead of degrading to an unanimated swap.
+    /// Single entry point for "the animation is over". Takes the sheet down and
+    /// only then tells the caller, so the next queued turn starts against a
+    /// settled reading area instead of stacking a second sheet on the first.
     private func beginTeardown() {
         // The animation completion and its backstop can both land; the second
-        // must not finish the turn while the overlay is still dismissing, or
-        // the caller would start the next page against a busy presenter.
+        // must not finish the turn while the sheet is still being taken down,
+        // or the caller would start the next page against a busy presenter.
         guard !isTearingDown else { return }
         isTearingDown = true
         guard pageController != nil else { return finish() }
@@ -201,17 +202,13 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         deadline = nil
         let controller = pageController
         pageController = nil
-        guard let controller, controller.presentingViewController != nil else {
-            return finish()
-        }
-        controller.dismiss(animated: false) { [weak self] in
-            guard let self else { return }
-            self.deadline?.cancel()
-            self.deadline = nil
-            self.finish()
-        }
-        // Dismissal completion is no more guaranteed than the animation one.
-        armDeadline(Self.dismissalTimeout) { [weak self] in self?.finish() }
+        guard let controller else { return finish() }
+        // Child containment: removal is synchronous, so the page behind the
+        // sheet is already settled by the time the caller turns the next one.
+        controller.willMove(toParent: nil)
+        controller.view.removeFromSuperview()
+        controller.removeFromParent()
+        finish()
     }
 
     /// Completes exactly once: releases the strong reference that keeps this
@@ -258,22 +255,19 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 }
 
 private extension UIView {
-    /// Nearest enclosing controller, so the overlay presents above the reader
-    /// without needing a presenter reference threaded through every host.
-    var topMostViewController: UIViewController? {
-        var base: UIViewController?
+    /// Nearest enclosing controller, used as the parent for the curl child.
+    ///
+    /// Unlike a modal presenter this does not walk down an already-presented
+    /// stack: the curl is added *inside* the reader, so the reader itself is
+    /// always the right parent.
+    var viewControllerForEmbedding: UIViewController? {
         var responder: UIResponder? = self
         while let current = responder {
-            if let controller = current as? UIViewController { base = controller; break }
+            if let controller = current as? UIViewController { return controller }
             responder = current.next
         }
-        var controller = base ?? window?.rootViewController
-        // Walk down any already-presented stack: presenting on an ancestor of
-        // the visible modal fails with "already presenting".
-        while let presented = controller?.presentedViewController, !presented.isBeingDismissed {
-            controller = presented
-        }
-        return controller
+        return window?.rootViewController
     }
 }
+
 #endif
