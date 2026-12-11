@@ -10,9 +10,7 @@ jobs:
   build:
     # Xcode 26 is required: the project targets iOS 27 and SwiftUI's
     # Liquid Glass chrome only exists in that SDK.
-    # macos-26 is in heavy demand; macos-15 carries the same Xcode 26.x
-    # toolchain and queues far less. Falls back per-run if it lacks the SDK.
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
