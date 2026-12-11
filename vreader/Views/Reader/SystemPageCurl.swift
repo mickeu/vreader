@@ -145,6 +145,9 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         controller.view.backgroundColor = paperColor
         controller.view.frame = container.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        // Hard-clipped to the reading area: the top bar is a separate surface
+        // drawn above, and the sheet must not paint over it.
+        controller.view.clipsToBounds = true
         pageController = controller
 
         // A child controller, not a modal: the curl is clipped to the reading
