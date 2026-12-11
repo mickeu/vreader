@@ -478,7 +478,14 @@ extension TXTTextViewBridge {
             // before anything downstream sees it, so no selection card and no
             // blue flash can appear.
             if textView.selectedRange.length > 0, !selectionInProgress {
-                textView.selectedRange = NSRange(location: 0, length: 0)
+                // One turn later: clearing inside the delegate re-enters
+                // selection handling and eats the double tap that should open
+                // the bottom bar.
+                let dropped = textView.selectedRange
+                DispatchQueue.main.async { [weak textView] in
+                    guard let textView, textView.selectedRange == dropped else { return }
+                    textView.selectedRange = NSRange(location: 0, length: 0)
+                }
                 return
             }
             let nsRange = textView.selectedRange

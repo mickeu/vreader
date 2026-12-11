@@ -1257,7 +1257,11 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             // tap that made UIKit select one is dropped here, before any
             // selection card or highlight menu can appear.
             if textView.selectedRange.length > 0, !selectionInProgress {
-                textView.selectedRange = NSRange(location: 0, length: 0)
+                let dropped = textView.selectedRange
+                DispatchQueue.main.async { [weak textView] in
+                    guard let textView, textView.selectedRange == dropped else { return }
+                    textView.selectedRange = NSRange(location: 0, length: 0)
+                }
                 return
             }
             let nsRange = textView.selectedRange

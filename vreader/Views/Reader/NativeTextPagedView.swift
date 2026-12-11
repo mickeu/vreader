@@ -603,7 +603,14 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate, UITextVie
     func textViewDidChangeSelection(_ textView: UITextView) {
         guard textView.selectedRange.length > 0 else { return }
         guard !selectionInProgress else { return }
-        textView.selectedRange = NSRange(location: 0, length: 0)
+        // Deferred by one turn on purpose. Clearing synchronously re-enters
+        // selection handling in the middle of UIKit's double-tap recognition
+        // and the double tap never reaches the bottom-bar handler.
+        let dropped = textView.selectedRange
+        DispatchQueue.main.async { [weak textView] in
+            guard let textView, textView.selectedRange == dropped else { return }
+            textView.selectedRange = NSRange(location: 0, length: 0)
+        }
     }
 
     @objc private func handleLongPressWatch(_ gesture: UILongPressGestureRecognizer) {

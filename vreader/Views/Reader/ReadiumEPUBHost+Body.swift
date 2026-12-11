@@ -31,7 +31,9 @@ extension ReadiumEPUBHost {
     var viewportInsets: EdgeInsets {
         guard !scrollLayout else { return EdgeInsets() }
         return EdgeInsets(
-            top: ReaderTopChrome.barHeight + 3,
+            // Everything above the first line: the status bar / Dynamic Island
+            // band, the glass bar, and the 3pt of air the design asks for.
+            top: ReaderSafeAreaResolver.windowSafeAreaTop + ReaderTopChrome.barHeight + 3,
             leading: 0,
             bottom: chrome.bottomBarVisible ? ReaderBottomChrome.contentHeight : 0,
             trailing: 0
@@ -239,19 +241,20 @@ extension ReadiumEPUBHost {
             selectionTintColor: settingsStore.effectiveTheme(for: colorScheme).accentColor,
             pageTurnAnimation: settingsStore.pageTurnAnimation
         )
-        .ignoresSafeArea()
+        .ignoresSafeArea(edges: .bottom)
         // Paged layout only: the navigator is laid out edge to edge, so it pages
         // against the FULL screen height while the top glass and the bottom bar
         // sit on top of it. Every page then ends under the chrome and the next
         // one opens mid-sentence — the "first line does not continue" break. The
         // padding gives the paginator the box the reader can actually see.
         // Scroll layout keeps the edge-to-edge look, so it gets nothing here.
-        // Extra SAFE AREA, not padding. Padding only moves the navigator's
-        // frame while Readium keeps laying pages out from its own safe-area
-        // inset, so the two cancelled out and the first line never moved.
-        // `safeAreaPadding` grows the inset Readium actually reads.
-        .safeAreaPadding(.top, viewportInsets.top)
-        .safeAreaPadding(.bottom, viewportInsets.bottom)
+        // A real layout inset, and the TOP safe area is kept (only the bottom
+        // is ignored for the home indicator). With the top ignored as well,
+        // every point added here was cancelled by the navigator re-claiming its
+        // own inset — which is why the first line never moved no matter what
+        // the value was.
+        .padding(.top, viewportInsets.top)
+        .padding(.bottom, viewportInsets.bottom)
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
         // `Locator` href against the publication's reading-order.
         // Page turns run through the shared animator like every other format,

@@ -957,7 +957,12 @@ struct TXTReaderContainerView: View {
     }
 
     private func errorView(message: String) -> some View {
-        VStack(spacing: 16) {
+        // Field diag: the reader's error banner has to leave a trace, otherwise
+        // "it says it cannot open" cannot be told apart from a stuck spinner.
+        let _ = DiagLog.write(
+            "txt ERROR VIEW shown msg=\(message) loading=\(viewModel.isLoading) text=\(viewModel.textContent != nil) chapter=\(viewModel.currentChapterText != nil)"
+        )
+        return VStack(spacing: 16) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
