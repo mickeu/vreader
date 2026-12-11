@@ -101,6 +101,12 @@ struct TXTTextViewBridge: UIViewRepresentable {
         textView.showsVerticalScrollIndicator = false
         textView.alwaysBounceVertical = true
         textView.delegate = context.coordinator
+        // TextKit's own gesture recognisers answer a tap or a double tap with
+        // a word selection. They only consult this delegate, so it must be the
+        // coordinator for the "long press only" rule below to hold.
+        for recognizer in textView.gestureRecognizers ?? [] {
+            recognizer.delegate = context.coordinator
+        }
         // Bug #179: combine base typographic padding with the SwiftUI
         // safe-area top inset so the first line clears the Dynamic Island.
         textView.textContainerInset = Self.combinedTextInset(

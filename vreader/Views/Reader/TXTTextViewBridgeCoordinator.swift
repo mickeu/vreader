@@ -383,6 +383,18 @@ extension TXTTextViewBridge {
             return TXTBridgeShared.gestureRecognizerShouldRecognizeSimultaneously()
         }
 
+        /// Only a deliberate long press may start a selection — a tap, a
+        /// double tap or a swipe must leave the text alone. Same rule as the
+        /// chunked scroll layout so both TXT surfaces read alike.
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let textView = gestureRecognizer.view as? UITextView else { return true }
+            if gestureRecognizer is UILongPressGestureRecognizer { return true }
+            if let pan = gestureRecognizer as? UIPanGestureRecognizer {
+                return textView.selectedRange.length > 0
+            }
+            return false
+        }
+
         // MARK: - Link Interaction Policy
 
         func textView(

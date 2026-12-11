@@ -897,6 +897,12 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             // config, so the refresh path is covered too.
             TXTChunkedReaderBridge.applyTintColor(to: cell.textContentView, config: config)
             cell.textContentView.delegate = self
+            // TextKit answers a tap with a word selection; it only asks this
+            // delegate, so route its own recognisers through the coordinator
+            // for the "long press only" rule to apply per cell.
+            for recognizer in cell.textContentView.gestureRecognizers ?? [] {
+                recognizer.delegate = self
+            }
             cell.textContentView.tag = index  // Store chunk index for offset calculation
 
             // Bug #99 cause #1: kick off the deferred auto-clear timer
@@ -1201,6 +1207,22 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         private static func isDoubleTap(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let tap = recognizer as? UITapGestureRecognizer else { return false }
             return tap.numberOfTapsRequired >= 2
+        }
+
+        /// Only a deliberate long press may start a selection. TextKit also
+        /// answers a single tap, a double tap and a swipe-to-select with one —
+        /// none of those are reading gestures here, and they left a selection
+        /// flare under the finger on every tap.
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let textView = gestureRecognizer.view as? UITextView else { return true }
+            if gestureRecognizer is UILongPressGestureRecognizer { return true }
+            if let pan = gestureRecognizer as? UIPanGestureRecognizer,
+               pan.maximumNumberOfTouches > 0 {
+                // Drag-to-extend after a long press keeps working: it needs a
+                // live selection, which only the long press can create.
+                return textView.selectedRange.length > 0
+            }
+            return false
         }
 
         // MARK: - UITextViewDelegate
