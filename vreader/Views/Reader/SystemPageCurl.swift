@@ -190,6 +190,20 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
+    /// Ends every curl still on screen, right now.
+    ///
+    /// Called when the app leaves the foreground. The 1.2s deadline is a main
+    /// queue timer, and the main queue is suspended while the app is in the
+    /// background: without this the sheet would still be covering the reading
+    /// area when the user comes back, until the timer finally fires.
+    @MainActor static func endActiveCurls() {
+        let running = active
+        for presenter in running {
+            presenter.finish()
+        }
+        active.removeAll()
+    }
+
     /// Single entry point for "the animation is over". Takes the sheet down and
     /// only then tells the caller, so the next queued turn starts against a
     /// settled reading area instead of stacking a second sheet on the first.
@@ -215,7 +229,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
     /// Completes exactly once: releases the strong reference that keeps this
     /// presenter alive and hands control back to the page turn queue.
-    private func finish() {
+    fileprivate func finish() {
         guard !finished else { return }
         finished = true
         isTearingDown = true

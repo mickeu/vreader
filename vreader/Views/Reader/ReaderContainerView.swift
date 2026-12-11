@@ -39,6 +39,7 @@ import os
 /// Container view that dispatches to the correct format-specific reader.
 struct ReaderContainerView: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
 
     let book: LibraryBookItem
@@ -403,6 +404,12 @@ struct ReaderContainerView: View {
         // drives everything (a nil override during a trait switch can re-enter
         // the layout loop and freeze the reader).
         .ignoresSafeArea(edges: .top)
+        // The curl's timeout is a main-queue timer, and the main queue is
+        // suspended in the background; the sheet would still be over the page
+        // when the user comes back. Finish it on the way out instead.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { SystemPageCurlPresenter.endActiveCurls() }
+        }
         .sheet(isPresented: $showAIPanel, onDismiss: {
             aiInitialTab = .summarize
             #if DEBUG
