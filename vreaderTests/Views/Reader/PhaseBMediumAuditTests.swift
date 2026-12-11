@@ -280,11 +280,12 @@ struct AutoPageTurnerWiringTests {
         let slideDuration = PageTurnAnimator.duration(for: .slide, reduceMotion: false)
         #expect(slideDuration == 0.3)
 
-        let coverDuration = PageTurnAnimator.duration(for: .cover, reduceMotion: false)
-        #expect(coverDuration == 0.3)
+        let curlDuration = PageTurnAnimator.duration(for: .curl, reduceMotion: false)
+        #expect(curlDuration > 0)
 
-        let noneDuration = PageTurnAnimator.duration(for: .none, reduceMotion: false)
-        #expect(noneDuration == 0)
+        // Reduce Motion still collapses every style to an instant swap.
+        let reduced = PageTurnAnimator.duration(for: .curl, reduceMotion: true)
+        #expect(reduced == 0)
     }
 
     @Test("ReaderSettingsStore has autoPageTurn setting")

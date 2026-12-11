@@ -430,7 +430,7 @@ struct MDReaderContainerView: View {
                     fullAttributedText: attributedString,
                     config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                     currentPage: uiState.pagedCurrentPage,
-                    pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
+                    pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .slide,
                     layout: settingsStore?.epubLayout
                 )
 

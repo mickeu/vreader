@@ -898,7 +898,7 @@ struct EPUBReaderContainerView: View {
             // sections instead of one-chapter-per-loadFileURL. Guarded by
             // `!isPaged` so a stale config can't leak into paged mode.
             continuousScroll: isPaged ? nil : continuousScrollConfig,
-            pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
+            pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .slide,
             isPaged: isPaged,
             paginationPage: currentPaginationPage,
             onPaginationReady: { totalPages, resumePage in

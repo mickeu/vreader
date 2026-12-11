@@ -124,7 +124,7 @@ struct FoliateSpikeView: View {
                 fingerprintKey: fingerprintKey,
                 readerToken: readerToken,
                 layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
-                pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
+                pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .slide,
                 themeCSS: Self.themeCSS(for: settingsStore, colorScheme: colorScheme),
                 hostBackgroundColor: Self.hostShellBackgroundColor(for: settingsStore, colorScheme: colorScheme),
                 themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,

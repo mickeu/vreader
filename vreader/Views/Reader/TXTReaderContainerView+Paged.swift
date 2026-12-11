@@ -48,7 +48,7 @@ extension TXTReaderContainerView {
                         fullAttributedText: attributedText,
                         config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
                         currentPage: uiState.pagedCurrentPage,
-                        pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .none,
+                        pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .slide,
                         layout: settingsStore?.epubLayout,
                         contentInsets: EdgeInsets(
                             top: Self.pagedTopPadding(chromeVisible: isChromeVisible),
