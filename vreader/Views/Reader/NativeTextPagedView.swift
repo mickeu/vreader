@@ -384,10 +384,11 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
         addGestureRecognizer(doubleTap)
         ownTap = tap
         ownDoubleTap = doubleTap
-        // UITextView ships its own double-tap recogniser that selects a word.
-        // Ours must win, otherwise a double tap in TXT reading silently turns
-        // into text selection and the bottom settings never appear.
+        // TextKit's own recognisers answer taps with a word selection. They
+        // only consult the delegate, so route them through this container for
+        // the "long press only" rule to reach them.
         for existing in gestureRecognizers ?? [] {
+            existing.delegate = self
             guard let builtIn = existing as? UITapGestureRecognizer,
                   builtIn !== doubleTap,
                   builtIn.numberOfTapsRequired == 2 else { continue }
@@ -596,10 +597,26 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate {
     }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === horizontalPagingPan else { return true }
-        // Paging is paged-layout-only, and never while text is selected:
-        // a live selection owns the gesture until the reader dismisses it.
-        return pagedLayout == .paged && textView.selectedRange.length == 0
+        if gestureRecognizer === horizontalPagingPan {
+            // Paging is paged-layout-only, and never while text is selected:
+            // a live selection owns the gesture until the reader dismisses it.
+            return pagedLayout == .paged && textView.selectedRange.length == 0
+        }
+        // Everything else that starts on the text view: only a deliberate long
+        // press may select. TextKit answers a tap, a double tap and a swipe
+        // with a word selection, which swallowed the double tap that is
+        // supposed to open the bottom chrome.
+        // Our own tap handlers ride on the container, not the text view; a
+        // delegate that refused them would kill the very gestures this rule
+        // exists to protect.
+        if gestureRecognizer === ownTap || gestureRecognizer === ownDoubleTap { return true }
+        guard gestureRecognizer.view === textView else { return true }
+        if gestureRecognizer is UILongPressGestureRecognizer { return true }
+        if gestureRecognizer is UIPanGestureRecognizer {
+            // Drag-to-extend keeps working, but only on an existing selection.
+            return textView.selectedRange.length > 0
+        }
+        return false
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
