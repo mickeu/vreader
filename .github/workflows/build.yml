@@ -26,25 +26,11 @@ jobs:
         run: brew install xcodegen
 
       - name: Stamp build number
-        # Every build gets a new number so the phone can tell the packages
-        # apart: a constant 1051 made installs look identical and iOS could
-        # skip the replacement. Minute-since-epoch keeps it monotonic.
-        run: |
-          STAMP=$(date -u +%s)
-          BUILD=$(( STAMP / 60 ))
-          python3 - "$BUILD" <<'EOS'
-import re, sys, pathlib
-build = sys.argv[1]
-p = pathlib.Path("project.yml")
-s = p.read_text()
-s = re.sub(r"CURRENT_PROJECT_VERSION: .*", f"CURRENT_PROJECT_VERSION: {build}", s, count=1)
-p.write_text(s)
-q = pathlib.Path("vreader.xcodeproj/project.pbxproj")
-t = q.read_text()
-t = re.sub(r"CURRENT_PROJECT_VERSION = [0-9]+;", f"CURRENT_PROJECT_VERSION = {build};", t)
-q.write_text(t)
-print("build", build)
-EOS
+        # Every build gets a new number so the phone can tell packages apart: a
+        # constant 1051 made installs look identical and iOS could skip the
+        # replacement. The logic lives in a script file because a heredoc inside
+        # a YAML block scalar breaks the workflow itself.
+        run: python3 scripts/stamp_build.py
 
       - name: Generate project
         # vreader.xcodeproj is generated from project.yml; the checked-in
