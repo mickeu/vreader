@@ -480,6 +480,9 @@ final class TXTReaderViewModel {
             )
         } catch is CancellationError {
             AppLogger.txt.debug("openChapterBased cancelled")
+            // Leaving the reader mid-load must not leave the file handle open:
+            // the next open is then refused as "already open" for every book.
+            await txtService.close()
             resetState(); isLoading = false; return
         } catch {
             AppLogger.txt.error("openChapterBased failed, falling back: \(error)")
@@ -597,6 +600,7 @@ final class TXTReaderViewModel {
             )
         } catch is CancellationError {
             AppLogger.txt.debug("openContinuous cancelled")
+            await txtService.close()
             resetState(); isLoading = false; return
         } catch {
             AppLogger.txt.error("openContinuous failed, falling back: \(error)")

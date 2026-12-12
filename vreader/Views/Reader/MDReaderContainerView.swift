@@ -550,11 +550,12 @@ struct MDReaderContainerView: View {
         let bottomPad = pagedBottomPadding(chromeVisible: chromeVisible)
         let indicatorHeight: CGFloat = chromeVisible ? 0 : 24
         let inset = NativePagedContainer.textInset
-        // The curl surface reserves the glass plus a breath at the top; the
-        // paged surface must reserve the same, or the two disagree on lines.
-        let topPad: CGFloat = chromeVisible
-            ? ReaderSafeAreaResolver.windowSafeAreaTop + ReaderTopChrome.barHeight + 12
-            : 0
+        // The curl surface always keeps the first line at a fixed distance
+        // below the glass, so the paginator has to reserve it unconditionally
+        // as well. Gating it on chrome visibility cut every page for a taller
+        // area than it was drawn in whenever the bars were hidden.
+        let topPad: CGFloat = ReaderSafeAreaResolver.windowSafeAreaTop
+            + ReaderTopChrome.barHeight + 12
         let width = max(proxy.width - 2 * inset, 1)
         let height = max(proxy.height - topPad - bottomPad - indicatorHeight - 2 * inset, 1)
         return CGSize(width: width, height: height)

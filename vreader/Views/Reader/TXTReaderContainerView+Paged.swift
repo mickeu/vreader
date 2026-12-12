@@ -130,6 +130,57 @@ extension TXTReaderContainerView {
         attributedText: NSAttributedString,
         scheme: ColorScheme
     ) -> some View {
+        // The curl surface needs the same repagination triggers the sliding
+        // paged surface has. Without them the navigator was never built, so
+        // this branch sat on its spinner forever and pagination mode was
+        // unreachable with curl selected.
+        GeometryReader { proxy in
+            curlPagedSurface(text: text, attributedText: attributedText, scheme: scheme)
+                .onAppear {
+                    schedulePagedRepagination(
+                        attributedText: attributedText,
+                        viewportSize: Self.paginatorViewportSize(
+                            proxy: proxy.size,
+                            chromeVisible: isChromeVisible
+                        )
+                    )
+                }
+                .onChange(of: proxy.size) { _, newSize in
+                    schedulePagedRepagination(
+                        attributedText: attributedText,
+                        viewportSize: Self.paginatorViewportSize(
+                            proxy: newSize,
+                            chromeVisible: isChromeVisible
+                        )
+                    )
+                }
+                .onChange(of: isChromeVisible) { _, newValue in
+                    schedulePagedRepagination(
+                        attributedText: attributedText,
+                        viewportSize: Self.paginatorViewportSize(
+                            proxy: proxy.size,
+                            chromeVisible: newValue
+                        )
+                    )
+                }
+                .onChange(of: ObjectIdentifier(attributedText)) { _, _ in
+                    schedulePagedRepagination(
+                        attributedText: attributedText,
+                        viewportSize: Self.paginatorViewportSize(
+                            proxy: proxy.size,
+                            chromeVisible: isChromeVisible
+                        )
+                    )
+                }
+        }
+        .accessibilityIdentifier("txtReaderCurlContent")
+    }
+
+    private func curlPagedSurface(
+        text: String,
+        attributedText: NSAttributedString,
+        scheme: ColorScheme
+    ) -> some View {
         ZStack(alignment: .bottom) {
             if let nav = uiState.pageNavigator {
                 CurlPagedTextView(
@@ -176,7 +227,6 @@ extension TXTReaderContainerView {
                     .accessibilityIdentifier("txtPaginationLoading")
             }
         }
-        .accessibilityIdentifier("txtReaderCurlContent")
     }
 
     /// Coalesce same-run-loop geometry / chrome / attributed-text changes, then
