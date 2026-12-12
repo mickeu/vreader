@@ -105,7 +105,7 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// the box the paginator measured, which is exactly how the first line ended
     /// up 175pt down instead of 110.
     private func layoutSheet() {
-        let window = view.window ?? view
+        let window: UIView = view.window ?? view
         let origin = view.convert(CGPoint.zero, to: window)
         let screen = window.bounds.size
 
@@ -181,7 +181,7 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// Called when the host's chrome state changes while this page is alive.
     func updateTextInsets(_ insets: UIEdgeInsets) {
         textInsets = insets
-        setNeedsLayout()
+        view.setNeedsLayout()
     }
 }
 
