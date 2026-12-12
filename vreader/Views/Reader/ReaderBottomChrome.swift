@@ -211,11 +211,16 @@ struct ReaderBottomChrome: View {
     /// only they know whether the bar floats over the home indicator.
     /// Room under the toolbar: the home-indicator inset plus a fixed gap, so
     /// the labels never touch the screen edge on a zero-inset layout.
-    /// No safe-area pad: the bar floats over the page and the reader wants the
-    /// text to reach the bottom edge behind it.
+    /// The bar keeps the home-indicator inset so its buttons stay above the
+    /// system gesture area — text reaching the edge must not cost tappability.
     @MainActor static var bottomInset: CGFloat {
-        10
+        ReaderSafeAreaResolver.windowSafeAreaBottom + 10
     }
+
+    /// What the PAGINATOR reserves under the last line when the bar is hidden.
+    /// Deliberately no safe-area pad: the reader wants the text to run to the
+    /// edge, which is what the empty band was.
+    @MainActor static var textBottomReserve: CGFloat { 12 }
 
     @MainActor static var contentHeight: CGFloat {
         let metrics = UIFontMetrics(forTextStyle: .footnote)

@@ -84,8 +84,10 @@ extension TXTReaderContainerView {
         let page = min(max(uiState.pagedCurrentPage, 0), nav.totalPages - 1) + 1
         PagePositionRelay.shared.text = String(
             format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
-            page,
-            nav.totalPages
+            // %lld is `long long`: an Int would read the wrong width off the
+            // varargs list.
+            Int64(page),
+            Int64(nav.totalPages)
         )
     }
 
@@ -104,11 +106,9 @@ extension TXTReaderContainerView {
                     currentPage: uiState.pagedCurrentPage,
                     isCurl: settingsStore?.pageTurnAnimation == .curl,
                     topInset: Self.pagedTopPadding(chromeVisible: isChromeVisible),
-                    // Equal to what the paginator reserved, indicator included:
-                    // a page that fits one line more than it was cut for shows
-                    // that line twice on the next page.
-                    bottomInset: Self.pagedBottomPadding(chromeVisible: isChromeVisible)
-                        + 0, // the readout lives in the settings card now
+                    // Exactly what the paginator reserved: a page that fits one
+                    // line more than it was cut for repeats it on the next page.
+                    bottomInset: Self.pagedBottomPadding(chromeVisible: isChromeVisible),
                     onPageChanged: { newPage in
                         // The navigator's own cursor must move with the paper.
                         // Left behind, every later notification-driven turn
@@ -287,8 +287,9 @@ extension TXTReaderContainerView {
     /// flat 56pt left a quarter-screen of black under the last line.
     @MainActor static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
         guard chromeVisible else {
-            // Bar away: a small breath so the last line never touches the edge.
-            return 12
+            // Bar away: only a small breath, no safe-area band — the last line
+            // must reach the bottom edge.
+            return ReaderBottomChrome.textBottomReserve
         }
         // The bar's measured content plus the safe-area pad the bar draws
         // itself (never less than the 28pt design baseline). The flat 136 this

@@ -35,6 +35,9 @@ struct ReaderSettingsPanel: View {
     /// too; this is the design `Sheet`'s explicit close affordance.
     @Environment(\.dismiss) private var dismiss
     @Bindable var store: ReaderSettingsStore
+    /// Held as state so SwiftUI tracks the observable: reading the singleton
+    /// directly in `body` subscribes to nothing and the row never refreshed.
+    @State private var pagePositionRelay = PagePositionRelay.shared
     /// Fingerprint key for the currently open book (nil if no per-book support).
     var bookFingerprintKey: String?
     /// Base URL for per-book settings storage.
@@ -330,7 +333,7 @@ struct ReaderSettingsPanel: View {
     /// Page position, shown in the settings card instead of the bottom bar.
     @ViewBuilder
     private var pagePositionSection: some View {
-        if let position = PagePositionRelay.shared.text {
+        if let position = pagePositionRelay.text {
             GlassSettingsSection(title: L10n.text("reader.settings.page.position")) {
                 HStack {
                     Text(L10n.text("reader.settings.page.position"))

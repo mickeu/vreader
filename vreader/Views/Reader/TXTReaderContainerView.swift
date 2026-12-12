@@ -641,8 +641,9 @@ struct TXTReaderContainerView: View {
         if isPagedMode, let nav = uiState.pageNavigator, nav.totalPages > 0 {
             return String(
                 format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
-                uiState.pagedCurrentPage + 1,
-                nav.totalPages
+                // %lld reads a `long long` off the varargs list; an Int does not.
+                Int64(uiState.pagedCurrentPage + 1),
+                Int64(nav.totalPages)
             )
         }
         return ScrollProgressHelper.readingProgressLabel(chapterScrollFraction)
@@ -1300,8 +1301,8 @@ struct TXTReaderContainerView: View {
         let page = Self.scrollPageNumber(in: sample, offset: viewModel.currentOffsetUTF16)
         scrollPageReadout = String(
             format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
-            min(page + 1, sample.total),
-            sample.total
+            Int64(min(page + 1, sample.total)),
+            Int64(sample.total)
         )
     }
 
