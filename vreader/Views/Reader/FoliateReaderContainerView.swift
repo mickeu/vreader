@@ -199,7 +199,12 @@ struct FoliateReaderContainerView: View {
                     // Feature #68: the chapter-start drop-cap accent for
                     // AZW3/MOBI — the theme's oxblood token. Re-injected
                     // on a live theme change with the rest of the blob.
-                    accentColor: Self.cssColor(store.effectiveTheme(for: colorScheme).accentColor)
+                    accentColor: Self.cssColor(store.effectiveTheme(for: colorScheme).accentColor),
+                    // Paged layout keeps the same first-line rule as every other
+                    // format; scrolling text runs under the glass instead.
+                    topPaddingPoints: store.epubLayout == .paged
+                        ? Int(ReaderTextMetrics.firstLineTop)
+                        : 0
                 )
             },
             layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),

@@ -43,10 +43,13 @@ enum FoliateStyleMapper {
         let clampedHeight = FoliateJSEscaper.clampLineHeight(lineHeight)
         var rules: [String] = []
 
-        // Same absolute first-line rule as the native formats: 110pt below the
-        // top of the screen. The web view is full-bleed, so the padding has to
-        // come from the document itself.
-        rules.append("body { padding-top: \(topPaddingPoints)px !important; }")
+        // Paged layout keeps the same first-line rule as the native formats: the
+        // first line starts `topPaddingPoints` below the top of the screen. The
+        // web view is full-bleed, so that space has to come from the document.
+        // Scrolling passes 0 — its text runs under the glass.
+        if topPaddingPoints > 0 {
+            rules.append("body { padding-top: \(topPaddingPoints)px !important; }")
+        }
 
         // Font size and line height are always included. Bug #261: pin BOTH
         // `html` and `body` (not `body` alone) so a book's `rem`-based CSS

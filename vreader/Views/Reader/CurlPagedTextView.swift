@@ -37,8 +37,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// The word under the current long press, for the edit menu's actions.
     private var pendingSelection: NSRange?
     private lazy var editMenuInteraction = UIEditMenuInteraction(delegate: self)
-    /// De-dupes the two ways a double tap can be reported.
-    private var lastDoubleTapAt: Date?
 
     init(
         index: Int,
@@ -134,11 +132,12 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
     // MARK: - Gestures
 
+    /// Two page controllers can be alive during a transition and both see the
+    /// same double tap, so de-duplication belongs to the host, not to a page.
+    weak var host: CurlPageHostViewController?
+
     @objc private func handleDoubleTap() {
-        let now = Date()
-        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
-        lastDoubleTapAt = now
-        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+        host?.reportDoubleTap()
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
@@ -238,6 +237,15 @@ final class CurlPageHostViewController: UIViewController,
     private var controller: UIPageViewController?
     private var isSyncingIndex = false
     private var syncGeneration = 0
+    /// One clock for the whole reader: two pages can both see the same tap.
+    private var lastDoubleTapAt: Date?
+
+    func reportDoubleTap() {
+        let now = Date()
+        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
+        lastDoubleTapAt = now
+        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+    }
 
     init(isCurl: Bool) {
         self.isCurl = isCurl
@@ -268,6 +276,16 @@ final class CurlPageHostViewController: UIViewController,
         view.addSubview(controller.view)
         controller.didMove(toParent: self)
         self.controller = controller
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The page controller's view must cover the whole host: the pages draw
+        // their paper wider than their own frames (so it runs under the glass),
+        // and only this container decides how much of that survives.
+        if let live = controller, live.view.frame != view.bounds {
+            live.view.frame = view.bounds
+        }
     }
 
     /// SwiftUI is taking the reader down.
@@ -357,13 +375,15 @@ final class CurlPageHostViewController: UIViewController,
             return nil
         }
         let pageStart = navigator.charRange(page: clamped)?.location ?? 0
-        return CurlPageViewController(
+        let page = CurlPageViewController(
             index: clamped,
             attributedText: slice,
             config: config,
             textInsets: textInsets,
             globalStart: pageStart
         )
+        page.host = self
+        return page
     }
 
     // MARK: - Data source / delegate
