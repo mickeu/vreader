@@ -11,10 +11,9 @@
 //   │ [Note] [Translate] [Ask AI] [Read]       │  ← 4 actions; Ask AI is accent
 //   └──────────────────────────────────────────┘
 //
-// **Production wiring is deferred to WI-7b.** This file ships the
-// view body only — long-press paths in TXT/MD/EPUB still drive the
-// legacy `TXTBridgeShared.buildReaderEditMenu` UIMenu. WI-7b
-// replaces that path with a presenter that mounts this view.
+// Every long-press path in TXT/MD/EPUB now posts
+// `.readerSelectionPopoverRequested`, and the presenter mounts this view.
+// The old system-`UIMenu` surface has been removed.
 //
 // @coordinates-with: SelectionPopoverActionRow.swift,
 //   SelectionPopoverAction.swift, NamedHighlightColor.swift,

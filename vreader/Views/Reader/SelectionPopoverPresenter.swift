@@ -9,9 +9,8 @@
 // notification surface.
 //
 // **WI-7c1 ships infrastructure only.** No production bridge has
-// been swapped to post `.readerSelectionPopoverRequested` yet; the
-// legacy `TXTBridgeShared.buildReaderEditMenu` `UIMenu` still drives
-// long-press in all bridges. WI-7c2..7c5 land the per-bridge swap.
+// every bridge now posts `.readerSelectionPopoverRequested`; the legacy
+// `UIMenu` path is gone, so this presenter is the only long-press surface.
 //
 // **Why parse + post helpers in a small enum**: mirrors the
 // `FoliateSelectionDispatcher` / `FoliateMessageParser` pattern so

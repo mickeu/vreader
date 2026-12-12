@@ -179,7 +179,7 @@ struct ReaderBottomChrome: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(theme.subColor))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -206,8 +206,15 @@ struct ReaderBottomChrome: View {
                 Text(Self.label(for: button))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(labelColor)
+                    // Accessibility sizes must not wrap a 3-letter label into
+                    // two lines and grow the card: shrink, never reflow.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .padding(.vertical, 4)
+            // Touch target floor: the visible stack is ~43pt, just under the
+            // 44pt minimum, and dynamic type could shrink the slack further.
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier(button.accessibilityIdentifier)

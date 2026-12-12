@@ -420,9 +420,8 @@ extension TXTTextViewBridge {
             suggestedActions: [UIMenuElement]
         ) -> UIMenu? {
             // Feature #60 WI-7c2: TXT non-chunked bridge swap. The
-            // legacy `TXTBridgeShared.buildReaderEditMenu` UIMenu
-            // (Highlight / Add Note / Define / Translate) is
-            // replaced by `SelectionPopoverView` (WI-7a), presented
+            // old system `UIMenu` (Highlight / Add Note / Define / Translate)
+            // is replaced by `SelectionPopoverView` (WI-7a), presented
             // by `SelectionPopoverPresenterModifier` (WI-7c1) on
             // `TXTReaderContainerView`. We post the selection on
             // `.readerSelectionPopoverRequested` (the presenter's
