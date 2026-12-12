@@ -634,6 +634,10 @@ final class TXTReaderViewModel {
             DiagLog.write("rebuildPagedFromMemory: index build already running")
             return .indexPending
         }
+        // Claim the slot BEFORE spawning: setting it inside the task left a
+        // window where a second caller saw it free and started a duplicate
+        // whole-book scan.
+        indexBuildInFlight = true
         let generation = openGeneration
         let encoding = openedEncoding
         let bytes = openedByteCount
@@ -760,10 +764,11 @@ final class TXTReaderViewModel {
 
         // The index is CPU work, not I/O: build it from the text we already have
         // rather than re-opening the file, then adopt it when it lands.
+        indexBuildInFlight = true
         Task { [weak self] in
             await self?.buildChapterIndexInBackground(
                 text: prepared.text, encoding: prepared.encoding,
-                bytes: prepared.bytes, url: url, generation: myGeneration
+                bytes: prepared.byteCount, url: url, generation: myGeneration
             )
         }
     }
@@ -774,7 +779,6 @@ final class TXTReaderViewModel {
     private func buildChapterIndexInBackground(
         text: String, encoding: String, bytes: Int64, url: URL, generation: Int
     ) async {
-        indexBuildInFlight = true
         defer { indexBuildInFlight = false }
         let started = Date()
         let index = await Task.detached { () -> TXTChapterIndex in
@@ -843,6 +847,12 @@ final class TXTReaderViewModel {
         let ns = text as NSString
         wantsPagedLayout = false
         openedContinuously = false
+        // Invariant: a paged surface reports CHAPTER-LOCAL offsets, so the
+        // global map must be absent or `updateScrollPosition` adds the chapter
+        // start twice. Clearing it here covers EVERY paged entry — including
+        // scroll→paged when the index was already built, which skipped the
+        // adopt path and used to leave the map behind.
+        chapterOffsetIndex = nil
         let global = min(max(currentOffsetUTF16, 0), ns.length)
         let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
         currentChapterIdx = idx

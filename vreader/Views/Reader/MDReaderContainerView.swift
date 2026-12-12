@@ -465,7 +465,10 @@ struct MDReaderContainerView: View {
             .ignoresSafeArea()
             .onChange(of: uiState.pagedCurrentPage) { _, _ in publishPagePosition(navigator) }
             .onAppear { publishPagePosition(navigator) }
-            .onDisappear { PagePositionRelay.shared.text = nil }
+            .onDisappear {
+                PagePositionRelay.shared.text = nil
+                PagePositionRelay.shared.bookKey = nil
+            }
 
             }
         }

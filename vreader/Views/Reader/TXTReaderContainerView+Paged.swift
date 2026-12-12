@@ -114,7 +114,10 @@ extension TXTReaderContainerView {
                 .onChange(of: uiState.pagedCurrentPage) { _, _ in publishPagePosition(nav) }
                 .onChange(of: nav.totalPages) { _, _ in publishPagePosition(nav) }
                 .onAppear { publishPagePosition(nav) }
-                .onDisappear { PagePositionRelay.shared.text = nil }
+                .onDisappear {
+                    PagePositionRelay.shared.text = nil
+                    PagePositionRelay.shared.bookKey = nil
+                }
 
             } else {
                 ProgressView()
@@ -288,7 +291,6 @@ extension TXTReaderContainerView {
     /// exactly this, so a page never ends with a clipped or repeated line.
 
     @MainActor static func paginatorViewportSize(proxy: CGSize) -> CGSize {
-        let indicatorHeight: CGFloat = 0 // no bottom readout to reserve for
         let inset = ReaderTextMetrics.textInset
         return CGSize(
             width: max(proxy.width - 2 * inset, 1),
@@ -299,8 +301,7 @@ extension TXTReaderContainerView {
             height: max(
                 proxy.height
                     - pagedTopPadding()
-                    - pagedBottomPadding()
-                    - indicatorHeight,
+                    - pagedBottomPadding(),
                 1
             )
         )

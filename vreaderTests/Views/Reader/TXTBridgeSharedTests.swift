@@ -1,5 +1,7 @@
 // Purpose: Tests for shared TXT bridge functions extracted in WI-002.
-// Validates postSelectionNotification and buildReaderEditMenu.
+// Validates postSelectionNotification and the shared tap/gesture helpers.
+// The old `buildReaderEditMenu` surface was removed: every long-press path now
+// posts `.readerSelectionPopoverRequested` and the presenter renders the card.
 
 import Testing
 import Foundation
@@ -175,73 +177,6 @@ struct TXTBridgeSharedTests {
         #expect(received?.selection.selectedText == "World")
         #expect(received?.requestToken == requestToken,
                 "WI-7c5a: postSelectionNotification must forward requestToken into the posted payload.")
-    }
-
-    // MARK: - buildReaderEditMenu
-
-    @Test @MainActor func buildReaderEditMenuIncludesTranslateWhenAvailable() {
-        let tv = UITextView()
-        tv.text = "Hello World"
-        let range = NSRange(location: 0, length: 5)
-
-        let menu = TXTBridgeShared.buildReaderEditMenu(
-            range: range, textView: tv, suggestedActions: [],
-            isAITranslateAvailable: true
-        )
-
-        #expect(menu != nil)
-        // Two inline menus: annotation (Highlight + Add Note) and lookup (Define + Translate).
-        let children = menu!.children
-        #expect(children.count == 2)
-        if let annotationMenu = children.first as? UIMenu {
-            #expect(annotationMenu.children.count == 2)
-            #expect((annotationMenu.children.first as? UIAction)?.title == "Highlight")
-            #expect((annotationMenu.children.last as? UIAction)?.title == "Add Note")
-        }
-        if let lookupMenu = children.last as? UIMenu {
-            #expect(lookupMenu.children.count == 2)
-            // Define is always present; Translate appears when AI is available.
-            let titles = lookupMenu.children.compactMap { ($0 as? UIAction)?.title }
-            #expect(titles.contains(DictionaryLookup.defineMenuTitle))
-            #expect(titles.contains(DictionaryLookup.translateMenuTitle))
-        }
-    }
-
-    @Test @MainActor func buildReaderEditMenuOmitsTranslateWhenAIUnavailable() {
-        // Bug #90: when AI consent is revoked, the Translate action must NOT
-        // appear in the text-selection edit menu.
-        let tv = UITextView()
-        tv.text = "Hello World"
-        let range = NSRange(location: 0, length: 5)
-
-        let menu = TXTBridgeShared.buildReaderEditMenu(
-            range: range, textView: tv, suggestedActions: [],
-            isAITranslateAvailable: false
-        )
-
-        #expect(menu != nil)
-        let children = menu!.children
-        #expect(children.count == 2)
-        if let lookupMenu = children.last as? UIMenu {
-            #expect(lookupMenu.children.count == 1, "Lookup menu must contain only Define when AI is unavailable")
-            let titles = lookupMenu.children.compactMap { ($0 as? UIAction)?.title }
-            #expect(titles == [DictionaryLookup.defineMenuTitle])
-            #expect(!titles.contains(DictionaryLookup.translateMenuTitle))
-        }
-    }
-
-    @Test @MainActor func buildReaderEditMenuPassesThroughSuggestedActionsForEmptyRange() {
-        let tv = UITextView()
-        tv.text = "Hello"
-        let range = NSRange(location: 0, length: 0)
-        let suggested = [UIAction(title: "Copy") { _ in }]
-
-        let menu = TXTBridgeShared.buildReaderEditMenu(
-            range: range, textView: tv, suggestedActions: suggested
-        )
-
-        #expect(menu != nil)
-        #expect(menu!.children.count == 1) // only suggested, no custom
     }
 
     // MARK: - postContentTappedNotification

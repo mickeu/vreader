@@ -182,7 +182,19 @@ final class LibraryViewModel {
     /// still running, which would otherwise write those rows straight back),
     /// and the in-memory reading position. All of it is keyed by the same
     /// fingerprint, so one pass here covers every format.
-    private func purgeDerivedData(for fingerprintKey: String) async {
+    /// Cache paths for this book's TXT files, computed while they still exist.
+    private static func pendingTXTCacheKeys(for fingerprintKey: String) -> [String] {
+        var keys: [String] = []
+        for format in ["txt", "md"] {
+            let url = ImportedBookFileURL.resolve(
+                fingerprintKey: fingerprintKey, format: format
+            )
+            if let key = TXTService.cacheKeyFor(url: url) { keys.append(key) }
+        }
+        return keys
+    }
+
+    private func purgeDerivedData(for fingerprintKey: String, txtCacheKeys: [String]) async {
         await BookTranslationCoordinator.shared.cancelAndPurgeThrowing(
             bookFingerprintKey: fingerprintKey
         )
@@ -192,13 +204,15 @@ final class LibraryViewModel {
             baseURL: PerBookSettingsStore.baseURL
         )
         ReaderPositionHandoff.shared.remove(forKey: fingerprintKey)
+        for key in txtCacheKeys {
+            TXTService.removeCache(stableKey: key)
+        }
         for format in ["epub", "txt", "md"] {
             let url = ImportedBookFileURL.resolve(
                 fingerprintKey: fingerprintKey,
                 format: format
             )
             EPUBPreExtractor.removeCache(for: url)
-            TXTService.removeChapterIndexCache(for: url)
         }
     }
 
@@ -262,6 +276,11 @@ final class LibraryViewModel {
     /// `errorMessage`, but the user's delete always takes effect in the UI,
     /// and the next `loadBooks()` reconciles with the store.
     func deleteBook(fingerprintKey: String) async {
+        // Capture the TXT cache identity BEFORE the file goes away. The cache
+        // key is "<filename>-<bytes>", so purging after deletion computed
+        // "<filename>-0" and deleted nothing — every deleted book kept its
+        // decoded text and chapter index on disk forever.
+        let txtCacheKeys = Self.pendingTXTCacheKeys(for: fingerprintKey)
         do {
             try await persistence.deleteBook(fingerprintKey: fingerprintKey)
             errorMessage = nil
@@ -275,7 +294,7 @@ final class LibraryViewModel {
         // Stop the background warm first: a load already past its cancel check
         // would otherwise store the deleted book back into the cache.
         BookPrewarmer.cancelWarm(for: fingerprintKey)
-        await purgeDerivedData(for: fingerprintKey)
+        await purgeDerivedData(for: fingerprintKey, txtCacheKeys: txtCacheKeys)
         BookOpenCache.shared.removeForced(for: fingerprintKey)
         FoliateWebSessionCache.shared.remove(for: fingerprintKey)
     }

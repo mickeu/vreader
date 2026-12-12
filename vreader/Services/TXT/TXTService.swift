@@ -521,15 +521,21 @@ actor TXTService: TXTServiceProtocol {
     /// Uses a stable key derived from filename + file size (audit fix: hashValue is randomized per process).
     /// Drops the chapter index for one book. The cache key is the file name
     /// and size, so this has to run while the book file still exists.
-    static func removeChapterIndexCache(for url: URL) {
-        // Deletes BOTH homes directly: going through `cacheDirectory(for:)`
-        // would first MIGRATE the legacy folder into the new one, just to delete
-        // it a line later — and a failed move+copy would leave the old copy
-        // behind for good.
+    /// Stable cache key for one book file: "<filename>-<bytes>", percent-encoded.
+    /// Nil when the file is unreadable (already deleted) — callers that need it
+    /// must capture it BEFORE removing the file.
+    static func cacheKeyFor(url: URL) -> String? {
+        guard let size = try? FileManager.default
+            .attributesOfItem(atPath: url.path)[.size] as? Int64
+        else { return nil }
+        return "\(url.lastPathComponent)-\(size)"
+            .addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+    }
+
+    /// Deletes both homes of one book's cache by stable key. Used by the delete
+    /// path, which captures the key while the file still exists.
+    static func removeCache(stableKey: String) {
         let fm = FileManager.default
-        let size = (try? fm.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
-        let stableKey = "\(url.lastPathComponent)-\(size)"
-            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "unknown"
         let bases = [
             fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
             fm.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -538,6 +544,7 @@ actor TXTService: TXTServiceProtocol {
             try? fm.removeItem(at: base.appendingPathComponent("chapter-index/\(stableKey)"))
         }
     }
+
 
     /// Cache location for one book. Exposed so the progressive open can read and
     /// write the caches without going through the service's open state.
@@ -560,7 +567,12 @@ actor TXTService: TXTServiceProtocol {
 
     nonisolated static func prepareText(at url: URL) throws -> PreparedText? {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        guard !data.isEmpty else { return nil }
+        // An empty file is a valid book with no text, not a failure: the
+        // chapter-based path has always opened it to an empty reader, and the
+        // progressive path used to report "无法打开文件。" for the same file.
+        guard !data.isEmpty else {
+            return PreparedText(text: "", encoding: "UTF-8", byteCount: 0, wordCount: 0)
+        }
 
         let bytes = Int64(data.count)
         let cacheDir = cacheDirectory(for: url)
