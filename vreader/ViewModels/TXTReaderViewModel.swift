@@ -450,7 +450,10 @@ final class TXTReaderViewModel {
     /// Opens the TXT file using chapter-based lazy loading (WI-5).
     /// Falls back to full-text open if chapter-based loading fails.
     func openChapterBased(url: URL) async {
-        guard beginOpen() else { return }
+        guard beginOpen() else {
+            DiagLog.write("openChapterBased REFUSED: open already in flight")
+            return
+        }
         defer { endOpen() }
         AppLogger.txt.debug("openChapterBased called")
 
@@ -480,12 +483,14 @@ final class TXTReaderViewModel {
                 positionStore: positionStore, bookFingerprintKey: bookFingerprintKey
             )
         } catch is CancellationError {
+            DiagLog.write("openChapterBased CANCELLED")
             AppLogger.txt.debug("openChapterBased cancelled")
             // Leaving the reader mid-load must not leave the file handle open:
             // the next open is then refused as "already open" for every book.
             await txtService.close()
             resetState(); isLoading = false; return
         } catch {
+            DiagLog.write("openChapterBased FAILED err=\(String(describing: error)) exists=\(FileManager.default.fileExists(atPath: url.path))")
             AppLogger.txt.error("openChapterBased failed, falling back: \(error)")
             await txtService.close()
             guard consumeOpenFallback() else {
@@ -567,7 +572,10 @@ final class TXTReaderViewModel {
     /// underlying chapter-based load fails. If the file has no chapters, the
     /// continuous surface is not built (caller routes to a non-continuous path).
     func openContinuous(url: URL) async {
-        guard beginOpen() else { return }
+        guard beginOpen() else {
+            DiagLog.write("openContinuous REFUSED: open already in flight")
+            return
+        }
         defer { endOpen() }
         AppLogger.txt.debug("openContinuous called")
 
@@ -599,6 +607,7 @@ final class TXTReaderViewModel {
                 positionStore: positionStore, bookFingerprintKey: bookFingerprintKey
             )
         } catch is CancellationError {
+            DiagLog.write("openContinuous CANCELLED")
             AppLogger.txt.debug("openContinuous cancelled")
             await txtService.close()
             resetState(); isLoading = false; return

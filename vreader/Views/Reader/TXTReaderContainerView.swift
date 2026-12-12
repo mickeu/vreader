@@ -386,10 +386,25 @@ struct TXTReaderContainerView: View {
         viewModel.resetOpenFallbackBudget()
         if wantContinuous {
             await viewModel.openContinuous(url: url)
+            guard viewModel.isOpenComplete else {
+                // The new layout could not be opened. Rolling back beats
+                // leaving the reader on an empty page with "cannot open file":
+                // the book it was showing a moment ago still works.
+                DiagLog.write("layout switch -> continuous FAILED, rolling back")
+                viewModel.resetOpenFallbackBudget()
+                await viewModel.openChapterBased(url: url)
+                return
+            }
             initialRestoreOffset = continuousOffset
             uiState.scrollToOffset = continuousOffset
         } else {
             await viewModel.openChapterBased(url: url)
+            guard viewModel.isOpenComplete else {
+                DiagLog.write("layout switch -> paged FAILED, rolling back")
+                viewModel.resetOpenFallbackBudget()
+                await viewModel.openContinuous(url: url)
+                return
+            }
             initialRestoreOffset = chapterOffset
             uiState.scrollToOffset = chapterOffset
         }
