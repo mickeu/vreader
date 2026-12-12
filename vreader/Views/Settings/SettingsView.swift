@@ -379,7 +379,10 @@ struct SettingsView: View {
     private static var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
-        return build.isEmpty ? version : "\(version) (\(build))"
+        guard !build.isEmpty, let number = Int(build) else { return version }
+        // "Build 07" rather than a bare 8-digit stamp: the build number is a
+        // short counter again, and two digits keep it aligned across releases.
+        return "\(version) · Build \(String(format: "%02d", number))"
     }
 }
 

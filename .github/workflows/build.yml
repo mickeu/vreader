@@ -26,10 +26,10 @@ jobs:
         run: brew install xcodegen
 
       - name: Stamp build number
-        # Every build gets a new number so the phone can tell packages apart: a
-        # constant 1051 made installs look identical and iOS could skip the
-        # replacement. The logic lives in a script file because a heredoc inside
-        # a YAML block scalar breaks the workflow itself.
+        # Short and monotonic. The run number keeps installs distinguishable
+        # without a timestamp-like 8-digit number on the About screen.
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
         run: python3 scripts/stamp_build.py
 
       - name: Generate project

@@ -12,6 +12,7 @@ producing packages.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 import time
@@ -46,7 +47,11 @@ def stamp(build: str) -> None:
 
 
 def main() -> None:
-    build = sys.argv[1] if len(sys.argv) > 1 else str(int(time.time()) // 60)
+    # A short, monotonic counter: `github.run_number` in CI, 1 upward locally.
+    # A timestamp was unreadable on the About screen and the reader asked for
+    # "Build 01"-style numbering.
+    build = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("BUILD_NUMBER", "1")
+    build = "".join(ch for ch in build if ch.isdigit()) or "1"
     stamp(build)
     print(f"build {build}")
 
