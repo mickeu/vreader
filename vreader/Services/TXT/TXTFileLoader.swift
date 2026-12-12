@@ -59,7 +59,7 @@ enum TXTFileLoader {
 
     // MARK: - Private
 
-    private static func restoreOffset(
+    static func restoreOffset(
         textLengthUTF16: Int,
         positionStore: any ReadingPositionPersisting,
         bookFingerprintKey: String

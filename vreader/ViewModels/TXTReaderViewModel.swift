@@ -667,9 +667,9 @@ final class TXTReaderViewModel {
 
         // Read + decode (or read the cache) off the main thread. This is the
         // only unavoidable wait; everything else is deferred.
-        let prepared: (text: String, encoding: String, bytes: Int64)?
+        let prepared: (text: String, encoding: String, bytes: Int64, words: Int)?
         do {
-            prepared = try await Task.detached { () -> (String, String, Int64)? in
+            prepared = try await Task.detached { () -> (String, String, Int64, Int)? in
                 let data = try Data(contentsOf: url, options: .mappedIfSafe)
                 guard !data.isEmpty else { return nil }
                 let bytes = Int64(data.count)
@@ -679,7 +679,7 @@ final class TXTReaderViewModel {
                     cacheDir: cacheDir, fileByteCount: bytes, fileModDate: modDate
                 ), let name = TXTTextCacheStore.encodingName(cacheDir: cacheDir) {
                     DiagLog.write("openProgressive: text cache hit")
-                    return (cached, name, bytes)
+                    return (cached, name, bytes, TXTService.countWords(cached))
                 }
                 guard let decoded = TXTService.decodeForDisplayAndSearch(data) else {
                     return nil
@@ -689,7 +689,7 @@ final class TXTReaderViewModel {
                     fileModDate: modDate, detectedEncoding: decoded.1
                 )
                 DiagLog.write("openProgressive: cold decode \(bytes) B")
-                return (decoded.0, decoded.1, bytes)
+                return (decoded.0, decoded.1, bytes, TXTService.countWords(decoded.0))
             }.value
         } catch is CancellationError {
             resetState(); isLoading = false; return
@@ -704,21 +704,36 @@ final class TXTReaderViewModel {
             isLoading = false; return
         }
 
+        // Restore the saved position BEFORE the first render: the scroll surface
+        // has to open where the reader left off, and the chapter adopted later
+        // must be the one under that offset.
+        let restored = await TXTFileLoader.restoreOffset(
+            textLengthUTF16: prepared.text.utf16.count,
+            positionStore: positionStore,
+            bookFingerprintKey: bookFingerprintKey
+        )
+        guard myGeneration == openGeneration else { return }
+
         // First line is readable from here on.
         textContent = prepared.text
         openedURL = url
         openedEncoding = prepared.encoding
         openedByteCount = prepared.bytes
         totalTextLengthUTF16 = prepared.text.utf16.count
-        totalWordCount = max(prepared.text.count / 2, 1)
+        totalWordCount = prepared.words
         let built = TXTContinuousChunkBuilder.build(fullText: prepared.text)
         continuousChunks = built.chunks
         continuousChunkStartOffsets = built.chunkStartOffsets
         openedContinuously = (layout != .paged)
         isOpenComplete = true
         isLoading = false
+        currentOffsetUTF16 = restored.offset
+        continuousRestoreGlobalOffset = restored.offset
+        restoreSuppressUntil = restored.hadSaved
+            ? Date().addingTimeInterval(Self.restoreSuppressDuration)
+            : nil
         DiagLog.write(
-            "openProgressive ready: \(totalTextLengthUTF16) chars, \(built.chunks.count) chunks"
+            "openProgressive ready: \(totalTextLengthUTF16) chars, \(built.chunks.count) chunks, at=\(restored.offset)"
         )
 
         // The index is CPU work, not I/O: build it from the text we already have

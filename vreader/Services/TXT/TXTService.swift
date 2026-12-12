@@ -761,7 +761,7 @@ actor TXTService: TXTServiceProtocol {
     )
 
     /// Counts words without allocating split substrings. O(n) single pass.
-    private static func countWords(_ text: String) -> Int {
+    static func countWords(_ text: String) -> Int {
         var count = 0
         var inWord = false
         for char in text {
