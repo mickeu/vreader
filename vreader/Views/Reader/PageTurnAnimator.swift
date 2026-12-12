@@ -81,6 +81,47 @@ enum PageTurnAnimator {
     /// Web hosts use this as a paint boundary. A fixed delay is a guess, and
     /// guessing short captures the outgoing page as the incoming one, so the
     /// turn appears to curl a page onto itself.
+    /// Containers currently playing a turn. One turn at a time per view: a
+    /// second request while the first is running is queued, not layered.
+    private static var turningContainers = Set<ObjectIdentifier>()
+
+    @MainActor static func isTurning(_ container: UIView) -> Bool {
+        turningContainers.contains(ObjectIdentifier(container))
+    }
+
+    @MainActor static func markTurning(_ container: UIView, _ value: Bool) {
+        let key = ObjectIdentifier(container)
+        if value {
+            turningContainers.insert(key)
+        } else {
+            turningContainers.remove(key)
+        }
+    }
+
+    /// Plain horizontal translate: the incoming page slides in over the
+    /// outgoing one. Used for the slide animation on surfaces that are not
+    /// text (EPUB / PDF / AZW3), where a live sheet copy is not available.
+    @MainActor private static func slide(
+        front: UIView,
+        of container: UIView,
+        duration: TimeInterval,
+        direction: Direction,
+        finish: @escaping @MainActor () -> Void
+    ) {
+        let dx = direction == .forward ? container.bounds.width : -container.bounds.width
+        front.transform = CGAffineTransform(translationX: dx, y: 0)
+        UIView.animate(
+            withDuration: duration,
+            delay: 0,
+            options: [.curveEaseInOut]
+        ) {
+            front.transform = .identity
+        } completion: { _ in
+            front.removeFromSuperview()
+            finish()
+        }
+    }
+
     @MainActor static func waitForFrames(
         _ frames: Int,
         ceiling: TimeInterval = 0.35,

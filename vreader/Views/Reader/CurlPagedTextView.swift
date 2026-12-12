@@ -21,6 +21,7 @@
 import SwiftUI
 import UIKit
 
+@MainActor
 final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate {
     let index: Int
     private let attributedText: NSAttributedString
