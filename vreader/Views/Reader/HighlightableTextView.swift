@@ -47,7 +47,25 @@ final class HighlightingLayoutManager: NSLayoutManager {
     /// exist for an instant at most and nothing is ever presented.
     /// Long-press selection still works; only the action menu is suppressed.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        false
+        // Only the EDITING actions are refused — that menu is the card that
+        // used to pop up on a double tap. Copy, look-up, share and speak are
+        // what a reader actually uses on a selected word, and killing them
+        // would be a worse regression than the card itself.
+        let allowed: Set<String> = [
+            "copy:",
+            "lookup:",
+            "_lookup:",
+            "_define:",
+            "share:",
+            "speak:",
+            "_translate:",
+            "_addToDictionary:",
+            "addToDictionary:",
+        ]
+        if allowed.contains(NSStringFromSelector(action)) {
+            return super.canPerformAction(action, withSender: sender)
+        }
+        return false
     }
 
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {

@@ -557,7 +557,9 @@ struct MDReaderContainerView: View {
         let topPad: CGFloat = ReaderSafeAreaResolver.windowSafeAreaTop
             + ReaderTopChrome.barHeight + 12
         let width = max(proxy.width - 2 * inset, 1)
-        let height = max(proxy.height - topPad - bottomPad - indicatorHeight - 2 * inset, 1)
+        // No extra 16pt on the vertical axis: topPad/bottomPad are total
+        // distances and the curl page uses them as-is.
+        let height = max(proxy.height - topPad - bottomPad - indicatorHeight, 1)
         return CGSize(width: width, height: height)
     }
 

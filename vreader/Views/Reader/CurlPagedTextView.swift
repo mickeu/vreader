@@ -40,6 +40,8 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
     /// True while a long press is down, so the selection it creates is kept.
     private var selectionInProgress = false
+    /// Guards against the two detection paths double-reporting one gesture.
+    private var lastDoubleTapAt: Date?
 
 
     init(
@@ -96,6 +98,26 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         // by the rejection of the word TextKit selects for it — so it needs no
         // priority.
         textView.addGestureRecognizer(doubleTap)
+
+        // Long press marks the one case where a selection is legitimate. Without
+        // it every selection — including a real long-press one — looked like the
+        // double-tap signal and got cleared, opening the bottom bar instead.
+        let longPress = UILongPressGestureRecognizer(
+            target: self,
+            action: #selector(handleLongPress(_:))
+        )
+        longPress.minimumPressDuration = 0.35
+        longPress.cancelsTouchesInView = false
+        longPress.delegate = self
+        textView.addGestureRecognizer(longPress)
+    }
+
+    @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+        switch gesture.state {
+        case .began: selectionInProgress = true
+        case .ended, .cancelled, .failed: selectionInProgress = false
+        default: break
+        }
         doubleTap.delegate = self
         textView.delegate = self
     }
@@ -108,6 +130,15 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         guard textView.selectedRange.length > 0 else { return }
         guard !selectionInProgress else { return }
         textView.selectedRange = NSRange(location: 0, length: 0)
+        postDoubleTapOnce()
+    }
+
+    /// Both paths can fire for one physical double tap (this word-selection
+    /// signal and the tap recogniser). One notification per gesture.
+    private func postDoubleTapOnce() {
+        let now = Date()
+        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.4 { return }
+        lastDoubleTapAt = now
         NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
 
@@ -138,7 +169,7 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     @objc private func handleDoubleTap() {
         // A double tap means "show the settings", never "select a word".
         textView.selectedRange = NSRange(location: 0, length: 0)
-        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+        postDoubleTapOnce()
     }
 
     /// Called when the host's chrome state changes while this page is alive.
@@ -433,10 +464,15 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
         // Same numbers the PAGINATOR subtracted: chrome inset plus the design's
         // text inset on every side. Dropping the 16 here made the curl surface
         // 32pt taller than the pages were cut for, so every page gained a line.
+        // `topInset` is already the TOTAL distance from the screen edge
+        // (status band + glass + breath), and the paginator subtracts exactly
+        // that. Adding the 16pt design inset on top of it put the first line
+        // 16pt lower than the layout it was cut for — and that is the gap the
+        // reader kept seeing.
         UIEdgeInsets(
-            top: NativePagedContainer.textInset + topInset,
+            top: topInset,
             left: NativePagedContainer.textInset,
-            bottom: NativePagedContainer.textInset + bottomInset,
+            bottom: bottomInset,
             right: NativePagedContainer.textInset
         )
     }

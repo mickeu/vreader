@@ -391,12 +391,15 @@ extension TXTReaderContainerView {
         let inset = NativePagedContainer.textInset
         return CGSize(
             width: max(proxy.width - 2 * inset, 1),
+            // Vertical space is top and bottom padding only: those values are
+            // already total distances from the screen edges, and the curl page
+            // uses them verbatim. Subtracting the 16pt text inset here as well
+            // cut every page for less height than it is drawn in.
             height: max(
                 proxy.height
                     - pagedTopPadding(chromeVisible: chromeVisible)
                     - pagedBottomPadding(chromeVisible: chromeVisible)
-                    - indicatorHeight
-                    - 2 * inset,
+                    - indicatorHeight,
                 1
             )
         )
