@@ -188,34 +188,40 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
 // MARK: - Selection card
 
-@MainActor
 extension CurlPageViewController: UIEditMenuInteractionDelegate {
     /// The reader's own card — highlight / note / define / translate — because
     /// that card is a product feature, not a rendering detail of a text view.
-    func editMenuInteraction(
+    ///
+    /// The protocol declares these methods nonisolated; this class is main-actor
+    /// bound, so each one hops onto the main actor explicitly.
+    nonisolated func editMenuInteraction(
         _ interaction: UIEditMenuInteraction,
         menuFor configuration: UIEditMenuConfiguration,
         suggestedActions: [UIMenuElement]
     ) -> UIMenu? {
-        guard let pendingSelection,
-              let nsText = pageView.attributedText?.string as NSString?
-        else { return nil }
-        return TXTBridgeShared.buildReaderEditMenu(
-            selectedText: nsText.substring(with: pendingSelection),
-            sourceRange: NSRange(
-                location: globalStart + pendingSelection.location,
-                length: pendingSelection.length
-            ),
-            suggestedActions: suggestedActions
-        )
+        MainActor.assumeIsolated {
+            guard let pendingSelection,
+                  let nsText = pageView.attributedText?.string as NSString?
+            else { return nil }
+            return TXTBridgeShared.buildReaderEditMenu(
+                selectedText: nsText.substring(with: pendingSelection),
+                sourceRange: NSRange(
+                    location: globalStart + pendingSelection.location,
+                    length: pendingSelection.length
+                ),
+                suggestedActions: suggestedActions
+            )
+        }
     }
 
-    func editMenuInteraction(
+    nonisolated func editMenuInteraction(
         _ interaction: UIEditMenuInteraction,
         willDismissMenuFor configuration: UIEditMenuConfiguration,
         animator: UIEditMenuInteractionAnimating?
     ) {
-        clearSelection()
+        MainActor.assumeIsolated {
+            clearSelection()
+        }
     }
 }
 

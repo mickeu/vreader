@@ -142,7 +142,6 @@ extension TXTBridgeShared {
     /// the selection from — but the reader's own selection card (highlight,
     /// note, define, translate) must keep working exactly as before. Callers
     /// pass the text and the range they already know.
-    @MainActor
     static func postSelectionNotification(
         _ name: Notification.Name,
         selectedText: String,
@@ -160,6 +159,7 @@ extension TXTBridgeShared {
         )
     }
 
+    @MainActor
     private static func postInfo(
         _ name: Notification.Name,
         selectedText: String,
