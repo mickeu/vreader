@@ -88,6 +88,7 @@ extension TXTReaderContainerView {
                     fullText: text,
                     config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
                     currentPage: uiState.pagedCurrentPage,
+                    isCurl: settingsStore?.pageTurnAnimation == .curl,
                     topInset: Self.pagedTopPadding(chromeVisible: isChromeVisible),
                     // Equal to what the paginator reserved, indicator included:
                     // a page that fits one line more than it was cut for shows

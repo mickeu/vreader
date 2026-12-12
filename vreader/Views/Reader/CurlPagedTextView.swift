@@ -1,48 +1,43 @@
-// Purpose: the paged text surface for the "仿真" page turn.
 //
-// The page curl is NOT played as an animation laid over a finished page. The
-// system page controller IS the reader: it hosts one real controller per page
-// and owns the gesture, so the paper follows the finger and folds with the
-// system's own shadow and underside. Every convincing reading app does it this
-// way — playing a canned curl over a snapshot can only ever look like a wipe.
+// Purpose: The paged reading surface for TXT and MD.
 //
-// Layout facts that matter:
-// - The controller fills the screen. Pages start at the very top and the curl
-//   begins there, instead of being cut off at the chrome line.
-// - Text does not start at the top: each page view carries the status bar and
-//   top bar as a text inset, so the first line sits below the glass while the
-//   sheet itself reaches the display edge.
-// - UIKit shifts a page inside the curl host while folding. That shift is
-//   measured on every layout pass and cancelled, otherwise the first line
-//   drifts a few points at the start of every turn.
+// One page controller, one drawing engine, one gesture owner:
+//   - `UIPageViewController` provides the page turn (curl or slide) and owns
+//     every horizontal drag; nothing in this file competes with it.
+//   - Each page draws its text with Core Text into a plain view, so no TextKit
+//     recogniser exists to swallow taps.
+//   - A double tap toggles the bottom bar; a long press selects a word and lets
+//     the system edit menu offer the reader's own selection card.
 //
-// @coordinates-with: NativeTextPageNavigator.swift, TXTReaderContainerView+Paged.swift,
-//   TXTReaderContainerView.swift (host of `pagedCurrentPage`), PageTurnAnimator.swift
+// The sheet is full-screen: the paper runs from the top of the display, under
+// the glass chrome, and never stops at the bar. Only the text respects the
+// reading area — first line at `firstLineTop` points below the screen top.
+//
+// @coordinates-with: CoreTextPageView.swift, CoreTextPaginator.swift,
+//                    ReaderTextMetrics.swift, TXTBridgeShared.swift
+//
 
 #if canImport(UIKit)
 import SwiftUI
 import UIKit
 
-/// One rendered page. A plain text view: the system supplies every part of the
-/// curl, so a page is only responsible for drawing its own slice correctly.
-final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate, UIEditMenuInteractionDelegate {
+final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate {
     let index: Int
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
     private var textInsets: UIEdgeInsets
-    /// UTF-16 offset of this page's first character within the whole book.
+    /// UTF-16 offset of this page's first character within the chapter.
     private let globalStart: Int
-    /// Identifies the book for annotation anchors.
-    private let bookKey: String
-    // Core Text, not UITextView. A text view installs TextKit's own selection
-    // and double-tap recognisers, which swallowed the taps meant for the reader
-    // and fought the page controller's horizontal pan. This view owns no
-    // gestures, so a page turn is decided by exactly one component.
+
+    /// Draws the page with Core Text and owns no gestures of its own.
     private let pageView = CoreTextPageView()
     /// Full-screen paper behind the text, so the sheet runs under the chrome.
     private let backdrop = UIView()
 
-    /// Guards against the two detection paths double-reporting one gesture.
+    /// The word under the current long press, for the edit menu's actions.
+    private var pendingSelection: NSRange?
+    private lazy var editMenuInteraction = UIEditMenuInteraction(delegate: self)
+    /// De-dupes the two ways a double tap can be reported.
     private var lastDoubleTapAt: Date?
 
     init(
@@ -50,15 +45,13 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         attributedText: NSAttributedString,
         config: TXTViewConfig,
         textInsets: UIEdgeInsets,
-        globalStart: Int,
-        bookKey: String
+        globalStart: Int
     ) {
         self.index = index
         self.attributedText = attributedText
         self.config = config
         self.textInsets = textInsets
         self.globalStart = globalStart
-        self.bookKey = bookKey
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -67,32 +60,25 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
         // Opaque: this controller IS the sheet, so both faces must be painted.
         view.backgroundColor = config.backgroundColor
-        view.clipsToBounds = true
-
-        // Paper first, as its own layer sized to the SCREEN rather than to this
-        // page's frame. UIKit may hand a page controller's children an inset
-        // frame; without this the sheet would stop at the glass instead of
-        // running under it. The outer page controller clips to its own bounds,
-        // so a page-local view that overflows is still folded correctly.
+        // A page controller may inset its children; letting our paper overflow
+        // is what keeps the sheet running under the glass. The page controller
+        // itself clips to its own bounds, so the fold is still correct.
         view.clipsToBounds = false
+
         backdrop.backgroundColor = config.backgroundColor
         backdrop.isUserInteractionEnabled = false
         view.addSubview(backdrop)
 
         pageView.attributedText = attributedText
-        pageView.textInsets = .zero
+        pageView.isUserInteractionEnabled = true
         view.addSubview(pageView)
 
-        // Taps belong to the reader (toggle the chrome / open the bottom bar),
         // Copied from the reference reader's page controller: exactly two
         // recognisers on the page's root view, and a delegate that lets every
-        // gesture coexist (`shouldRecognizeSimultaneouslyWith` → true).
-        //
-        // Page turning is NOT a gesture here. It belongs to the page controller,
-        // whose pan lives in its own scroll view; adding or re-prioritising
-        // anything else is what made the fold ignore the finger before.
+        // gesture coexist. Page turning belongs to the page controller.
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
         doubleTap.numberOfTapsRequired = 2
         doubleTap.delegate = self
@@ -106,8 +92,53 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         view.addInteraction(editMenuInteraction)
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutSheet()
+    }
+
+    // MARK: - Layout
+
+    /// Paper covers the whole screen; text sits in the reading band.
+    ///
+    /// Both are expressed in SCREEN coordinates and converted back into this
+    /// page's space. UIKit hands each page a frame that may already be inset —
+    /// working from `view.bounds` would give a text block narrower or lower than
+    /// the box the paginator measured, which is exactly how the first line ended
+    /// up 175pt down instead of 110.
+    private func layoutSheet() {
+        let window = view.window ?? view
+        let origin = view.convert(CGPoint.zero, to: window)
+        let screen = window.bounds.size
+
+        let paper = CGRect(x: -origin.x, y: -origin.y, width: screen.width, height: screen.height)
+        if backdrop.frame != paper {
+            backdrop.frame = paper
+        }
+
+        let top = textInsets.top
+        let bottom = textInsets.bottom
+        let text = CGRect(
+            x: textInsets.left - origin.x,
+            y: top - origin.y,
+            width: max(screen.width - textInsets.left - textInsets.right, 1),
+            height: max(screen.height - top - bottom, 1)
+        )
+        if pageView.frame != text {
+            pageView.frame = text
+            DiagLog.write(
+                "page y=\(Int(text.minY)) h=\(Int(text.height)) pageOrigin=\(Int(origin.y)) want=\(Int(top))"
+            )
+        }
+    }
+
+    // MARK: - Gestures
+
     @objc private func handleDoubleTap() {
-        postDoubleTapOnce()
+        let now = Date()
+        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
+        lastDoubleTapAt = now
+        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
@@ -115,17 +146,15 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         case .began:
             break
         case .cancelled, .failed:
-            // The press was abandoned before any menu appeared; without this
-            // the highlight stayed until the next long press replaced it.
             clearSelection()
             return
         default:
             return
         }
+
         let point = gesture.location(in: pageView)
         guard let index = pageView.characterIndex(at: point),
-              let word = pageView.wordRange(at: index),
-              let text = pageView.attributedText?.string as NSString?
+              let word = pageView.wordRange(at: index)
         else { return }
 
         pageView.selectedRange = word
@@ -136,16 +165,32 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         DiagLog.write("long press selected \(word.length) chars")
     }
 
-    /// Clear the highlight and the pending range when the press is abandoned
-    /// before a menu is shown (a drag, a second finger, backgrounding).
     private func clearSelection() {
         pageView.selectedRange = nil
         pendingSelection = nil
     }
 
-    /// The reader's own selection card — unchanged. A paged word gets the same
-    /// highlight / note / define / translate actions as a selection in the text
-    /// view, because the card is a product feature, not a rendering detail.
+    /// Every gesture may run alongside the others; the page controller's own
+    /// pan keeps working as a result.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+
+    /// Called when the host's chrome state changes while this page is alive.
+    func updateTextInsets(_ insets: UIEdgeInsets) {
+        textInsets = insets
+        setNeedsLayout()
+    }
+}
+
+// MARK: - Selection card
+
+extension CurlPageViewController: UIEditMenuInteractionDelegate {
+    /// The reader's own card — highlight / note / define / translate — because
+    /// that card is a product feature, not a rendering detail of a text view.
     func editMenuInteraction(
         _ interaction: UIEditMenuInteraction,
         menuFor configuration: UIEditMenuConfiguration,
@@ -171,280 +216,241 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     ) {
         clearSelection()
     }
+}
 
-    private func postDoubleTapOnce() {
-        let now = Date()
-        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
-        lastDoubleTapAt = now
-        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+// MARK: - Host
+
+/// Wraps the system page controller. It owns nothing reader-specific: pages are
+/// built on demand from the navigator, and the only state kept here is which
+/// index is on screen.
+final class CurlPageHostViewController: UIViewController,
+    UIPageViewControllerDataSource,
+    UIPageViewControllerDelegate {
+
+    var onPageChanged: ((Int) -> Void)?
+
+    private var navigator: NativeTextPageNavigator?
+    private var attributedText: NSAttributedString?
+    private var config = TXTViewConfig()
+    private var textInsets: UIEdgeInsets = .zero
+    private var currentIndex = 0
+    private var isCurl = true
+    private var controller: UIPageViewController?
+    private var isSyncingIndex = false
+    private var syncGeneration = 0
+
+    init(isCurl: Bool) {
+        self.isCurl = isCurl
+        super.init(nibName: nil, bundle: nil)
     }
 
-    /// Every gesture may run alongside the others. The reference reader answers
-    /// both delegate questions with a flat "true", and the page controller's own
-    /// pan keeps working as a result.
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool {
-        true
-    }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
 
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        applyFrameForActualPosition()
-    }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = config.backgroundColor
 
-    /// Place the page view so the first line lands `textInsets.top` points below
-    /// the TOP OF THE SCREEN — not below the top of this view.
-    ///
-    /// UIKit hands the page controller's children an already-inset frame, so
-    /// padding by the full distance pushed the text down twice (measured: 175pt
-    /// instead of 110). Positioning the subview instead of padding it removes
-    /// that class of double count for good.
-    private func applyFrameForActualPosition() {
-        let window = view.window ?? view
-        let origin = view.convert(CGPoint.zero, to: window)
-        let screenWidth = window.bounds.width
-        let screenHeight = window.bounds.height
-
-        // Everything is expressed in SCREEN coordinates, then converted back to
-        // this page's own space. UIKit hands each page a frame that may already
-        // be inset — horizontally as well as vertically — so working from
-        // `view.bounds` would give a text block narrower or lower than the
-        // reading area the paginator measured.
-        let sideInset = textInsets.left
-        let top = textInsets.top
-        let bottom = textInsets.bottom
-
-        // Paper covers the whole screen, whatever frame this page was given.
-        let paper = CGRect(
-            x: -origin.x,
-            y: -origin.y,
-            width: screenWidth,
-            height: screenHeight
+        // Slide and curl are the SAME reader: one paged model, one page
+        // controller, only the transition style differs.
+        let controller = UIPageViewController(
+            transitionStyle: isCurl ? .pageCurl : .scroll,
+            navigationOrientation: .horizontal,
+            options: isCurl ? [.spineLocation: UIPageViewController.SpineLocation.min.rawValue] : [:]
         )
-        if backdrop.frame != paper {
-            backdrop.frame = paper
+        controller.dataSource = self
+        controller.delegate = self
+        controller.view.backgroundColor = config.backgroundColor
+        controller.view.frame = view.bounds
+        controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+        addChild(controller)
+        view.addSubview(controller.view)
+        controller.didMove(toParent: self)
+        self.controller = controller
+    }
+
+    /// SwiftUI is taking the reader down.
+    func tearDown() {
+        controller?.dataSource = nil
+        controller?.delegate = nil
+        onPageChanged = nil
+        guard let live = controller else { return }
+        live.willMove(toParent: nil)
+        live.view.removeFromSuperview()
+        live.removeFromParent()
+        controller = nil
+    }
+
+    // MARK: - Content
+
+    func apply(
+        navigator: NativeTextPageNavigator?,
+        attributedText: NSAttributedString?,
+        config: TXTViewConfig,
+        textInsets: UIEdgeInsets,
+        page: Int
+    ) {
+        let textChanged = !Self.sameContent(self.attributedText, attributedText)
+        let paginationChanged = self.navigator !== navigator
+            || (self.navigator?.totalPages ?? -1) != (navigator?.totalPages ?? -2)
+        let configChanged = self.config.fontSize != config.fontSize
+            || self.config.fontName != config.fontName
+            || self.config.lineSpacing != config.lineSpacing
+            || self.config.textColor != config.textColor
+            || self.config.backgroundColor != config.backgroundColor
+        let insetsChanged = self.textInsets != textInsets
+
+        self.navigator = navigator
+        self.attributedText = attributedText
+        self.config = config
+        self.textInsets = textInsets
+        view.backgroundColor = config.backgroundColor
+        controller?.view.backgroundColor = config.backgroundColor
+
+        for page in controller?.viewControllers ?? [] {
+            (page as? CurlPageViewController)?.updateTextInsets(textInsets)
         }
 
-        let target = CGRect(
-            x: sideInset - origin.x,
-            y: top - origin.y,
-            width: max(screenWidth - sideInset - textInsets.right, 1),
-            height: max(screenHeight - top - bottom, 1)
+        let needsJump = textChanged || paginationChanged || configChanged || insetsChanged
+            || min(max(page, 0), max((navigator?.totalPages ?? 1) - 1, 0)) != currentIndex
+        guard needsJump else { return }
+
+        let clamped = min(max(page, 0), max((navigator?.totalPages ?? 1) - 1, 0))
+        guard let target = makePage(clamped) else { return }
+        // Direction must be decided BEFORE the index moves.
+        let direction: UIPageViewController.NavigationDirection = clamped >= currentIndex
+            ? .forward
+            : .reverse
+        currentIndex = clamped
+        isSyncingIndex = true
+
+        // Generation, not a bare boolean: UIKit can skip the completion for a
+        // non-animated swap, and an old backstop must not clear a newer sync.
+        syncGeneration += 1
+        let generation = syncGeneration
+        controller?.setViewControllers([target], direction: direction, animated: false) {
+            [weak self] _ in
+            guard let self, self.syncGeneration == generation else { return }
+            self.isSyncingIndex = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, self.syncGeneration == generation else { return }
+            self.isSyncingIndex = false
+        }
+    }
+
+    /// Content, not object identity: SwiftUI hands over a fresh instance on
+    /// ordinary redraws, and comparing identity rebuilt the page every turn.
+    private static func sameContent(_ lhs: NSAttributedString?, _ rhs: NSAttributedString?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): return true
+        case let (old?, new?): return old.isEqual(to: new)
+        default: return false
+        }
+    }
+
+    private func makePage(_ index: Int) -> CurlPageViewController? {
+        guard let navigator, let attributedText, navigator.totalPages > 0 else { return nil }
+        let clamped = min(max(index, 0), navigator.totalPages - 1)
+        guard let slice = navigator.attributedText(forPage: clamped, from: attributedText) else {
+            return nil
+        }
+        let pageStart = navigator.charRange(page: clamped)?.location ?? 0
+        return CurlPageViewController(
+            index: clamped,
+            attributedText: slice,
+            config: config,
+            textInsets: textInsets,
+            globalStart: pageStart
         )
-        if pageView.frame != target {
-            pageView.frame = target
-            DiagLog.write(
-                "page frame y=\(target.minY) h=\(target.height) screenOrigin=\(origin.y) top=\(top)"
-            )
-        }
-
-        // No padding inside the box: its frame already IS the text block.
-        if pageView.textInsets != .zero {
-            pageView.textInsets = .zero
-        }
     }
 
-    /// Every gesture may run alongside the others. The reference reader answers
-    /// both delegate questions with a flat "true", and the page controller's own
-    /// pan keeps working as a result.
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool {
-        true
+    // MARK: - Data source / delegate
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerBefore viewController: UIViewController
+    ) -> UIViewController? {
+        guard let current = viewController as? CurlPageViewController else { return nil }
+        return makePage(current.index - 1)
     }
 
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        applyFrameForActualPosition()
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerAfter viewController: UIViewController
+    ) -> UIViewController? {
+        guard let current = viewController as? CurlPageViewController else { return nil }
+        return makePage(current.index + 1)
     }
 
-    /// Place the page view so the first line lands `textInsets.top` points below
-    /// the TOP OF THE SCREEN — not below the top of this view.
-    ///
-    /// UIKit hands the page controller's children an already-inset frame, so
-    /// padding by the full distance pushed the text down twice (measured: 175pt
-    /// instead of 110). Positioning the subview instead of padding it removes
-    /// that class of double count for good.
-    private func applyFrameForActualPosition() {
-        let anchor = view.window ?? view
-        let screenTop = view.convert(CGPoint.zero, to: anchor).y
-        let bottomInset = textInsets.bottom
-        let localTop = max(textInsets.top - screenTop, 0)
-        let height = max(view.bounds.height - localTop - bottomInset, 1)
-        let target = CGRect(
-            x: view.bounds.minX,
-            y: view.bounds.minY + localTop,
-            width: view.bounds.width,
-            height: height
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        didFinishAnimating finished: Bool,
+        previousViewControllers: [UIViewController],
+        transitionCompleted completed: Bool
+    ) {
+        guard completed, !isSyncingIndex,
+              let visible = pageViewController.viewControllers?.first as? CurlPageViewController,
+              visible.index != currentIndex
+        else { return }
+        currentIndex = visible.index
+        onPageChanged?(visible.index)
+    }
+}
+
+// MARK: - SwiftUI bridge
+
+struct CurlPagedTextView: UIViewControllerRepresentable {
+    let navigator: NativeTextPageNavigator?
+    let fullAttributedText: NSAttributedString?
+    let fullText: String
+    let config: TXTViewConfig
+    let currentPage: Int
+    /// 仿真 (.pageCurl) or 平移 (.scroll). Everything else is identical.
+    let isCurl: Bool
+    let topInset: CGFloat
+    let bottomInset: CGFloat
+    let onPageChanged: (Int) -> Void
+
+    private var insets: UIEdgeInsets {
+        UIEdgeInsets(
+            top: topInset,
+            left: ReaderTextMetrics.textInset,
+            bottom: bottomInset,
+            right: ReaderTextMetrics.textInset
         )
-        if pageView.frame != target {
-            pageView.frame = target
-            DiagLog.write(
-                "page frame top=\(target.minY) h=\(target.height) screenTop=\(screenTop) want=\(textInsets.top)"
-            )
-        }
-        // Padding inside the box is horizontal only; the vertical placement is
-        // the frame above.
-        let inner = UIEdgeInsets(
-            top: 0, left: textInsets.left, bottom: 0, right: textInsets.right
+    }
+
+    func makeUIViewController(context: Context) -> CurlPageHostViewController {
+        let host = CurlPageHostViewController(isCurl: isCurl)
+        host.onPageChanged = onPageChanged
+        host.apply(
+            navigator: navigator,
+            attributedText: fullAttributedText ?? NSAttributedString(string: fullText),
+            config: config,
+            textInsets: insets,
+            page: currentPage
         )
-        if pageView.textInsets != inner {
-            pageView.textInsets = inner
-        }
+        return host
     }
 
-    /// Every gesture may run alongside the others. The reference reader answers
-    /// both delegate questions with a flat "true", and the page controller's own
-    /// pan keeps working as a result.
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool {
-        true
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        applyFrameForActualPosition()
-    }
-
-    /// Place the page view so the first line lands `textInsets.top` points below
-    /// the TOP OF THE SCREEN — not below the top of this view.
-    ///
-    /// UIKit hands the page controller's children an already-inset frame, so
-    /// padding by the full distance pushed the text down twice (measured: 175pt
-    /// instead of 110). Positioning the subview instead of padding it removes
-    /// that class of double count for good.
-    private func applyFrameForActualPosition() {
-        let anchor = view.window ?? view
-        let screenTop = view.convert(CGPoint.zero, to: anchor).y
-        let bottomInset = textInsets.bottom
-        let localTop = max(textInsets.top - screenTop, 0)
-        let height = max(view.bounds.height - localTop - bottomInset, 1)
-        let target = CGRect(
-            x: view.bounds.minX,
-            y: view.bounds.minY + localTop,
-            width: view.bounds.width,
-            height: height
+    func updateUIViewController(_ host: CurlPageHostViewController, context: Context) {
+        host.onPageChanged = onPageChanged
+        host.apply(
+            navigator: navigator,
+            attributedText: fullAttributedText ?? NSAttributedString(string: fullText),
+            config: config,
+            textInsets: insets,
+            page: currentPage
         )
-        if pageView.frame != target {
-            pageView.frame = target
-            DiagLog.write(
-                "page frame top=\(target.minY) h=\(target.height) screenTop=\(screenTop) want=\(textInsets.top)"
-            )
-        }
-        // Padding inside the box is horizontal only; the vertical placement is
-        // the frame above.
-        let inner = UIEdgeInsets(
-            top: 0, left: textInsets.left, bottom: 0, right: textInsets.right
-        )
-        if pageView.textInsets != inner {
-            pageView.textInsets = inner
-        }
     }
 
-    /// Every gesture may run alongside the others. The reference reader answers
-    /// both delegate questions with a flat "true", and the page controller's own
-    /// pan keeps working as a result.
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool {
-        true
+    static func dismantleUIViewController(
+        _ host: CurlPageHostViewController,
+        coordinator: Void
+    ) {
+        host.tearDown()
     }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        applyFrameForActualPosition()
-    }
-
-    /// Place the page view so the first line lands `textInsets.top` points below
-    /// the TOP OF THE SCREEN — not below the top of this view.
-    ///
-    /// UIKit hands the page controller's children an already-inset frame, so
-    /// padding by the full distance pushed the text down twice (measured: 175pt
-    /// instead of 110). Positioning the subview instead of padding it removes
-    /// that class of double count for good.
-    private func applyFrameForActualPosition() {
-        let anchor = view.window ?? view
-        let screenTop = view.convert(CGPoint.zero, to: anchor).y
-        let bottomInset = textInsets.bottom
-        let localTop = max(textInsets.top - screenTop, 0)
-        let height = max(view.bounds.height - localTop - bottomInset, 1)
-        let target = CGRect(
-            x: view.bounds.minX,
-            y: view.bounds.minY + localTop,
-            width: view.bounds.width,
-            height: height
-        )
-        if pageView.frame != target {
-            pageView.frame = target
-            DiagLog.write(
-                "page frame top=\(target.minY) h=\(target.height) screenTop=\(screenTop) want=\(textInsets.top)"
-            )
-        }
-        // Padding inside the box is horizontal only; the vertical placement is
-        // the frame above.
-        let inner = UIEdgeInsets(
-            top: 0, left: textInsets.left, bottom: 0, right: textInsets.right
-        )
-        if pageView.textInsets != inner {
-            pageView.textInsets = inner
-        }
-    }
-
-    /// Every gesture may run alongside the others. The reference reader answers
-    /// both delegate questions with a flat "true", and the page controller's own
-    /// pan keeps working as a result.
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool {
-        true
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        applyFrameForActualPosition()
-    }
-
-    /// Place the page view so the first line lands `textInsets.top` points below
-    /// the TOP OF THE SCREEN — not below the top of this view.
-    ///
-    /// UIKit hands the page controller's children an already-inset frame, so
-    /// padding by the full distance pushed the text down twice (measured: 175pt
-    /// instead of 110). Positioning the subview instead of padding it removes
-    /// that class of double count for good.
-    private func applyFrameForActualPosition() {
-        let anchor = view.window ?? view
-        let screenTop = view.convert(CGPoint.zero, to: anchor).y
-        let bottomInset = textInsets.bottom
-        let localTop = max(textInsets.top - screenTop, 0)
-        let height = max(view.bounds.height - localTop - bottomInset, 1)
-        let target = CGRect(
-            x: view.bounds.minX,
-            y: view.bounds.minY + localTop,
-            width: view.bounds.width,
-            height: height
-        )
-        if pageView.frame != target {
-            pageView.frame = target
-            DiagLog.write(
-                "page frame top=\(target.minY) h=\(target.height) screenTop=\(screenTop) want=\(textInsets.top)"
-            )
-        }
-        // Padding inside the box is horizontal only; the vertical placement is
-        // the frame above.
-        let inner = UIEdgeInsets(
-            top: 0, left: textInsets.left, bottom: 0, right: textInsets.right
-        )
-        if pageView.textInsets != inner {
-            pageView.textInsets = inner
-        }
-    }
-
 }
 #endif

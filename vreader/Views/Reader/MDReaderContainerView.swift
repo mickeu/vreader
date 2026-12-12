@@ -431,6 +431,7 @@ struct MDReaderContainerView: View {
                 fullText: attributedString.string,
                 config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 currentPage: uiState.pagedCurrentPage,
+                isCurl: settingsStore?.pageTurnAnimation == .curl,
                 // Same fixed distance below the glass as TXT. MD's paginator
                 // reserved nothing at the top, so this must be mirrored there
                 // too or a page gains a line.
