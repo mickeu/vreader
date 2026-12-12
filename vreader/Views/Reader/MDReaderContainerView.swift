@@ -401,8 +401,31 @@ struct MDReaderContainerView: View {
         attributedString: NSAttributedString,
         navigator: NativeTextPageNavigator
     ) -> some View {
-        ZStack(alignment: .bottom) {
-            CurlPagedTextView(
+        GeometryReader { proxy in
+            // Measure the box the pages are actually drawn in and paginate to
+            // it. Without this MD fell back to the screen size, which is larger
+            // than the text box, so every page could hold a line more than it
+            // was cut for.
+            Color.clear
+                .onAppear {
+                    updatePaginationIfNeeded(
+                        viewportSize: Self.paginatorViewportSize(
+                            proxy: proxy.size,
+                            chromeVisible: chrome.bottomBarVisible
+                        )
+                    )
+                }
+                .onChange(of: proxy.size) { _, newSize in
+                    updatePaginationIfNeeded(
+                        viewportSize: Self.paginatorViewportSize(
+                            proxy: newSize,
+                            chromeVisible: chrome.bottomBarVisible
+                        )
+                    )
+                }
+
+            ZStack(alignment: .bottom) {
+                CurlPagedTextView(
                 navigator: navigator,
                 fullAttributedText: attributedString,
                 fullText: attributedString.string,
@@ -431,12 +454,13 @@ struct MDReaderContainerView: View {
             .id(settingsStore?.pageTurnAnimation)
             .ignoresSafeArea()
 
-            if navigator.totalPages > 0 && !chrome.bottomBarVisible {
-                Text(String(format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary.opacity(0.6))
-                    .padding(.bottom, 4)
-                    .accessibilityIdentifier("mdPageIndicator")
+                if navigator.totalPages > 0 && !chrome.bottomBarVisible {
+                    Text(String(format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary.opacity(0.6))
+                        .padding(.bottom, 4)
+                        .accessibilityIdentifier("mdPageIndicator")
+                }
             }
         }
     }

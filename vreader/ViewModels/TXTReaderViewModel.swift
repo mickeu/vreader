@@ -577,6 +577,55 @@ final class TXTReaderViewModel {
     /// document-global offset. Falls back to legacy full-text `open` if the
     /// underlying chapter-based load fails. If the file has no chapters, the
     /// continuous surface is not built (caller routes to a non-continuous path).
+    /// Switch to the paged model WITHOUT touching the file.
+    ///
+    /// The decoded text is already in memory, so the chapter index and the
+    /// content loader are rebuilt from it — same rule detection, same synthetic
+    /// chapter fallback. Re-opening the file (what a layout switch used to do)
+    /// is slower and is why a failed switch could leave the reader empty: any
+    /// I/O or service-state hiccup swallowed the whole book.
+    @discardableResult
+    func rebuildPagedFromMemory() -> Bool {
+        guard let text = textContent, !text.isEmpty else { return false }
+        let ns = text as NSString
+        let data = text.data(using: .utf8) ?? Data()
+        let rule = TXTTocRuleEngine.detectBestRule(
+            text: text, rules: TXTTocRuleEngine.defaultRules
+        )
+        let index = TXTService.buildChapterIndexFromFullText(
+            fullText: ns,
+            totalBytes: Int64(data.count),
+            encodingName: "UTF-8",
+            rule: rule
+        )
+        guard !index.chapters.isEmpty else {
+            DiagLog.write("rebuildPagedFromMemory: no chapters")
+            return false
+        }
+
+        chapterIndex = index
+        chapterContentLoader = TXTChapterContentLoader(fileData: data, encoding: .utf8)
+
+        // Stay where the reader was, by character offset.
+        let global = min(max(currentOffsetUTF16, 0), ns.length)
+        let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
+        currentChapterIdx = idx
+        let chapter = index.chapters[idx]
+        let start = min(max(chapter.globalStartUTF16, 0), ns.length)
+        let length = min(chapter.textLengthUTF16, ns.length - start)
+        currentChapterText = ns.substring(
+            with: NSRange(location: start, length: max(length, 0))
+        )
+        currentChapterLocalUTF16 = max(global - start, 0)
+
+        openedContinuously = false
+        isOpenComplete = true
+        isLoading = false
+        errorMessage = nil
+        DiagLog.write("rebuildPagedFromMemory ok chapters=\(index.chapters.count) at=\(idx)")
+        return true
+    }
+
     func openContinuous(url: URL) async {
         guard beginOpen() else {
             DiagLog.write("openContinuous REFUSED: open already in flight")

@@ -105,7 +105,17 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began else { return }
+        switch gesture.state {
+        case .began:
+            break
+        case .cancelled, .failed:
+            // The press was abandoned before any menu appeared; without this
+            // the highlight stayed until the next long press replaced it.
+            clearSelection()
+            return
+        default:
+            return
+        }
         let point = gesture.location(in: pageView)
         guard let index = pageView.characterIndex(at: point),
               let word = pageView.wordRange(at: index),
@@ -114,13 +124,17 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
         pageView.selectedRange = word
         pendingSelection = word
-        let selected = text.substring(with: word)
-        // Report the selection to the reader layer, which owns the card: it is
-        // a custom panel (note / translate / ask AI / read aloud), not the
-        // system's edit menu.
-        // The card is presented by the edit-menu interaction below; nothing else
-        // needs to hear about the selection.
-        DiagLog.write("long press selected \(selected.count) chars")
+        editMenuInteraction.presentEditMenu(
+            with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point)
+        )
+        DiagLog.write("long press selected \(word.length) chars")
+    }
+
+    /// Clear the highlight and the pending range when the press is abandoned
+    /// before a menu is shown (a drag, a second finger, backgrounding).
+    private func clearSelection() {
+        pageView.selectedRange = nil
+        pendingSelection = nil
     }
 
     /// The reader's own selection card — unchanged. A paged word gets the same
@@ -149,8 +163,7 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         willDismissMenuFor configuration: UIEditMenuConfiguration,
         animator: UIEditMenuInteractionAnimating?
     ) {
-        pageView.selectedRange = nil
-        pendingSelection = nil
+        clearSelection()
     }
 
     private func postDoubleTapOnce() {

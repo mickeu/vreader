@@ -48,10 +48,21 @@ enum CoreTextPaginator {
             let remaining = CFRange(location: location, length: total - location)
             let frame = CTFramesetterCreateFrame(framesetter, remaining, path, nil)
             let visible = CTFrameGetVisibleStringRange(frame)
-            // A page that fits nothing would loop forever; stop instead.
-            guard visible.length > 0 else { break }
-            ranges.append(NSRange(location: location, length: visible.length))
-            location += visible.length
+            if visible.length <= 0 {
+                // Nothing fits, which means the measured box is smaller than one
+                // line. Stopping here would silently drop the rest of the book;
+                // emit one character so progress is guaranteed and the text
+                // stays reachable.
+                DiagLog.write("paginate stalled at \(location) — box too small, forcing 1 char")
+                ranges.append(NSRange(location: location, length: 1))
+                location += 1
+                continue
+            }
+            // Core Text should never report more than what is left, but a clamp
+            // costs nothing and keeps `location` inside the string.
+            let step = min(visible.length, total - location)
+            ranges.append(NSRange(location: location, length: step))
+            location += step
         }
         return ranges
     }

@@ -398,7 +398,14 @@ struct TXTReaderContainerView: View {
             initialRestoreOffset = continuousOffset
             uiState.scrollToOffset = continuousOffset
         } else {
-            await viewModel.openChapterBased(url: url)
+            // Build the paged model from the text already in memory. Re-reading
+            // the file here is what made a layout switch slow and, when the
+            // service refused, left the reader staring at an empty page.
+            if viewModel.rebuildPagedFromMemory() {
+                DiagLog.write("layout switch -> paged via memory")
+            } else {
+                await viewModel.openChapterBased(url: url)
+            }
             guard viewModel.isOpenComplete else {
                 DiagLog.write("layout switch -> paged FAILED, rolling back")
                 viewModel.resetOpenFallbackBudget()
