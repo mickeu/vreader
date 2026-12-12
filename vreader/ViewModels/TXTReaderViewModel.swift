@@ -32,6 +32,12 @@ final class TXTReaderViewModel {
     /// Decoded text content (nil until open completes).
     private(set) var textContent: String?
 
+    /// Identity of the book currently in memory, so a layout switch can rebuild
+    /// the chapter index without touching the file again.
+    private var openedURL: URL?
+    private var openedEncoding: String = "UTF-8"
+    private var openedByteCount: Int64 = 0
+
     /// Total text length in UTF-16 code units.
     private(set) var totalTextLengthUTF16: Int = 0
 
@@ -571,60 +577,41 @@ final class TXTReaderViewModel {
     }
 
     /// Opens a chaptered TXT file as one continuous scrollable surface
-    /// (Bug #180 re-scoped fix). Builds the whole-book chunk array + the
-    /// chapter-offset index, then resolves the saved position to a
-    /// document-global offset. Falls back to legacy full-text `open` if the
-    /// underlying chapter-based load fails. If the file has no chapters, the
-    /// continuous surface is not built (caller routes to a non-continuous path).
-    /// Switch to the paged model WITHOUT touching the file.
-    ///
-    /// The decoded text is already in memory, so the chapter index and the
-    /// content loader are rebuilt from it — same rule detection, same synthetic
-    /// chapter fallback. Re-opening the file (what a layout switch used to do)
-    /// is slower and is why a failed switch could leave the reader empty: any
-    /// I/O or service-state hiccup swallowed the whole book.
+    /// Switches the model to paged WITHOUT blocking. The index is either already
+    /// in memory (adopt instantly) or still being built by `openProgressive`, in
+    /// which case the text stays on screen and the paged surface appears when it
+    /// lands. Building it here — a whole-book TOC scan — froze the UI on a
+    /// 1.27M-character book, which is the switch lag this removes.
     @discardableResult
     func rebuildPagedFromMemory() -> Bool {
         guard let text = textContent, !text.isEmpty else {
             DiagLog.write("rebuildPagedFromMemory: content not ready (nil or empty)")
             return false
         }
-        let ns = text as NSString
-        let data = text.data(using: .utf8) ?? Data()
-        let rule = TXTTocRuleEngine.detectBestRule(
-            text: text, rules: TXTTocRuleEngine.defaultRules
-        )
-        let index = TXTService.buildChapterIndexFromFullText(
-            fullText: ns,
-            totalBytes: Int64(data.count),
-            encodingName: "UTF-8",
-            rule: rule
-        )
-        guard !index.chapters.isEmpty else {
-            DiagLog.write("rebuildPagedFromMemory: no chapters")
-            return false
-        }
-
-        chapterIndex = index
-        chapterContentLoader = TXTChapterContentLoader(fileData: data, encoding: .utf8)
-
-        // Stay where the reader was, by character offset.
-        let global = min(max(currentOffsetUTF16, 0), ns.length)
-        let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
-        currentChapterIdx = idx
-        let chapter = index.chapters[idx]
-        let start = min(max(chapter.globalStartUTF16, 0), ns.length)
-        let length = min(chapter.textLengthUTF16, ns.length - start)
-        currentChapterText = ns.substring(
-            with: NSRange(location: start, length: max(length, 0))
-        )
-        currentChapterLocalUTF16 = max(global - start, 0)
-
         openedContinuously = false
         isOpenComplete = true
         isLoading = false
         errorMessage = nil
-        DiagLog.write("rebuildPagedFromMemory ok chapters=\(index.chapters.count) at=\(idx)")
+
+        if chapterIndex != nil, currentChapterText != nil {
+            DiagLog.write("rebuildPagedFromMemory: index already in memory")
+            return true
+        }
+
+        guard let url = openedURL else {
+            DiagLog.write("rebuildPagedFromMemory: no book context to rebuild from")
+            return false
+        }
+        let generation = openGeneration
+        let encoding = openedEncoding
+        let bytes = openedByteCount
+        Task { [weak self] in
+            await self?.buildChapterIndexInBackground(
+                text: text, encoding: encoding, bytes: bytes,
+                url: url, generation: generation
+            )
+        }
+        DiagLog.write("rebuildPagedFromMemory: index deferred to background")
         return true
     }
 
@@ -719,6 +706,9 @@ final class TXTReaderViewModel {
 
         // First line is readable from here on.
         textContent = prepared.text
+        openedURL = url
+        openedEncoding = prepared.encoding
+        openedByteCount = prepared.bytes
         totalTextLengthUTF16 = prepared.text.utf16.count
         totalWordCount = max(prepared.text.count / 2, 1)
         let built = TXTContinuousChunkBuilder.build(fullText: prepared.text)

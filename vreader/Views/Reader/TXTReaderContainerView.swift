@@ -382,10 +382,11 @@ struct TXTReaderContainerView: View {
         }
         guard wantContinuous != viewModel.isContinuousMode else { return }
 
-        // Where the reader is, in the only coordinate both models share.
-        let offset = wantContinuous
-            ? viewModel.currentChapterLocalUTF16
-            : viewModel.currentOffsetUTF16
+        // Where the reader is, in the only coordinate both models share: the
+        // document-global UTF-16 offset. The scroll surface indexes the whole
+        // book, so handing it a chapter-local offset dropped a reader in chapter
+        // 12 back near the start of the book.
+        let offset = viewModel.currentOffsetUTF16
 
         // A mode change swaps the RENDERER, not the book. Both models are rebuilt
         // from the text already in memory — the reference reader never reopens
@@ -395,9 +396,9 @@ struct TXTReaderContainerView: View {
             guard viewModel.rebuildContinuousFromMemory() else { return }
             uiState.scrollToOffset = offset
         } else {
+            // Paged picks its chapter from `currentOffsetUTF16` itself when the
+            // index lands, so no offset is pushed here.
             guard viewModel.rebuildPagedFromMemory() else { return }
-            initialRestoreOffset = offset
-            uiState.scrollToOffset = offset
         }
     }
 
