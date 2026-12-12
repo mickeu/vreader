@@ -136,7 +136,7 @@ final class TextReaderUIState: ReaderNotificationHandlerStateProtocol {
     /// Pass the rendered attributed string and the initial scroll offset (nil after first paginate).
     ///
     /// Bug #215 / GH #837: `viewportSize` is the paginator's per-page box.
-    /// The MD paged renderer (`NativeTextPagedView`) does NOT cover the full
+    /// The MD paged renderer (the system page controller) does NOT cover the full
     /// screen — `ReaderBottomChrome` and the top safe area both inset its
     /// frame. Paginating against `UIScreen.main.bounds.size` produced pages
     /// sized for the wrong box: the layout-manager packed too much text per

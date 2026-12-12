@@ -72,7 +72,7 @@ final class AutoPageTurner {
     /// Invoked on the main actor after each timer-driven `nextPage()` advance.
     ///
     /// Bug #258 / GH #1125: the timer advances the navigator's internal page,
-    /// but the MD/TXT paged renderer (`NativeTextPagedView`) renders from the
+    /// but the MD/TXT paged renderer (the system page controller) renders from the
     /// explicit `currentPage: uiState.pagedCurrentPage` parameter, which is
     /// synced from `nav.currentPage` only in `TextReaderUIState.syncPagedState()`
     /// — previously called only from the `.readerNextPage` observer the timer

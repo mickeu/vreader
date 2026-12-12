@@ -20,7 +20,7 @@ import ReadiumNavigator
 final class ReadiumReaderCoordinator: NSObject {
     /// Maximum gap between two taps that still counts as a double tap. Shared
     /// with the native paged view so a tap feels the same in every format.
-    private static let doubleTapWindow: TimeInterval = NativePagedContainer.tapDoubleTapWindow
+    private static let doubleTapWindow: TimeInterval = ReaderTextMetrics.doubleTapWindow
     /// Maximum distance (pt) between two taps that still counts as one.
     private static let doubleTapSlop: CGFloat = 30
 

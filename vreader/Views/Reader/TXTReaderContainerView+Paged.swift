@@ -302,7 +302,7 @@ extension TXTReaderContainerView {
 
     @MainActor static func paginatorViewportSize(proxy: CGSize, chromeVisible: Bool) -> CGSize {
         let indicatorHeight: CGFloat = chromeVisible ? 0 : pageIndicatorHeight
-        let inset = NativePagedContainer.textInset
+        let inset = ReaderTextMetrics.textInset
         return CGSize(
             width: max(proxy.width - 2 * inset, 1),
             // Vertical space is top and bottom padding only: those values are

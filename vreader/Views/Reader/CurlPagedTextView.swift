@@ -506,9 +506,9 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
         // reader kept seeing.
         UIEdgeInsets(
             top: topInset,
-            left: NativePagedContainer.textInset,
+            left: ReaderTextMetrics.textInset,
             bottom: bottomInset,
-            right: NativePagedContainer.textInset
+            right: ReaderTextMetrics.textInset
         )
     }
 }

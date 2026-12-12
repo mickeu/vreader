@@ -1338,7 +1338,7 @@ struct TXTReaderContainerView: View {
         guard let text, !text.isEmpty, viewport.width > 1, viewport.height > 1 else {
             return nil
         }
-        let inset = NativePagedContainer.textInset
+        let inset = ReaderTextMetrics.textInset
         // Same vertical rule as the paged surfaces: the paddings are totals,
         // no extra 16pt on top or bottom. Otherwise the scroll readout quoted a
         // smaller page than the reader actually sees.

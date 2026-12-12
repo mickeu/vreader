@@ -1,6 +1,6 @@
 // Purpose: SwiftUI container for the Markdown reader. Composes the TXTTextViewBridge
 // (with NSAttributedString) with loading/error overlays and reading session chrome.
-// When layout is .paged, uses NativeTextPagedView for page-at-a-time rendering.
+// When layout is .paged, uses the system page controller for page-at-a-time rendering.
 //
 // Key decisions:
 // - Owns MDReaderViewModel lifecycle (open on appear, close on disappear).
@@ -447,7 +447,7 @@ struct MDReaderContainerView: View {
     ) -> CGSize {
         let bottomPad = pagedBottomPadding(chromeVisible: chromeVisible)
         let indicatorHeight: CGFloat = chromeVisible ? 0 : 24
-        let inset = NativePagedContainer.textInset
+        let inset = ReaderTextMetrics.textInset
         // The curl surface always keeps the first line at a fixed distance
         // below the glass, so the paginator has to reserve it unconditionally
         // as well. Gating it on chrome visibility cut every page for a taller
