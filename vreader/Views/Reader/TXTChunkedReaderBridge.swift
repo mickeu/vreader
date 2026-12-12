@@ -1262,11 +1262,11 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             // A tap or double tap that made UIKit select a word is dropped
             // here — deferred one turn so it cannot cut the double tap short.
             if textView.selectedRange.length > 0, !selectionInProgress {
-                let dropped = textView.selectedRange
-                DispatchQueue.main.async { [weak textView] in
-                    guard let textView, textView.selectedRange == dropped else { return }
-                    textView.selectedRange = NSRange(location: 0, length: 0)
-                }
+                // Cleared at once, not next turn: the edit menu is already
+                // suppressed by the text view subclass, and clearing on the
+                // spot is what stops the selection highlight from ever
+                // showing. Deferring it left a visible blue flash.
+                textView.selectedRange = NSRange(location: 0, length: 0)
                 return
             }
             let nsRange = textView.selectedRange

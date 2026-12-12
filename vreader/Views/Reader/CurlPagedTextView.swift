@@ -30,7 +30,9 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
     private var textInsets: UIEdgeInsets
-    private let textView = UITextView()
+    // HighlightableTextView rather than UITextView: it refuses the edit menu,
+    // which is what turned a double tap into a word-selection card.
+    private let textView = HighlightableTextView()
 
     /// Y offset UIKit has given this page inside the curl host. Measured, never
     /// assumed: the value depends on the transition's current frame.

@@ -40,6 +40,16 @@ final class HighlightingLayoutManager: NSLayoutManager {
     /// translucent fill). `nil` when no bloom is active. WI-2 drives `intensity`.
     var landingHighlight: (range: NSRange, colorName: String, intensity: CGFloat, family: LandingBloomThemeFamily, reduceMotion: Bool)?
 
+    /// A tap or double tap must never offer editing actions. TextKit selects a
+    /// word on a double tap before any reader gesture gets a say, and the edit
+    /// menu that follows is the small card the reader kept seeing instead of
+    /// the settings bar. Refusing every action here means the selection can
+    /// exist for an instant at most and nothing is ever presented.
+    /// Long-press selection still works; only the action menu is suppressed.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        false
+    }
+
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
         guard !persistedHighlights.isEmpty || searchHighlightRange != nil || landingHighlight != nil,
