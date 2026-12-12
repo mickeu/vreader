@@ -74,12 +74,8 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         view.clipsToBounds = true
 
         pageView.attributedText = attributedText
-        // The insets become the view's FRAME, not padding inside it: the
-        // paginator measured the text box, so the drawer must fill exactly that
-        // box. Padding here would shrink the text area a second time and every
-        // page would end a line or two short.
-        pageView.textInsets = .zero
-        pageView.frame = view.bounds.inset(by: textInsets)
+        pageView.textInsets = textInsets
+        pageView.frame = view.bounds
         pageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(pageView)
 
@@ -182,11 +178,29 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let target = view.bounds.inset(by: textInsets)
-        if pageView.frame != target {
-            pageView.frame = target
+        if pageView.frame != view.bounds {
+            pageView.frame = view.bounds
         }
+        applyInsetsForActualPosition()
         cancelCurlShiftIfNeeded()
+    }
+
+    /// The requested insets are TOTAL distances from the screen edge. If the
+    /// page controller has already inset this page (it does when the host is
+    /// laid out inside the safe area), adding the full total again doubles the
+    /// gap above the first line — which is what made the page look empty at the
+    /// top. Measure where the page really starts and subtract only that.
+    private func applyInsetsForActualPosition() {
+        guard let window = view.window else { return }
+        let origin = view.convert(CGPoint.zero, to: window)
+        var effective = textInsets
+        effective.top = max(textInsets.top - origin.y, 0)
+        let gapBelow = window.bounds.maxY - (origin.y + view.bounds.height)
+        effective.bottom = max(textInsets.bottom - max(gapBelow, 0), 0)
+        if pageView.textInsets != effective {
+            pageView.textInsets = effective
+            DiagLog.write("page insets top=\(effective.top) bottom=\(effective.bottom) viewY=\(origin.y)")
+        }
     }
 
     /// The requested insets are TOTAL distances from the screen edge. The
