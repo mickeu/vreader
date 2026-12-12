@@ -59,10 +59,18 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
             // through the curled underside.
             view.backgroundColor = content.backgroundColor ?? .systemBackground
             view.clipsToBounds = true
-            content.translatesAutoresizingMaskIntoConstraints = true
-            content.frame = view.bounds
-            content.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            content.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(content)
+            // Keep the sheet's own coordinate space intact: the caller hands
+            // over a screen-sized sheet that already has its content placed
+            // at the right spot, so stretching it to `view.bounds` would scale
+            // the text and drop the placement entirely.
+            NSLayoutConstraint.activate([
+                content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                content.topAnchor.constraint(equalTo: view.topAnchor),
+                content.widthAnchor.constraint(equalTo: view.widthAnchor),
+                content.heightAnchor.constraint(equalTo: view.heightAnchor),
+            ])
         }
 
         /// Y offset this page has been given relative to UIKit's curl host.
@@ -73,12 +81,20 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
-            if content.frame != view.bounds {
-                content.frame = view.bounds
+            guard let host = curlHostView() else {
+                content.transform = .identity
+                return
             }
-            guard let host = curlHostView() else { return }
             let shift = view.convert(.zero, to: host).y
-            guard shift >= 0, abs(shift - reportedShift) > 0.5 else { return }
+            // Recompute every layout, including the return to zero, otherwise
+            // a page that was displaced once keeps the offset after UIKit
+            // puts it back.
+            if shift <= 0.5 {
+                content.transform = .identity
+                reportedShift = -1
+                return
+            }
+            guard abs(shift - reportedShift) > 0.5 else { return }
             reportedShift = shift
             DiagLog.write("curl shift measured: \(shift) pt")
             // Cancel the drift: the page keeps the exact position it had
@@ -246,7 +262,10 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
     @MainActor static func endActiveCurls() {
         let running = active
         for presenter in running {
-            presenter.finish()
+            // Tear the sheet down, not just complete it: finishing alone left
+            // the page controller's view on screen after the app went to the
+            // background, so the next turn started behind a stale page.
+            presenter.beginTeardown()
         }
         active.removeAll()
     }

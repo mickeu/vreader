@@ -524,7 +524,11 @@ struct MDReaderContainerView: View {
                 onPageChanged: { newPage in
                     navigator.jumpToPage(newPage)
                     uiState.pagedCurrentPage = newPage
-                    _ = uiState.syncPagedState()
+                    // Persist where the reader actually stopped; dropping this
+                    // offset left the saved position on the page they left.
+                    if let offset = uiState.syncPagedState() {
+                        viewModel.updateScrollPosition(charOffsetUTF16: offset)
+                    }
                 }
             )
             .ignoresSafeArea()

@@ -46,10 +46,6 @@ final class CurlPageViewController: UIViewController {
         self.attributedText = attributedText
         self.config = config
         self.textInsets = textInsets
-        // Existing pages hold the old insets; push the new ones through.
-        for page in pageController?.viewControllers ?? [] {
-            (page as? CurlPageViewController)?.updateTextInsets(textInsets)
-        }
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -219,6 +215,20 @@ final class CurlPageHostViewController: UIViewController,
 
     // MARK: - Inputs
 
+    /// Reverse the containment set up in `loadView` and unhook the callbacks.
+    /// Called from `dismantleUIViewController`; a detached page controller
+    /// that still holds a data source keeps creating pages after teardown.
+    func tearDown() {
+        pageController?.dataSource = nil
+        pageController?.delegate = nil
+        onPageChanged = nil
+        guard let live = pageController else { return }
+        live.willMove(toParent: nil)
+        live.view.removeFromSuperview()
+        live.removeFromParent()
+        pageController = nil
+    }
+
     func apply(
         navigator: NativeTextPageNavigator?,
         attributedText: NSAttributedString?,
@@ -230,7 +240,16 @@ final class CurlPageHostViewController: UIViewController,
         // attributed string on ordinary redraws, so an identity check was true
         // on every single page turn — which rebuilt the page without animation
         // and made the sheet visibly collapse and flash each time.
-        let sameText = (self.attributedText?.length ?? -1) == (attributedText?.length ?? -2)
+        // Content, not length: a one-for-one replacement (simplified→traditional,
+        // a rule swap) keeps the character count and would leave the visible
+        // page showing the pre-change text.
+        let sameText: Bool = {
+            switch (self.attributedText, attributedText) {
+            case (nil, nil): return true
+            case let (old?, new?): return old.isEqual(to: new)
+            default: return false
+            }
+        }()
         let samePagination = self.navigator === navigator
             && (self.navigator?.totalPages ?? -1) == (navigator?.totalPages ?? -2)
         let sameConfig = self.config.fontSize == config.fontSize
@@ -367,15 +386,25 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
         )
     }
 
+    /// SwiftUI is taking the reader down: drop the page controller's links
+    /// before the host is released, otherwise UIKit keeps a data source and
+    /// delegate pointing at a controller that is no longer in the tree.
+    static func dismantleUIViewController(
+        _ host: CurlPageHostViewController,
+        coordinator: Void
+    ) {
+        host.tearDown()
+    }
+
     private var insets: UIEdgeInsets {
-        // Vertical values are TOTALS from the screen edge (the page subtracts
-        // the system's own safe area from them). Horizontal keeps the design's
-        // reading margin.
+        // Same numbers the PAGINATOR subtracted: chrome inset plus the design's
+        // text inset on every side. Dropping the 16 here made the curl surface
+        // 32pt taller than the pages were cut for, so every page gained a line.
         UIEdgeInsets(
-            top: topInset,
+            top: NativePagedContainer.textInset + topInset,
             left: NativePagedContainer.textInset,
             right: NativePagedContainer.textInset,
-            bottom: bottomInset
+            bottom: NativePagedContainer.textInset + bottomInset
         )
     }
 }
