@@ -8,22 +8,6 @@ import UIKit
 
 extension TXTReaderContainerView {
 
-    /// Builds the paged surface with the appearance passed in explicitly.
-    /// Inside this extension the `colorScheme` member resolves to a
-    /// view-builder overload, so callers hand the value in instead.
-    @ViewBuilder
-    func pagedChapterReaderContent(
-        text: String,
-        attributedText: NSAttributedString,
-        scheme: ColorScheme
-    ) -> some View {
-        pagedChapterReaderContentImpl(
-            text: text,
-            attributedText: attributedText,
-            scheme: scheme
-        )
-    }
-
     /// Real TXT pagination is chapter-based. A chapterless document deliberately
     /// stays in continuous scroll; it must not display an inert paged surface.
     var isPagedChapterMode: Bool {
@@ -34,91 +18,6 @@ extension TXTReaderContainerView {
         viewModel.chapterIndex != nil && viewModel.currentChapterText != nil
     }
 
-    private func pagedChapterReaderContentImpl(
-        text: String,
-        attributedText: NSAttributedString,
-        scheme: ColorScheme
-    ) -> some View {
-        GeometryReader { proxy in
-            VStack(spacing: 0) {
-                if let nav = uiState.pageNavigator {
-                    // Field diag: which animation the paged host actually hands
-                    // down, and whether the settings store reached this view at
-                    // all. "仿真 plays like 平移" is unguessable without this.
-                    let _ = DiagLog.write(
-                        "paged host store=\(settingsStore == nil ? "nil" : "ok") anim=\(settingsStore?.pageTurnAnimation.rawValue ?? "nil") defaults=\(UserDefaults.standard.string(forKey: "readerPageTurnAnimation") ?? "unset")"
-                    )
-                    NativeTextPagedView(
-                        navigator: nav,
-                        fullText: attributedText.string,
-                        fullAttributedText: attributedText,
-                        config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
-                        currentPage: uiState.pagedCurrentPage,
-                        pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .slide,
-                        layout: settingsStore?.epubLayout,
-                        contentInsets: EdgeInsets(
-                            top: Self.pagedTopPadding(chromeVisible: isChromeVisible),
-                            leading: 0,
-                            bottom: Self.pagedBottomPadding(chromeVisible: isChromeVisible),
-                            trailing: 0
-                        )
-                    )
-
-                    if nav.totalPages > 0 && !chrome.bottomBarVisible {
-                        Text(String(
-                            format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
-                            uiState.pagedCurrentPage + 1,
-                            nav.totalPages
-                        ))
-                            .font(.caption)
-                            // Same ink as the page text, not a system grey: the
-                            // readout sits on the reader's own background and a
-                            // grey caption read as a different surface.
-                            .foregroundStyle(
-                                Color(settingsStore?.txtViewConfig(for: scheme).textColor ?? .label)
-                            )
-                            // Sits just above the home indicator: the bar
-                            // below the text already ends at the safe area, so
-                            // anything more here floats in empty space.
-                            .padding(.bottom, ReaderSafeAreaResolver.windowSafeAreaBottom + 2)
-                            .accessibilityIdentifier("txtPageIndicator")
-                    }
-                } else {
-                    ProgressView()
-                        .accessibilityIdentifier("txtPaginationLoading")
-                }
-            }
-            // No SwiftUI padding here: the page (and its curl animation) has to
-            // reach the screen edges, otherwise a curl stops at the chrome line.
-            // The chrome insets are handed to the text view instead.
-            .background(Color(settingsStore?.txtViewConfig(for: scheme).backgroundColor ?? .systemBackground))
-            .onAppear {
-                schedulePagedRepagination(
-                    attributedText: attributedText,
-                    viewportSize: Self.paginatorViewportSize(proxy: proxy.size, chromeVisible: isChromeVisible)
-                )
-            }
-            .onChange(of: proxy.size) { _, newSize in
-                schedulePagedRepagination(
-                    attributedText: attributedText,
-                    viewportSize: Self.paginatorViewportSize(proxy: newSize, chromeVisible: isChromeVisible)
-                )
-            }
-            .onChange(of: isChromeVisible) { _, newValue in
-                schedulePagedRepagination(
-                    attributedText: attributedText,
-                    viewportSize: Self.paginatorViewportSize(proxy: proxy.size, chromeVisible: newValue)
-                )
-            }
-            .onChange(of: ObjectIdentifier(attributedText)) { _, _ in
-                schedulePagedRepagination(
-                    attributedText: attributedText,
-                    viewportSize: Self.paginatorViewportSize(proxy: proxy.size, chromeVisible: isChromeVisible)
-                )
-            }
-        }
-        .accessibilityIdentifier("txtReaderPagedChapterContent")
-    }
 
     /// 仿真 reader: the system page-curl controller IS the surface, laid out
     /// edge to edge so the sheet folds from the top of the display. Kept out of
@@ -207,6 +106,10 @@ extension TXTReaderContainerView {
                         }
                     }
                 )
+                // The transition style is fixed when the page controller is
+                // created, so switching 平移 ↔ 仿真 has to recreate the whole
+                // representable rather than update it in place.
+                .id(settingsStore?.pageTurnAnimation)
                 .ignoresSafeArea()
 
                 if nav.totalPages > 0 && !chrome.bottomBarVisible {

@@ -482,25 +482,16 @@ struct TXTReaderContainerView: View {
             // readable continuous content until chapterless pagination exists.
             chapterlessPagedFallbackView
         } else if isPagedChapterMode,
-                  settingsStore?.pageTurnAnimation == .curl,
                   let chapterText = viewModel.currentChapterText,
                   let attrStr = chapterAttrString {
-            // 仿真 has its own full-screen surface; it must not go through the
-            // paged stack, which would clip the curl to the text box.
+            // One paged surface for BOTH animations: 仿真 and 平移 differ only
+            // in the page controller's transition style. Two separate paged
+            // implementations is what made "switch mode" fragile.
             curlPagedReaderContent(
                 text: chapterText,
                 attributedText: attrStr,
                 scheme: colorScheme
             )
-        } else if isPagedChapterMode,
-                  let chapterText = viewModel.currentChapterText,
-                  let attrStr = chapterAttrString {
-            // Bug #284 / GH #1261: paged layout renders the current chapter one
-            // page at a time via NativeTextPagedView, and page-turns cross
-            // chapter boundaries (design §2.2). Before this, paged TXT fell
-            // through to the scrollable chapterReaderContent below and could
-            // not advance past a chapter except via the TOC.
-            pagedChapterReaderContent(text: chapterText, attributedText: attrStr, scheme: colorScheme)
         } else if let chapterText = viewModel.currentChapterText,
                   let attrStr = chapterAttrString {
             // Chapter-based display (WI-6) — scroll single-chapter path.

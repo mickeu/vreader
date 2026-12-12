@@ -242,6 +242,17 @@ final class CurlPageHostViewController: UIViewController,
     /// they no longer own the sync flag.
     private var syncGeneration = 0
 
+    /// `.pageCurl` when the reader wants 仿真, `.scroll` for 平移.
+    private(set) var isCurl: Bool
+
+    init(isCurl: Bool) {
+        self.isCurl = isCurl
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
 
     /// Page source. Supplied by the SwiftUI wrapper and kept current.
     var navigator: NativeTextPageNavigator?
@@ -261,12 +272,19 @@ final class CurlPageHostViewController: UIViewController,
         super.viewDidLoad()
         view.backgroundColor = config.backgroundColor
 
+        // Slide and curl are the SAME reader here: one paged data model, one
+        // page controller, and only the transition style differs. That is how
+        // a reading app with a smooth mode switch does it — the alternative
+        // (two different paged implementations) is where "switching breaks the
+        // book" came from.
         let controller = UIPageViewController(
-            transitionStyle: .pageCurl,
+            transitionStyle: isCurl ? .pageCurl : .scroll,
             navigationOrientation: .horizontal,
             // Single page: the spine sits on the leading edge and cannot be
             // overridden to `.mid` the way a two-page spread's can.
-            options: [.spineLocation: UIPageViewController.SpineLocation.min.rawValue]
+            options: isCurl
+                ? [.spineLocation: UIPageViewController.SpineLocation.min.rawValue]
+                : [:]
         )
         controller.dataSource = self
         controller.delegate = self
@@ -435,6 +453,8 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
     let fullText: String
     let config: TXTViewConfig
     let currentPage: Int
+    /// 仿真 (.pageCurl) or 平移 (.scroll). Everything else is identical.
+    let isCurl: Bool
     /// Top bar + status bar, so the first line clears the glass while the sheet
     /// itself still reaches the top of the display.
     let topInset: CGFloat
@@ -442,7 +462,7 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
     let onPageChanged: (Int) -> Void
 
     func makeUIViewController(context: Context) -> CurlPageHostViewController {
-        let host = CurlPageHostViewController()
+        let host = CurlPageHostViewController(isCurl: isCurl)
         host.onPageChanged = onPageChanged
         host.apply(
             navigator: navigator,

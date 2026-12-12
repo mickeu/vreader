@@ -85,11 +85,9 @@ struct MDReaderContainerView: View {
                     errorView(message: errorMessage)
                 } else if let attrStr = viewModel.renderedAttributedString {
                     if isPagedMode, let nav = uiState.pageNavigator {
-                        if settingsStore?.pageTurnAnimation == .curl {
-                            curlPagedReaderContent(attributedString: attrStr, navigator: nav)
-                        } else {
-                            pagedReaderContent(attributedString: attrStr, navigator: nav)
-                        }
+                        // Same as TXT: one paged surface, the animation is only
+                        // a transition style.
+                        curlPagedReaderContent(attributedString: attrStr, navigator: nav)
                     } else {
                         readerContent(attributedString: attrStr)
                     }
@@ -397,108 +395,6 @@ struct MDReaderContainerView: View {
         .accessibilityIdentifier("mdReaderError")
     }
 
-    @ViewBuilder
-    private func pagedReaderContent(
-        attributedString: NSAttributedString,
-        navigator: NativeTextPageNavigator
-    ) -> some View {
-        // Bug #215 / GH #837 — design: dev-docs/designs/vreader-fidelity-v1/
-        // project/design-notes/reader-navigation.md §3.
-        //
-        // §3.1 chrome-aware content inset: the bottom-of-screen chrome
-        // (`ReaderBottomChrome`) is an opaque overlay, not a sibling sized
-        // to take real estate. Without an explicit bottom padding the paged
-        // page renders UNDER the chrome and the last 1–2 lines + the page
-        // indicator are occluded ("clipped mid-line" symptom). The padding
-        // is chrome-aware: when chrome is visible we reserve roughly the
-        // chrome's height + the design's 8pt breath above its hairline rule;
-        // when chrome is hidden we leave only 56pt (the design's "no
-        // duplicate indicator" baseline) so the page extends to the edge.
-        //
-        // §3.2 de-duplicated page indicator: when chrome is visible, the
-        // chrome's leading label already surfaces the page count — hide the
-        // content-bottom indicator to avoid duplicating it. When chrome is
-        // hidden, show the indicator at the page edge in compact "X / Y"
-        // form (the design's preferred chrome-hidden format).
-        //
-        // GeometryReader threads the measured `NativeTextPagedView` box
-        // through `updatePagination` so pagination matches the renderer's
-        // actual size (Cause 1 in the bug doc: `UIScreen.main.bounds.size`
-        // packed too many glyphs per page; mis-sized pages truncated
-        // mid-line).
-        GeometryReader { proxy in
-            VStack(spacing: 0) {
-                NativeTextPagedView(
-                    navigator: navigator,
-                    fullText: attributedString.string,
-                    fullAttributedText: attributedString,
-                    config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
-                    currentPage: uiState.pagedCurrentPage,
-                    pageTurnAnimation: settingsStore?.pageTurnAnimation ?? .slide,
-                    layout: settingsStore?.epubLayout
-                )
-
-                if navigator.totalPages > 0 && !chrome.bottomBarVisible {
-                    Text(String(format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary.opacity(0.6))
-                        .padding(.bottom, 4)
-                        .accessibilityIdentifier("mdPageIndicator")
-                }
-            }
-            .padding(.bottom, Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible))
-            .onAppear {
-                updatePaginationIfNeeded(
-                    viewportSize: Self.paginatorViewportSize(
-                        proxy: proxy.size, chromeVisible: chrome.bottomBarVisible
-                    )
-                )
-            }
-            .onChange(of: proxy.size) { _, newSize in
-                updatePaginationIfNeeded(
-                    viewportSize: Self.paginatorViewportSize(
-                        proxy: newSize, chromeVisible: chrome.bottomBarVisible
-                    )
-                )
-            }
-            // Codex audit Round-1 High #2: chrome toggle changes the
-            // textView's usable height (the VStack's `.padding(.bottom, …)`
-            // resolves to a different value, the indicator appears, etc.).
-            // Re-paginate when chrome visibility flips so the page
-            // boundaries stay in sync with what the renderer actually
-            // displays.
-            .onChange(of: chrome.bottomBarVisible) { _, newValue in
-                updatePaginationIfNeeded(
-                    viewportSize: Self.paginatorViewportSize(
-                        proxy: proxy.size, chromeVisible: newValue
-                    )
-                )
-            }
-        }
-        .accessibilityIdentifier("mdReaderPagedContent")
-    }
-
-    /// Bug #215 / GH #837 — Codex audit Round-1 High #1: computes the
-    /// EFFECTIVE per-page viewport for the paginator, accounting for the
-    /// VStack's chrome-aware bottom padding, the page indicator's reserved
-    /// height when chrome is hidden, and the paged textView's
-    /// `textContainerInset` (16pt all sides). The paginator's
-    /// `NSTextContainer` is sized to match the renderer's interior text
-    /// box — pages computed at this size land exactly inside the rendered
-    /// textView with no mid-line truncation.
-    ///
-    /// Extracted `static` so the formula is unit-testable and lockable.
-    /// Width: `proxy.width - 2 × textInset` (horizontal inset is unchanged
-    /// by chrome / indicator). Height: `proxy.height - bottomPadding -
-    /// indicatorReserved - 2 × textInset`. `indicatorReserved` is 24pt
-    /// when chrome is hidden (the indicator's font.caption text + 4pt
-    /// bottom padding, ≈20pt total, rounded to 24 for safety) and 0pt
-    /// when chrome is visible (the indicator is hidden by `if !chrome.bottomBarVisible`).
-    /// Clamped to a positive minimum so the paginator never receives a
-    /// degenerate size.
-    /// 仿真 for MD: the same full-screen system curl surface TXT uses. Kept
-    /// out of the paged VStack so the sheet folds from the display edge rather
-    /// than from the text box.
     @MainActor
     @ViewBuilder
     private func curlPagedReaderContent(
@@ -531,6 +427,8 @@ struct MDReaderContainerView: View {
                     }
                 }
             )
+            // Transition style cannot change in place — recreate on switch.
+            .id(settingsStore?.pageTurnAnimation)
             .ignoresSafeArea()
 
             if navigator.totalPages > 0 && !chrome.bottomBarVisible {
