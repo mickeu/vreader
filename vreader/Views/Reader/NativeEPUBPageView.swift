@@ -113,7 +113,7 @@ final class EPUBChapterWebView: NSObject, WKNavigationDelegate {
         (function () {
           var style = document.createElement('style');
           style.id = 'vreader-page-css';
-          style.textContent = \(Self.jsString(css + paginationCSS));
+          style.textContent = \(Self.jsString(css + Self.paginationCSS(insets: chapter.lastInsets)));
           document.head.appendChild(style);
         })();
         """
@@ -125,6 +125,16 @@ final class EPUBChapterWebView: NSObject, WKNavigationDelegate {
     /// Horizontal page columns: the chapter is laid out as N screen-wide
     /// columns and each page view scrolls to its own. `column-count: 1` used to
     /// force a single tall column, so every chapter measured as one page.
+    /// The chapter does not know the reading band until a page lays it out;
+    /// `lastInsets` is what the most recent page asked for.
+    var lastInsets: UIEdgeInsets = .zero
+
+    static func paginationCSS(insets: UIEdgeInsets) -> String {
+        paginationCSSTemplate
+            .replacingOccurrences(of: "LEFTpx", with: "\(Int(insets.left))px")
+            .replacingOccurrences(of: "RIGHTpx", with: "\(Int(insets.right))px")
+    }
+
     private static let paginationCSSTemplate = """
     html, body { margin: 0; padding: 0; }
     html { height: 100%; }
@@ -243,6 +253,7 @@ final class NativeEPUBPageView: UIView, PagedPageView {
     }
 
     func applyPageInsets(_ insets: UIEdgeInsets) {
+        if chapter.lastInsets != insets { chapter.lastInsets = insets }
         guard self.insets != insets else { return }
         self.insets = insets
         setNeedsLayout()
