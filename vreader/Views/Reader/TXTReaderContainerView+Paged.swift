@@ -264,13 +264,16 @@ extension TXTReaderContainerView {
     /// drawn over the content, so without this the first line sat under the
     /// title bar; the safe-area inset alone is not enough because the custom
     /// chrome adds its own bar on top of it.
+    /// Distance from the TOP OF THE SCREEN to the first line, in points.
+    ///
+    /// Measured from a screenshot: the glass's lower edge sits at 107pt on a
+    /// Dynamic Island device, so 110 puts the first line just under it. This is
+    /// a total distance, not an inset to be added to anything — the page view is
+    /// positioned at this offset rather than padded by it.
+    static let firstLineTop: CGFloat = 110
+
     @MainActor static func pagedTopPadding(chromeVisible: Bool) -> CGFloat {
-        let safeTop = ReaderSafeAreaResolver.windowSafeAreaTop
-        // The glass's own height, nothing more: the first line starts right
-        // under it. The extra 12pt "breath" added earlier turned into a visible
-        // band of empty page — the reader's words, and the paginator uses this
-        // same number so no line is lost either way.
-        return safeTop + (chromeVisible ? ReaderTopChrome.barHeight : 8)
+        firstLineTop
     }
 
     /// Height the paged text must leave free below it. When the chrome is

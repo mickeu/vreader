@@ -434,8 +434,7 @@ struct MDReaderContainerView: View {
                 // Same fixed distance below the glass as TXT. MD's paginator
                 // reserved nothing at the top, so this must be mirrored there
                 // too or a page gains a line.
-                topInset: ReaderSafeAreaResolver.windowSafeAreaTop
-                    + ReaderTopChrome.barHeight,
+                topInset: TXTReaderContainerView.firstLineTop,
                 // Exactly what `paginatorViewportSize` reserved, indicator
                 // included: a page cut for less height repeats its last line.
                 bottomInset: Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible)
@@ -477,8 +476,9 @@ struct MDReaderContainerView: View {
         // as well. Gating it on chrome visibility cut every page for a taller
         // area than it was drawn in whenever the bars were hidden.
         // Same rule as TXT: the glass's height and nothing more.
-        let topPad: CGFloat = ReaderSafeAreaResolver.windowSafeAreaTop
-            + (chromeVisible ? ReaderTopChrome.barHeight : 8)
+        // Same absolute rule as TXT: first line 110pt below the top of the
+        // screen, measured from a screenshot, not assembled from parts.
+        let topPad: CGFloat = TXTReaderContainerView.firstLineTop
         let width = max(proxy.width - 2 * inset, 1)
         // No extra 16pt on the vertical axis: topPad/bottomPad are total
         // distances and the curl page uses them as-is.

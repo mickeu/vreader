@@ -183,43 +183,47 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         true
     }
 
-    /// Called when the host's chrome state changes while this page is alive.
-    func updateTextInsets(_ insets: UIEdgeInsets) {
-        textInsets = insets
-        setNeedsLayout()
-    }
-
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if pageView.frame != view.bounds {
-            pageView.frame = view.bounds
-        }
-        applyInsetsForActualPosition()
+        applyFrameForActualPosition()
         cancelCurlShiftIfNeeded()
     }
 
-    /// The requested insets are TOTAL distances from the screen edge. If the
-    /// page controller has already inset this page (it does when the host is
-    /// laid out inside the safe area), adding the full total again doubles the
-    /// gap above the first line — which is what made the page look empty at the
-    /// top. Measure where the page really starts and subtract only that.
-    private func applyInsetsForActualPosition() {
-        guard let window = view.window else { return }
-        let origin = view.convert(CGPoint.zero, to: window)
-        var effective = textInsets
-        effective.top = max(textInsets.top - origin.y, 0)
-        let gapBelow = window.bounds.maxY - (origin.y + view.bounds.height)
-        effective.bottom = max(textInsets.bottom - max(gapBelow, 0), 0)
-        if pageView.textInsets != effective {
-            pageView.textInsets = effective
-            DiagLog.write("page insets top=\(effective.top) bottom=\(effective.bottom) viewY=\(origin.y)")
+    /// Place the page view so the first line lands `textInsets.top` points below
+    /// the TOP OF THE SCREEN — not below the top of this view.
+    ///
+    /// UIKit hands the page controller's children an already-inset frame, so
+    /// padding by the full distance pushed the text down twice (measured: 175pt
+    /// instead of 110). Positioning the subview instead of padding it removes
+    /// that class of double count for good.
+    private func applyFrameForActualPosition() {
+        let anchor = view.window ?? view
+        let screenTop = view.convert(CGPoint.zero, to: anchor).y
+        let bottomInset = textInsets.bottom
+        let localTop = max(textInsets.top - screenTop, 0)
+        let height = max(view.bounds.height - localTop - bottomInset, 1)
+        let target = CGRect(
+            x: view.bounds.minX,
+            y: view.bounds.minY + localTop,
+            width: view.bounds.width,
+            height: height
+        )
+        if pageView.frame != target {
+            pageView.frame = target
+            DiagLog.write(
+                "page frame top=\(target.minY) h=\(target.height) screenTop=\(screenTop) want=\(textInsets.top)"
+            )
+        }
+        // Padding inside the box is horizontal only; the vertical placement is
+        // the frame above.
+        let inner = UIEdgeInsets(
+            top: 0, left: textInsets.left, bottom: 0, right: textInsets.right
+        )
+        if pageView.textInsets != inner {
+            pageView.textInsets = inner
         }
     }
 
-    /// The requested insets are TOTAL distances from the screen edge. The
-    /// page fills the screen, so nothing has to be taken off them: subtracting
-    /// the page's origin inside UIKit's curl host swallowed the bar height and
-    /// the breath with it, leaving the first line almost against the glass.
     /// The system moves the page inside the curl host while folding. Left alone
     /// the text slides under the sheet and the first line jumps on every turn.
     private func cancelCurlShiftIfNeeded() {
