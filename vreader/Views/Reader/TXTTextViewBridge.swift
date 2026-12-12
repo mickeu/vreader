@@ -147,6 +147,10 @@ struct TXTTextViewBridge: UIViewRepresentable {
         )
         doubleTapRecognizer.numberOfTapsRequired = 2
         doubleTapRecognizer.delegate = context.coordinator
+        // Recorded so the delegate can let these two through while refusing
+        // every other tap.
+        context.coordinator.ownTap = tapRecognizer
+        context.coordinator.ownDoubleTap = doubleTapRecognizer
         tapRecognizer.require(toFail: doubleTapRecognizer)
         textView.addGestureRecognizer(doubleTapRecognizer)
         // UITextView ships its own double-tap recogniser that selects a word.

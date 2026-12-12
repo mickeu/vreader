@@ -387,6 +387,15 @@ extension TXTTextViewBridge {
         /// double tap or a swipe must leave the text alone. Same rule as the
         /// chunked scroll layout so both TXT surfaces read alike.
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            // The reader's OWN tap and double tap must pass: the rule below
+            // refuses every tap so a word is never selected by a tap, and
+            // without this exemption it refused those two as well — the local
+            // double tap failed at once, the text view's built-in one took
+            // over, and a double tap selected a word instead of opening the
+            // bottom bar.
+            if gestureRecognizer === ownTap || gestureRecognizer === ownDoubleTap {
+                return true
+            }
             guard let textView = gestureRecognizer.view as? UITextView else { return true }
             if gestureRecognizer is UILongPressGestureRecognizer { return true }
             if let pan = gestureRecognizer as? UIPanGestureRecognizer {
@@ -458,6 +467,11 @@ extension TXTTextViewBridge {
             }
             return UIMenu(children: [])
         }
+
+        /// The reader's own tap handlers, exempted from the "no tap may select"
+        /// rule in `gestureRecognizerShouldBegin`.
+        weak var ownTap: UITapGestureRecognizer?
+        weak var ownDoubleTap: UITapGestureRecognizer?
 
         /// True between a long press starting and the finger lifting. Only a
         /// selection born in that window is allowed to survive.

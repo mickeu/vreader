@@ -272,6 +272,22 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             target: context.coordinator,
             action: #selector(Coordinator.handleContentDoubleTap)
         )
+        // Only a long press may start a selection. This is our own recogniser:
+        // it flips a flag the selection delegate reads and never touches
+        // UIKit's recognisers, which is the difference between this and the
+        // delegate rewrite that crashed on every open.
+        if context.coordinator.selectionGate == nil {
+            let gate = UILongPressGestureRecognizer(
+                target: context.coordinator,
+                action: #selector(Coordinator.handleSelectionGate(_:))
+            )
+            gate.minimumPressDuration = 0.35
+            gate.cancelsTouchesInView = false
+            gate.delegate = context.coordinator
+            tableView.addGestureRecognizer(gate)
+            context.coordinator.selectionGate = gate
+        }
+
         doubleTapRecognizer.numberOfTapsRequired = 2
         // Claims the touch the moment it lands, before UIKit's own text view
         // recognisers see it, so the word never gets selected in the first
@@ -1226,9 +1242,33 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         // MARK: - UITextViewDelegate
 
         /// Tracks selection changes for feature parity with TXTTextViewBridge (bug #54).
+        /// The long-press gate. Weak: the table owns the recogniser.
+        weak var selectionGate: UILongPressGestureRecognizer?
+        /// True while that long press is down; a selection made outside it is
+        /// discarded below.
+        var selectionInProgress = false
+
+        @objc func handleSelectionGate(_ gesture: UILongPressGestureRecognizer) {
+            switch gesture.state {
+            case .began: selectionInProgress = true
+            case .ended, .cancelled, .failed: selectionInProgress = false
+            default: break
+            }
+        }
+
         func textViewDidChangeSelection(_ textView: UITextView) {
             // Suppress during text replacement to prevent crash (bug #47 v11)
             if let htv = textView as? HighlightableTextView, htv.isReplacingText { return }
+            // A tap or double tap that made UIKit select a word is dropped
+            // here — deferred one turn so it cannot cut the double tap short.
+            if textView.selectedRange.length > 0, !selectionInProgress {
+                let dropped = textView.selectedRange
+                DispatchQueue.main.async { [weak textView] in
+                    guard let textView, textView.selectedRange == dropped else { return }
+                    textView.selectedRange = NSRange(location: 0, length: 0)
+                }
+                return
+            }
             let nsRange = textView.selectedRange
             guard nsRange.length > 0 else {
                 // Bug #350: a collapsed selection clears the fallback's
