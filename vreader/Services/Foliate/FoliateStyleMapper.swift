@@ -37,7 +37,7 @@ enum FoliateStyleMapper {
         textColor: String?,
         backgroundColor: String?,
         accentColor: String? = nil,
-        topPaddingPoints: Int = Int(ReaderTextMetrics.firstLineTop)
+        topPaddingPoints: Int = 0
     ) -> String {
         let clampedSize = FoliateJSEscaper.clampFontSize(fontSize)
         let clampedHeight = FoliateJSEscaper.clampLineHeight(lineHeight)
@@ -46,7 +46,10 @@ enum FoliateStyleMapper {
         // Paged layout keeps the same first-line rule as the native formats: the
         // first line starts `topPaddingPoints` below the top of the screen. The
         // web view is full-bleed, so that space has to come from the document.
-        // Scrolling passes 0 — its text runs under the glass.
+        // Defaults to 0 — scrolling text runs under the glass, and a caller that
+        // wants the paged inset has to ask for it. Defaulting to the target and
+        // relying on every scroll call site to pass 0 is how AZW3 scrolling got
+        // a 120px band it never wanted.
         if topPaddingPoints > 0 {
             rules.append("body { padding-top: \(topPaddingPoints)px !important; }")
         }

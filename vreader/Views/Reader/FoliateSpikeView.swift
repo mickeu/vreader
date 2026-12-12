@@ -81,7 +81,12 @@ struct FoliateSpikeView: View {
             lineHeight: lineHeight,
             fontFamily: nil,
             textColor: themeColors?.ink,
-            backgroundColor: themeColors?.background
+            backgroundColor: themeColors?.background,
+            // Same rule as every other format: the fixed first-line inset is a
+            // PAGED rule. Scrolling runs under the glass.
+            topPaddingPoints: store?.epubLayout == .paged
+                ? Int(ReaderTextMetrics.firstLineTop)
+                : 0
         )
         // Bug #304: append the `.vreader-bilingual` interlinear rule so the
         // bilingual blocks the Foliate bilingual JS injects get the designed

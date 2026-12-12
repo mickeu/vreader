@@ -35,10 +35,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// Full-screen paper behind the text, so the sheet runs under the chrome.
     private let backdrop = UIView()
 
-    /// The word under the current long press, for the edit menu's actions.
-    private var pendingSelection: NSRange?
-    private lazy var editMenuInteraction = UIEditMenuInteraction(delegate: self)
-
     init(
         index: Int,
         attributedText: NSAttributedString,
@@ -88,7 +84,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         longPress.delegate = self
         view.addGestureRecognizer(longPress)
 
-        view.addInteraction(editMenuInteraction)
     }
 
     override func viewDidLayoutSubviews() {
@@ -166,16 +161,23 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         else { return }
 
         pageView.selectedRange = word
-        pendingSelection = word
-        editMenuInteraction.presentEditMenu(
-            with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point)
+        // The reader's OWN card, through the same notification the scrolling
+        // path uses — a system edit menu here meant paged and scrolling showed
+        // two different cards for the same gesture.
+        let nsText = pageView.attributedText?.string as NSString?
+        TXTBridgeShared.postSelectionNotification(
+            .readerSelectionPopoverRequested,
+            selectedText: nsText?.substring(with: word) ?? "",
+            sourceRange: NSRange(
+                location: globalStart + word.location,
+                length: word.length
+            )
         )
         DiagLog.write("long press selected \(word.length) chars")
     }
 
     private func clearSelection() {
         pageView.selectedRange = nil
-        pendingSelection = nil
     }
 
     /// Every gesture may run alongside the others; the page controller's own
@@ -196,42 +198,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
 // MARK: - Selection card
 
-extension CurlPageViewController: UIEditMenuInteractionDelegate {
-    /// The reader's own card — highlight / note / define / translate — because
-    /// that card is a product feature, not a rendering detail of a text view.
-    ///
-    /// The protocol declares these methods nonisolated; this class is main-actor
-    /// bound, so each one hops onto the main actor explicitly.
-    nonisolated func editMenuInteraction(
-        _ interaction: UIEditMenuInteraction,
-        menuFor configuration: UIEditMenuConfiguration,
-        suggestedActions: [UIMenuElement]
-    ) -> UIMenu? {
-        MainActor.assumeIsolated {
-            guard let pendingSelection,
-                  let nsText = pageView.attributedText?.string as NSString?
-            else { return nil }
-            return TXTBridgeShared.buildReaderEditMenu(
-                selectedText: nsText.substring(with: pendingSelection),
-                sourceRange: NSRange(
-                    location: globalStart + pendingSelection.location,
-                    length: pendingSelection.length
-                ),
-                suggestedActions: suggestedActions
-            )
-        }
-    }
-
-    nonisolated func editMenuInteraction(
-        _ interaction: UIEditMenuInteraction,
-        willDismissMenuFor configuration: UIEditMenuConfiguration,
-        animator: UIEditMenuInteractionAnimating?
-    ) {
-        MainActor.assumeIsolated {
-            clearSelection()
-        }
-    }
-}
 
 // MARK: - Host
 

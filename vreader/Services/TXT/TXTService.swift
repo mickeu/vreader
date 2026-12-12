@@ -541,7 +541,32 @@ actor TXTService: TXTServiceProtocol {
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
         let stableKey = "\(url.lastPathComponent)-\(size)"
             .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "unknown"
-        return cacheBase.appendingPathComponent("chapter-index/\(stableKey)")
+        let dir = cacheBase.appendingPathComponent("chapter-index/\(stableKey)")
+        migrateFromCachesIfNeeded(dir, stableKey: stableKey)
+        return dir
+    }
+
+    /// One-time move of a book's cache from the old `Library/Caches` home.
+    ///
+    /// `Caches` is system-purgeable, which is why the cache lives in Application
+    /// Support now. Readers who already had an index there would otherwise pay a
+    /// full rebuild on their next open — once per book, silently.
+    private static func migrateFromCachesIfNeeded(_ dir: URL, stableKey: String) {
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: dir.path) else { return }
+        guard let cachesBase = fm.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+        let legacy = cachesBase.appendingPathComponent("chapter-index/\(stableKey)")
+        guard fm.fileExists(atPath: legacy.path) else { return }
+
+        try? fm.createDirectory(
+            at: dir.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        do {
+            try fm.moveItem(at: legacy, to: dir)
+        } catch {
+            // Keep the old location usable rather than losing the work.
+            try? fm.copyItem(at: legacy, to: dir)
+        }
     }
 
     /// Returns the modification date of a file.
