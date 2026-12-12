@@ -729,11 +729,15 @@ final class NativePagedContainer: UIView, UIGestureRecognizerDelegate, UITextVie
     /// Adds the caller's chrome insets on top of the design's text inset so
     /// pagination and rendering agree on the usable interior.
     func applyContentInsets(_ insets: EdgeInsets) {
+        // Vertical values arrive as TOTAL distances from the screen edge, the
+        // same numbers the curl surface and the paginator use. Adding the 16pt
+        // reading inset on top of them here made sliding pages fit one line
+        // less than they were cut for.
         let base = Self.textInset
         let next = UIEdgeInsets(
-            top: base + insets.top,
+            top: insets.top,
             left: base + insets.leading,
-            bottom: base + insets.bottom,
+            bottom: insets.bottom,
             right: base + insets.trailing
         )
         // Changing the inset moves the text origin. Re-park the content offset

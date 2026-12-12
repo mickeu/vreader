@@ -1333,13 +1333,15 @@ struct TXTReaderContainerView: View {
             return nil
         }
         let inset = NativePagedContainer.textInset
+        // Same vertical rule as the paged surfaces: the paddings are totals,
+        // no extra 16pt on top or bottom. Otherwise the scroll readout quoted a
+        // smaller page than the reader actually sees.
         let usable = CGSize(
             width: max(viewport.width - 2 * inset, 1),
             height: max(
                 viewport.height
                     - pagedTopPadding(chromeVisible: chromeVisible)
-                    - pagedBottomPadding(chromeVisible: chromeVisible)
-                    - 2 * inset,
+                    - pagedBottomPadding(chromeVisible: chromeVisible),
                 1
             )
         )
