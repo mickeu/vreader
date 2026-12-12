@@ -454,7 +454,7 @@ struct MDReaderContainerView: View {
                 // included: a page cut for less height repeats its last line.
                 // No readout reservation: the page number moved to the settings
                 // card, so reserving 24pt for it left a band under the last line.
-                bottomInset: Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible),
+                bottomInset: Self.pagedBottomPadding(),
                 onPageChanged: { newPage in
                     navigator.jumpToPage(newPage)
                     uiState.pagedCurrentPage = newPage
@@ -480,8 +480,7 @@ struct MDReaderContainerView: View {
         proxy: CGSize,
         chromeVisible: Bool
     ) -> CGSize {
-        let bottomPad = pagedBottomPadding(chromeVisible: chromeVisible)
-        let indicatorHeight: CGFloat = 0 // the readout lives in the settings card
+        let bottomPad = pagedBottomPadding()
         let inset = ReaderTextMetrics.textInset
         // The curl surface always keeps the first line at a fixed distance
         // below the glass, so the paginator has to reserve it unconditionally
@@ -494,7 +493,7 @@ struct MDReaderContainerView: View {
         let width = max(proxy.width - 2 * inset, 1)
         // No extra 16pt on the vertical axis: topPad/bottomPad are total
         // distances and the curl page uses them as-is.
-        let height = max(proxy.height - topPad - bottomPad - indicatorHeight, 1)
+        let height = max(proxy.height - topPad - bottomPad, 1)
         return CGSize(width: width, height: height)
     }
 
@@ -526,8 +525,10 @@ struct MDReaderContainerView: View {
     ///
     /// Extracted `static` so a unit test can lock the formula without
     /// touching the view hierarchy.
-    static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
-        chromeVisible ? 128 + 8 : 56
+    /// Constant, like TXT: the bottom bar floats over the page, so showing it
+    /// must not shrink the layout box and re-paginate the chapter.
+    static func pagedBottomPadding() -> CGFloat {
+        ReaderBottomChrome.textBottomReserve
     }
 
     @ViewBuilder

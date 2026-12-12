@@ -1350,8 +1350,8 @@ struct TXTReaderContainerView: View {
             width: max(viewport.width - 2 * inset, 1),
             height: max(
                 viewport.height
-                    - pagedTopPadding(chromeVisible: chromeVisible)
-                    - pagedBottomPadding(chromeVisible: chromeVisible),
+                    - pagedTopPadding()
+                    - pagedBottomPadding(),
                 1
             )
         )

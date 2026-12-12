@@ -38,28 +38,19 @@ extension TXTReaderContainerView {
                 .onAppear {
                     schedulePagedRepagination(
                         attributedText: attributedText,
-                        viewportSize: Self.paginatorViewportSize(
-                            proxy: proxy.size,
-                            chromeVisible: isChromeVisible
-                        )
+                        viewportSize: Self.paginatorViewportSize(proxy: proxy.size)
                     )
                 }
                 .onChange(of: proxy.size) { _, newSize in
                     schedulePagedRepagination(
                         attributedText: attributedText,
-                        viewportSize: Self.paginatorViewportSize(
-                            proxy: newSize,
-                            chromeVisible: isChromeVisible
-                        )
+                        viewportSize: Self.paginatorViewportSize(proxy: newSize)
                     )
                 }
                 .onChange(of: ObjectIdentifier(attributedText)) { _, _ in
                     schedulePagedRepagination(
                         attributedText: attributedText,
-                        viewportSize: Self.paginatorViewportSize(
-                            proxy: proxy.size,
-                            chromeVisible: isChromeVisible
-                        )
+                        viewportSize: Self.paginatorViewportSize(proxy: proxy.size)
                     )
                 }
         }
@@ -96,10 +87,10 @@ extension TXTReaderContainerView {
                     config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
                     currentPage: uiState.pagedCurrentPage,
                     isCurl: settingsStore?.pageTurnAnimation == .curl,
-                    topInset: Self.pagedTopPadding(chromeVisible: isChromeVisible),
+                    topInset: Self.pagedTopPadding(),
                     // Exactly what the paginator reserved: a page that fits one
                     // line more than it was cut for repeats it on the next page.
-                    bottomInset: Self.pagedBottomPadding(chromeVisible: isChromeVisible),
+                    bottomInset: Self.pagedBottomPadding(),
                     onPageChanged: { newPage in
                         // The navigator's own cursor must move with the paper.
                         // Left behind, every later notification-driven turn
@@ -274,9 +265,8 @@ extension TXTReaderContainerView {
     /// The chrome floats over the page, so showing or hiding it must not change
     /// the layout box — a changing box re-paginates the chapter and the text
     /// visibly jumps. The first line stays where the reader set it either way.
-    @MainActor static func pagedTopPadding(chromeVisible: Bool) -> CGFloat {
-        _ = chromeVisible
-        return ReaderTextMetrics.firstLineTop
+    @MainActor static func pagedTopPadding() -> CGFloat {
+        ReaderTextMetrics.firstLineTop
     }
 
     /// Height the paged text must leave free below it. When the chrome is
@@ -288,16 +278,15 @@ extension TXTReaderContainerView {
     /// re-flow the text, which is what "the text gets pushed up" was. Reserving
     /// only a small breath means the bar simply floats over the last lines, the
     /// same way the top glass already floats over the first.
-    @MainActor static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
-        _ = chromeVisible
-        return ReaderBottomChrome.textBottomReserve
+    @MainActor static func pagedBottomPadding() -> CGFloat {
+        ReaderBottomChrome.textBottomReserve
     }
 
     /// Footprint of the page readout shown under the text when the bottom bar
     /// is away. The paginator subtracts exactly this, and the readout occupies
     /// exactly this, so a page never ends with a clipped or repeated line.
 
-    @MainActor static func paginatorViewportSize(proxy: CGSize, chromeVisible: Bool) -> CGSize {
+    @MainActor static func paginatorViewportSize(proxy: CGSize) -> CGSize {
         let indicatorHeight: CGFloat = 0 // no bottom readout to reserve for
         let inset = ReaderTextMetrics.textInset
         return CGSize(
@@ -308,8 +297,8 @@ extension TXTReaderContainerView {
             // cut every page for less height than it is drawn in.
             height: max(
                 proxy.height
-                    - pagedTopPadding(chromeVisible: chromeVisible)
-                    - pagedBottomPadding(chromeVisible: chromeVisible)
+                    - pagedTopPadding()
+                    - pagedBottomPadding()
                     - indicatorHeight,
                 1
             )
