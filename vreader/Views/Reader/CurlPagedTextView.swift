@@ -96,7 +96,9 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         // is detected twice over anyway — by this recogniser when it wins, and
         // by the rejection of the word TextKit selects for it — so it needs no
         // priority.
+        doubleTap.delegate = self
         textView.addGestureRecognizer(doubleTap)
+        textView.delegate = self
 
         // Marks the one case where a selection is legitimate. Deliberately
         // shorter than UIKit's own selection long press so this gate is
@@ -119,8 +121,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         case .ended, .cancelled, .failed: selectionInProgress = false
         default: break
         }
-        doubleTap.delegate = self
-        textView.delegate = self
     }
 
     /// TextKit claims the double tap on text before any gesture recogniser can
