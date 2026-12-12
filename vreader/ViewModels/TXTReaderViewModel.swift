@@ -588,7 +588,10 @@ final class TXTReaderViewModel {
     /// I/O or service-state hiccup swallowed the whole book.
     @discardableResult
     func rebuildPagedFromMemory() -> Bool {
-        guard let text = textContent, !text.isEmpty else { return false }
+        guard let text = textContent, !text.isEmpty else {
+            DiagLog.write("rebuildPagedFromMemory: content not ready (nil or empty)")
+            return false
+        }
         let ns = text as NSString
         let data = text.data(using: .utf8) ?? Data()
         let rule = TXTTocRuleEngine.detectBestRule(

@@ -378,6 +378,12 @@ struct TXTReaderContainerView: View {
         // A layout change must happen, so wait for any open already running
         // instead of having the request dropped by the open guard.
         await viewModel.awaitCurrentOpen()
+        // The open can finish its flag before the decoded text is published, and
+        // switching in that window found nothing to re-paginate — which is why
+        // only the book that happened to be fully loaded could switch modes.
+        for _ in 0..<40 where viewModel.textContent == nil {
+            try? await Task.sleep(nanoseconds: 25_000_000)
+        }
 
         // Capture where the user was before re-opening.
         let continuousOffset = viewModel.currentOffsetUTF16
