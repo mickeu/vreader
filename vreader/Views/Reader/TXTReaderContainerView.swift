@@ -396,9 +396,15 @@ struct TXTReaderContainerView: View {
             guard viewModel.rebuildContinuousFromMemory() else { return }
             uiState.scrollToOffset = offset
         } else {
-            // Paged picks its chapter from `currentOffsetUTF16` itself when the
-            // index lands, so no offset is pushed here.
-            guard viewModel.rebuildPagedFromMemory() else { return }
+            // `.indexPending` is a success path: the reader keeps the surface it
+            // has and the switch happens when the index lands. Only a genuinely
+            // unavailable model stops here.
+            switch viewModel.rebuildPagedFromMemory() {
+            case .rebuilt, .indexPending:
+                break
+            case .unavailable:
+                DiagLog.write("layout switch: paged rebuild unavailable")
+            }
         }
     }
 

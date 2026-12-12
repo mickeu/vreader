@@ -32,6 +32,25 @@ final class TXTReaderViewModel {
     /// Decoded text content (nil until open completes).
     private(set) var textContent: String?
 
+    /// What `rebuildPagedFromMemory` managed to do. A Bool could not express
+    /// "asked for paged, index not built yet", which is exactly the state the
+    /// progressive open creates — and the callers silently assumed "true" meant
+    /// a paged surface existed.
+    enum PagedRebuild: Equatable {
+        /// Paged surface is live.
+        case rebuilt
+        /// Index is being built off-thread; the current surface stays until it
+        /// lands, then `adoptChapterIndex` switches over.
+        case indexPending
+        /// No text in memory; nothing to rebuild from.
+        case unavailable
+    }
+
+    /// The reader asked for paged and is waiting for the index. Read by
+    /// `adoptChapterIndex` so the switch happens when the data is actually
+    /// there, instead of the view guessing.
+    private(set) var wantsPagedLayout = false
+
     /// Identity of the book currently in memory, so a layout switch can rebuild
     /// the chapter index without touching the file again.
     private var openedURL: URL?
@@ -576,32 +595,34 @@ final class TXTReaderViewModel {
         broadcastPosition(makeLocator())
     }
 
-    /// Opens a chaptered TXT file as one continuous scrollable surface
-    /// Switches the model to paged WITHOUT blocking. The index is either already
-    /// in memory (adopt instantly) or still being built by `openProgressive`, in
-    /// which case the text stays on screen and the paged surface appears when it
-    /// lands. Building it here — a whole-book TOC scan — froze the UI on a
-    /// 1.27M-character book, which is the switch lag this removes.
+    /// Switches the model to paged. Either the index is already in memory and
+    /// the switch is immediate, or it is still being built and the CURRENT
+    /// surface stays put until it lands — returning `.indexPending` instead of
+    /// pretending the paged model exists. That "pretending" was the state bug:
+    /// the flag said ready while no paginator existed, and the view fell through
+    /// to a fallback surface whose behaviour depended on evaluation order.
     @discardableResult
-    func rebuildPagedFromMemory() -> Bool {
+    func rebuildPagedFromMemory() -> PagedRebuild {
         guard let text = textContent, !text.isEmpty else {
             DiagLog.write("rebuildPagedFromMemory: content not ready (nil or empty)")
-            return false
+            return .unavailable
         }
-        openedContinuously = false
-        isOpenComplete = true
         isLoading = false
         errorMessage = nil
 
         if chapterIndex != nil, currentChapterText != nil {
-            DiagLog.write("rebuildPagedFromMemory: index already in memory")
-            return true
+            wantsPagedLayout = false
+            openedContinuously = false
+            isOpenComplete = true
+            DiagLog.write("rebuildPagedFromMemory: rebuilt from index in memory")
+            return .rebuilt
         }
 
         guard let url = openedURL else {
             DiagLog.write("rebuildPagedFromMemory: no book context to rebuild from")
-            return false
+            return .unavailable
         }
+        wantsPagedLayout = true
         let generation = openGeneration
         let encoding = openedEncoding
         let bytes = openedByteCount
@@ -611,8 +632,8 @@ final class TXTReaderViewModel {
                 url: url, generation: generation
             )
         }
-        DiagLog.write("rebuildPagedFromMemory: index deferred to background")
-        return true
+        DiagLog.write("rebuildPagedFromMemory: index pending, surface unchanged")
+        return .indexPending
     }
 
     /// Switch to the scrolling model WITHOUT touching the file — the mirror of
@@ -633,6 +654,7 @@ final class TXTReaderViewModel {
         }
         continuousChunks = built.chunks
         continuousChunkStartOffsets = built.chunkStartOffsets
+        wantsPagedLayout = false
         openedContinuously = true
         isOpenComplete = true
         isLoading = false
@@ -774,10 +796,18 @@ final class TXTReaderViewModel {
         chapterIndex = index
         chapterContentLoader = TXTChapterContentLoader(decodedText: text, encoding: .utf8)
 
-        guard !openedContinuously else {
+        // Publish the chapter surface only when the reader is actually asking
+        // for paged: either they switched while the index was building, or the
+        // book opened straight into paged layout. In a scrolling layout the
+        // index is shared data only — publishing chapter text there put the
+        // model in a mixed state where a view branch could flip the reader out
+        // of scrolling.
+        guard wantsPagedLayout || !openedContinuously else {
             DiagLog.write("openProgressive: index ready, scroll layout keeps it shared-only")
             return
         }
+        wantsPagedLayout = false
+        openedContinuously = false
 
         let global = min(max(currentOffsetUTF16, 0), ns.length)
         let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
