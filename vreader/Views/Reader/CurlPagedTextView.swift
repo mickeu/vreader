@@ -42,10 +42,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     private var selectionInProgress = false
     /// Guards against the two detection paths double-reporting one gesture.
     private var lastDoubleTapAt: Date?
-    /// Bumped on every programmatic page swap; older backstops can then tell
-    /// they no longer own the sync flag.
-    private var syncGeneration = 0
-
 
     init(
         index: Int,
