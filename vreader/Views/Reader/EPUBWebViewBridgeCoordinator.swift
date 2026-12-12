@@ -185,14 +185,6 @@ extension EPUBWebViewBridge {
                         // Feature #75 WI-4: mirror the tap zones for an RTL /
                         // vertical-rl document so they follow reading order,
                         // without changing the shared router default.
-                        ReaderTapZoneRouter.dispatch(
-                            x: CGFloat(x),
-                            totalWidth: CGFloat(w),
-                            layout: self.isPaged ? .paged : .scroll,
-                            config: EPUBPagedAxis.tapZoneConfig(
-                                base: .default, axis: self.currentPageAxis
-                            )
-                        )
                     } else {
                         // A single tap on the page does nothing now — it used to
                         // hide the bar and cancel the double tap that opens it.

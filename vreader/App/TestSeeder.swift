@@ -810,7 +810,6 @@ enum TestSeeder {
         "reader.auto.page.turn.interval",
         "readerPageTurnAnimation",
         "readerChineseConversion",
-        "readerTapZoneConfig",
         // OPDS
         "opds.savedCatalogs",
         // HTTP TTS

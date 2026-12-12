@@ -300,11 +300,6 @@ extension TXTTextViewBridge {
             // pre-paged chrome-toggle behavior.
             if let tv = gesture.view as? UITextView {
                 let location = gesture.location(in: tv)
-                ReaderTapZoneRouter.dispatch(
-                    x: location.x,
-                    totalWidth: tv.bounds.width,
-                    layout: pagedLayout
-                )
             } else {
                 TXTBridgeShared.postContentTappedNotification()
             }

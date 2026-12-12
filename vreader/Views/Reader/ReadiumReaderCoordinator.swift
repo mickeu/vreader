@@ -277,7 +277,6 @@ extension ReadiumReaderCoordinator: EPUBNavigatorDelegate {
         let layout = currentLayout
         let scheduled = DispatchWorkItem { [weak self] in
             self?.pendingSingleTap = nil
-            ReaderTapZoneRouter.dispatch(x: point.x, totalWidth: width, layout: layout)
         }
         pendingSingleTap = scheduled
         DispatchQueue.main.asyncAfter(

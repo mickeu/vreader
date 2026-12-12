@@ -1035,11 +1035,6 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             // `.readerContentTapped` (the legacy chrome-toggle).
             if let tableView = gesture.view as? UITableView {
                 let location = gesture.location(in: tableView)
-                ReaderTapZoneRouter.dispatch(
-                    x: location.x,
-                    totalWidth: tableView.bounds.width,
-                    layout: pagedLayout
-                )
             } else {
                 TXTBridgeShared.postContentTappedNotification()
             }
