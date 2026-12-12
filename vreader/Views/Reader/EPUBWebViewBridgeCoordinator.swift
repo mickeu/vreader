@@ -194,9 +194,8 @@ extension EPUBWebViewBridge {
                             )
                         )
                     } else {
-                        NotificationCenter.default.post(
-                            name: .readerContentTapped, object: nil
-                        )
+                        // A single tap on the page does nothing now — it used to
+                        // hide the bar and cancel the double tap that opens it.
                     }
                 }
                 return

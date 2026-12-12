@@ -112,10 +112,11 @@ enum TXTBridgeShared {
         return UIMenu(children: [annotationMenu, lookupMenu] + suggestedActions)
     }
 
-    /// Posts the content-tapped notification (toolbar toggle).
-    static func postContentTappedNotification() {
-        NotificationCenter.default.post(name: .readerContentTapped, object: nil)
-    }
+    /// Formerly posted `.readerContentTapped` to toggle the chrome. A single
+    /// tap on the page now does nothing: it closed the bottom bar, which meant
+    /// the first tap of every double tap cancelled the second one. Only the
+    /// on-screen buttons respond to a tap.
+    static func postContentTappedNotification() {}
 
     /// Shared gesture recognizer delegate answer — always allow simultaneous recognition.
     static func gestureRecognizerShouldRecognizeSimultaneously() -> Bool {

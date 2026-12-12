@@ -14,7 +14,8 @@ enum TapZoneDispatcher {
     static func dispatch(_ action: TapAction) {
         switch action {
         case .toggleChrome:
-            NotificationCenter.default.post(name: .readerContentTapped, object: nil)
+            // Inert: a page tap must not toggle anything on its own.
+            break
         case .previousPage:
             NotificationCenter.default.post(name: .readerPreviousPage, object: nil)
         case .nextPage:
@@ -44,10 +45,9 @@ struct TapZoneModifier: ViewModifier {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture { _ in
-                            // Tapping the page never turns it any more; it only
-                            // toggles the chrome. Kept config-driven dispatch out
-                            // on purpose so this overlay can never page-turn.
-                            TapZoneDispatcher.dispatch(.toggleChrome)
+                            // No single-tap action: it only cancelled the
+                            // double tap that opens the bottom bar.
+                            _ = ()
                         }
                         .accessibilityIdentifier("tapZoneOverlay")
                         .accessibilityElement(children: .ignore)

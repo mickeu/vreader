@@ -142,6 +142,7 @@ struct ReaderTopChrome: View {
     /// the same number — they must not be allowed to drift apart, or the first
     /// line hides under the glass and every page loses a line. Measured from
     /// the tallest control plus the 12pt bottom pad; scaled text grows it too.
+    @MainActor
     static var barHeight: CGFloat {
         let buttonHeight: CGFloat = 22 + 12 // glyph line + 6pt vertical pad each side
         let titleHeight = UIFont.preferredFont(forTextStyle: .headline).lineHeight

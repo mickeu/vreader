@@ -124,7 +124,11 @@ enum ReaderTapZoneRouter {
         case .nextPage:
             NotificationCenter.default.post(name: .readerNextPage, object: nil)
         case .toggleChrome:
-            NotificationCenter.default.post(name: .readerContentTapped, object: nil)
+            // No single-tap action. A tap used to hide the bottom bar, which
+            // meant the first tap of every double tap closed it and the second
+            // opened it again — a double tap looked like it did nothing at all.
+            // Double tap is now the only way to open the settings bar.
+            break
         case .none:
             break
         }

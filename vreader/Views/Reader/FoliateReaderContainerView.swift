@@ -214,7 +214,7 @@ struct FoliateReaderContainerView: View {
             onBookReady: { info in viewModel.handleBookReady(info.title, sections: info.sections) },
             onCreateOverlay: { index in handleCreateOverlay(sectionIndex: index) },
             onError: { msg in viewModel.handleError(msg) },
-            onTap: { NotificationCenter.default.post(name: .readerContentTapped, object: nil) },
+            onTap: { },
             onAnnotationShow: { cfi in handleAnnotationShow(cfi: cfi) },
             onExternalLink: { urlString in
                 guard let url = URL(string: urlString),

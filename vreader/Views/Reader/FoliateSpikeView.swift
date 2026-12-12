@@ -1081,7 +1081,8 @@ extension FoliateSpikeView {
                         layout: layout
                     )
                 } else {
-                    NotificationCenter.default.post(name: .readerContentTapped, object: nil)
+                    // Single tap on the page is inert now: it only used to
+                    // cancel the double tap that opens the settings bar.
                 }
 
             case "selection":

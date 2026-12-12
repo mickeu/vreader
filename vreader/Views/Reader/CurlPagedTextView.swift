@@ -41,6 +41,7 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// True while a long press is down, so the selection it creates is kept.
     private var selectionInProgress = false
 
+
     init(
         index: Int,
         attributedText: NSAttributedString,
@@ -82,19 +83,19 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         // required to fail after its own recognisers: put on the root view they
         // never won, because the text view recognised the double tap first and
         // selected a word instead of asking for the settings bar.
-        let singleTap = UITapGestureRecognizer(target: self, action: #selector(handleSingleTap))
+        // Double tap only. There is deliberately no single-tap recogniser: a
+        // tap used to hide the bottom bar, which cancelled out the double tap
+        // that was meant to open it.
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
         doubleTap.numberOfTapsRequired = 2
-        singleTap.require(toFail: doubleTap)
-        for recognizer in [singleTap, doubleTap] {
-            // Let the text view finish its own arbitration first; whatever it
-            // decides not to use comes back here.
-            for builtIn in textView.gestureRecognizers ?? [] where builtIn !== singleTap && builtIn !== doubleTap {
-                builtIn.require(toFail: recognizer)
-            }
-            textView.addGestureRecognizer(recognizer)
-        }
-        singleTap.delegate = self
+        // NO failure dependency on the text view's own recognisers. Requiring
+        // them to wait for this double tap stalled the page-curl pan: every
+        // drag had to sit out the double-tap window first, which is why the
+        // curl felt like it did not respond to dragging at all. The double tap
+        // is detected twice over anyway — by this recogniser when it wins, and
+        // by the rejection of the word TextKit selects for it — so it needs no
+        // priority.
+        textView.addGestureRecognizer(doubleTap)
         doubleTap.delegate = self
         textView.delegate = self
     }
@@ -110,9 +111,7 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
 
-    @objc private func handleSingleTap() {
-        NotificationCenter.default.post(name: .readerContentTapped, object: nil)
-    }
+
 
     /// Long presses belong to the text: only a quick tap may be claimed here.
     /// Returning false for the press leaves word selection untouched.
