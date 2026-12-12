@@ -665,31 +665,15 @@ final class TXTReaderViewModel {
         isLoading = true
         errorMessage = nil
 
-        // Read + decode (or read the cache) off the main thread. This is the
-        // only unavoidable wait; everything else is deferred.
-        let prepared: (text: String, encoding: String, bytes: Int64, words: Int)?
+        // Read + decode (or read the cache) off the main thread — the only
+        // unavoidable wait; everything else is deferred.
+        // One pure, thread-agnostic call does the cache lookup / decode / cache
+        // write. Keeping it in the service means the open path and the paged
+        // rebuild cannot drift apart, and the closure carries only a URL.
+        let prepared: TXTService.PreparedText?
         do {
-            prepared = try await Task.detached { () -> (String, String, Int64, Int)? in
-                let data = try Data(contentsOf: url, options: .mappedIfSafe)
-                guard !data.isEmpty else { return nil }
-                let bytes = Int64(data.count)
-                let cacheDir = TXTService.cacheDirectoryFor(url: url)
-                let modDate = TXTService.fileModificationDateFor(url: url) ?? Date()
-                if let hit = TXTTextCacheStore.loadWithEncoding(
-                    cacheDir: cacheDir, fileByteCount: bytes, fileModDate: modDate
-                ) {
-                    DiagLog.write("openProgressive: text cache hit")
-                    return (hit.text, hit.encoding, bytes, TXTService.countWords(hit.text))
-                }
-                guard let decoded = TXTService.decodeForDisplayAndSearch(data) else {
-                    return nil
-                }
-                TXTTextCacheStore.save(
-                    decoded.0, cacheDir: cacheDir, fileByteCount: bytes,
-                    fileModDate: modDate, detectedEncoding: decoded.1
-                )
-                DiagLog.write("openProgressive: cold decode \(bytes) B")
-                return (decoded.0, decoded.1, bytes, TXTService.countWords(decoded.0))
+            prepared = try await Task.detached {
+                try TXTService.prepareText(at: url)
             }.value
         } catch is CancellationError {
             resetState(); isLoading = false; return
@@ -718,9 +702,9 @@ final class TXTReaderViewModel {
         textContent = prepared.text
         openedURL = url
         openedEncoding = prepared.encoding
-        openedByteCount = prepared.bytes
+        openedByteCount = prepared.byteCount
         totalTextLengthUTF16 = prepared.text.utf16.count
-        totalWordCount = prepared.words
+        totalWordCount = prepared.wordCount
         let built = TXTContinuousChunkBuilder.build(fullText: prepared.text)
         continuousChunks = built.chunks
         continuousChunkStartOffsets = built.chunkStartOffsets

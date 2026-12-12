@@ -531,6 +531,49 @@ actor TXTService: TXTServiceProtocol {
 
     static func fileModificationDateFor(url: URL) -> Date? { fileModificationDate(url: url) }
 
+    /// Decoded text for a book: disk cache first, decode second, cache written
+    /// on a miss.
+    ///
+    /// A pure function of the file on disk — no service state, no UI state — so
+    /// it is safe to call from any thread and both open paths share one copy of
+    /// this logic instead of each carrying its own.
+    struct PreparedText: Sendable {
+        let text: String
+        let encoding: String
+        let byteCount: Int64
+        let wordCount: Int
+    }
+
+    nonisolated static func prepareText(at url: URL) throws -> PreparedText? {
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard !data.isEmpty else { return nil }
+
+        let bytes = Int64(data.count)
+        let cacheDir = cacheDirectory(for: url)
+        let modDate = fileModificationDate(url: url) ?? Date()
+
+        if let hit = TXTTextCacheStore.loadWithEncoding(
+            cacheDir: cacheDir, fileByteCount: bytes, fileModDate: modDate
+        ) {
+            DiagLog.write("prepareText: cache hit")
+            return PreparedText(
+                text: hit.text, encoding: hit.encoding,
+                byteCount: bytes, wordCount: countWords(hit.text)
+            )
+        }
+
+        guard let (text, encoding) = decodeForDisplayAndSearch(data) else { return nil }
+        TXTTextCacheStore.save(
+            text, cacheDir: cacheDir, fileByteCount: bytes,
+            fileModDate: modDate, detectedEncoding: encoding
+        )
+        DiagLog.write("prepareText: cold decode \(bytes) B")
+        return PreparedText(
+            text: text, encoding: encoding,
+            byteCount: bytes, wordCount: countWords(text)
+        )
+    }
+
     private static func cacheDirectory(for url: URL) -> URL {
         // Application Support, not Caches: the system may purge `Library/Caches`
         // at any time, and losing the index (and the decoded text beside it) is
