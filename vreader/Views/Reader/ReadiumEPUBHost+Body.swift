@@ -42,7 +42,9 @@ extension ReadiumEPUBHost {
         return EdgeInsets(
             top: padding,
             leading: 0,
-            bottom: chrome.bottomBarVisible ? ReaderBottomChrome.contentHeight : 0,
+            // No bottom reservation: the bar is an overlay, and re-paginating
+            // when it appears is what pushed the text up.
+            bottom: 0,
             trailing: 0
         )
     }

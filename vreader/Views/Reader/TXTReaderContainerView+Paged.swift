@@ -53,15 +53,6 @@ extension TXTReaderContainerView {
                         )
                     )
                 }
-                .onChange(of: isChromeVisible) { _, newValue in
-                    schedulePagedRepagination(
-                        attributedText: attributedText,
-                        viewportSize: Self.paginatorViewportSize(
-                            proxy: proxy.size,
-                            chromeVisible: newValue
-                        )
-                    )
-                }
                 .onChange(of: ObjectIdentifier(attributedText)) { _, _ in
                     schedulePagedRepagination(
                         attributedText: attributedText,
@@ -278,28 +269,28 @@ extension TXTReaderContainerView {
     /// Dynamic Island device, so 110 puts the first line just under it. This is
     /// a total distance, not an inset to be added to anything — the page view is
     /// positioned at this offset rather than padded by it.
+    /// Top of the text block, in points from the top of the screen. Constant.
+    ///
+    /// The chrome floats over the page, so showing or hiding it must not change
+    /// the layout box — a changing box re-paginates the chapter and the text
+    /// visibly jumps. The first line stays where the reader set it either way.
     @MainActor static func pagedTopPadding(chromeVisible: Bool) -> CGFloat {
-        ReaderTextMetrics.firstLineTop
+        _ = chromeVisible
+        return ReaderTextMetrics.firstLineTop
     }
 
     /// Height the paged text must leave free below it. When the chrome is
     /// hidden only the page readout and the home indicator remain — the old
     /// flat 56pt left a quarter-screen of black under the last line.
+    /// Space reserved under the last line — and it does NOT depend on the bar.
+    ///
+    /// The bottom bar is an overlay: showing it must not shrink the page and
+    /// re-flow the text, which is what "the text gets pushed up" was. Reserving
+    /// only a small breath means the bar simply floats over the last lines, the
+    /// same way the top glass already floats over the first.
     @MainActor static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
-        guard chromeVisible else {
-            // Bar away: only a small breath, no safe-area band — the last line
-            // must reach the bottom edge.
-            return ReaderBottomChrome.textBottomReserve
-        }
-        // The bar's measured content plus the safe-area pad the bar draws
-        // itself (never less than the 28pt design baseline). The flat 136 this
-        // used to be was 30pt more than the bar actually occupies, which is the
-        // band of empty page the reader saw under the last line.
-        // Same pad the bar itself draws, so the reserved room and the bar
-        // always agree.
-        // The bar no longer keeps the home-indicator inset, so neither does the
-        // reservation above it.
-        return ReaderBottomChrome.contentHeight + ReaderBottomChrome.bottomInset
+        _ = chromeVisible
+        return ReaderBottomChrome.textBottomReserve
     }
 
     /// Footprint of the page readout shown under the text when the bottom bar
