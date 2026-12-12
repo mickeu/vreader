@@ -20,31 +20,13 @@ import SwiftUI
 /// from their existing UIKit tap handler / WKWebView JS bridge after the
 /// per-bridge pre-checks (highlight hit-test, link clicks, link-suppress
 /// regions, etc.) have not claimed the tap.
+/// Marker for "a selection popover is on screen".
+///
+/// Single taps no longer page-turn or toggle chrome, so the only thing left
+/// here is the flag selection presentation raises while its card is visible.
+/// It has no reader-side consumer any more; it is kept because the presenter
+/// writes it and a future tap-grammar would read it back.
 enum ReaderTapZoneRouter {
-
-    /// Bug #338 (Codex round-2): while the selection popover is up, the
-    /// outside tap that dismisses it must act as a PURE dismissal — it must
-    /// not also page-turn (navigating away from the just-selected text) or
-    /// toggle chrome. The presenter raises this while its card is visible and
-    /// arms a short one-shot grace on dismissal, because the bridges' tap
-    /// reports arrive asynchronously (JS bridge / navigator delegate) AFTER
-    /// the SwiftUI gesture that closed the card.
     @MainActor static var selectionPopoverVisible = false
-    /// One-shot grace deadline: taps reported before this instant are
-    /// swallowed (the dismissing tap itself). Set by the presenter at
-    /// dismissal; cleared lazily by the first post-deadline dispatch.
     @MainActor static var dismissGraceDeadline: Date = .distantPast
-
-    /// True when reader tap-grammar should be suppressed (popover up, or
-    /// inside the dismissal grace window).
-    @MainActor static func isSuppressed(now: Date = Date()) -> Bool {
-        selectionPopoverVisible || now < dismissGraceDeadline
-    }
-
-    /// Resolves a tap at `x` on a surface of width `totalWidth` to a
-    /// `TapAction`, gated by the layout preference.
-    ///
-    /// Every tap returns `.toggleChrome`. Side taps used to turn pages; page
-    /// turning is now a gesture (drag), and a tap only shows or hides the
-    /// reading chrome.
 }
