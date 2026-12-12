@@ -131,7 +131,7 @@ final class CoreTextPageView: UIView {
         CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
 
         context.saveGState()
-        context.setFillColor(UIColor.systemBlue.withAlphaComponent(0.18).cgColor)
+        context.setFillColor(UIColor.systemOrange.withAlphaComponent(0.28).cgColor)
         let end = range.location + range.length
 
         for (index, line) in lines.enumerated() {

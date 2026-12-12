@@ -136,6 +136,29 @@ extension TXTBridgeShared {
     /// Shared notification tail — builds the `TextSelectionInfo` from a
     /// source-domain range and posts on the right wire format.
     @MainActor
+    /// Same notifications, without a `UITextView` in hand.
+    ///
+    /// The paged surface draws with Core Text, so there is no text view to read
+    /// the selection from — but the reader's own selection card (highlight,
+    /// note, define, translate) must keep working exactly as before. Callers
+    /// pass the text and the range they already know.
+    static func postSelectionNotification(
+        _ name: Notification.Name,
+        selectedText: String,
+        sourceRange: NSRange,
+        chunkOffset: Int = 0,
+        requestToken: UUID? = nil
+    ) {
+        guard sourceRange.location != NSNotFound,
+              sourceRange.location >= 0,
+              sourceRange.length >= 0 else { return }
+        postInfo(
+            name, selectedText: selectedText,
+            sourceRange: sourceRange, chunkOffset: chunkOffset,
+            requestToken: requestToken
+        )
+    }
+
     private static func postInfo(
         _ name: Notification.Name,
         selectedText: String,

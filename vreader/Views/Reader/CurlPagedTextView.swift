@@ -30,6 +30,10 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
     private var textInsets: UIEdgeInsets
+    /// UTF-16 offset of this page's first character within the whole book.
+    private let globalStart: Int
+    /// Identifies the book for annotation anchors.
+    private let bookKey: String
     // Core Text, not UITextView. A text view installs TextKit's own selection
     // and double-tap recognisers, which swallowed the taps meant for the reader
     // and fought the page controller's horizontal pan. This view owns no
@@ -47,12 +51,16 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         index: Int,
         attributedText: NSAttributedString,
         config: TXTViewConfig,
-        textInsets: UIEdgeInsets
+        textInsets: UIEdgeInsets,
+        globalStart: Int,
+        bookKey: String
     ) {
         self.index = index
         self.attributedText = attributedText
         self.config = config
         self.textInsets = textInsets
+        self.globalStart = globalStart
+        self.bookKey = bookKey
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -111,27 +119,33 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         pageView.selectedRange = word
         pendingSelection = word
         let selected = text.substring(with: word)
-        editMenuInteraction.presentEditMenu(
-            with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point)
-        )
+        // Report the selection to the reader layer, which owns the card: it is
+        // a custom panel (note / translate / ask AI / read aloud), not the
+        // system's edit menu.
+        // The card is presented by the edit-menu interaction below; nothing else
+        // needs to hear about the selection.
         DiagLog.write("long press selected \(selected.count) chars")
     }
 
-    /// The small card a long press brings up: copy the word, or clear the
-    /// selection. Nothing else — this is a reader, not an editor.
+    /// The reader's own selection card — unchanged. A paged word gets the same
+    /// highlight / note / define / translate actions as a selection in the text
+    /// view, because the card is a product feature, not a rendering detail.
     func editMenuInteraction(
         _ interaction: UIEditMenuInteraction,
         menuFor configuration: UIEditMenuConfiguration,
         suggestedActions: [UIMenuElement]
     ) -> UIMenu? {
-        guard pendingSelection != nil else { return nil }
-        let copy = UIAction(
-            title: L10n.text("reader.menu.copy"),
-            image: UIImage(systemName: "doc.on.doc")
-        ) { [weak self] _ in
-            self?.copySelection()
-        }
-        return UIMenu(children: [copy])
+        guard let pendingSelection,
+              let nsText = pageView.attributedText?.string as NSString?
+        else { return nil }
+        return TXTBridgeShared.buildReaderEditMenu(
+            selectedText: nsText.substring(with: pendingSelection),
+            sourceRange: NSRange(
+                location: globalStart + pendingSelection.location,
+                length: pendingSelection.length
+            ),
+            suggestedActions: suggestedActions
+        )
     }
 
     func editMenuInteraction(
@@ -141,13 +155,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     ) {
         pageView.selectedRange = nil
         pendingSelection = nil
-    }
-
-    private func copySelection() {
-        guard let pendingSelection,
-              let text = pageView.attributedText?.string as NSString?
-        else { return }
-        UIPasteboard.general.string = text.substring(with: pendingSelection)
     }
 
     private func postDoubleTapOnce() {
@@ -387,11 +394,16 @@ final class CurlPageHostViewController: UIViewController,
         guard let slice = navigator.attributedText(forPage: clamped, from: attributedText) else {
             return nil
         }
+        // Where this page starts in the whole book, so a word picked inside it
+        // can be anchored for highlights and notes.
+        let pageStart = navigator.charRange(page: clamped)?.location ?? 0
         return CurlPageViewController(
             index: clamped,
             attributedText: slice,
             config: config,
-            textInsets: textInsets
+            textInsets: textInsets,
+            globalStart: pageStart,
+            bookKey: bookKey
         )
     }
 
@@ -441,6 +453,8 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
     let currentPage: Int
     /// 仿真 (.pageCurl) or 平移 (.scroll). Everything else is identical.
     let isCurl: Bool
+    /// Book identity, so a selected word can be anchored for annotations.
+    let bookKey: String
     /// Top bar + status bar, so the first line clears the glass while the sheet
     /// itself still reaches the top of the display.
     let topInset: CGFloat

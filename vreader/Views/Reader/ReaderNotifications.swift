@@ -37,6 +37,7 @@ extension Notification.Name {
     /// Posted by format-specific readers when the user selects text for annotation.
     /// The notification's `object` is a `ReaderSelectionEvent` carrying the anchor and rect.
     static let readerTextSelected = Notification.Name("vreader.readerTextSelected")
+
     /// Posted by format-specific containers when the reading position changes.
     /// The notification's `object` is the current `Locator`.
     /// ReaderContainerView observes this to pass the live locator to the AI panel.

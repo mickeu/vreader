@@ -492,6 +492,7 @@ struct TXTReaderContainerView: View {
                 attributedText: attrStr,
                 scheme: colorScheme
             )
+
         } else if let chapterText = viewModel.currentChapterText,
                   let attrStr = chapterAttrString {
             // Chapter-based display (WI-6) — scroll single-chapter path.
@@ -643,6 +644,7 @@ struct TXTReaderContainerView: View {
     /// top-of-screen offset. Cleared whenever either input changes.
     @State private var scrollPageSample: (charsPerPage: Int, total: Int)?
     @State private var scrollPageReadout: String?
+
 
     private var chapterPagesReadout: String {
         if isPagedMode, let nav = uiState.pageNavigator, nav.totalPages > 0 {

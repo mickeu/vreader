@@ -112,6 +112,56 @@ enum TXTBridgeShared {
         return UIMenu(children: [annotationMenu, lookupMenu] + suggestedActions)
     }
 
+    /// The reader's selection card, for surfaces without a `UITextView`.
+    ///
+    /// Same four actions as the text-view version — highlight, note, define,
+    /// translate — because the card is a product feature and must not change
+    /// just because the page happens to be drawn with Core Text.
+    static func buildReaderEditMenu(
+        selectedText: String,
+        sourceRange: NSRange,
+        chunkOffset: Int = 0,
+        isAITranslateAvailable: Bool = true,
+        suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        guard sourceRange.length > 0 else { return UIMenu(children: suggestedActions) }
+
+        func action(
+            _ title: String,
+            _ symbol: String,
+            _ name: Notification.Name
+        ) -> UIAction {
+            UIAction(title: title, image: UIImage(systemName: symbol)) { _ in
+                postSelectionNotification(
+                    name,
+                    selectedText: selectedText,
+                    sourceRange: sourceRange,
+                    chunkOffset: chunkOffset
+                )
+            }
+        }
+
+        let annotationMenu = UIMenu(
+            title: "", options: .displayInline,
+            children: [
+                action(L10n.text("reader.highlight"), "highlighter", .readerHighlightRequested),
+                action(L10n.text("annotations.add.note"), "note.text.badge.plus", .readerAnnotationRequested),
+            ]
+        )
+
+        var lookupChildren: [UIMenuElement] = [
+            action(DictionaryLookup.defineMenuTitle, "text.book.closed", .readerDefineRequested)
+        ]
+        if isAITranslateAvailable {
+            lookupChildren.append(
+                action(DictionaryLookup.translateMenuTitle, "character.book.closed", .readerTranslateRequested)
+            )
+        }
+        let lookupMenu = UIMenu(title: "", options: .displayInline, children: lookupChildren)
+
+        return UIMenu(children: [annotationMenu, lookupMenu] + suggestedActions)
+    }
+
     /// Formerly posted `.readerContentTapped` to toggle the chrome. A single
     /// tap on the page now does nothing: it closed the bottom bar, which meant
     /// the first tap of every double tap cancelled the second one. Only the
