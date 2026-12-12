@@ -334,29 +334,29 @@ final class CurlPageHostViewController: UIViewController,
 
         guard let controller = pageController else { return }
 
-        if sourceChanged {
-            // Only when the type, the pagination or the box really changed:
-            // every page is rebuilt from the new layout, silently, keeping the
-            // reader on the same index.
-            currentIndex = min(max(page, 0), max((navigator?.totalPages ?? 1) - 1, 0))
-            guard let target = makePage(currentIndex) else { return }
-            isSyncingIndex = true
-            controller.setViewControllers([target], direction: .forward, animated: false) {
-                [weak self] _ in self?.isSyncingIndex = false
-            }
-            return
-        }
+        // A requested page always wins. Tested before the rebuild, because a
+        // turn that also changed the layout used to rebuild in place and skip
+        // the jump — the data said "page 5", the screen kept showing page 3.
+        let clampedTarget = min(max(page, 0), max((navigator?.totalPages ?? 1) - 1, 0))
+        let needsJump = clampedTarget != currentIndex || sourceChanged
+        guard needsJump else { return }
 
-        guard page != currentIndex else { return }
-        // A programmatic jump (TOC, search, restored position).
-        guard let target = makePage(page) else { return }
+        guard let target = makePage(clampedTarget) else { return }
         // Direction must be decided BEFORE the index moves, or the comparison
         // is always false and every jump curls backwards.
-        let direction: UIPageViewController.NavigationDirection = page > currentIndex ? .forward : .reverse
-        currentIndex = page
+        let direction: UIPageViewController.NavigationDirection = clampedTarget >= currentIndex
+            ? .forward
+            : .reverse
+        currentIndex = clampedTarget
         isSyncingIndex = true
         controller.setViewControllers([target], direction: direction, animated: false) {
             [weak self] _ in self?.isSyncingIndex = false
+        }
+        // Belt and braces: UIKit can decline to call the completion for a
+        // non-animated swap, and a stuck flag would silently stop every later
+        // page report from the gesture path.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.isSyncingIndex = false
         }
     }
 

@@ -268,14 +268,21 @@ extension TXTReaderContainerView {
         let isFirstNavigator = uiState.pageNavigator == nil
         let needsFreshNavigator = isFirstNavigator || navigatorChapter != viewModel.currentChapterIdx
         let nav = needsFreshNavigator ? NativeTextPageNavigator() : uiState.pageNavigator!
+        // Remember where the reader actually was BEFORE the re-flow. Reusing
+        // the navigator kept its page NUMBER, so changing the font size jumped
+        // the reader to a different place in the text: the number was stable,
+        // the words behind it were not.
+        let anchorOffset: Int = needsFreshNavigator
+            ? (initialRestoreOffset ?? 0)
+            : (nav.charRange(page: nav.currentPage)?.location ?? 0)
         nav.paginateAttributed(attributedText: attributedText, viewportSize: viewportSize)
 
         // A fresh navigator is also created after a cross-chapter turn. Only
         // the initial book restore may use the old chapter-local offset;
         // otherwise a nonzero offset from the prior chapter briefly lands the
         // new chapter at that same local position before its edge landing.
-        if isFirstNavigator, pendingPagedLanding == nil, let offset = initialRestoreOffset {
-            nav.jumpToOffset(utf16Offset: offset)
+        if pendingPagedLanding == nil, anchorOffset > 0 {
+            nav.jumpToOffset(utf16Offset: anchorOffset)
         }
         uiState.pageNavigator = nav
         uiState.pageNavigatorChapterIndex = viewModel.currentChapterIdx
