@@ -23,5 +23,10 @@ final class PagePositionRelay {
     /// paginator yet). The settings card hides its row in that case.
     var text: String?
 
+    /// Which book the readout belongs to. The card shows the row only when this
+    /// matches the book on screen — otherwise opening a TXT, then switching to
+    /// an EPUB, could show the previous book's page number in the card.
+    var bookKey: String?
+
     private init() {}
 }

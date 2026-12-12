@@ -399,6 +399,7 @@ struct MDReaderContainerView: View {
     @ViewBuilder
     /// Mirrors the readout the settings card shows.
     private func publishPagePosition(_ navigator: NativeTextPageNavigator) {
+        PagePositionRelay.shared.bookKey = viewModel.bookFingerprintKey
         guard navigator.totalPages > 0 else {
             PagePositionRelay.shared.text = nil
             return

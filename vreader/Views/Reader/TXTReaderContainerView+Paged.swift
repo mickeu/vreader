@@ -59,6 +59,7 @@ extension TXTReaderContainerView {
 
     /// Mirrors the page readout into the relay the settings card reads.
     private func publishPagePosition(_ nav: NativeTextPageNavigator) {
+        PagePositionRelay.shared.bookKey = viewModel.bookFingerprintKey
         guard nav.totalPages > 0 else {
             PagePositionRelay.shared.text = nil
             return

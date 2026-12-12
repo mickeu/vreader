@@ -333,7 +333,8 @@ struct ReaderSettingsPanel: View {
     /// Page position, shown in the settings card instead of the bottom bar.
     @ViewBuilder
     private var pagePositionSection: some View {
-        if let position = pagePositionRelay.text {
+        if let position = pagePositionRelay.text,
+           pagePositionRelay.bookKey == bookFingerprintKey {
             GlassSettingsSection(title: L10n.text("reader.settings.page.position")) {
                 HStack {
                     Text(L10n.text("reader.settings.page.position"))

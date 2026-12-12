@@ -5,7 +5,6 @@
 // - Selection-notification routing (postSelectionNotification + the WI-12b
 //   bilingual mapping and bug-#350 synthetic-start projection) lives in
 //   TXTBridgeShared+SelectionMapping.swift.
-// - buildReaderEditMenu builds the shared Highlight, Add Note, Define, and Translate menu.
 // - postContentTappedNotification extracts the identical tap handler body.
 // - gestureRecognizerShouldRecognizeSimultaneously extracts the identical delegate answer.
 // - highlightLongPressName + simultaneousRecognitionAllowed gate feature #55 WI-6's
@@ -29,138 +28,7 @@ enum TXTBridgeShared {
     /// #53's delete menu, never the system text-selection / edit menu.
     static let highlightLongPressName = "vreader.feature55.highlightLongPress"
 
-    /// Builds the shared edit menu with Highlight, Add Note, Define, and
-    /// Translate actions.
-    ///
-    /// - Parameter isAITranslateAvailable: When false, the Translate action is
-    ///   omitted entirely. Callers should pass `AIReaderAvailability.isAvailable(...)`
-    ///   so that revoking AI consent (bug #90) hides the entry point instead
-    ///   of letting the user discover the failure mid-action.
-    /// - Parameter bilingualSegmentMap: feature #56 WI-12b — source↔display
-    ///   offset map forwarded to every action's `postSelectionNotification`
-    ///   call so the menu's selection-actions carry source-domain offsets
-    ///   even with bilingual interlinear on. Default identity = byte-
-    ///   identical pass-through.
-    @MainActor
-    static func buildReaderEditMenu(
-        range: NSRange,
-        textView: UITextView,
-        suggestedActions: [UIMenuElement],
-        chunkOffset: Int = 0,
-        isAITranslateAvailable: Bool = true,
-        bilingualSegmentMap: BilingualDisplaySegmentMap =
-            BilingualDisplaySegmentMap.identity(sourceLength: 0)
-    ) -> UIMenu? {
-        guard range.length > 0 else { return UIMenu(children: suggestedActions) }
 
-        let highlightAction = UIAction(
-            title: L10n.text("reader.highlight"),
-            image: UIImage(systemName: "highlighter")
-        ) { [weak textView] _ in
-            guard let textView else { return }
-            postSelectionNotification(
-                .readerHighlightRequested, from: textView, range: range,
-                chunkOffset: chunkOffset, bilingualSegmentMap: bilingualSegmentMap
-            )
-        }
-
-        let noteAction = UIAction(
-            title: L10n.text("annotations.add.note"),
-            image: UIImage(systemName: "note.text.badge.plus")
-        ) { [weak textView] _ in
-            guard let textView else { return }
-            postSelectionNotification(
-                .readerAnnotationRequested, from: textView, range: range,
-                chunkOffset: chunkOffset, bilingualSegmentMap: bilingualSegmentMap
-            )
-        }
-
-        let defineAction = UIAction(
-            title: DictionaryLookup.defineMenuTitle,
-            image: UIImage(systemName: "text.book.closed")
-        ) { [weak textView] _ in
-            guard let textView else { return }
-            postSelectionNotification(
-                .readerDefineRequested, from: textView, range: range,
-                chunkOffset: chunkOffset, bilingualSegmentMap: bilingualSegmentMap
-            )
-        }
-
-        var lookupChildren: [UIMenuElement] = [defineAction]
-        if isAITranslateAvailable {
-            let translateAction = UIAction(
-                title: DictionaryLookup.translateMenuTitle,
-                image: UIImage(systemName: "character.book.closed")
-            ) { [weak textView] _ in
-                guard let textView else { return }
-                postSelectionNotification(
-                    .readerTranslateRequested, from: textView, range: range,
-                    chunkOffset: chunkOffset, bilingualSegmentMap: bilingualSegmentMap
-                )
-            }
-            lookupChildren.append(translateAction)
-        }
-
-        let annotationMenu = UIMenu(
-            title: "", options: .displayInline,
-            children: [highlightAction, noteAction]
-        )
-        let lookupMenu = UIMenu(
-            title: "", options: .displayInline,
-            children: lookupChildren
-        )
-        return UIMenu(children: [annotationMenu, lookupMenu] + suggestedActions)
-    }
-
-    /// The reader's selection card, for surfaces without a `UITextView`.
-    ///
-    /// Same four actions as the text-view version — highlight, note, define,
-    /// translate — because the card is a product feature and must not change
-    /// just because the page happens to be drawn with Core Text.
-    static func buildReaderEditMenu(
-        selectedText: String,
-        sourceRange: NSRange,
-        chunkOffset: Int = 0,
-        isAITranslateAvailable: Bool = true,
-        suggestedActions: [UIMenuElement]
-    ) -> UIMenu? {
-        guard sourceRange.length > 0 else { return UIMenu(children: suggestedActions) }
-
-        func action(
-            _ title: String,
-            _ symbol: String,
-            _ name: Notification.Name
-        ) -> UIAction {
-            UIAction(title: title, image: UIImage(systemName: symbol)) { _ in
-                postSelectionNotification(
-                    name,
-                    selectedText: selectedText,
-                    sourceRange: sourceRange,
-                    chunkOffset: chunkOffset
-                )
-            }
-        }
-
-        let annotationMenu = UIMenu(
-            title: "", options: .displayInline,
-            children: [
-                action(L10n.text("reader.highlight"), "highlighter", .readerHighlightRequested),
-                action(L10n.text("annotations.add.note"), "note.text.badge.plus", .readerAnnotationRequested),
-            ]
-        )
-
-        var lookupChildren: [UIMenuElement] = [
-            action(DictionaryLookup.defineMenuTitle, "text.book.closed", .readerDefineRequested)
-        ]
-        if isAITranslateAvailable {
-            lookupChildren.append(
-                action(DictionaryLookup.translateMenuTitle, "character.book.closed", .readerTranslateRequested)
-            )
-        }
-        let lookupMenu = UIMenu(title: "", options: .displayInline, children: lookupChildren)
-
-        return UIMenu(children: [annotationMenu, lookupMenu] + suggestedActions)
-    }
 
     /// Formerly posted `.readerContentTapped` to toggle the chrome. A single
     /// tap on the page now does nothing: it closed the bottom bar, which meant

@@ -522,7 +522,21 @@ actor TXTService: TXTServiceProtocol {
     /// Drops the chapter index for one book. The cache key is the file name
     /// and size, so this has to run while the book file still exists.
     static func removeChapterIndexCache(for url: URL) {
-        try? FileManager.default.removeItem(at: cacheDirectory(for: url))
+        // Deletes BOTH homes directly: going through `cacheDirectory(for:)`
+        // would first MIGRATE the legacy folder into the new one, just to delete
+        // it a line later — and a failed move+copy would leave the old copy
+        // behind for good.
+        let fm = FileManager.default
+        let size = (try? fm.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
+        let stableKey = "\(url.lastPathComponent)-\(size)"
+            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "unknown"
+        let bases = [
+            fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+            fm.urls(for: .cachesDirectory, in: .userDomainMask).first
+        ].compactMap { $0 }
+        for base in bases {
+            try? fm.removeItem(at: base.appendingPathComponent("chapter-index/\(stableKey)"))
+        }
     }
 
     /// Cache location for one book. Exposed so the progressive open can read and
