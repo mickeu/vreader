@@ -35,6 +35,10 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// Full-screen paper behind the text, so the sheet runs under the chrome.
     private let backdrop = UIView()
 
+    /// Where this page sat on screen when it was first laid out. Fixed from then
+    /// on: the value must not follow the transition's movement.
+    private var settledOriginY: CGFloat?
+
     /// The word under the current long press, for the edit menu's actions.
     private var pendingSelection: NSRange?
     private lazy var editMenuInteraction = UIEditMenuInteraction(delegate: self)
@@ -107,7 +111,15 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// up 175pt down instead of 110.
     private func layoutSheet() {
         let window: UIView = view.window ?? view
-        let origin = view.convert(CGPoint.zero, to: window)
+        // Measured ONCE, on the first layout after the page is attached.
+        // `view.convert` moves with the curl transition, so re-measuring every
+        // pass made different pages sit at different heights — that is exactly
+        // the "two different first-line gaps" the reader saw.
+        if settledOriginY == nil, view.window != nil {
+            settledOriginY = view.convert(CGPoint.zero, to: window).y
+            DiagLog.write("page settledOrigin=\(settledOriginY ?? -1)")
+        }
+        let origin = CGPoint(x: 0, y: settledOriginY ?? 0)
         let screen = window.bounds.size
 
         let paper = CGRect(x: -origin.x, y: -origin.y, width: screen.width, height: screen.height)

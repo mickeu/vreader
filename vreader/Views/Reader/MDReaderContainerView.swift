@@ -397,6 +397,20 @@ struct MDReaderContainerView: View {
 
     @MainActor
     @ViewBuilder
+    /// Mirrors the readout the settings card shows.
+    private func publishPagePosition(_ navigator: NativeTextPageNavigator) {
+        guard navigator.totalPages > 0 else {
+            PagePositionRelay.shared.text = nil
+            return
+        }
+        let page = min(max(uiState.pagedCurrentPage, 0), navigator.totalPages - 1) + 1
+        PagePositionRelay.shared.text = String(
+            format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""),
+            String(page),
+            String(navigator.totalPages)
+        )
+    }
+
     private func curlPagedReaderContent(
         attributedString: NSAttributedString,
         navigator: NativeTextPageNavigator
@@ -453,14 +467,10 @@ struct MDReaderContainerView: View {
             // Transition style cannot change in place — recreate on switch.
             .id(settingsStore?.pageTurnAnimation)
             .ignoresSafeArea()
+            .onChange(of: uiState.pagedCurrentPage) { _, _ in publishPagePosition(navigator) }
+            .onAppear { publishPagePosition(navigator) }
+            .onDisappear { PagePositionRelay.shared.text = nil }
 
-                if navigator.totalPages > 0 && !chrome.bottomBarVisible {
-                    Text(String(format: L10n.text("reader.uistate.pagedcurrentpage.1.navigator.totalpages", comment: ""), String(uiState.pagedCurrentPage + 1), String(navigator.totalPages)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary.opacity(0.6))
-                        .padding(.bottom, 4)
-                        .accessibilityIdentifier("mdPageIndicator")
-                }
             }
         }
     }

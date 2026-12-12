@@ -75,6 +75,20 @@ extension TXTReaderContainerView {
         .accessibilityIdentifier("txtReaderCurlContent")
     }
 
+    /// Mirrors the page readout into the relay the settings card reads.
+    private func publishPagePosition(_ nav: NativeTextPageNavigator) {
+        guard nav.totalPages > 0 else {
+            PagePositionRelay.shared.text = nil
+            return
+        }
+        let page = min(max(uiState.pagedCurrentPage, 0), nav.totalPages - 1) + 1
+        PagePositionRelay.shared.text = String(
+            format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
+            page,
+            nav.totalPages
+        )
+    }
+
     private func curlPagedSurface(
         text: String,
         attributedText: NSAttributedString,
@@ -112,20 +126,13 @@ extension TXTReaderContainerView {
                 // representable rather than update it in place.
                 .id(settingsStore?.pageTurnAnimation)
                 .ignoresSafeArea()
+                // The readout moved out of the bottom bar and into the settings
+                // card; publish it for that card to read.
+                .onChange(of: uiState.pagedCurrentPage) { _, _ in publishPagePosition(nav) }
+                .onChange(of: nav.totalPages) { _, _ in publishPagePosition(nav) }
+                .onAppear { publishPagePosition(nav) }
+                .onDisappear { PagePositionRelay.shared.text = nil }
 
-                if nav.totalPages > 0 && !chrome.bottomBarVisible {
-                    Text(String(
-                        format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
-                        uiState.pagedCurrentPage + 1,
-                        nav.totalPages
-                    ))
-                        .font(.caption)
-                        .foregroundStyle(
-                            Color(settingsStore?.txtViewConfig(for: scheme).textColor ?? .label)
-                        )
-                        .padding(.bottom, ReaderSafeAreaResolver.windowSafeAreaBottom + 2)
-                        .accessibilityIdentifier("txtPageIndicator")
-                }
             } else {
                 ProgressView()
                     .accessibilityIdentifier("txtPaginationLoading")

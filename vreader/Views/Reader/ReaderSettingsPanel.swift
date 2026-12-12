@@ -245,6 +245,7 @@ struct ReaderSettingsPanel: View {
         epubLayoutSection
         if store.epubLayout == .paged {
             pageTurnAnimationSection
+            pagePositionSection
             // Bug #156 / GH #456: only render the Auto Page Turn toggle for
             // formats whose reader host actually wires `AutoPageTurner`. Today
             // that's TXT and MD only — EPUB / PDF / AZW3 / MOBI / Unified hosts
@@ -326,6 +327,23 @@ struct ReaderSettingsPanel: View {
     // MARK: - Page Turn Animation (B11)
 
     @ViewBuilder
+    /// Page position, shown in the settings card instead of the bottom bar.
+    @ViewBuilder
+    private var pagePositionSection: some View {
+        if let position = PagePositionRelay.shared.text {
+            GlassSettingsSection(title: L10n.text("reader.settings.page.position")) {
+                HStack {
+                    Text(L10n.text("reader.settings.page.position"))
+                        .font(.subheadline)
+                    Spacer()
+                    Text(position)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     private var pageTurnAnimationSection: some View {
         Section {
             ThemedSegmentedPicker(

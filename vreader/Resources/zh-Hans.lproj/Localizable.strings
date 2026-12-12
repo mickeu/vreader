@@ -1149,3 +1149,4 @@
 "settings.tts.provider.azure" = "Azure";
 "settings.tts.provider.custom" = "自定义";
 "settings.close" = "关闭";
+"reader.settings.page.position" = "页码";
