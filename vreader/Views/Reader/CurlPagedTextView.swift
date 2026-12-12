@@ -25,7 +25,7 @@ import UIKit
 
 /// One rendered page. A plain text view: the system supplies every part of the
 /// curl, so a page is only responsible for drawing its own slice correctly.
-final class CurlPageViewController: UIViewController {
+final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate {
     let index: Int
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
@@ -73,22 +73,50 @@ final class CurlPageViewController: UIViewController {
         view.addSubview(textView)
 
         // Taps belong to the reader (toggle the chrome / open the bottom bar),
-        // not to the text. Claiming them here with `cancelsTouchesInView` means
-        // UIKit never starts a word selection from a tap; a long press is a
-        // different gesture and still reaches the text view, so selection stays
-        // available the only way it should be.
+        // not to the text. They are attached to the text view itself and are
+        // required to fail after its own recognisers: put on the root view they
+        // never won, because the text view recognised the double tap first and
+        // selected a word instead of asking for the settings bar.
         let singleTap = UITapGestureRecognizer(target: self, action: #selector(handleSingleTap))
-        singleTap.cancelsTouchesInView = true
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
         doubleTap.numberOfTapsRequired = 2
-        doubleTap.cancelsTouchesInView = true
         singleTap.require(toFail: doubleTap)
-        view.addGestureRecognizer(singleTap)
-        view.addGestureRecognizer(doubleTap)
+        for recognizer in [singleTap, doubleTap] {
+            // Let the text view finish its own arbitration first; whatever it
+            // decides not to use comes back here.
+            for builtIn in textView.gestureRecognizers ?? [] where builtIn !== singleTap && builtIn !== doubleTap {
+                builtIn.require(toFail: recognizer)
+            }
+            textView.addGestureRecognizer(recognizer)
+        }
+        singleTap.delegate = self
+        doubleTap.delegate = self
     }
 
     @objc private func handleSingleTap() {
         NotificationCenter.default.post(name: .readerContentTapped, object: nil)
+    }
+
+    /// Long presses belong to the text: only a quick tap may be claimed here.
+    /// Returning false for the press leaves word selection untouched.
+    private func isLongPress(_ recognizer: UIGestureRecognizer) -> Bool {
+        recognizer is UILongPressGestureRecognizer
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+        // A long press must win over the single tap, otherwise tapping and
+        // holding would be reported as a chrome toggle instead of selecting.
+        isLongPress(other)
     }
 
     @objc private func handleDoubleTap() {
@@ -112,23 +140,12 @@ final class CurlPageViewController: UIViewController {
         cancelCurlShiftIfNeeded()
     }
 
-    /// The requested insets are TOTAL distances from the screen edge. Whatever
-    /// the system has already reserved (safe area) is subtracted first, so the
-    /// first line lands the same distance below the bar whether or not this
-    /// page is respecting the safe area. Adding the two together is exactly
-    /// what pushed the text a third of the screen down.
+    /// The requested insets are TOTAL distances from the screen edge. The
+    /// page fills the screen, so nothing has to be taken off them: subtracting
+    /// the page's origin inside UIKit's curl host swallowed the bar height and
+    /// the breath with it, leaving the first line almost against the glass.
     private func applyTextInsets() {
-        var effective = textInsets
-        // Measured from where this page ACTUALLY sits on screen, not from its
-        // safe area. `safeAreaInsets` does not go to zero when a view ignores
-        // the safe area, so subtracting it here removed the status-bar band a
-        // second time and pulled the first line up against the top bar.
-        if let window = view.window {
-            let origin = view.convert(CGPoint.zero, to: window)
-            effective.top = max(textInsets.top - origin.y, 0)
-            let gapBelow = window.bounds.maxY - (origin.y + view.bounds.height)
-            effective.bottom = max(textInsets.bottom - max(gapBelow, 0), 0)
-        }
+        let effective = textInsets
         if textView.textContainerInset != effective {
             textView.textContainerInset = effective
             // Only on change: this runs on every layout pass.
