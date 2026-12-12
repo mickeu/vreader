@@ -373,6 +373,15 @@ struct TXTReaderContainerView: View {
         let url = fileURL
         let wantContinuous = Self.shouldOpenContinuous(epubLayout: newLayout)
         DiagLog.write("layout switch want=\(wantContinuous) current=\(viewModel.isContinuousMode)")
+        // Nothing loaded yet: this is the settings store publishing its first
+        // value, not a user switch. The open below will pick the right mode from
+        // the same setting; reacting here tried to re-paginate an empty model
+        // and then rolled back, which is why only the already-loaded book could
+        // reach the paged layout.
+        guard viewModel.textContent != nil || viewModel.isOpening else {
+            DiagLog.write("layout switch skipped: no book loaded yet")
+            return
+        }
         guard wantContinuous != viewModel.isContinuousMode else { return }
 
         // A layout change must happen, so wait for any open already running
@@ -381,7 +390,8 @@ struct TXTReaderContainerView: View {
         // The open can finish its flag before the decoded text is published, and
         // switching in that window found nothing to re-paginate — which is why
         // only the book that happened to be fully loaded could switch modes.
-        for _ in 0..<40 where viewModel.textContent == nil {
+        // 2.4MB GB18030 books decode + index slowly; 1s was not enough.
+        for _ in 0..<120 where viewModel.textContent == nil {
             try? await Task.sleep(nanoseconds: 25_000_000)
         }
 
