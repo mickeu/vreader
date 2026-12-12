@@ -423,18 +423,12 @@ struct MDReaderContainerView: View {
             Color.clear
                 .onAppear {
                     updatePaginationIfNeeded(
-                        viewportSize: Self.paginatorViewportSize(
-                            proxy: proxy.size,
-                            chromeVisible: chrome.bottomBarVisible
-                        )
+                        viewportSize: Self.paginatorViewportSize(proxy: proxy.size)
                     )
                 }
                 .onChange(of: proxy.size) { _, newSize in
                     updatePaginationIfNeeded(
-                        viewportSize: Self.paginatorViewportSize(
-                            proxy: newSize,
-                            chromeVisible: chrome.bottomBarVisible
-                        )
+                        viewportSize: Self.paginatorViewportSize(proxy: newSize)
                     )
                 }
 
@@ -476,19 +470,12 @@ struct MDReaderContainerView: View {
         }
     }
 
-    static func paginatorViewportSize(
-        proxy: CGSize,
-        chromeVisible: Bool
-    ) -> CGSize {
+    static func paginatorViewportSize(proxy: CGSize) -> CGSize {
         let bottomPad = pagedBottomPadding()
         let inset = ReaderTextMetrics.textInset
-        // The curl surface always keeps the first line at a fixed distance
-        // below the glass, so the paginator has to reserve it unconditionally
-        // as well. Gating it on chrome visibility cut every page for a taller
-        // area than it was drawn in whenever the bars were hidden.
-        // Same rule as TXT: the glass's height and nothing more.
-        // Same absolute rule as TXT: first line 110pt below the top of the
-        // screen, measured from a screenshot, not assembled from parts.
+        // Constant box, like TXT: the first line sits a fixed distance below the
+        // top of the screen and the bars float over the page, so nothing here
+        // depends on chrome visibility.
         let topPad: CGFloat = ReaderTextMetrics.firstLineTop
         let width = max(proxy.width - 2 * inset, 1)
         // No extra 16pt on the vertical axis: topPad/bottomPad are total

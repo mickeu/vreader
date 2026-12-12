@@ -36,7 +36,7 @@ final class TXTReaderViewModel {
     /// "asked for paged, index not built yet", which is exactly the state the
     /// progressive open creates — and the callers silently assumed "true" meant
     /// a paged surface existed.
-    enum PagedRebuild: Equatable {
+    enum PagedRebuild {
         /// Paged surface is live.
         case rebuilt
         /// Index is being built off-thread; the current surface stays until it
@@ -50,6 +50,11 @@ final class TXTReaderViewModel {
     /// `adoptChapterIndex` so the switch happens when the data is actually
     /// there, instead of the view guessing.
     private(set) var wantsPagedLayout = false
+
+    /// A background chapter-index build is already running. Without this, a
+    /// layout switch during the progressive open started a SECOND whole-book
+    /// scan on top of the one already in flight.
+    private var indexBuildInFlight = false
 
     /// Identity of the book currently in memory, so a layout switch can rebuild
     /// the chapter index without touching the file again.
@@ -610,9 +615,11 @@ final class TXTReaderViewModel {
         isLoading = false
         errorMessage = nil
 
-        if chapterIndex != nil, currentChapterText != nil {
-            wantsPagedLayout = false
-            openedContinuously = false
+        // Index already here (built during a scroll-layout open, where it is
+        // shared data only): publish the chapter surface from it. Falling
+        // through to "pending" here would re-scan the whole book for nothing.
+        if let index = chapterIndex {
+            publishChapter(from: index, text: text)
             isOpenComplete = true
             DiagLog.write("rebuildPagedFromMemory: rebuilt from index in memory")
             return .rebuilt
@@ -623,6 +630,10 @@ final class TXTReaderViewModel {
             return .unavailable
         }
         wantsPagedLayout = true
+        if indexBuildInFlight {
+            DiagLog.write("rebuildPagedFromMemory: index build already running")
+            return .indexPending
+        }
         let generation = openGeneration
         let encoding = openedEncoding
         let bytes = openedByteCount
@@ -758,6 +769,8 @@ final class TXTReaderViewModel {
     private func buildChapterIndexInBackground(
         text: String, encoding: String, bytes: Int64, url: URL, generation: Int
     ) async {
+        indexBuildInFlight = true
+        defer { indexBuildInFlight = false }
         let started = Date()
         let index = await Task.detached { () -> TXTChapterIndex in
             let rule = TXTTocRuleEngine.detectBestRule(
@@ -787,7 +800,6 @@ final class TXTReaderViewModel {
     /// position and publishes the chapter text the paged surface renders.
     private func adoptChapterIndex(_ index: TXTChapterIndex, text: String) {
         guard !index.chapters.isEmpty else { return }
-        let ns = text as NSString
         // Index + loader are shared data: both layouts need them (TOC, chapter
         // jumps). The CHAPTER DISPLAY state below is paged-only — publishing it
         // in the scrolling layout flipped `isChapterMode` on and left the model
@@ -806,9 +818,18 @@ final class TXTReaderViewModel {
             DiagLog.write("openProgressive: index ready, scroll layout keeps it shared-only")
             return
         }
+        publishChapter(from: index, text: text)
+        DiagLog.write("openProgressive: adopted chapter \(currentChapterIdx)/\(index.chapters.count)")
+    }
+
+    /// Publishes the chapter surface for `index` at the current position.
+    /// Shared by the progressive open (index arrived) and the layout switch
+    /// (index already present), so both produce identical state.
+    private func publishChapter(from index: TXTChapterIndex, text: String) {
+        guard !index.chapters.isEmpty else { return }
+        let ns = text as NSString
         wantsPagedLayout = false
         openedContinuously = false
-
         let global = min(max(currentOffsetUTF16, 0), ns.length)
         let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
         currentChapterIdx = idx
@@ -819,7 +840,6 @@ final class TXTReaderViewModel {
             with: NSRange(location: start, length: max(length, 0))
         )
         currentChapterLocalUTF16 = max(global - start, 0)
-        DiagLog.write("openProgressive: adopted chapter \(idx)/\(index.chapters.count)")
     }
 
 
