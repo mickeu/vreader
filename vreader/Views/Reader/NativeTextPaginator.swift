@@ -1,18 +1,11 @@
-// Purpose: TextKit 1 paginator that divides plain or attributed text into
-// viewport-sized pages using NSLayoutManager + multiple NSTextContainers.
-// Each text container represents one page of the specified viewport size.
+// Purpose: Turns text into viewport-sized pages of UTF-16 ranges.
 //
-// Key decisions:
-// - @MainActor because TextKit layout managers require main-thread access.
-// - Pages use NSRange (UTF-16) to match UIKit/NSString conventions.
-// - Empty text produces zero pages.
-// - Re-pagination is supported: calling paginate() again replaces prior results.
-// - Uses TextKit 1 (NSLayoutManager) to match existing TXT/MD UITextView infra.
-// - Standalone paginator — not embedded in UITextView.
-// - Two entry points: plain text (font param) and attributed string (MD renderer).
+// Measurement is delegated to `CoreTextPaginator`, so the paginator and the
+// page renderer (`CoreTextPageView`) use one engine. Measuring with TextKit and
+// drawing with Core Text can disagree by a line at a page boundary, which shows
+// up as a repeated or missing line.
 //
-// @coordinates-with: NativeTextPaginatorTests.swift, TXTTextViewBridge.swift,
-//   BasePageNavigator.swift, PageNavigator.swift
+// @coordinates-with: CoreTextPaginator.swift, CoreTextPageView.swift
 
 #if canImport(UIKit)
 import UIKit
@@ -86,56 +79,19 @@ final class NativeTextPaginator {
         guard attributedText.length > 0 else { return pages }
         guard viewportSize.width > 0, viewportSize.height > 0 else { return pages }
 
-        // Build TextKit 1 stack
-        let textStorage = NSTextStorage(attributedString: attributedText)
-        let layoutManager = NSLayoutManager()
-        textStorage.addLayoutManager(layoutManager)
-
-        // Add text containers one at a time until all glyphs are laid out.
-        // Each container has the viewport size — the layout manager fills them
-        // sequentially, like pages of a book.
-        var result: [NativePageInfo] = []
-        var allGlyphsLaid = false
-
-        while !allGlyphsLaid {
-            let container = NSTextContainer(size: viewportSize)
-            container.lineFragmentPadding = 0
-            layoutManager.addTextContainer(container)
-
-            // Force layout for this container
-            layoutManager.ensureLayout(for: container)
-
-            // Get the glyph range laid out in this container
-            let glyphRange = layoutManager.glyphRange(for: container)
-
-            if glyphRange.length == 0 {
-                // No more glyphs to lay out — we're done
-                // Remove the empty container (it was added speculatively)
-                layoutManager.removeTextContainer(at: layoutManager.textContainers.count - 1)
-                allGlyphsLaid = true
-            } else {
-                // Convert glyph range to character range
-                let charRange = layoutManager.characterRange(
-                    forGlyphRange: glyphRange, actualGlyphRange: nil
-                )
-
-                result.append(NativePageInfo(
-                    pageIndex: result.count,
-                    charRange: charRange
-                ))
-
-                // Check if we've laid out all glyphs
-                let totalGlyphs = layoutManager.numberOfGlyphs
-                let lastGlyph = glyphRange.location + glyphRange.length
-                if lastGlyph >= totalGlyphs {
-                    allGlyphsLaid = true
-                }
-            }
+        // Measure with the same engine the pages are DRAWN with. TextKit and
+        // Core Text can disagree by a line at the boundary, and a page that
+        // holds one line more than it was cut for repeats or drops text.
+        let ranges = CoreTextPaginator.pageRanges(
+            attributedText: attributedText,
+            viewportSize: viewportSize
+        )
+        pages = ranges.enumerated().map { index, range in
+            NativePageInfo(pageIndex: index, charRange: range)
         }
-
-        pages = result
         return pages
     }
+
 
     /// Returns the page index containing the given UTF-16 offset, or nil if out of range.
     func pageContaining(offsetUTF16: Int) -> Int? {
