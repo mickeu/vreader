@@ -329,7 +329,6 @@ struct ReaderSettingsPanel: View {
 
     // MARK: - Page Turn Animation (B11)
 
-    @ViewBuilder
     /// Page position, shown in the settings card instead of the bottom bar.
     @ViewBuilder
     private var pagePositionSection: some View {

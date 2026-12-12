@@ -326,9 +326,13 @@ final class LibraryViewModel {
         let removed = Set(keys)
         unsortedBooks.removeAll { removed.contains($0.fingerprintKey) }
         books.removeAll { removed.contains($0.fingerprintKey) }
+        // Capture TXT cache identities before the batch delete removes the files:
+        // the cache key embeds the file size, which is gone afterwards.
+        var txtCacheKeys: [String: [String]] = [:]
+        for key in removed { txtCacheKeys[key] = Self.pendingTXTCacheKeys(for: key) }
         for key in removed {
             BookPrewarmer.cancelWarm(for: key)
-            await purgeDerivedData(for: key)
+            await purgeDerivedData(for: key, txtCacheKeys: txtCacheKeys[key] ?? [])
             BookOpenCache.shared.removeForced(for: key)
             FoliateWebSessionCache.shared.remove(for: key)
         }
