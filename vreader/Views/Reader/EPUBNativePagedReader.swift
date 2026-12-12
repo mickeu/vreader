@@ -169,7 +169,6 @@ struct EPUBNativePagedReader: View {
         css = theme.epubOverrideCSS(
             fontSize: settingsStore.typography.fontSize,
             lineHeight: settingsStore.typography.lineSpacing,
-            letterSpacing: settingsStore.typography.letterSpacing,
             fontFamily: settingsStore.typography.fontFamily
         )
     }

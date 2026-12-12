@@ -113,7 +113,7 @@ final class EPUBChapterWebView: NSObject, WKNavigationDelegate {
         (function () {
           var style = document.createElement('style');
           style.id = 'vreader-page-css';
-          style.textContent = \(Self.jsString(css + Self.paginationCSS));
+          style.textContent = \(Self.jsString(css + paginationCSS));
           document.head.appendChild(style);
         })();
         """
@@ -176,6 +176,8 @@ final class NativeEPUBPageView: UIView, PagedPageView {
         didRelease = true
         chapter.release()
     }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     init(chapter: EPUBChapterWebView, pageIndex: Int, insets: UIEdgeInsets) {
         self.chapter = chapter

@@ -219,6 +219,12 @@ struct EPUBReaderHost: View {
                         // Turning a page updates the chapter the view model
                         // holds, which is what the position store records —
                         // otherwise paged reading left no trace at all.
+                        onLeave: {
+                            // Leaving the reader writes the position NOW. A
+                            // cached book never runs `close()`, so without this
+                            // the last turn (and the debounce window) was lost.
+                            Task { await viewModel.persistPositionNow() }
+                        },
                         onChapterChanged: { spine, pageInChapter, pageCount in
                             // Chapter AND how far into it: a store that only
                             // knows the chapter reopens every book at its top.
@@ -227,12 +233,6 @@ struct EPUBReaderHost: View {
                                 page: pageInChapter,
                                 pageCount: pageCount
                             )
-                        },
-                        onLeave: {
-                            // Leaving the reader writes the position NOW. A
-                            // cached book never runs `close()`, so without this
-                            // the last turn (and the debounce window) was lost.
-                            Task { await viewModel.persistPositionNow() }
                         }
                     )
                     // Force the READER's appearance, not the system's: a

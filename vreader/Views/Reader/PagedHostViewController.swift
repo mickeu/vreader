@@ -239,13 +239,13 @@ final class PagedHostViewController: UIViewController,
         // Generation, not a bare boolean: UIKit can skip the completion for a
         // non-animated swap, and an old backstop must not clear a newer sync.
         syncGeneration += 1
-        let generation = syncGeneration
+        let syncToken = syncGeneration
         controller?.setViewControllers([target], direction: direction, animated: false) { [weak self] _ in
-            guard let self, self.syncGeneration == generation else { return }
+            guard let self, self.syncGeneration == syncToken else { return }
             self.isSyncingIndex = false
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let self, self.syncGeneration == generation else { return }
+            guard let self, self.syncGeneration == syncToken else { return }
             self.isSyncingIndex = false
         }
     }

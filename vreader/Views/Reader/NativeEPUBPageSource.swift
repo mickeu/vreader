@@ -110,7 +110,6 @@ final class NativeEPUBPageSource: PagedPageSource {
             self.onRelayout?()
         }
         view.applyPageInsets(lastInsets)
-        view.load()
         return view
     }
 
@@ -277,7 +276,7 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
     /// throw away every page count the chapters have already reported.
     private func makeSource(context: Context) -> NativeEPUBPageSource {
         if let existing = context.coordinator.source,
-           existing.chapterURLs == chapterURLs,
+           existing.chapters == chapterURLs,
            existing.css == css,
            existing.pageBackground == pageBackground {
             existing.onRelayout = { [weak coordinator = context.coordinator] in

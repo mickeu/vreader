@@ -243,8 +243,8 @@ final class PDFReaderViewModel {
     /// document never runs `close()`, so leaving the reader within the save
     /// debounce used to reopen on the page before the last turn.
     func persistPositionNow() async {
-        guard isDocumentLoaded, let locator = makeCurrentLocator() else { return }
-        await positionService.saveNow(locator: locator)
+        guard isDocumentLoaded else { return }
+        await positionService.saveNow(locator: makeCurrentLocator())
     }
 
     /// Called when the app moves to background while reader is open.
