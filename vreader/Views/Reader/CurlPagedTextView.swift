@@ -242,6 +242,11 @@ final class CurlPageHostViewController: UIViewController,
                                         UIPageViewControllerDataSource,
                                         UIPageViewControllerDelegate {
 
+    /// Bumped on every programmatic page swap; older backstops can then tell
+    /// they no longer own the sync flag.
+    private var syncGeneration = 0
+
+
     /// Page source. Supplied by the SwiftUI wrapper and kept current.
     var navigator: NativeTextPageNavigator?
     var attributedText: NSAttributedString?

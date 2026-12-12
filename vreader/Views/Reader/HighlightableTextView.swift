@@ -40,33 +40,6 @@ final class HighlightingLayoutManager: NSLayoutManager {
     /// translucent fill). `nil` when no bloom is active. WI-2 drives `intensity`.
     var landingHighlight: (range: NSRange, colorName: String, intensity: CGFloat, family: LandingBloomThemeFamily, reduceMotion: Bool)?
 
-    /// A tap or double tap must never offer editing actions. TextKit selects a
-    /// word on a double tap before any reader gesture gets a say, and the edit
-    /// menu that follows is the small card the reader kept seeing instead of
-    /// the settings bar. Refusing every action here means the selection can
-    /// exist for an instant at most and nothing is ever presented.
-    /// Long-press selection still works; only the action menu is suppressed.
-    /// Only the EDITING actions are refused — that menu is the card that used
-    /// to pop up on a double tap. Everything else (copy, look up, translate,
-    /// share, speak) is delegated to UIKit, so no system action is lost to a
-    /// stale list of selector names.
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        let editing: Set<String> = [
-            "cut:",
-            "paste:",
-            "delete:",
-            "select:",
-            "selectAll:",
-            "replace:",
-            "_insertText:",
-            "insertText:",
-        ]
-        if editing.contains(NSStringFromSelector(action)) {
-            return false
-        }
-        return super.canPerformAction(action, withSender: sender)
-    }
-
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
         guard !persistedHighlights.isEmpty || searchHighlightRange != nil || landingHighlight != nil,
@@ -210,6 +183,28 @@ final class HighlightingLayoutManager: NSLayoutManager {
 /// Text storage is only modified for source text changes (initial load, config
 /// change) via setSourceText(), never during active selection.
 final class HighlightableTextView: UITextView {
+
+    /// Only the EDITING actions are refused — that menu is the card that used
+    /// to pop up on a double tap. Copy, look up, translate, share and speak are
+    /// delegated to UIKit, so no system action is lost to a stale list of
+    /// selector names.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        let editing: Set<String> = [
+            "cut:",
+            "paste:",
+            "delete:",
+            "select:",
+            "selectAll:",
+            "replace:",
+            "_insertText:",
+            "insertText:",
+        ]
+        if editing.contains(NSStringFromSelector(action)) {
+            return false
+        }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
 
     /// Guard flag to suppress delegate callbacks during source text replacement.
     var isReplacingText = false
