@@ -26,6 +26,11 @@ import Foundation
 /// Persists/loads a book's decoded text, keyed by file identity.
 enum TXTTextCacheStore {
 
+    /// Serialises the text + meta pair. Each file is written atomically, but the
+    /// PAIR is not: two opens racing could leave one run's text beside another's
+    /// meta, and a matching UTF-16 length would make that poison read as a hit.
+    private static let writeQueue = DispatchQueue(label: "app.vreader.txt-text-cache")
+
     private static let textFileName = "decoded.txt"
     private static let metaFileName = "decoded.meta.json"
 
@@ -88,6 +93,19 @@ enum TXTTextCacheStore {
     /// Writes the decoded text. Best-effort: a failed write costs time later,
     /// never correctness, so it does not throw.
     static func save(
+        _ text: String,
+        cacheDir: URL,
+        fileByteCount: Int64,
+        fileModDate: Date,
+        detectedEncoding: String
+    ) {
+        writeQueue.sync {
+            write(text, cacheDir: cacheDir, fileByteCount: fileByteCount,
+                  fileModDate: fileModDate, detectedEncoding: detectedEncoding)
+        }
+    }
+
+    private static func write(
         _ text: String,
         cacheDir: URL,
         fileByteCount: Int64,

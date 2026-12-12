@@ -514,12 +514,11 @@ struct TXTReaderContainerView: View {
     /// blank/inert paged canvas.
     @ViewBuilder
     private var chapterlessPagedFallbackView: some View {
-        VStack(spacing: 0) {
-            Text(L10n.text("reader.txt.no.chapters.continuous.notice"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.vertical, 6)
-                .accessibilityIdentifier("txtPagedFallbackNotice")
+        // The notice floats OVER the text instead of sitting above it in a
+        // VStack: as a sibling it pushed the first line down by its own height,
+        // so this fallback was the one surface that ignored the fixed first-line
+        // position.
+        ZStack(alignment: .top) {
             if viewModel.textContent != nil && isLargeFile,
                let chunks = textChunks, let offsets = chunkStartOffsets {
                 chunkedReaderContent(chunks: chunks, offsets: offsets)
@@ -528,6 +527,16 @@ struct TXTReaderContainerView: View {
             } else {
                 loadingView
             }
+
+            Text(L10n.text("reader.txt.no.chapters.continuous.notice"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 12)
+                .glassEffect(.regular, in: Capsule())
+                .padding(.top, ReaderTextMetrics.firstLineTop)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("txtPagedFallbackNotice")
         }
     }
 
