@@ -1149,3 +1149,4 @@
 "settings.tts.provider.azure" = "Azure";
 "settings.tts.provider.custom" = "Custom";
 "settings.close" = "Close";
+"reader.menu.copy" = "Copy";

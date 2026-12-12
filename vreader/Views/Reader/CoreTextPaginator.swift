@@ -18,81 +18,41 @@ import UIKit
 /// Paginates attributed text by walking Core Text lines and accumulating height.
 enum CoreTextPaginator {
     /// Returns the UTF-16 range of each page.
+    ///
+    /// The boundary of a page is taken from `CTFrameGetVisibleStringRange` on a
+    /// frame built with exactly the size the page view draws into. That is
+    /// stronger than summing line heights: it is the same question the renderer
+    /// asks, answered by the same engine, so a page can never hold one line more
+    /// than it was cut for.
     static func pageRanges(
         attributedText: NSAttributedString,
-        viewportSize: CGSize
+        textSize: CGSize
     ) -> [NSRange] {
-        let length = attributedText.length
-        guard length > 0, viewportSize.width > 1, viewportSize.height > 1 else {
-            return []
-        }
+        let total = attributedText.length
+        guard total > 0, textSize.width > 1, textSize.height > 1 else { return [] }
 
+        // One framesetter for the whole text; each page asks it for the frame
+        // starting at the current offset. Rebuilding the framesetter per page
+        // would be quadratic on a long book.
         let framesetter = CTFramesetterCreateWithAttributedString(
             attributedText as CFAttributedString
         )
-        let wholeString = CFRange(location: 0, length: length)
-
-        // Measure the whole text at the page width first: the frame must be tall
-        // enough to hold every line, then we cut it by height ourselves.
-        let measured = CTFramesetterSuggestFrameSizeWithConstraints(
-            framesetter,
-            wholeString,
-            nil,
-            CGSize(width: viewportSize.width, height: .greatestFiniteMagnitude),
-            nil
-        )
-        let totalHeight = max(measured.height, 1)
-
         let path = CGPath(
-            rect: CGRect(x: 0, y: 0, width: viewportSize.width, height: totalHeight),
+            rect: CGRect(origin: .zero, size: textSize),
             transform: nil
         )
-        let frame = CTFramesetterCreateFrame(framesetter, wholeString, path, nil)
-
-        guard let lineArray = CTFrameGetLines(frame) as? [CTLine], !lineArray.isEmpty else {
-            return []
-        }
 
         var ranges: [NSRange] = []
-        var pageStart = 0
-        var usedHeight: CGFloat = 0
-
-        for (index, line) in lineArray.enumerated() {
-            var ascent: CGFloat = 0
-            var descent: CGFloat = 0
-            var leading: CGFloat = 0
-            _ = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
-            let lineHeight = ascent + descent + leading
-
-            if index > pageStart, usedHeight + lineHeight > viewportSize.height {
-                let startRange = CTLineGetStringRange(lineArray[pageStart])
-                let previousRange = CTLineGetStringRange(lineArray[index - 1])
-                ranges.append(
-                    NSRange(
-                        location: startRange.location,
-                        length: max(
-                            (previousRange.location + previousRange.length) - startRange.location,
-                            0
-                        )
-                    )
-                )
-                pageStart = index
-                usedHeight = 0
-            }
-
-            usedHeight += lineHeight
+        var location = 0
+        while location < total {
+            let remaining = CFRange(location: location, length: total - location)
+            let frame = CTFramesetterCreateFrame(framesetter, remaining, path, nil)
+            let visible = CTFrameGetVisibleStringRange(frame)
+            // A page that fits nothing would loop forever; stop instead.
+            guard visible.length > 0 else { break }
+            ranges.append(NSRange(location: location, length: visible.length))
+            location += visible.length
         }
-
-        if pageStart < lineArray.count {
-            let startRange = CTLineGetStringRange(lineArray[pageStart])
-            ranges.append(
-                NSRange(
-                    location: startRange.location,
-                    length: max(length - startRange.location, 0)
-                )
-            )
-        }
-
         return ranges
     }
 }

@@ -25,7 +25,7 @@ import UIKit
 
 /// One rendered page. A plain text view: the system supplies every part of the
 /// curl, so a page is only responsible for drawing its own slice correctly.
-final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate {
+final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate, UIEditMenuInteractionDelegate {
     let index: Int
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
@@ -66,47 +66,100 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         view.clipsToBounds = true
 
         pageView.attributedText = attributedText
-        pageView.textInsets = textInsets
-        pageView.frame = view.bounds
+        // The insets become the view's FRAME, not padding inside it: the
+        // paginator measured the text box, so the drawer must fill exactly that
+        // box. Padding here would shrink the text area a second time and every
+        // page would end a line or two short.
+        pageView.textInsets = .zero
+        pageView.frame = view.bounds.inset(by: textInsets)
         pageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(pageView)
 
         // Taps belong to the reader (toggle the chrome / open the bottom bar),
-        // not to the text. They are attached to the text view itself and are
-        // required to fail after its own recognisers: put on the root view they
-        // never won, because the text view recognised the double tap first and
-        // selected a word instead of asking for the settings bar.
-        // Double tap only. There is deliberately no single-tap recogniser: a
-        // tap used to hide the bottom bar, which cancelled out the double tap
-        // that was meant to open it.
+        // Copied from the reference reader's page controller: exactly two
+        // recognisers on the page's root view, and a delegate that lets every
+        // gesture coexist (`shouldRecognizeSimultaneouslyWith` → true).
+        //
+        // Page turning is NOT a gesture here. It belongs to the page controller,
+        // whose pan lives in its own scroll view; adding or re-prioritising
+        // anything else is what made the fold ignore the finger before.
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
         doubleTap.numberOfTapsRequired = 2
-        // Nothing else competes for this gesture: the page view has no
-        // recognisers of its own, so a double tap is unambiguous.
         doubleTap.delegate = self
-        pageView.addGestureRecognizer(doubleTap)
+        view.addGestureRecognizer(doubleTap)
+
+        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.5
+        longPress.delegate = self
+        view.addGestureRecognizer(longPress)
+
+        view.addInteraction(editMenuInteraction)
     }
 
-    /// Both paths can fire for one physical double tap (this word-selection
-    /// signal and the tap recogniser). One notification per gesture.
+    @objc private func handleDoubleTap() {
+        postDoubleTapOnce()
+    }
+
+    @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        let point = gesture.location(in: pageView)
+        guard let index = pageView.characterIndex(at: point),
+              let word = pageView.wordRange(at: index),
+              let text = pageView.attributedText?.string as NSString?
+        else { return }
+
+        pageView.selectedRange = word
+        pendingSelection = word
+        let selected = text.substring(with: word)
+        editMenuInteraction.presentEditMenu(
+            with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point)
+        )
+        DiagLog.write("long press selected \(selected.count) chars")
+    }
+
+    /// The small card a long press brings up: copy the word, or clear the
+    /// selection. Nothing else — this is a reader, not an editor.
+    func editMenuInteraction(
+        _ interaction: UIEditMenuInteraction,
+        menuFor configuration: UIEditMenuConfiguration,
+        suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        guard pendingSelection != nil else { return nil }
+        let copy = UIAction(
+            title: L10n.text("reader.menu.copy"),
+            image: UIImage(systemName: "doc.on.doc")
+        ) { [weak self] _ in
+            self?.copySelection()
+        }
+        return UIMenu(children: [copy])
+    }
+
+    func editMenuInteraction(
+        _ interaction: UIEditMenuInteraction,
+        willDismissMenuFor configuration: UIEditMenuConfiguration,
+        animator: UIEditMenuInteractionAnimating?
+    ) {
+        pageView.selectedRange = nil
+        pendingSelection = nil
+    }
+
+    private func copySelection() {
+        guard let pendingSelection,
+              let text = pageView.attributedText?.string as NSString?
+        else { return }
+        UIPasteboard.general.string = text.substring(with: pendingSelection)
+    }
+
     private func postDoubleTapOnce() {
         let now = Date()
-        // 0.25s, not 0.4s: the two detections of one gesture land within a
-        // frame or two of each other, while a deliberate second double tap
-        // comes noticeably later. A wider window swallowed real commands.
         if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
         lastDoubleTapAt = now
         NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
 
-
-
-    /// Long presses belong to the text: only a quick tap may be claimed here.
-    /// Returning false for the press leaves word selection untouched.
-    private func isLongPress(_ recognizer: UIGestureRecognizer) -> Bool {
-        recognizer is UILongPressGestureRecognizer
-    }
-
+    /// Every gesture may run alongside the others. The reference reader answers
+    /// both delegate questions with a flat "true", and the page controller's own
+    /// pan keeps working as a result.
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
@@ -114,31 +167,18 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         true
     }
 
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldBeRequiredToFailBy other: UIGestureRecognizer
-    ) -> Bool {
-        // A long press must win over the single tap, otherwise tapping and
-        // holding would be reported as a chrome toggle instead of selecting.
-        isLongPress(other)
-    }
-
-    @objc private func handleDoubleTap() {
-        postDoubleTapOnce()
-    }
-
     /// Called when the host's chrome state changes while this page is alive.
     func updateTextInsets(_ insets: UIEdgeInsets) {
         textInsets = insets
-        applyTextInsets()
+        setNeedsLayout()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if pageView.frame != view.bounds {
-            pageView.frame = view.bounds
+        let target = view.bounds.inset(by: textInsets)
+        if pageView.frame != target {
+            pageView.frame = target
         }
-        applyTextInsets()
         cancelCurlShiftIfNeeded()
     }
 
@@ -146,14 +186,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// page fills the screen, so nothing has to be taken off them: subtracting
     /// the page's origin inside UIKit's curl host swallowed the bar height and
     /// the breath with it, leaving the first line almost against the glass.
-    private func applyTextInsets() {
-        let effective = textInsets
-        guard pageView.textInsets != effective else { return }
-        pageView.textInsets = effective
-        // Only on change: this runs on every layout pass.
-        DiagLog.write("curl insets top=\(effective.top) bottom=\(effective.bottom) h=\(view.bounds.height)")
-    }
-
     /// The system moves the page inside the curl host while folding. Left alone
     /// the text slides under the sheet and the first line jumps on every turn.
     private func cancelCurlShiftIfNeeded() {
@@ -187,6 +219,10 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 final class CurlPageHostViewController: UIViewController,
                                         UIPageViewControllerDataSource,
                                         UIPageViewControllerDelegate {
+
+    /// The word under the current long press, for the edit menu's actions.
+    private var pendingSelection: NSRange?
+    private lazy var editMenuInteraction = UIEditMenuInteraction(delegate: self)
 
     /// Bumped on every programmatic page swap; older backstops can then tell
     /// they no longer own the sync flag.

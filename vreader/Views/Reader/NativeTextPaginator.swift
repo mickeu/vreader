@@ -82,9 +82,11 @@ final class NativeTextPaginator {
         // Measure with the same engine the pages are DRAWN with. TextKit and
         // Core Text can disagree by a line at the boundary, and a page that
         // holds one line more than it was cut for repeats or drops text.
+        // `viewportSize` here is already the TEXT box (the caller subtracted
+        // the insets), so it is passed through unchanged.
         let ranges = CoreTextPaginator.pageRanges(
             attributedText: attributedText,
-            viewportSize: viewportSize
+            textSize: viewportSize
         )
         pages = ranges.enumerated().map { index, range in
             NativePageInfo(pageIndex: index, charRange: range)

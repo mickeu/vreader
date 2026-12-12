@@ -28,6 +28,29 @@ final class CoreTextPageView: UIView {
         didSet { setNeedsDisplay() }
     }
 
+    /// Range currently under a long press, drawn as a tinted band.
+    var selectedRange: NSRange? {
+        didSet { setNeedsDisplay() }
+    }
+
+    /// The word containing `index`, as a UTF-16 range in this page's text.
+    func wordRange(at index: Int) -> NSRange? {
+        guard let attributedText else { return nil }
+        let text = attributedText.string as NSString
+        guard index >= 0, index < text.length else { return nil }
+        var found: NSRange?
+        text.enumerateSubstrings(
+            in: NSRange(location: 0, length: text.length),
+            options: [.byWords, .substringNotRequired]
+        ) { _, range, _, stop in
+            if range.location <= index, index < range.location + range.length {
+                found = range
+                stop.pointee = true
+            }
+        }
+        return found
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
@@ -37,6 +60,106 @@ final class CoreTextPageView: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    /// UTF-16 offset of the character at `point` (in this view's coordinates),
+    /// or nil when the point is outside the text.
+    ///
+    /// The reference reader answers a long press with exactly this: it turns the
+    /// touch into a character index so the reader layer can select the word.
+    func characterIndex(at point: CGPoint) -> Int? {
+        guard let attributedText, attributedText.length > 0 else { return nil }
+
+        let textRect = bounds.inset(by: textInsets)
+        guard textRect.contains(point) else { return nil }
+
+        let framesetter = CTFramesetterCreateWithAttributedString(
+            attributedText as CFAttributedString
+        )
+        // Core Text is bottom-left origin; the view is top-left.
+        let flippedRect = CGRect(
+            x: textRect.minX,
+            y: bounds.height - textRect.maxY,
+            width: textRect.width,
+            height: textRect.height
+        )
+        let path = CGPath(rect: flippedRect, transform: nil)
+        let frame = CTFramesetterCreateFrame(
+            framesetter,
+            CFRange(location: 0, length: attributedText.length),
+            path,
+            nil
+        )
+
+        let flippedPoint = CGPoint(x: point.x, y: bounds.height - point.y)
+        let lines = CTFrameGetLines(frame) as? [CTLine]
+        guard let lines, !lines.isEmpty else { return nil }
+
+        var origins = [CGPoint](repeating: .zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+
+        for (index, line) in lines.enumerated() {
+            let origin = origins[index]
+            var ascent: CGFloat = 0
+            var descent: CGFloat = 0
+            var leading: CGFloat = 0
+            let width = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
+            let lineRect = CGRect(
+                x: origin.x,
+                y: origin.y - descent,
+                width: CGFloat(width),
+                height: ascent + descent + leading
+            )
+            if lineRect.contains(flippedPoint) {
+                let within = flippedPoint.x - origin.x
+                let idx = CTLineGetStringIndexForPosition(line, CGPoint(x: within, y: 0))
+                guard idx != kCFNotFound else { return nil }
+                return idx
+            }
+        }
+        return nil
+    }
+
+    /// Tints the rows covered by `range`. Core Text hands back each line's
+    /// origin, so the band is per line rather than one big rectangle.
+    private func drawSelection(
+        _ range: NSRange,
+        frame: CTFrame,
+        context: CGContext
+    ) {
+        guard let lines = CTFrameGetLines(frame) as? [CTLine], !lines.isEmpty else { return }
+        var origins = [CGPoint](repeating: .zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+
+        context.saveGState()
+        context.setFillColor(UIColor.systemBlue.withAlphaComponent(0.18).cgColor)
+        let end = range.location + range.length
+
+        for (index, line) in lines.enumerated() {
+            let lineRange = CTLineGetStringRange(line)
+            let lineStart = lineRange.location
+            let lineEnd = lineRange.location + lineRange.length
+            guard lineEnd > range.location, lineStart < end else { continue }
+
+            let from = max(range.location - lineStart, 0)
+            let to = min(end - lineStart, lineRange.length)
+            let startX = CTLineGetOffsetForStringIndex(line, lineStart + from, nil)
+            let endX = CTLineGetOffsetForStringIndex(line, lineStart + to, nil)
+
+            var ascent: CGFloat = 0
+            var descent: CGFloat = 0
+            _ = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
+            let origin = origins[index]
+            context.fill(
+                CGRect(
+                    x: origin.x + startX,
+                    y: origin.y - descent,
+                    width: max(endX - startX, 0),
+                    height: ascent + descent
+                )
+            )
+        }
+        context.restoreGState()
+    }
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext(),
@@ -73,6 +196,10 @@ final class CoreTextPageView: UIView {
             path,
             nil
         )
+
+        if let selectedRange, selectedRange.length > 0 {
+            drawSelection(selectedRange, frame: frame, context: context)
+        }
         CTFrameDraw(frame, context)
     }
 }
