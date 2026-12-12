@@ -42,9 +42,4 @@ final class BookCollection {
 
     // MARK: - Validation
 
-    /// Validates that the collection name is non-empty after trimming.
-    static func validateName(_ name: String) -> Bool {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.isEmpty
-    }
 }

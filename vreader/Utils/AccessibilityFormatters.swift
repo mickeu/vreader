@@ -50,32 +50,6 @@ enum AccessibilityFormatters {
 
     // MARK: - Speed
 
-    /// Formats reading speed into VoiceOver-friendly text.
-    /// Returns nil if total reading time is under 60 seconds or no data available.
-    static func accessibleSpeed(
-        averagePagesPerHour: Double?,
-        averageWordsPerMinute: Double?,
-        totalSeconds: Int
-    ) -> String? {
-        guard totalSeconds >= 60 else { return nil }
-
-        if let pph = averagePagesPerHour {
-            let rounded = Int(pph.rounded())
-            if rounded > 0 {
-                return String(format: L10n.text("accessibilityformatters.speed.pages.per.hour", comment: ""), rounded)
-            }
-        }
-
-        if let wpm = averageWordsPerMinute {
-            let rounded = Int((wpm / 10.0).rounded()) * 10
-            if rounded > 0 {
-                return String(format: L10n.text("accessibilityformatters.speed.words.per.minute", comment: ""), rounded)
-            }
-        }
-
-        return nil
-    }
-
     // MARK: - Format Badge
 
     /// Returns an accessible format description (e.g., "EPUB format").
@@ -112,11 +86,6 @@ enum AccessibilityFormatters {
     }
 
     // MARK: - Page Indicator
-
-    /// Returns an accessible page indicator (e.g., "Page 5 of 20").
-    static func accessiblePageIndicator(current: Int, total: Int) -> String {
-        String(format: L10n.text("accessibilityformatters.page.of.total", comment: ""), current, total)
-    }
 
     // MARK: - File Availability
 

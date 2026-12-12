@@ -71,8 +71,4 @@ extension ContentReplacementRule {
     /// Whether this is a global rule (applies to all books).
     var isGlobal: Bool { scopeKey.isEmpty }
 
-    /// Whether this rule applies to a given book fingerprint key.
-    func appliesTo(bookKey: String) -> Bool {
-        isGlobal || scopeKey == bookKey
-    }
 }

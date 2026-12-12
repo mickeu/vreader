@@ -10,12 +10,6 @@
 
 import Foundation
 
-/// Errors that can occur during Markdown parsing.
-enum MDParserError: Error, Sendable, Equatable {
-    case emptyInput
-    case parsingFailed(String)
-}
-
 /// Protocol for Markdown file parsing operations.
 protocol MDParserProtocol: Sendable {
     /// Parses Markdown text and renders to attributed string.

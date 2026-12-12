@@ -27,9 +27,4 @@ struct ReduceMotionModifier: ViewModifier {
 }
 
 extension View {
-    /// Applies the given animation only when Reduce Motion is off.
-    /// When Reduce Motion is on, all animations on this view are suppressed.
-    func motionSafeAnimation(_ animation: Animation? = .default) -> some View {
-        modifier(ReduceMotionModifier(animation: animation))
-    }
 }

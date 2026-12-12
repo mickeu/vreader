@@ -68,17 +68,6 @@ final class Highlight {
         profileKey = "\(locator.bookFingerprint.canonicalKey):\(locator.canonicalHash)"
     }
 
-    /// Updates the anchor for precise range restoration.
-    /// Encodes the anchor to JSON bytes for safe SwiftData storage.
-    func updateAnchor(_ newAnchor: AnnotationAnchor?) {
-        if let newAnchor {
-            anchorData = try? JSONEncoder().encode(newAnchor)
-        } else {
-            anchorData = nil
-        }
-        updatedAt = Date()
-    }
-
     // MARK: - Relationship
 
     var book: Book?
