@@ -42,6 +42,9 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     private var selectionInProgress = false
     /// Guards against the two detection paths double-reporting one gesture.
     private var lastDoubleTapAt: Date?
+    /// Bumped on every programmatic page swap; older backstops can then tell
+    /// they no longer own the sync flag.
+    private var syncGeneration = 0
 
 
     init(
@@ -99,14 +102,16 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         // priority.
         textView.addGestureRecognizer(doubleTap)
 
-        // Long press marks the one case where a selection is legitimate. Without
-        // it every selection — including a real long-press one — looked like the
-        // double-tap signal and got cleared, opening the bottom bar instead.
+        // Marks the one case where a selection is legitimate. Deliberately
+        // shorter than UIKit's own selection long press so this gate is
+        // already open when TextKit starts selecting; it never cancels the
+        // touch, so the system still owns the selection itself.
         let longPress = UILongPressGestureRecognizer(
             target: self,
             action: #selector(handleLongPress(_:))
         )
-        longPress.minimumPressDuration = 0.35
+        longPress.minimumPressDuration = 0.2
+        longPress.allowableMovement = .greatestFiniteMagnitude
         longPress.cancelsTouchesInView = false
         longPress.delegate = self
         textView.addGestureRecognizer(longPress)
@@ -137,7 +142,10 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// signal and the tap recogniser). One notification per gesture.
     private func postDoubleTapOnce() {
         let now = Date()
-        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.4 { return }
+        // 0.25s, not 0.4s: the two detections of one gesture land within a
+        // frame or two of each other, while a deliberate second double tap
+        // comes noticeably later. A wider window swallowed real commands.
+        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
         lastDoubleTapAt = now
         NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
@@ -349,14 +357,20 @@ final class CurlPageHostViewController: UIViewController,
             : .reverse
         currentIndex = clampedTarget
         isSyncingIndex = true
+        // Generation, not a bare boolean: UIKit can skip the completion for a
+        // non-animated swap, so a backstop is needed — but an OLD backstop must
+        // not clear the flag of a NEWER sync (that would let a programmatic
+        // turn report itself as a gesture turn).
+        syncGeneration += 1
+        let generation = syncGeneration
         controller.setViewControllers([target], direction: direction, animated: false) {
-            [weak self] _ in self?.isSyncingIndex = false
+            [weak self] _ in
+            guard let self, self.syncGeneration == generation else { return }
+            self.isSyncingIndex = false
         }
-        // Belt and braces: UIKit can decline to call the completion for a
-        // non-animated swap, and a stuck flag would silently stop every later
-        // page report from the gesture path.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            self?.isSyncingIndex = false
+            guard let self, self.syncGeneration == generation else { return }
+            self.isSyncingIndex = false
         }
     }
 

@@ -46,26 +46,25 @@ final class HighlightingLayoutManager: NSLayoutManager {
     /// the settings bar. Refusing every action here means the selection can
     /// exist for an instant at most and nothing is ever presented.
     /// Long-press selection still works; only the action menu is suppressed.
+    /// Only the EDITING actions are refused — that menu is the card that used
+    /// to pop up on a double tap. Everything else (copy, look up, translate,
+    /// share, speak) is delegated to UIKit, so no system action is lost to a
+    /// stale list of selector names.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        // Only the EDITING actions are refused — that menu is the card that
-        // used to pop up on a double tap. Copy, look-up, share and speak are
-        // what a reader actually uses on a selected word, and killing them
-        // would be a worse regression than the card itself.
-        let allowed: Set<String> = [
-            "copy:",
-            "lookup:",
-            "_lookup:",
-            "_define:",
-            "share:",
-            "speak:",
-            "_translate:",
-            "_addToDictionary:",
-            "addToDictionary:",
+        let editing: Set<String> = [
+            "cut:",
+            "paste:",
+            "delete:",
+            "select:",
+            "selectAll:",
+            "replace:",
+            "_insertText:",
+            "insertText:",
         ]
-        if allowed.contains(NSStringFromSelector(action)) {
-            return super.canPerformAction(action, withSender: sender)
+        if editing.contains(NSStringFromSelector(action)) {
+            return false
         }
-        return false
+        return super.canPerformAction(action, withSender: sender)
     }
 
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
