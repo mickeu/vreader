@@ -39,6 +39,8 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     // and fought the page controller's horizontal pan. This view owns no
     // gestures, so a page turn is decided by exactly one component.
     private let pageView = CoreTextPageView()
+    /// Full-screen paper behind the text, so the sheet runs under the chrome.
+    private let backdrop = UIView()
 
     /// Guards against the two detection paths double-reporting one gesture.
     private var lastDoubleTapAt: Date?
@@ -69,10 +71,18 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         view.backgroundColor = config.backgroundColor
         view.clipsToBounds = true
 
+        // Paper first, as its own layer sized to the SCREEN rather than to this
+        // page's frame. UIKit may hand a page controller's children an inset
+        // frame; without this the sheet would stop at the glass instead of
+        // running under it. The outer page controller clips to its own bounds,
+        // so a page-local view that overflows is still folded correctly.
+        view.clipsToBounds = false
+        backdrop.backgroundColor = config.backgroundColor
+        backdrop.isUserInteractionEnabled = false
+        view.addSubview(backdrop)
+
         pageView.attributedText = attributedText
-        pageView.textInsets = textInsets
-        pageView.frame = view.bounds
-        pageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        pageView.textInsets = .zero
         view.addSubview(pageView)
 
         // Taps belong to the reader (toggle the chrome / open the bottom bar),
@@ -167,6 +177,73 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
         lastDoubleTapAt = now
         NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+    }
+
+    /// Every gesture may run alongside the others. The reference reader answers
+    /// both delegate questions with a flat "true", and the page controller's own
+    /// pan keeps working as a result.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        applyFrameForActualPosition()
+    }
+
+    /// Place the page view so the first line lands `textInsets.top` points below
+    /// the TOP OF THE SCREEN — not below the top of this view.
+    ///
+    /// UIKit hands the page controller's children an already-inset frame, so
+    /// padding by the full distance pushed the text down twice (measured: 175pt
+    /// instead of 110). Positioning the subview instead of padding it removes
+    /// that class of double count for good.
+    private func applyFrameForActualPosition() {
+        let window = view.window ?? view
+        let origin = view.convert(CGPoint.zero, to: window)
+        let screenWidth = window.bounds.width
+        let screenHeight = window.bounds.height
+
+        // Everything is expressed in SCREEN coordinates, then converted back to
+        // this page's own space. UIKit hands each page a frame that may already
+        // be inset — horizontally as well as vertically — so working from
+        // `view.bounds` would give a text block narrower or lower than the
+        // reading area the paginator measured.
+        let sideInset = textInsets.left
+        let top = textInsets.top
+        let bottom = textInsets.bottom
+
+        // Paper covers the whole screen, whatever frame this page was given.
+        let paper = CGRect(
+            x: -origin.x,
+            y: -origin.y,
+            width: screenWidth,
+            height: screenHeight
+        )
+        if backdrop.frame != paper {
+            backdrop.frame = paper
+        }
+
+        let target = CGRect(
+            x: sideInset - origin.x,
+            y: top - origin.y,
+            width: max(screenWidth - sideInset - textInsets.right, 1),
+            height: max(screenHeight - top - bottom, 1)
+        )
+        if pageView.frame != target {
+            pageView.frame = target
+            DiagLog.write(
+                "page frame y=\(target.minY) h=\(target.height) screenOrigin=\(origin.y) top=\(top)"
+            )
+        }
+
+        // No padding inside the box: its frame already IS the text block.
+        if pageView.textInsets != .zero {
+            pageView.textInsets = .zero
+        }
     }
 
     /// Every gesture may run alongside the others. The reference reader answers
