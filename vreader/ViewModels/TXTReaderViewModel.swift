@@ -466,7 +466,13 @@ final class TXTReaderViewModel {
         // switch closes the book BEFORE calling this, so a stale flag left the
         // reader with an empty view and "cannot open this file" (13:12:49 in
         // the field log: `layout switch` immediately followed by the error).
-        if textContent != nil || chapterIndex != nil { await close() }
+        // Unconditional. The old `if textContent != nil || chapterIndex != nil`
+        // test skipped the close exactly when a PREVIOUS open had failed and
+        // emptied the model — leaving the file service still marked open, so
+        // every later attempt threw `alreadyOpen` within a few milliseconds and
+        // the reader could never switch to the paged layout again. That is the
+        // "switch mode and the book breaks" the reader kept reporting.
+        await close()
         isLoading = false
         openedContinuously = false
 
@@ -583,7 +589,7 @@ final class TXTReaderViewModel {
         // the reader with nothing. Nothing here waits on `isOpening` (that
         // would wait on itself), and no `guard !isLoading` either — see the
         // note in `openChapterBased`: it rejected legitimate layout switches.
-        if textContent != nil || chapterIndex != nil { await close() }
+        await close()   // unconditional, see openChapterBased
         // `close()` leaves the loading flag as it found it — a prior failed
         // open could have parked it at true, which made this open bail out
         // right after wiping the book.
