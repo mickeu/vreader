@@ -25,7 +25,7 @@ import UIKit
 
 /// One rendered page. A plain text view: the system supplies every part of the
 /// curl, so a page is only responsible for drawing its own slice correctly.
-final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate {
+final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate, UITextViewDelegate {
     let index: Int
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
@@ -37,6 +37,9 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// Y offset UIKit has given this page inside the curl host. Measured, never
     /// assumed: the value depends on the transition's current frame.
     private var reportedShift: CGFloat = -1
+
+    /// True while a long press is down, so the selection it creates is kept.
+    private var selectionInProgress = false
 
     init(
         index: Int,
@@ -93,6 +96,18 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         }
         singleTap.delegate = self
         doubleTap.delegate = self
+        textView.delegate = self
+    }
+
+    /// TextKit claims the double tap on text before any gesture recogniser can
+    /// win, and answers it by selecting a word. That selection is the reliable
+    /// signal that a double tap just happened — so it is used as one: the word
+    /// is cleared and the bottom bar is asked for.
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        guard textView.selectedRange.length > 0 else { return }
+        guard !selectionInProgress else { return }
+        textView.selectedRange = NSRange(location: 0, length: 0)
+        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
     }
 
     @objc private func handleSingleTap() {

@@ -1262,11 +1262,16 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             // A tap or double tap that made UIKit select a word is dropped
             // here — deferred one turn so it cannot cut the double tap short.
             if textView.selectedRange.length > 0, !selectionInProgress {
-                // Cleared at once, not next turn: the edit menu is already
-                // suppressed by the text view subclass, and clearing on the
-                // spot is what stops the selection highlight from ever
-                // showing. Deferring it left a visible blue flash.
+                // TextKit wins the double tap on text and answers it by
+                // selecting a word; that selection is the only reliable signal
+                // that a double tap happened, so it is used as one: clear the
+                // word and ask for the bottom bar. Long presses set
+                // `selectionInProgress` and never reach here.
                 textView.selectedRange = NSRange(location: 0, length: 0)
+                NotificationCenter.default.post(
+                    name: .readerContentDoubleTapped,
+                    object: nil
+                )
                 return
             }
             let nsRange = textView.selectedRange
