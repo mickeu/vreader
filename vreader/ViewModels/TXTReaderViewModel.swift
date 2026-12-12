@@ -456,12 +456,13 @@ final class TXTReaderViewModel {
 
         // Close first, claim the mode after: claiming before the close let a
         // bail-out leave the model describing a book it had just discarded.
-        // No `awaitCurrentOpen()` — this entry owns `beginOpen()`, so waiting
-        // on that flag would wait on itself and the book never loads. A plain
-        // guard is different: it rejects a second, competing open instead of
-        // letting both wipe each other's state. The fallback path arrives with
-        // the flag already cleared, so it passes.
-        guard !isLoading else { return }
+        //
+        // NO `guard !isLoading` here. `beginOpen()` above is the real lock and
+        // already rejects a competing open. The extra loading check silently
+        // returned whenever the flag happened to still be set — and the layout
+        // switch closes the book BEFORE calling this, so a stale flag left the
+        // reader with an empty view and "cannot open this file" (13:12:49 in
+        // the field log: `layout switch` immediately followed by the error).
         if textContent != nil || chapterIndex != nil { await close() }
         isLoading = false
         openedContinuously = false
@@ -571,10 +572,9 @@ final class TXTReaderViewModel {
         AppLogger.txt.debug("openContinuous called")
 
         // The close below wipes the book, so a bail-out after it would leave
-        // the reader with nothing. Nothing here waits on `isOpening`: this
-        // entry holds `beginOpen()` itself, and waiting on that flag is waiting
-        // on itself. The guard rejects a competing open instead.
-        guard !isLoading else { return }
+        // the reader with nothing. Nothing here waits on `isOpening` (that
+        // would wait on itself), and no `guard !isLoading` either — see the
+        // note in `openChapterBased`: it rejected legitimate layout switches.
         if textContent != nil || chapterIndex != nil { await close() }
         // `close()` leaves the loading flag as it found it — a prior failed
         // open could have parked it at true, which made this open bail out
