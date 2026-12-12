@@ -69,26 +69,34 @@ struct ReaderBottomChrome: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            VStack(spacing: 14) {
+            // A floating card, not a full-bleed band: 16pt in from both edges is
+            // the system's own margin for grouped content, and the inset shape
+            // is what makes it read as glass over the page rather than a bar
+            // glued to the bottom.
+            VStack(spacing: 10) {
                 // Progress scrubber removed: the bottom bar carries the page
                 // readout only (e.g. "12 / 240") plus the toolbar.
                 metricsLine
                 toolbar
             }
-            .padding(.top, 14)
-            // The bar sits on the home indicator and keeps a little air under
-            // the toolbar: the safe-area inset alone put the labels flush
-            // against the edge, which reads as clipped rather than floating.
-            .padding(.bottom, Self.bottomInset)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
             // Native Liquid Glass: the page shows through the chrome band
             // instead of a painted theme colour plus a drawn hairline. A
             // photo background still needs a dark scrim for contrast.
             .background {
                 if theme.usesBackgroundImage {
                     Color.black.opacity(0.55)
+                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 }
             }
-            .glassEffect(.regular, in: Rectangle())
+            .glassEffect(
+                .regular,
+                in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+            )
+            .padding(.horizontal, 16)
+            // The card floats above the home indicator, not on it.
+            .padding(.bottom, Self.bottomInset)
         }
     }
 
@@ -179,7 +187,7 @@ struct ReaderBottomChrome: View {
                 .accessibilityIdentifier("readerBottomChromeClose")
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 4)
     }
 
     private func toolbarButton(_ button: ReaderBottomChromeButton) -> some View {
@@ -214,7 +222,8 @@ struct ReaderBottomChrome: View {
     /// The bar keeps the home-indicator inset so its buttons stay above the
     /// system gesture area — text reaching the edge must not cost tappability.
     @MainActor static var bottomInset: CGFloat {
-        ReaderSafeAreaResolver.windowSafeAreaBottom + 10
+        // Space under the floating card: just clear of the home indicator.
+        max(ReaderSafeAreaResolver.windowSafeAreaBottom, 8) + 6
     }
 
     /// What the PAGINATOR reserves under the last line when the bar is hidden.
