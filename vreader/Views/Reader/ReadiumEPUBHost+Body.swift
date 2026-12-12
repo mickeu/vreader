@@ -30,15 +30,26 @@ extension ReadiumEPUBHost {
     /// touching it.
     var viewportInsets: EdgeInsets {
         guard !scrollLayout else { return EdgeInsets() }
+        // Absolute target, less what the page already sits below.
+        //
+        // Measured on a 1179×2556 screenshot: with this padding at 110 the first
+        // line landed at 177.3pt, and the glass's lower edge at 107. The 110 was
+        // added ON TOP of the 59pt top safe area (and ~8pt of Readium page
+        // margin), so the padding has to make up only the difference from the
+        // target — otherwise every value is over-applied by the safe area.
+        let alreadyBelow = ReaderSafeAreaResolver.windowSafeAreaTop + Self.readiumPageMargin
+        let padding = max(ReaderTextMetrics.firstLineTop - alreadyBelow, 0)
         return EdgeInsets(
-            // Same absolute rule as every other format: first line 110pt below
-            // the top of the screen, measured from a screenshot.
-            top: ReaderTextMetrics.firstLineTop,
+            top: padding,
             leading: 0,
             bottom: chrome.bottomBarVisible ? ReaderBottomChrome.contentHeight : 0,
             trailing: 0
         )
     }
+
+    /// Readium's default publisher-margin factor (0.8 pt at 1.0) plus its own
+    /// line box. Comes from the same screenshot as the target itself.
+    private static let readiumPageMargin: CGFloat = 8
 
     /// Reading `@State` through its projected value inside a `ViewBuilder`
     /// yields the wrapper, not the commander, so unwrap it once here.
@@ -254,6 +265,11 @@ extension ReadiumEPUBHost {
         // own inset — which is why the first line never moved no matter what
         // the value was.
         .padding(.top, viewportInsets.top)
+        .onAppear {
+            DiagLog.write(
+                "readium paged topPad=\(viewportInsets.top) safeTop=\(ReaderSafeAreaResolver.windowSafeAreaTop) target=\(ReaderTextMetrics.firstLineTop)"
+            )
+        }
         .padding(.bottom, viewportInsets.bottom)
         // WI-9a: the jump observer resolves a (legacy, OPF-relative) vreader
         // `Locator` href against the publication's reading-order.
