@@ -385,10 +385,19 @@ final class TXTReaderViewModel {
         } catch is CancellationError {
             resetState()
             isLoading = false
+            // Hand the service back in a clean state: a cancelled load can
+            // leave it half-open, and the next attempt then fails with
+            // "already open" — which the reader reports as "cannot open file"
+            // no matter which book you pick.
+            await txtService.close()
             return
         } catch {
             resetState()
             isLoading = false
+            // Same reason as above, and this is the path that surfaced as
+            // "打开文件失败": without closing, `_isOpening` stayed true and
+            // every later open was refused before it read a byte.
+            await txtService.close()
             let exists = FileManager.default.fileExists(atPath: url.path)
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
             DiagLog.write(
