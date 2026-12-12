@@ -302,7 +302,19 @@ struct ReaderSettingsPanel: View {
             ThemedSegmentedPicker(
                 options: [(L10n.text("reader.epub.scroll"), EPUBLayoutPreference.scroll),
                           (L10n.text("reader.epub.paged"), EPUBLayoutPreference.paged)],
-                selection: $store.epubLayout,
+                // Same reason as the page-turn picker: write through to
+                // UserDefaults explicitly, because the store's `didSet` is not
+                // reliable under @Observable.
+                selection: Binding(
+                    get: { store.epubLayout },
+                    set: { newValue in
+                        store.epubLayout = newValue
+                        UserDefaults.standard.set(
+                            newValue.rawValue,
+                            forKey: ReaderSettingsStore.epubLayoutKey
+                        )
+                    }
+                ),
                 theme: sheetTheme,
                 accessibilityLabel: L10n.text("reader.epub.layout")
             )
@@ -319,7 +331,21 @@ struct ReaderSettingsPanel: View {
             ThemedSegmentedPicker(
                 options: [(L10n.text("reader.animation.slide"), PageTurnAnimation.slide),
                           (L10n.text("reader.animation.curl"), PageTurnAnimation.curl)],
-                selection: $store.pageTurnAnimation,
+                // Written to UserDefaults explicitly. The store's own `didSet`
+                // never fired reliably under the @Observable macro, so the
+                // choice stayed in memory for one session and every later read
+                // came back as the default — which is why "仿真" behaved like
+                // "平移" no matter what the reader picked.
+                selection: Binding(
+                    get: { store.pageTurnAnimation },
+                    set: { newValue in
+                        store.pageTurnAnimation = newValue
+                        UserDefaults.standard.set(
+                            newValue.rawValue,
+                            forKey: ReaderSettingsStore.pageTurnAnimationKey
+                        )
+                    }
+                ),
                 theme: sheetTheme,
                 accessibilityLabel: L10n.text("reader.animation.a11y")
             )

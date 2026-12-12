@@ -46,7 +46,7 @@ extension TXTReaderContainerView {
                     // down, and whether the settings store reached this view at
                     // all. "仿真 plays like 平移" is unguessable without this.
                     let _ = DiagLog.write(
-                        "paged host store=\(settingsStore == nil ? "nil" : "ok") anim=\(settingsStore?.pageTurnAnimation.rawValue ?? "nil")"
+                        "paged host store=\(settingsStore == nil ? "nil" : "ok") anim=\(settingsStore?.pageTurnAnimation.rawValue ?? "nil") defaults=\(UserDefaults.standard.string(forKey: "readerPageTurnAnimation") ?? "unset")"
                     )
                     NativeTextPagedView(
                         navigator: nav,
