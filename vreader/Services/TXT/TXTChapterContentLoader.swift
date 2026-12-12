@@ -26,6 +26,14 @@ actor TXTChapterContentLoader {
         self.encoding = encoding
     }
 
+    /// Starts from text that was already decoded (and cached on disk), so the
+    /// lazy decode below never runs. Same slicing contract afterwards.
+    init(decodedText: String, encoding: String.Encoding) {
+        self.fileData = Data()
+        self.encoding = encoding
+        self.fullText = decodedText as NSString
+    }
+
     /// Loads a chapter's text by slicing the full decoded string.
     func loadChapter(_ chapter: TXTChapter) throws -> String {
         if let cached = cache[chapter.index] { return cached }

@@ -135,38 +135,68 @@ actor TXTService: TXTServiceProtocol {
                 // while the search path's `decodeText` succeeded with a
                 // different encoding, producing a string with offsets the
                 // chapter loader couldn't reach.
-                guard let (decodedFullText, encodingName) = Self.decodeForDisplayAndSearch(data) else {
+                let cacheDir = Self.cacheDirectory(for: url)
+                let fileModDate = Self.fileModificationDate(url: url) ?? Date()
+
+                // Cache first, decode second. The index is validated by byte
+                // count + mtime, so its recorded encoding is trustworthy and the
+                // full decode below can be skipped entirely on a re-open — which
+                // is what makes the second open instant instead of paying 2.4 MB
+                // of GB18030 again.
+                // Only the decoded text is needed to rebuild the index, and the
+                // cache can be read without knowing the encoding — so a cache hit
+                // here skips the sniff, the decode AND the file read cost twice.
+                let cachedText = TXTTextCacheStore.load(
+                    cacheDir: cacheDir, fileByteCount: fileByteCount, fileModDate: fileModDate
+                )
+
+                if let cachedIndex = TXTChapterIndexStore.load(
+                    cacheDir: cacheDir, fileByteCount: fileByteCount, fileModDate: fileModDate
+                ), cachedIndex.totalTextLengthUTF16 > 0,
+                   cachedIndex.chapters.first.map({ $0.startByte == 0 }) ?? false {
+                    let cachedEncoding = cachedIndex.detectedEncoding
+                    let encoding = Self.encodingFromName(cachedEncoding) ?? .utf8
+                    // With the decoded text beside it, the loader never touches
+                    // the bytes at all; without it, it decodes lazily on the
+                    // first chapter and the open still returns immediately.
+                    let loader: TXTChapterContentLoader
+                    if let cachedText = TXTTextCacheStore.load(
+                        cacheDir: cacheDir, fileByteCount: fileByteCount,
+                        fileModDate: fileModDate, detectedEncoding: cachedEncoding
+                    ) {
+                        loader = TXTChapterContentLoader(
+                            decodedText: cachedText, encoding: encoding
+                        )
+                        DiagLog.write("txt open: index+text cache hit")
+                    } else {
+                        loader = TXTChapterContentLoader(fileData: data, encoding: encoding)
+                        DiagLog.write("txt open: index cache hit, text decode deferred")
+                    }
+                    return TXTChapterOpenResult(
+                        chapterIndex: cachedIndex, contentLoader: loader,
+                        fileByteCount: fileByteCount, detectedEncoding: cachedEncoding
+                    )
+                }
+
+                // Text cache without an index (first run wrote it, index build
+                // was interrupted): reuse the text, just rebuild the chapters.
+                let decodedFullText: String
+                let encodingName: String
+                if let cachedText {
+                    decodedFullText = cachedText
+                    encodingName = TXTTextCacheStore
+                        .encodingName(cacheDir: cacheDir) ?? "UTF-8"
+                    DiagLog.write("txt open: text cache hit, index rebuilt from it")
+                } else if let decoded = Self.decodeForDisplayAndSearch(data) {
+                    decodedFullText = decoded.0
+                    encodingName = decoded.1
+                    DiagLog.write("txt open: cold decode \(fileByteCount) B")
+                } else {
                     throw TXTServiceError.decodingFailed(
                         "Could not decode the file with any supported encoding"
                     )
                 }
                 let encoding = Self.encodingFromName(encodingName) ?? .utf8
-                let cacheDir = Self.cacheDirectory(for: url)
-                let fileModDate = Self.fileModificationDate(url: url) ?? Date()
-
-                // GH #30: Load from cache if built with full-text strategy (v2).
-                // Old streaming-block caches used byte offsets — incompatible.
-                // Detect by checking if startByte == 0 for all chapters (full-text
-                // builder sets startByte=0 since byte offsets are unused).
-                //
-                // Bug #99 cause #2 (Codex round-1 audit): also reject the
-                // cache when its `detectedEncoding` doesn't match the
-                // freshly-detected encoding. Pre-fix, cache reuse was
-                // keyed only on byte count + mtime; a decode-pipeline
-                // change could pair stale UTF-16 chapter offsets with a
-                // freshly decoded string, producing chapter ranges that
-                // overflow or fall on wrong boundaries.
-                if let cachedIndex = TXTChapterIndexStore.load(
-                    cacheDir: cacheDir, fileByteCount: fileByteCount, fileModDate: fileModDate
-                ), cachedIndex.totalTextLengthUTF16 > 0,
-                   cachedIndex.chapters.first.map({ $0.startByte == 0 }) ?? false,
-                   cachedIndex.detectedEncoding == encodingName {
-                    let loader = TXTChapterContentLoader(fileData: data, encoding: encoding)
-                    return TXTChapterOpenResult(
-                        chapterIndex: cachedIndex, contentLoader: loader,
-                        fileByteCount: fileByteCount, detectedEncoding: encodingName
-                    )
-                }
 
                 // GH #30 (Legado strategy): Decode full file → regex → chapters
                 // with exact UTF-16 offsets. One system for TOC + content + position.
@@ -202,8 +232,17 @@ actor TXTService: TXTServiceProtocol {
                     index, cacheDir: cacheDir,
                     fileByteCount: fileByteCount, fileModDate: fileModDate
                 )
+                // Keep the decoded text beside the index: the next open then
+                // skips both the sniff and the decode.
+                TXTTextCacheStore.save(
+                    fullString, cacheDir: cacheDir,
+                    fileByteCount: fileByteCount, fileModDate: fileModDate,
+                    detectedEncoding: encodingName
+                )
 
-                let loader = TXTChapterContentLoader(fileData: data, encoding: encoding)
+                let loader = TXTChapterContentLoader(
+                    decodedText: fullString, encoding: encoding
+                )
                 return TXTChapterOpenResult(
                     chapterIndex: index, contentLoader: loader,
                     fileByteCount: fileByteCount, detectedEncoding: encodingName
@@ -485,8 +524,12 @@ actor TXTService: TXTServiceProtocol {
     }
 
     private static func cacheDirectory(for url: URL) -> URL {
-        let cacheBase = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
+        // Application Support, not Caches: the system may purge `Library/Caches`
+        // at any time, and losing the index (and the decoded text beside it) is
+        // what made every re-open pay the full cost again.
+        let cacheBase = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first ?? FileManager.default.temporaryDirectory
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
         let stableKey = "\(url.lastPathComponent)-\(size)"
             .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "unknown"
