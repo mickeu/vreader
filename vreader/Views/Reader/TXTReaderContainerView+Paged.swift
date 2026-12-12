@@ -108,7 +108,7 @@ extension TXTReaderContainerView {
                     // a page that fits one line more than it was cut for shows
                     // that line twice on the next page.
                     bottomInset: Self.pagedBottomPadding(chromeVisible: isChromeVisible)
-                        + (chrome.bottomBarVisible ? 0 : Self.pageIndicatorHeight),
+                        + 0, // the readout lives in the settings card now
                     onPageChanged: { newPage in
                         // The navigator's own cursor must move with the paper.
                         // Left behind, every later notification-driven turn
@@ -287,10 +287,8 @@ extension TXTReaderContainerView {
     /// flat 56pt left a quarter-screen of black under the last line.
     @MainActor static func pagedBottomPadding(chromeVisible: Bool) -> CGFloat {
         guard chromeVisible else {
-            // With the bottom bar away the readout below carries the
-            // home-indicator room itself (`pageIndicatorHeight`), so adding it
-            // again here would leave a gap the paginator counts twice.
-            return 28
+            // Bar away: a small breath so the last line never touches the edge.
+            return 12
         }
         // The bar's measured content plus the safe-area pad the bar draws
         // itself (never less than the 28pt design baseline). The flat 136 this
@@ -298,19 +296,17 @@ extension TXTReaderContainerView {
         // band of empty page the reader saw under the last line.
         // Same pad the bar itself draws, so the reserved room and the bar
         // always agree.
+        // The bar no longer keeps the home-indicator inset, so neither does the
+        // reservation above it.
         return ReaderBottomChrome.contentHeight + ReaderBottomChrome.bottomInset
     }
 
     /// Footprint of the page readout shown under the text when the bottom bar
     /// is away. The paginator subtracts exactly this, and the readout occupies
     /// exactly this, so a page never ends with a clipped or repeated line.
-    @MainActor static var pageIndicatorHeight: CGFloat {
-        UIFont.preferredFont(forTextStyle: .caption1).lineHeight
-            + ReaderSafeAreaResolver.windowSafeAreaBottom + 4
-    }
 
     @MainActor static func paginatorViewportSize(proxy: CGSize, chromeVisible: Bool) -> CGSize {
-        let indicatorHeight: CGFloat = chromeVisible ? 0 : pageIndicatorHeight
+        let indicatorHeight: CGFloat = 0 // no bottom readout to reserve for
         let inset = ReaderTextMetrics.textInset
         return CGSize(
             width: max(proxy.width - 2 * inset, 1),

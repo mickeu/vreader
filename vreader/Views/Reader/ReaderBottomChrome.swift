@@ -211,8 +211,10 @@ struct ReaderBottomChrome: View {
     /// only they know whether the bar floats over the home indicator.
     /// Room under the toolbar: the home-indicator inset plus a fixed gap, so
     /// the labels never touch the screen edge on a zero-inset layout.
+    /// No safe-area pad: the bar floats over the page and the reader wants the
+    /// text to reach the bottom edge behind it.
     @MainActor static var bottomInset: CGFloat {
-        ReaderSafeAreaResolver.windowSafeAreaBottom + 10
+        10
     }
 
     @MainActor static var contentHeight: CGFloat {
