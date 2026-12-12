@@ -403,8 +403,8 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
         UIEdgeInsets(
             top: NativePagedContainer.textInset + topInset,
             left: NativePagedContainer.textInset,
-            right: NativePagedContainer.textInset,
-            bottom: NativePagedContainer.textInset + bottomInset
+            bottom: NativePagedContainer.textInset + bottomInset,
+            right: NativePagedContainer.textInset
         )
     }
 }
