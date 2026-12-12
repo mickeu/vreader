@@ -117,15 +117,12 @@ enum PageTurnAnimator {
     /// Used as the outgoing face of a curl: a bitmap would soften under the
     /// fold's perspective, and it would not reach the top of the screen.
     @MainActor private static func liveSheet(of container: UIView) -> UIView {
-        // Sized to the SCREEN and positioned where the container really sits on
-        // it. The presenter stretches whatever it is handed to the full sheet,
-        // so handing it a text-box-sized view would squash the type.
-        let window = container.window
-        let screenSize = window?.bounds.size ?? container.bounds.size
-        let sheet = UIView(frame: CGRect(origin: .zero, size: screenSize))
+        // Same size as the sheet the presenter will mount, so the content is
+        // never rescaled to fit: one coordinate system for the fold and its
+        // pages.
+        let sheet = UIView(frame: container.bounds)
         sheet.backgroundColor = container.backgroundColor ?? .clear
-        let origin = container.convert(container.bounds, to: window ?? container).origin
-        let placed = CGRect(origin: origin, size: container.bounds.size)
+        let placed = CGRect(origin: .zero, size: container.bounds.size)
 
         if let source = firstTextView(in: container) {
             // Text: copy the rendered string — sharp under the fold's

@@ -185,11 +185,15 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         // because a curl that begins at the chrome line looks like it was cut
         // off. The top bar is drawn above this layer, so it stays put while the
         // paper peels away underneath it.
-        // One coordinate system for everything: whichever view the sheet is
-        // mounted on. Mixing the container's local size with its window-space
-        // frame produced heights that were neither.
-        let hostView = container.window ?? container
-        controller.view.frame = hostView.bounds
+        // Containment must stay honest: the child's view goes into the view of
+        // the controller that parents it. Parenting to one controller while
+        // mounting the view on the window leaves appearance/trait/rotation with
+        // no tree to walk, and lets the sheet outlive its reader.
+        //
+        // Sized to the reading surface itself, which is also what the page
+        // views are built from — one coordinate system for the sheet and its
+        // content, so nothing gets rescaled into place.
+        controller.view.frame = container.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         controller.view.clipsToBounds = true
         pageController = controller
@@ -198,7 +202,7 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         // container's own bounds; the chrome is a later SwiftUI layer and still
         // rides on top of anything added here.
         host.addChild(controller)
-        hostView.addSubview(controller.view)
+        container.addSubview(controller.view)
         controller.didMove(toParent: host)
 
         // Open on the page that has a neighbour in the turn's direction, so

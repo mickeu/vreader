@@ -302,7 +302,11 @@ extension TXTReaderContainerView {
     /// chrome adds its own bar on top of it.
     @MainActor static func pagedTopPadding(chromeVisible: Bool) -> CGFloat {
         let safeTop = ReaderSafeAreaResolver.windowSafeAreaTop
-        return safeTop + (chromeVisible ? ReaderTopChrome.barHeight : 8)
+        // Bar height plus a fixed breath. Without the extra gap the first line
+        // starts exactly at the glass's lower edge and reads as glued to it —
+        // that is the "too close to the top bar" the reader kept reporting.
+        // The paginator uses this same number, so the breath costs no line.
+        return safeTop + (chromeVisible ? ReaderTopChrome.barHeight + 12 : 8)
     }
 
     /// Height the paged text must leave free below it. When the chrome is

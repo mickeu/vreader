@@ -512,7 +512,11 @@ struct MDReaderContainerView: View {
                 fullText: attributedString.string,
                 config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 currentPage: uiState.pagedCurrentPage,
-                topInset: 0,
+                // Same fixed distance below the glass as TXT. MD's paginator
+                // reserved nothing at the top, so this must be mirrored there
+                // too or a page gains a line.
+                topInset: ReaderSafeAreaResolver.windowSafeAreaTop
+                    + ReaderTopChrome.barHeight + 12,
                 // Exactly what `paginatorViewportSize` reserved, indicator
                 // included: a page cut for less height repeats its last line.
                 bottomInset: Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible)
@@ -542,8 +546,13 @@ struct MDReaderContainerView: View {
         let bottomPad = pagedBottomPadding(chromeVisible: chromeVisible)
         let indicatorHeight: CGFloat = chromeVisible ? 0 : 24
         let inset = NativePagedContainer.textInset
+        // The curl surface reserves the glass plus a breath at the top; the
+        // paged surface must reserve the same, or the two disagree on lines.
+        let topPad: CGFloat = chromeVisible
+            ? ReaderSafeAreaResolver.windowSafeAreaTop + ReaderTopChrome.barHeight + 12
+            : 0
         let width = max(proxy.width - 2 * inset, 1)
-        let height = max(proxy.height - bottomPad - indicatorHeight - 2 * inset, 1)
+        let height = max(proxy.height - topPad - bottomPad - indicatorHeight - 2 * inset, 1)
         return CGSize(width: width, height: height)
     }
 
