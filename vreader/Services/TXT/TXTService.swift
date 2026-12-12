@@ -523,6 +523,12 @@ actor TXTService: TXTServiceProtocol {
         try? FileManager.default.removeItem(at: cacheDirectory(for: url))
     }
 
+    /// Cache location for one book. Exposed so the progressive open can read and
+    /// write the caches without going through the service's open state.
+    static func cacheDirectoryFor(url: URL) -> URL { cacheDirectory(for: url) }
+
+    static func fileModificationDateFor(url: URL) -> Date? { fileModificationDate(url: url) }
+
     private static func cacheDirectory(for url: URL) -> URL {
         // Application Support, not Caches: the system may purge `Library/Caches`
         // at any time, and losing the index (and the decoded text beside it) is

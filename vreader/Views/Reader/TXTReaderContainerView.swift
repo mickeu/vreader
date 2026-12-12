@@ -672,12 +672,12 @@ struct TXTReaderContainerView: View {
             guard !viewModel.isOpening else { return }
             // Bug #180: Scroll layout opens continuous; Paged keeps the legacy
             // single-chapter open path (now wired for cross-chapter paging).
-            viewModel.resetOpenFallbackBudget()
-            if Self.shouldOpenContinuous(epubLayout: settingsStore?.epubLayout) {
-                await viewModel.openContinuous(url: fileURL)
-            } else {
-                await viewModel.openChapterBased(url: fileURL)
-            }
+            // Text first, chapter index in the background: the reader is
+            // readable from the moment the decode lands, instead of waiting for
+            // a whole-book TOC scan it does not need to draw the first line.
+            await viewModel.openProgressive(
+                url: fileURL, layout: settingsStore?.epubLayout
+            )
         }
         // Bug #180 / GH #30: continuous restores a document-global offset;
         // chapter (Paged) mode captures the chapter-LOCAL offset.

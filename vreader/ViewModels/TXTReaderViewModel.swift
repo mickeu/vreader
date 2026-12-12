@@ -101,7 +101,7 @@ final class TXTReaderViewModel {
     private var openGeneration: Int = 0
     /// Number of fallback re-entries made by the current open attempt. The
     /// open paths fall back to each other (`open` ↔ `openChapterBased` ↔
-    /// `openContinuous`); without this counter a file that fails both ways
+    /// `openChapterBased`); without this counter a file that fails both ways
     /// re-enters forever and the reader stays on "loading".
     private var openFallbackDepth: Int = 0
 
@@ -112,7 +112,7 @@ final class TXTReaderViewModel {
 
     /// Claims the single open slot. Only an outermost entry gets it; a
     /// fallback that runs inside the same open keeps going without asking,
-    /// so `openContinuous` can still hand off to `openChapterBased`.
+    /// so a failed decode can still hand off to the chapterless path.
     private var openDepth = 0
 
     private func beginOpen() -> Bool {
@@ -154,9 +154,6 @@ final class TXTReaderViewModel {
 
     /// Starts a fresh fallback budget. The reader view calls this once when
     /// the user opens a book, before any open path runs.
-    func resetOpenFallbackBudget() {
-        openFallbackDepth = 0
-    }
     /// True after open() completes position restore. Guards close() from saving
     /// stale position 0 when close() races with an in-progress open().
     /// Read by the container after a layout switch to know whether the new
@@ -189,7 +186,7 @@ final class TXTReaderViewModel {
     // MARK: - Continuous-Scroll State (Bug #180 re-scoped fix)
 
     /// Chapter-awareness layer for continuous scroll. Non-nil only after
-    /// `openContinuous` succeeds — the chaptered TXT in Scroll layout path.
+    /// `openProgressive` succeeds — the chaptered TXT in Scroll layout path.
     private(set) var chapterOffsetIndex: TXTChapterOffsetIndex?
     /// Whole-book text chunks fed to the continuous `UITableView` surface.
     private(set) var continuousChunks: [String]?
@@ -657,181 +654,145 @@ final class TXTReaderViewModel {
         return true
     }
 
-    func openContinuous(url: URL) async {
+    /// Apple-Books style open: show the text at once, build the chapter index
+    /// afterwards. Decoding plus a whole-book TOC scan used to happen before the
+    /// first line could appear; neither is needed to START reading. The scroll
+    /// surface needs only the decoded text, chunked — a split, not a scan.
+    ///
+    /// `layout` decides what the model claims right away: scrolling claims the
+    /// continuous surface, paged leaves it unclaimed so the chapterless fallback
+    /// shows the text until the real index lands.
+    func openProgressive(url: URL, layout: EPUBLayoutPreference?) async {
         guard beginOpen() else {
-            DiagLog.write("openContinuous REFUSED: open already in flight")
+            DiagLog.write("openProgressive REFUSED: open already in flight")
             return
         }
         defer { endOpen() }
-        AppLogger.txt.debug("openContinuous called")
 
-        // The close below wipes the book, so a bail-out after it would leave
-        // the reader with nothing. Nothing here waits on `isOpening` (that
-        // would wait on itself), and no `guard !isLoading` either — see the
-        // note in `openChapterBased`: it rejected legitimate layout switches.
-        await close()   // unconditional, see openChapterBased
-        // `close()` leaves the loading flag as it found it — a prior failed
-        // open could have parked it at true, which made this open bail out
-        // right after wiping the book.
+        await close()
         isLoading = false
-
-        // The mode is claimed by `resetState()`/the success path, not here: a
-        // failed attempt that abandoned the previous layout would otherwise
-        // leave the model announcing a layout whose content does not exist.
         openedContinuously = false
-
         openGeneration += 1
         let myGeneration = openGeneration
         isOpenComplete = false
         isLoading = true
         errorMessage = nil
 
-        let chapterLoadResult: TXTChapterLoadResult
+        // Read + decode (or read the cache) off the main thread. This is the
+        // only unavoidable wait; everything else is deferred.
+        let prepared: (text: String, encoding: String, bytes: Int64)?
         do {
-            chapterLoadResult = try await TXTFileLoader.loadChapterBased(
-                url: url, service: txtService,
-                positionStore: positionStore, bookFingerprintKey: bookFingerprintKey
-            )
+            prepared = try await Task.detached { () -> (String, String, Int64)? in
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                guard !data.isEmpty else { return nil }
+                let bytes = Int64(data.count)
+                let cacheDir = TXTService.cacheDirectoryFor(url: url)
+                let modDate = TXTService.fileModificationDateFor(url: url) ?? Date()
+                if let cached = TXTTextCacheStore.load(
+                    cacheDir: cacheDir, fileByteCount: bytes, fileModDate: modDate
+                ), let name = TXTTextCacheStore.encodingName(cacheDir: cacheDir) {
+                    DiagLog.write("openProgressive: text cache hit")
+                    return (cached, name, bytes)
+                }
+                guard let decoded = TXTService.decodeForDisplayAndSearch(data) else {
+                    return nil
+                }
+                TXTTextCacheStore.save(
+                    decoded.0, cacheDir: cacheDir, fileByteCount: bytes,
+                    fileModDate: modDate, detectedEncoding: decoded.1
+                )
+                DiagLog.write("openProgressive: cold decode \(bytes) B")
+                return (decoded.0, decoded.1, bytes)
+            }.value
         } catch is CancellationError {
-            DiagLog.write("openContinuous CANCELLED")
-            AppLogger.txt.debug("openContinuous cancelled")
-            await txtService.close()
             resetState(); isLoading = false; return
         } catch {
-            AppLogger.txt.error("openContinuous failed, falling back: \(error)")
-            await txtService.close()
-            guard consumeOpenFallback() else {
-                openedContinuously = false
-                isLoading = false
-                errorMessage = L10n.text("error.file.open")
-                return
-            }
-            isLoading = false; await open(url: url); return
+            errorMessage = error.localizedDescription
+            isLoading = false; return
         }
 
-        guard myGeneration == openGeneration else {
-            // A newer open owns the state; this one never built continuous data.
-            openedContinuously = false
-            await txtService.close(); isLoading = false; return
+        guard myGeneration == openGeneration else { return }
+        guard let prepared else {
+            errorMessage = "无法打开文件。"
+            isLoading = false; return
         }
 
-        let openResult = chapterLoadResult.chapterOpenResult
-        let index = openResult.chapterIndex
+        // First line is readable from here on.
+        textContent = prepared.text
+        totalTextLengthUTF16 = prepared.text.utf16.count
+        totalWordCount = max(prepared.text.count / 2, 1)
+        let built = TXTContinuousChunkBuilder.build(fullText: prepared.text)
+        continuousChunks = built.chunks
+        continuousChunkStartOffsets = built.chunkStartOffsets
+        openedContinuously = (layout != .paged)
+        isOpenComplete = true
+        isLoading = false
+        DiagLog.write(
+            "openProgressive ready: \(totalTextLengthUTF16) chars, \(built.chunks.count) chunks"
+        )
 
-        // Continuous scroll only solves the multi-chapter SWAP jump. A book
-        // with fewer than 2 chapters (a non-chaptered file — `openChapterBased`
-        // synthesizes exactly one synthetic chapter for short non-chaptered
-        // text) never swaps, so it keeps the legacy small-file / large-file
-        // rendering split. This preserves the plan's "non-chaptered TXT
-        // unchanged" invariant.
-        guard index.chapters.count >= 2 else {
-            AppLogger.txt.debug("openContinuous: <2 chapters, falling back to chapter-based")
-            await txtService.close()
-            guard consumeOpenFallback() else {
-                openedContinuously = false
-                isLoading = false
-                errorMessage = L10n.text("error.file.open")
-                return
-            }
-            isLoading = false
-            await openChapterBased(url: url); return
+        // The index is CPU work, not I/O: build it from the text we already have
+        // rather than re-opening the file, then adopt it when it lands.
+        Task { [weak self] in
+            await self?.buildChapterIndexInBackground(
+                text: prepared.text, encoding: prepared.encoding,
+                bytes: prepared.bytes, url: url, generation: myGeneration
+            )
         }
-
-        // Decode the whole book once and split it into the continuous-surface
-        // chunk array. A decode failure (or empty book) falls back to the
-        // legacy chapter-based open so the user can still read.
-        let fullText: String
-        do {
-            fullText = try await openResult.contentLoader.fullDecodedText()
-        } catch {
-            AppLogger.txt.error("openContinuous full decode failed, falling back: \(error)")
-            await txtService.close()
-            guard consumeOpenFallback() else {
-                openedContinuously = false
-                isLoading = false
-                errorMessage = L10n.text("error.file.open")
-                return
-            }
-            isLoading = false
-            await openChapterBased(url: url); return
-        }
-
-        guard myGeneration == openGeneration else {
-            // A newer open owns the state; this one never built continuous data.
-            openedContinuously = false
-            await txtService.close(); isLoading = false; return
-        }
-
-        let chunkResult = TXTContinuousChunkBuilder.build(fullText: fullText)
-        guard !chunkResult.chunks.isEmpty else {
-            // Empty book — fall back to the chapter-based path which handles
-            // the empty-file case explicitly.
-            AppLogger.txt.debug("openContinuous: empty book, falling back to chapter-based")
-            await txtService.close()
-            guard consumeOpenFallback() else {
-                openedContinuously = false
-                isLoading = false
-                errorMessage = L10n.text("error.file.open")
-                return
-            }
-            isLoading = false
-            await openChapterBased(url: url); return
-        }
-
-        // Content exists from here on, so the mode is true at the same moment
-        // it becomes renderable.
-        openedContinuously = true
-        chapterIndex = index
-        chapterContentLoader = openResult.contentLoader
-        chapterOffsetIndex = TXTChapterOffsetIndex.build(from: index)
-        continuousChunks = chunkResult.chunks
-        continuousChunkStartOffsets = chunkResult.chunkStartOffsets
-        textContent = fullText
-        currentChapterText = fullText
-        totalTextLengthUTF16 = index.totalTextLengthUTF16
-        totalWordCount = 0
-
-        // Resolve the saved position to a document-global offset. The loader
-        // already parsed `txtchapter:idx:local` / legacy global locators into
-        // (chapterIndex, localOffset); convert to global via the offset index.
-        //
-        // Codex round-1 audit fix [Medium]: derive `currentChapterIdx` /
-        // `currentChapterLocalUTF16` FROM the computed global offset rather
-        // than trusting the saved (idx, local) pair. `resolveChapterPosition`
-        // can clamp `localOffset` to `textLengthUTF16` at an exact chapter
-        // end, which makes the global offset land on the NEXT chapter's
-        // start. Deriving keeps the continuous-mode "chapter is a function
-        // of global offset" invariant — so `makeLocator` does not emit a
-        // stale `txtchapter:` href before the first scroll callback arrives.
-        if chapterLoadResult.hadSavedPosition, !index.chapters.isEmpty,
-           let offsetIndex = chapterOffsetIndex {
-            let savedIdx = chapterLoadResult.initialChapterIndex
-            let savedLocal = chapterLoadResult.restoredLocalOffsetUTF16
-            let rawGlobal = offsetIndex.globalStart(ofChapter: savedIdx) + savedLocal
-            let globalOffset = min(max(rawGlobal, 0), totalTextLengthUTF16)
-            continuousRestoreGlobalOffset = globalOffset > 0 ? globalOffset : nil
-            currentOffsetUTF16 = globalOffset
-            let derivedIdx = offsetIndex.chapterContaining(globalOffset)
-            currentChapterIdx = derivedIdx
-            currentChapterLocalUTF16 = globalOffset - offsetIndex.globalStart(ofChapter: derivedIdx)
-        } else {
-            continuousRestoreGlobalOffset = nil
-            currentOffsetUTF16 = 0
-            currentChapterIdx = 0
-            currentChapterLocalUTF16 = 0
-        }
-
-        restoreSuppressUntil = chapterLoadResult.hadSavedPosition
-            ? Date().addingTimeInterval(Self.restoreSuppressDuration) : nil
-
-        isOpenComplete = true; isLoading = false
-        AppLogger.txt.debug("openContinuous done: chapters=\(index.chapters.count) chunks=\(chunkResult.chunks.count) restoreGlobal=\(self.continuousRestoreGlobalOffset ?? -1)")
-        do { try lifecycle.beginSession() } catch { /* non-fatal */ }
-        Task { await lifecycle.updateLastOpened() }
-
-        // Bug #164: seed AI/TTS with the restored locator (see `open`).
-        broadcastPosition(makeLocator())
     }
+
+    /// Background half of `openProgressive`. No file access, no service state:
+    /// rule detection + offset scan over the text already in memory, then the
+    /// caches are written so the next open skips it entirely.
+    private func buildChapterIndexInBackground(
+        text: String, encoding: String, bytes: Int64, url: URL, generation: Int
+    ) async {
+        let started = Date()
+        let index = await Task.detached { () -> TXTChapterIndex in
+            let rule = TXTTocRuleEngine.detectBestRule(
+                text: text, rules: TXTTocRuleEngine.defaultRules
+            )
+            return TXTService.buildChapterIndexFromFullText(
+                fullText: text as NSString, totalBytes: bytes,
+                encodingName: encoding, rule: rule
+            )
+        }.value
+
+        guard generation == openGeneration, !Task.isCancelled else { return }
+
+        let cacheDir = TXTService.cacheDirectoryFor(url: url)
+        let modDate = TXTService.fileModificationDateFor(url: url) ?? Date()
+        try? TXTChapterIndexStore.save(
+            index, cacheDir: cacheDir, fileByteCount: bytes, fileModDate: modDate
+        )
+        DiagLog.write(
+            "openProgressive: index ready in \(Int(Date().timeIntervalSince(started) * 1000))ms chapters=\(index.chapters.count)"
+        )
+
+        adoptChapterIndex(index, text: text)
+    }
+
+    /// Makes a freshly built index usable: picks the chapter under the saved
+    /// position and publishes the chapter text the paged surface renders.
+    private func adoptChapterIndex(_ index: TXTChapterIndex, text: String) {
+        guard !index.chapters.isEmpty else { return }
+        let ns = text as NSString
+        chapterIndex = index
+        chapterContentLoader = TXTChapterContentLoader(decodedText: text, encoding: .utf8)
+
+        let global = min(max(currentOffsetUTF16, 0), ns.length)
+        let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
+        currentChapterIdx = idx
+        let chapter = index.chapters[idx]
+        let start = min(max(chapter.globalStartUTF16, 0), ns.length)
+        let length = min(chapter.textLengthUTF16, ns.length - start)
+        currentChapterText = ns.substring(
+            with: NSRange(location: start, length: max(length, 0))
+        )
+        currentChapterLocalUTF16 = max(global - start, 0)
+        DiagLog.write("openProgressive: adopted chapter \(idx)/\(index.chapters.count)")
+    }
+
 
     // MARK: - Chapter Navigation (WI-5)
 
