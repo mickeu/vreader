@@ -188,6 +188,7 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
 // MARK: - Selection card
 
+@MainActor
 extension CurlPageViewController: UIEditMenuInteractionDelegate {
     /// The reader's own card — highlight / note / define / translate — because
     /// that card is a product feature, not a rendering detail of a text view.

@@ -159,7 +159,9 @@ final class TXTReaderViewModel {
     }
     /// True after open() completes position restore. Guards close() from saving
     /// stale position 0 when close() races with an in-progress open().
-    private var isOpenComplete = false
+    /// Read by the container after a layout switch to know whether the new
+    /// model actually built, so it can roll back instead of showing an error.
+    private(set) var isOpenComplete = false
     /// Time until which scroll position saves are suppressed after a position restore.
     /// Handles any residual TextKit relayout callbacks that escape the bridge-level guard.
     private var restoreSuppressUntil: Date?
