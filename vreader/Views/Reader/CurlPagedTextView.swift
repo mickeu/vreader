@@ -25,21 +25,21 @@ import UIKit
 
 /// One rendered page. A plain text view: the system supplies every part of the
 /// curl, so a page is only responsible for drawing its own slice correctly.
-final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate, UITextViewDelegate {
+final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegate {
     let index: Int
     private let attributedText: NSAttributedString
     private let config: TXTViewConfig
     private var textInsets: UIEdgeInsets
-    // HighlightableTextView rather than UITextView: it refuses the edit menu,
-    // which is what turned a double tap into a word-selection card.
-    private let textView = HighlightableTextView()
+    // Core Text, not UITextView. A text view installs TextKit's own selection
+    // and double-tap recognisers, which swallowed the taps meant for the reader
+    // and fought the page controller's horizontal pan. This view owns no
+    // gestures, so a page turn is decided by exactly one component.
+    private let pageView = CoreTextPageView()
 
     /// Y offset UIKit has given this page inside the curl host. Measured, never
     /// assumed: the value depends on the transition's current frame.
     private var reportedShift: CGFloat = -1
 
-    /// True while a long press is down, so the selection it creates is kept.
-    private var selectionInProgress = false
     /// Guards against the two detection paths double-reporting one gesture.
     private var lastDoubleTapAt: Date?
 
@@ -65,19 +65,11 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         view.backgroundColor = config.backgroundColor
         view.clipsToBounds = true
 
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.isScrollEnabled = false
-        textView.alwaysBounceVertical = false
-        textView.bounces = false
-        textView.backgroundColor = config.backgroundColor
-        textView.textColor = config.textColor
-        textView.attributedText = attributedText
-        textView.textContainerInset = textInsets
-        textView.textContainer.lineFragmentPadding = 0
-        textView.frame = view.bounds
-        textView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(textView)
+        pageView.attributedText = attributedText
+        pageView.textInsets = textInsets
+        pageView.frame = view.bounds
+        pageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(pageView)
 
         // Taps belong to the reader (toggle the chrome / open the bottom bar),
         // not to the text. They are attached to the text view itself and are
@@ -89,49 +81,10 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
         // that was meant to open it.
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
         doubleTap.numberOfTapsRequired = 2
-        // NO failure dependency on the text view's own recognisers. Requiring
-        // them to wait for this double tap stalled the page-curl pan: every
-        // drag had to sit out the double-tap window first, which is why the
-        // curl felt like it did not respond to dragging at all. The double tap
-        // is detected twice over anyway — by this recogniser when it wins, and
-        // by the rejection of the word TextKit selects for it — so it needs no
-        // priority.
+        // Nothing else competes for this gesture: the page view has no
+        // recognisers of its own, so a double tap is unambiguous.
         doubleTap.delegate = self
-        textView.addGestureRecognizer(doubleTap)
-        textView.delegate = self
-
-        // Marks the one case where a selection is legitimate. Deliberately
-        // shorter than UIKit's own selection long press so this gate is
-        // already open when TextKit starts selecting; it never cancels the
-        // touch, so the system still owns the selection itself.
-        let longPress = UILongPressGestureRecognizer(
-            target: self,
-            action: #selector(handleLongPress(_:))
-        )
-        longPress.minimumPressDuration = 0.2
-        longPress.allowableMovement = .greatestFiniteMagnitude
-        longPress.cancelsTouchesInView = false
-        longPress.delegate = self
-        textView.addGestureRecognizer(longPress)
-    }
-
-    @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        switch gesture.state {
-        case .began: selectionInProgress = true
-        case .ended, .cancelled, .failed: selectionInProgress = false
-        default: break
-        }
-    }
-
-    /// TextKit claims the double tap on text before any gesture recogniser can
-    /// win, and answers it by selecting a word. That selection is the reliable
-    /// signal that a double tap just happened — so it is used as one: the word
-    /// is cleared and the bottom bar is asked for.
-    func textViewDidChangeSelection(_ textView: UITextView) {
-        guard textView.selectedRange.length > 0 else { return }
-        guard !selectionInProgress else { return }
-        textView.selectedRange = NSRange(location: 0, length: 0)
-        postDoubleTapOnce()
+        pageView.addGestureRecognizer(doubleTap)
     }
 
     /// Both paths can fire for one physical double tap (this word-selection
@@ -171,8 +124,6 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     }
 
     @objc private func handleDoubleTap() {
-        // A double tap means "show the settings", never "select a word".
-        textView.selectedRange = NSRange(location: 0, length: 0)
         postDoubleTapOnce()
     }
 
@@ -184,8 +135,8 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if textView.frame != view.bounds {
-            textView.frame = view.bounds
+        if pageView.frame != view.bounds {
+            pageView.frame = view.bounds
         }
         applyTextInsets()
         cancelCurlShiftIfNeeded()
@@ -197,11 +148,10 @@ final class CurlPageViewController: UIViewController, UIGestureRecognizerDelegat
     /// the breath with it, leaving the first line almost against the glass.
     private func applyTextInsets() {
         let effective = textInsets
-        if textView.textContainerInset != effective {
-            textView.textContainerInset = effective
-            // Only on change: this runs on every layout pass.
-            DiagLog.write("curl insets top=\(effective.top) bottom=\(effective.bottom) h=\(view.bounds.height)")
-        }
+        guard pageView.textInsets != effective else { return }
+        pageView.textInsets = effective
+        // Only on change: this runs on every layout pass.
+        DiagLog.write("curl insets top=\(effective.top) bottom=\(effective.bottom) h=\(view.bounds.height)")
     }
 
     /// The system moves the page inside the curl host while folding. Left alone
