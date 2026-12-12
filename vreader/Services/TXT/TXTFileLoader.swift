@@ -59,6 +59,14 @@ enum TXTFileLoader {
 
     // MARK: - Private
 
+    /// Restores the saved position, in DOCUMENT-GLOBAL UTF-16 units.
+    ///
+    /// `Locator.charOffsetUTF16` is always the book-wide offset — the chapter
+    /// stamp lives in `href` as `txtchapter:<chapter>:<local>`. An earlier
+    /// version of this function added the chapter start on top of
+    /// `charOffsetUTF16`, which would have doubled the offset for any caller
+    /// that passed an index; nothing did, so it never showed. The offset alone
+    /// is authoritative and is also what survives a re-split.
     static func restoreOffset(
         textLengthUTF16: Int,
         positionStore: any ReadingPositionPersisting,
@@ -68,13 +76,24 @@ enum TXTFileLoader {
             let savedLocator = try await positionStore.loadPosition(
                 bookFingerprintKey: bookFingerprintKey
             )
-            if let savedLocator, let savedOffset = savedLocator.charOffsetUTF16 {
+            if let savedOffset = savedLocator?.charOffsetUTF16 {
                 return (clamp(savedOffset, max: textLengthUTF16), true)
             }
         } catch {
             // Position restore failure is non-fatal — fall back to 0
         }
         return (0, false)
+    }
+
+    /// The chapter a `txtchapter:<idx>:<local>` href points at, if it still
+    /// exists. Parsing matches `makeLocator`'s encoding exactly.
+    static func savedChapter(_ locator: Locator, in index: TXTChapterIndex) -> TXTChapter? {
+        guard let href = locator.href, href.hasPrefix("txtchapter:") else { return nil }
+        let parts = href.dropFirst("txtchapter:".count).split(separator: ":")
+        guard let first = parts.first, let idx = Int(first),
+              idx >= 0, idx < index.chapters.count
+        else { return nil }
+        return index.chapters[idx]
     }
 
     private static func clamp(_ offset: Int, max: Int) -> Int {

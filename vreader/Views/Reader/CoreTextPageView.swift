@@ -17,7 +17,7 @@ import CoreText
 import UIKit
 
 /// A view that renders one page's attributed text, and nothing else.
-final class CoreTextPageView: UIView {
+final class CoreTextPageView: UIView, SelectablePageView {
     /// The text of this page, already sliced by the paginator.
     var attributedText: NSAttributedString? {
         didSet { setNeedsDisplay() }
@@ -201,5 +201,30 @@ final class CoreTextPageView: UIView {
             drawSelection(selectedRange, frame: frame, context: context)
         }
         CTFrameDraw(frame, context)
+    }
+}
+
+// MARK: - PagedPageView
+
+extension CoreTextPageView {
+    /// The page's own text insets ARE its layout: the host only decides the
+    /// frame, because the frame is in screen coordinates and the text must
+    /// remain tied to the reading band the paginator measured.
+    func applyPageInsets(_ insets: UIEdgeInsets) {
+        guard textInsets != insets else { return }
+        textInsets = insets
+        setNeedsDisplay()
+    }
+
+    /// The protocol's spelling of the two lookups this view already had; the
+    /// host talks to any selectable page through these, so EPUB and PDF pages
+    /// do not need a Core Text type to be understood.
+    func wordRange(at point: CGPoint) -> NSRange? {
+        guard let index = characterIndex(at: point) else { return nil }
+        return wordRange(at: index)
+    }
+
+    func highlight(_ range: NSRange) {
+        selectedRange = range
     }
 }

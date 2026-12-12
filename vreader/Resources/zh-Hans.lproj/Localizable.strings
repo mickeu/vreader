@@ -1150,3 +1150,4 @@
 "settings.tts.provider.custom" = "自定义";
 "settings.close" = "关闭";
 "reader.settings.page.position" = "页码";
+"reader.epub.pagefail" = "这本书无法排版";

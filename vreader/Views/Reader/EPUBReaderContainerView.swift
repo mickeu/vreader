@@ -142,6 +142,13 @@ struct EPUBReaderContainerView: View {
 
     var body: some View {
         ZStack {
+            // The theme surface under the web view. The page itself is
+            // transparent (so the sheet reaches under the chrome), which made
+            // dark mode show the system's white root wherever the web content
+            // did not paint. This is one opaque layer for the whole screen.
+            Color(settingsStore?.effectiveTheme(for: colorScheme).backgroundColor
+                  ?? ReaderThemeV2.paper.backgroundColor)
+                .ignoresSafeArea()
             // Bug #214 / GH #834: scope `epubReaderContainer` to the
             // content subtree so the container identifier does not
             // propagate onto and clobber `ReaderBottomChrome`'s toolbar

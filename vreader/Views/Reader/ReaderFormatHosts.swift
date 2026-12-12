@@ -111,16 +111,14 @@ struct PDFReaderHost: View {
             viewModel = loaded as? PDFReaderViewModel
         }
         .onDisappear {
-            // Persist the last position even when the book stays cached: the
-            // relocate debounce may not have fired yet, and a book reopened
-            // after the app is killed would otherwise start from an older CFI.
-            if let session = BookOpenCache.shared.value(
-                for: fingerprint.canonicalKey, as: FoliateReaderSession.self
-            ) {
-                session.lastLocationCFI = session.viewModel.currentCFI
-            }
+            // The page just left is the page to reopen on. A cached document
+            // skips `close()`, and `close()` was the only writer, so a turn in
+            // the last two seconds was lost. This branch used to look up a
+            // Foliate session — a type that has nothing to do with PDF.
+            let leaving = viewModel
             BookOpenCache.shared.clearActiveBook(ifMatching: fingerprint.canonicalKey)
             BookOpenCache.shared.releaseDeferred(for: fingerprint.canonicalKey)
+            Task { await leaving?.persistPositionNow() }
         }
     }
 }
@@ -197,20 +195,61 @@ struct EPUBReaderHost: View {
     /// The cached session that owns this book's parser. Kept so the host can
     /// close it once when the book has left the cache.
     @State private var session: EPUBReaderSession?
+    /// Flat page index of the native paged reader. Persistence stays on the
+    /// chapter (`navigateToSpine`), which is what the position store records.
+    @State private var nativePage = 0
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
             if let viewModel, let parser {
-                EPUBReaderContainerView(
-                    fileURL: fileURL,
-                    viewModel: viewModel,
-                    parser: parser,
-                    settingsStore: settingsStore,
-                    modelContainer: modelContainer,
-                    ttsService: ttsService,
-                    fingerprintKey: fingerprint.canonicalKey,
-                    readerToken: readerToken
-                )
+                // Paged is the native paged reader: one page, one view, the
+                // platform's own curl — the same shape Apple Books uses, and
+                // the only way the system turn can see an EPUB page.
+                // Scroll keeps the existing engine: it has no page unit, so
+                // there is nothing for a page controller to turn.
+                if settingsStore.epubLayout == .paged {
+                    EPUBNativePagedReader(
+                        parser: parser,
+                        spineItems: viewModel.metadata?.spineItems ?? [],
+                        settingsStore: settingsStore,
+                        page: $nativePage,
+                        startChapter: viewModel.currentSpineIndex,
+                        startProgression: viewModel.currentChapterProgression,
+                        // Turning a page updates the chapter the view model
+                        // holds, which is what the position store records —
+                        // otherwise paged reading left no trace at all.
+                        onChapterChanged: { spine, pageInChapter, pageCount in
+                            // Chapter AND how far into it: a store that only
+                            // knows the chapter reopens every book at its top.
+                            viewModel.setChapterProgress(
+                                spineIndex: spine,
+                                page: pageInChapter,
+                                pageCount: pageCount
+                            )
+                        },
+                        onLeave: {
+                            // Leaving the reader writes the position NOW. A
+                            // cached book never runs `close()`, so without this
+                            // the last turn (and the debounce window) was lost.
+                            Task { await viewModel.persistPositionNow() }
+                        }
+                    )
+                    // Force the READER's appearance, not the system's: a
+                    // Paper book read in a dark system is paper, not dark.
+                    .preferredColorScheme(settingsStore.theme.preferredColorScheme)
+                } else {
+                    EPUBReaderContainerView(
+                        fileURL: fileURL,
+                        viewModel: viewModel,
+                        parser: parser,
+                        settingsStore: settingsStore,
+                        modelContainer: modelContainer,
+                        ttsService: ttsService,
+                        fingerprintKey: fingerprint.canonicalKey,
+                        readerToken: readerToken
+                    )
+                }
             } else {
                 ProgressView()
             }
@@ -252,12 +291,18 @@ struct EPUBReaderHost: View {
             // so this is safe even when the cache already evicted the entry.
             guard let session else { return }
             let stillCached = BookOpenCache.shared.contains(fingerprint.canonicalKey)
-            guard !stillCached else { return }
             let bgTaskID = UIApplication.shared.beginBackgroundTask(
                 expirationHandler: nil
             )
             Task {
-                await session.close()
+                // Position first, unconditionally: a cached book skips
+                // `close()`, and `close()` was the only thing that flushed the
+                // debounced scroll position — leaving the reader within two
+                // seconds of a scroll wrote nothing.
+                await session.viewModel.persistPositionNow()
+                if !stillCached {
+                    await session.close()
+                }
                 if bgTaskID != .invalid {
                     UIApplication.shared.endBackgroundTask(bgTaskID)
                 }

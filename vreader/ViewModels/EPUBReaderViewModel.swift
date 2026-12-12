@@ -144,6 +144,15 @@ final class EPUBReaderViewModel {
         currentPosition = nil
     }
 
+    /// Writes the current position now, without ending the session. Leaving
+    /// the reader keeps the book cached (so a re-entry renders at once), which
+    /// meant `close()` — the only path that saves — never ran, and a book left
+    /// mid-chapter reopened where it had been two turns ago.
+    func persistPositionNow() async {
+        guard let position = currentPosition else { return }
+        await positionService.saveNow(locator: makeLocator(from: position))
+    }
+
     /// Called when the app moves to background while reader is open.
     /// Awaits the position save to guarantee it completes before iOS suspends.
     func onBackground() async {
@@ -167,6 +176,12 @@ final class EPUBReaderViewModel {
         lifecycle.recordProgressAndScheduleSave(locator: locator)
     }
 
+    /// How far into the current chapter the stored position is (0…1). The
+    /// paged surface opens on the page this maps to.
+    var currentChapterProgression: Double {
+        currentPosition?.progression ?? 0
+    }
+
     // MARK: - Navigation
 
     /// Navigates to a specific spine item by index.
@@ -180,6 +195,24 @@ final class EPUBReaderViewModel {
             cfi: nil
         )
         updatePosition(position)
+    }
+
+    /// Records how far into the current chapter the reader is, as a 0…1
+    /// progression. The paged surface knows only (chapter, page of N), and the
+    /// position store speaks progression — this is the conversion, and it also
+    /// triggers the debounced save.
+    func setChapterProgress(spineIndex: Int, page: Int, pageCount: Int) {
+        guard let metadata, spineIndex >= 0, spineIndex < metadata.spineItems.count else { return }
+        let intra = pageCount > 0 ? Double(min(max(page, 0), pageCount - 1)) / Double(pageCount) : 0
+        let item = metadata.spineItems[spineIndex]
+        updatePosition(
+            EPUBPosition(
+                href: item.href,
+                progression: intra,
+                totalProgression: estimateTotalProgression(spineIndex: spineIndex),
+                cfi: nil
+            )
+        )
     }
 
     /// Navigates to the next spine item.

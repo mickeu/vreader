@@ -51,6 +51,12 @@ final class TXTReaderViewModel {
     /// there, instead of the view guessing.
     private(set) var wantsPagedLayout = false
 
+    /// What the reader picked in settings, as last applied. The surface's own
+    /// `openedContinuously` describes what is on screen, which during a switch
+    /// is still the old mode — the index-completion path has to read the
+    /// intent, or a switch made before the index existed finishes as scrolling.
+    private(set) var layoutPreference: EPUBLayoutPreference?
+
     /// A background chapter-index build is already running. Without this, a
     /// layout switch during the progressive open started a SECOND whole-book
     /// scan on top of the one already in flight.
@@ -192,6 +198,9 @@ final class TXTReaderViewModel {
     /// Time until which scroll position saves are suppressed after a position restore.
     /// Handles any residual TextKit relayout callbacks that escape the bridge-level guard.
     private var restoreSuppressUntil: Date?
+    /// The locator a paged open read before its index existed. Its chapter
+    /// stamp is applied in `publishChapter`; cleared once consumed.
+    private var pendingSavedLocator: Locator?
     /// Duration to suppress scroll saves after position restore (seconds).
     /// Must be longer than the bridge's Phase 2 restore delay (0.8s) + margin.
     private static let restoreSuppressDuration: TimeInterval = 1.5
@@ -619,6 +628,10 @@ final class TXTReaderViewModel {
         // shared data only): publish the chapter surface from it. Falling
         // through to "pending" here would re-scan the whole book for nothing.
         if let index = chapterIndex {
+            // The intent is recorded BEFORE publishing: `publishChapter`
+            // clears `wantsPagedLayout`, and a later index adoption must still
+            // see that paged is what the reader asked for.
+            layoutPreference = .paged
             publishChapter(from: index, text: text)
             isOpenComplete = true
             DiagLog.write("rebuildPagedFromMemory: rebuilt from index in memory")
@@ -630,6 +643,7 @@ final class TXTReaderViewModel {
             return .unavailable
         }
         wantsPagedLayout = true
+        layoutPreference = .paged
         if indexBuildInFlight {
             DiagLog.write("rebuildPagedFromMemory: index build already running")
             return .indexPending
@@ -670,7 +684,12 @@ final class TXTReaderViewModel {
         continuousChunks = built.chunks
         continuousChunkStartOffsets = built.chunkStartOffsets
         wantsPagedLayout = false
+        layoutPreference = .scroll
         openedContinuously = true
+        // Scrolling never consumes a chapter stamp: leaving it set let a later
+        // paged entry apply a locator from a position the reader had already
+        // moved away from.
+        pendingSavedLocator = nil
         // Scrolling consumes global offsets: restore the map if a paged stint
         // cleared it.
         if chapterOffsetIndex == nil, let index = chapterIndex {
@@ -730,15 +749,22 @@ final class TXTReaderViewModel {
             isLoading = false; return
         }
 
-        // Restore the saved position BEFORE the first render: the scroll surface
-        // has to open where the reader left off, and the chapter adopted later
-        // must be the one under that offset.
-        let restored = await TXTFileLoader.restoreOffset(
-            textLengthUTF16: prepared.text.utf16.count,
-            positionStore: positionStore,
+        // Read the saved locator once. The global offset is all a scrolling
+        // open needs; a paged open also needs the chapter stamp, and the index
+        // that resolves it does not exist yet — so the stamp is kept and
+        // applied in `publishChapter` once the index lands.
+        let savedLocator = try? await positionStore.loadPosition(
             bookFingerprintKey: bookFingerprintKey
         )
         guard myGeneration == openGeneration else { return }
+        let savedCharOffset = savedLocator?.charOffsetUTF16
+        if layout == .paged {
+            pendingSavedLocator = savedLocator
+        }
+        let restored: (offset: Int, hadSaved: Bool) = {
+            guard let savedCharOffset else { return (0, false) }
+            return (min(max(savedCharOffset, 0), prepared.text.utf16.count), true)
+        }()
 
         // First line is readable from here on.
         textContent = prepared.text
@@ -750,6 +776,7 @@ final class TXTReaderViewModel {
         let built = TXTContinuousChunkBuilder.build(fullText: prepared.text)
         continuousChunks = built.chunks
         continuousChunkStartOffsets = built.chunkStartOffsets
+        layoutPreference = layout
         openedContinuously = (layout != .paged)
         isOpenComplete = true
         isLoading = false
@@ -808,7 +835,15 @@ final class TXTReaderViewModel {
     /// Makes a freshly built index usable: picks the chapter under the saved
     /// position and publishes the chapter text the paged surface renders.
     private func adoptChapterIndex(_ index: TXTChapterIndex, text: String) {
-        guard !index.chapters.isEmpty else { return }
+        // An empty index means the file itself is empty: every non-empty file
+        // goes through the synthetic split, which always produces at least one
+        // chapter. Keep the reader's intent and show the paged surface with no
+        // pages rather than silently dropping back to scrolling, which is what
+        // made a switch look like it had been undone.
+        guard !index.chapters.isEmpty else {
+            DiagLog.write("adoptChapterIndex: empty book, nothing to paginate")
+            return
+        }
         // Index + loader are shared data: both layouts need them (TOC, chapter
         // jumps). The CHAPTER DISPLAY state below is paged-only — publishing it
         // in the scrolling layout flipped `isChapterMode` on and left the model
@@ -823,7 +858,12 @@ final class TXTReaderViewModel {
         // index is shared data only — publishing chapter text there put the
         // model in a mixed state where a view branch could flip the reader out
         // of scrolling.
-        guard wantsPagedLayout || !openedContinuously else {
+        // The reader's intent, not the surface's state, decides: `isPagedMode`
+        // reads the layout setting, so a switch made while the index was
+        // building must land in paged even though `openedContinuously` is still
+        // true at this point. Reading the flag instead is what made a switch
+        // during a cache miss quietly finish in the scrolling layout.
+        guard wantsPagedLayout || layoutPreference == .paged else {
             // Scrolling reports DOCUMENT-GLOBAL offsets. This map is what tells
             // `updateScrollPosition` so; without it `isChapterMode` was true
             // while the map was nil and every global offset got re-read as
@@ -853,8 +893,32 @@ final class TXTReaderViewModel {
         // scroll→paged when the index was already built, which skipped the
         // adopt path and used to leave the map behind.
         chapterOffsetIndex = nil
-        let global = min(max(currentOffsetUTF16, 0), ns.length)
-        let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
+        // A paged session persists its position as a chapter stamp, because the
+        // global offset under it is chapter-local. Resolve the stamp first; the
+        // global offset is the fallback for books saved before the stamp.
+        var global = min(max(currentOffsetUTF16, 0), ns.length)
+        var idx: Int
+        // The chapter stamp is a hint, not the truth. Chapter boundaries are
+        // regenerated whenever the synthetic rule changes (a re-import, a new
+        // 5000-character split), so a saved `txtchapter:3:900` may name a
+        // chapter that no longer starts where it did. The global UTF-16 offset
+        // is the one value that survives every re-split — use it unless the
+        // stamp's chapter still exists AND agrees with that offset.
+        if let locator = pendingSavedLocator,
+           let saved = TXTFileLoader.savedChapter(locator, in: index),
+           let stampIdx = index.chapters.firstIndex(where: {
+               $0.globalStartUTF16 == saved.globalStartUTF16
+           }),
+           let savedOffset = locator.charOffsetUTF16,
+           savedOffset >= stampIdxStart(index, stampIdx),
+           savedOffset < stampIdxStart(index, stampIdx) + index.chapters[stampIdx].textLengthUTF16 {
+            idx = stampIdx
+            global = min(max(savedOffset, 0), ns.length)
+        } else {
+            idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
+        }
+        pendingSavedLocator = nil
+        currentOffsetUTF16 = global
         currentChapterIdx = idx
         let chapter = index.chapters[idx]
         let start = min(max(chapter.globalStartUTF16, 0), ns.length)
@@ -865,6 +929,12 @@ final class TXTReaderViewModel {
         currentChapterLocalUTF16 = max(global - start, 0)
     }
 
+
+    /// Global start of a chapter, clamped to the text bounds.
+    private func stampIdxStart(_ index: TXTChapterIndex, _ idx: Int) -> Int {
+        guard idx >= 0, idx < index.chapters.count else { return 0 }
+        return max(index.chapters[idx].globalStartUTF16, 0)
+    }
 
     // MARK: - Chapter Navigation (WI-5)
 
@@ -1095,7 +1165,12 @@ final class TXTReaderViewModel {
             ? Double(currentOffsetUTF16) / Double(totalTextLengthUTF16)
             : 0.0
 
-        let chapterHref: String? = isChapterMode
+        // Write the chapter stamp whenever a chapter index exists, not only
+        // when the model is in chapter mode. A paged session stores a
+        // chapter-local reading, and the reopen path resolves the stamp before
+        // the index is rebuilt; without it the reader landed near the start of
+        // the book. The global offset stays as the always-valid fallback.
+        let chapterHref: String? = chapterIndex != nil
             ? "txtchapter:\(currentChapterIdx):\(currentChapterLocalUTF16)"
             : nil
 
@@ -1130,6 +1205,7 @@ final class TXTReaderViewModel {
         // A closed book has no mode. Leaving the flag set made a reopened or
         // reused model claim "still continuous" and skip the layout switch.
         openedContinuously = false
+        layoutPreference = nil
         textContent = nil
         totalTextLengthUTF16 = 0
         totalWordCount = 0
@@ -1138,6 +1214,7 @@ final class TXTReaderViewModel {
         currentSelectionEnd = nil
         isOpenComplete = false
         restoreSuppressUntil = nil
+        pendingSavedLocator = nil
         resetChapterState()
     }
 

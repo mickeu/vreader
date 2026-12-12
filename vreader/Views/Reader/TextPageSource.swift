@@ -1,0 +1,60 @@
+// Purpose: the text page source — everything TXT and MD need to feed the
+// shared paged host. It owns the pagination-aware slicing that used to live in
+// the page controller itself, so the host knows only "page N".
+//
+// @coordinates-with: PagedSurface.swift, PagedHostViewController.swift,
+//   CurlPagedTextView.swift, NativeTextPageNavigator.swift
+
+#if canImport(UIKit)
+import UIKit
+
+/// Slices an attributed string into pages with the reader's own paginator.
+@MainActor
+final class TextPageSource: PagedPageSource {
+    // Readable by the SwiftUI bridge, which decides whether a page source is
+    // still valid: identical inputs must reuse it, or every refresh rebuilt
+    // the page controller.
+    let navigator: NativeTextPageNavigator
+    let attributedText: NSAttributedString
+    let config: TXTViewConfig
+    let textInsets: UIEdgeInsets
+
+    var pageCount: Int { navigator.totalPages }
+
+    init(
+        navigator: NativeTextPageNavigator,
+        attributedText: NSAttributedString,
+        config: TXTViewConfig,
+        textInsets: UIEdgeInsets
+    ) {
+        self.navigator = navigator
+        self.attributedText = attributedText
+        self.config = config
+        self.textInsets = textInsets
+    }
+
+    /// The sheet's paper. The page controller is transparent so the chrome can
+    /// float over the same sheet; the paper itself comes from the theme.
+    var pageBackground: UIColor { config.backgroundColor }
+
+    func pageView(at index: Int) -> PagedPageView? {
+        guard let slice = navigator.attributedText(forPage: index, from: attributedText) else {
+            return nil
+        }
+        let view = CoreTextPageView()
+        view.backgroundColor = config.backgroundColor
+        view.textInsets = textInsets
+        view.attributedText = slice
+        return view
+    }
+
+    func characterOffset(at index: Int) -> Int? {
+        navigator.charRange(page: index)?.location
+    }
+
+    func pageText(at index: Int) -> String? {
+        navigator.attributedText(forPage: index, from: attributedText)?.string
+    }
+}
+
+#endif

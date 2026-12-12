@@ -375,12 +375,20 @@ actor TXTService: TXTServiceProtocol {
         fullText: NSString, totalBytes: Int64
     ) -> [TXTChapter] {
         let total = fullText.length
-        let size = TXTChapterIndexBuilder.syntheticChapterSize
-        guard total > size else {
+        // Up to 15000 characters: three equal chapters. Longer: 5000-character
+        // slices. Fewer than three chapters is what the paged reader treats as
+        // "no chapters" (`isChapterlessPagedFallback`) and falls back to
+        // scrolling, so no real book may land there.
+        let size = total > TXTChapterIndexBuilder.syntheticShortBookLimit
+            ? TXTChapterIndexBuilder.syntheticChapterSize
+            : max(total / TXTChapterIndexBuilder.syntheticMinimumChapters, 1)
+        // Empty text has nothing to split; every other length goes through the
+        // slicer so the three-chapter floor is applied in one place.
+        guard total > 0 else {
             return [TXTChapter(
                 index: 0, title: TXTChapterIndexBuilder.syntheticChapterTitle(0),
                 startByte: 0, endByte: totalBytes,
-                globalStartUTF16: 0, textLengthUTF16: total
+                globalStartUTF16: 0, textLengthUTF16: 0
             )]
         }
 
@@ -423,7 +431,53 @@ actor TXTService: TXTServiceProtocol {
             ))
             pos = split
         }
-        return chapters
+        return Self.mergeShortTail(
+            Self.fillToMinimumChapters(chapters, fullText: fullText, totalBytes: totalBytes)
+        )
+    }
+
+    /// Folds a stub last chapter into the one before it: 15001 characters used
+    /// to produce a four-chapter book whose final chapter was one character.
+    private static func mergeShortTail(_ chapters: [TXTChapter]) -> [TXTChapter] {
+        guard chapters.count >= 2, let last = chapters.last,
+              last.textLengthUTF16 < TXTChapterIndexBuilder.syntheticChapterSize / 4
+        else { return chapters }
+        var result = chapters
+        let previous = result[result.count - 2]
+        result[result.count - 2] = TXTChapter(
+            index: previous.index,
+            title: previous.title,
+            startByte: previous.startByte, endByte: previous.endByte,
+            globalStartUTF16: previous.globalStartUTF16,
+            textLengthUTF16: previous.textLengthUTF16 + last.textLengthUTF16
+        )
+        result.removeLast()
+        return result
+    }
+
+    /// Paragraph splitting can stall (a file with no newlines at all), which
+    /// leaves fewer chapters than the paged reader needs. Redistribute the
+    /// text evenly over `syntheticMinimumChapters` so the page unit exists.
+    private static func fillToMinimumChapters(
+        _ chapters: [TXTChapter],
+        fullText: NSString,
+        totalBytes: Int64
+    ) -> [TXTChapter] {
+        let total = fullText.length
+        guard chapters.count < TXTChapterIndexBuilder.syntheticMinimumChapters, total >= TXTChapterIndexBuilder.syntheticMinimumChapters else {
+            return chapters
+        }
+        let step = total / TXTChapterIndexBuilder.syntheticMinimumChapters
+        return (0..<TXTChapterIndexBuilder.syntheticMinimumChapters).map { index in
+            let start = index * step
+            let end = index == TXTChapterIndexBuilder.syntheticMinimumChapters - 1 ? total : (index + 1) * step
+            return TXTChapter(
+                index: index,
+                title: TXTChapterIndexBuilder.syntheticChapterTitle(index),
+                startByte: 0, endByte: totalBytes,
+                globalStartUTF16: start, textLengthUTF16: end - start
+            )
+        }
     }
 
     /// Prevent a fallback split from landing between the two UTF-16 code units

@@ -14,8 +14,17 @@ extension TXTReaderContainerView {
         isPagedMode && hasChapterDisplayForPaged
     }
 
+    /// Paged needs a chapter index AND chapter text. During a live switch the
+    /// index is still building (`wantsPagedLayout` true, `chapterIndex` nil):
+    /// without this the view fell through to the scrolling branch and the
+    /// reader saw the switch silently undone. The paged surface then shows its
+    /// own spinner until the index lands, and `adoptChapterIndex` publishes the
+    /// chapter into it.
     private var hasChapterDisplayForPaged: Bool {
-        viewModel.chapterIndex != nil && viewModel.currentChapterText != nil
+        guard viewModel.chapterIndex != nil else {
+            return viewModel.wantsPagedLayout
+        }
+        return viewModel.currentChapterText != nil
     }
 
 
@@ -84,7 +93,6 @@ extension TXTReaderContainerView {
                 CurlPagedTextView(
                     navigator: nav,
                     fullAttributedText: attributedText,
-                    fullText: text,
                     config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
                     currentPage: uiState.pagedCurrentPage,
                     isCurl: settingsStore?.pageTurnAnimation == .curl,

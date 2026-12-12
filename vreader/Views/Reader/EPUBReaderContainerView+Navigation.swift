@@ -29,7 +29,11 @@ extension EPUBReaderContainerView {
         // chrome with no wrapping identifier; EPUB/PDF now match. The
         // former `epubBottomOverlay` identifier had no test consumer.
         ReaderBottomChrome(
-            theme: settingsStore?.effectiveTheme ?? .paper,
+            // Resolve against the live colour scheme, exactly as the Readium
+            // (paged) host does: `effectiveTheme` alone returns the stored
+            // theme, so in a dark system with a light theme picked the card's
+            // icons (ink) and labels (sub) rendered dark-on-dark and vanished.
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
             progress: $readingProgress,
             onSeek: { handleProgressSeek($0) },
             discreteSteps: epubDiscreteSteps,

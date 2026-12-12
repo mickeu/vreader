@@ -239,6 +239,14 @@ final class PDFReaderViewModel {
         await lifecycle.close(locator: locator)
     }
 
+    /// Writes the current page now without ending the session. A cached
+    /// document never runs `close()`, so leaving the reader within the save
+    /// debounce used to reopen on the page before the last turn.
+    func persistPositionNow() async {
+        guard isDocumentLoaded, let locator = makeCurrentLocator() else { return }
+        await positionService.saveNow(locator: locator)
+    }
+
     /// Called when the app moves to background while reader is open.
     /// Awaits the position save to guarantee it completes before iOS suspends.
     func onBackground() async {

@@ -437,7 +437,6 @@ struct MDReaderContainerView: View {
                 CurlPagedTextView(
                 navigator: navigator,
                 fullAttributedText: attributedString,
-                fullText: attributedString.string,
                 config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 currentPage: uiState.pagedCurrentPage,
                 isCurl: settingsStore?.pageTurnAnimation == .curl,

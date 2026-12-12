@@ -19,8 +19,20 @@ enum TXTChapterIndexBuilder {
     /// Block size for streaming (512KB, matching Legado).
     static let bufferSize = 512_000
 
-    /// Target size for synthetic chapters when no TOC rule matches.
-    static let syntheticChapterSize = 50_000
+    /// Target size for synthetic chapters when no TOC rule matches: one
+    /// chapter per 5000 UTF-16 units, so a book without headings still has a
+    /// usable table of contents. Books up to `syntheticShortBookLimit` get
+    /// three equal chapters instead — see `syntheticMinimumChapters`.
+    static let syntheticChapterSize = 5_000
+
+    /// At or below this length the synthetic split is three equal chapters
+    /// instead of 5000-character slices: 5000-char slicing would give such a
+    /// book one or two chapters, and fewer than three is what the paged reader
+    /// treats as "no chapters" (it then refuses to page at all).
+    static let syntheticShortBookLimit = 15_000
+
+    /// Chapters a short book is divided into.
+    static let syntheticMinimumChapters = 3
 
     /// Stable, localized-looking label for generated (not source) chapters.
     /// Kept here rather than in the UI so TOC, position restore and paged reading
@@ -211,13 +223,20 @@ private extension TXTChapterIndexBuilder {
         let start = Int64(bomLength)
         let fileSize = Int(totalBytes) - bomLength
 
-        if fileSize <= syntheticChapterSize {
-            return [TXTChapter(
-                index: 0,
-                title: syntheticChapterTitle(0),
-                startByte: start,
-                endByte: totalBytes
-            )]
+        // Below 15000 characters: three equal chapters, never one or two.
+        if fileSize <= syntheticShortBookLimit {
+            let minimum = syntheticMinimumChapters
+            let step = max(Int64(fileSize) / Int64(minimum), 1)
+            return (0..<minimum).map { index in
+                let from = start + Int64(index) * step
+                let to = index == minimum - 1 ? totalBytes : start + Int64(index + 1) * step
+                return TXTChapter(
+                    index: index,
+                    title: syntheticChapterTitle(index),
+                    startByte: from,
+                    endByte: to
+                )
+            }
         }
 
         var chapters: [TXTChapter] = []

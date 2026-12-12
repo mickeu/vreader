@@ -148,14 +148,29 @@ struct TXTReaderContainerView: View {
     /// A chapter index is the currently implemented unit for genuine TXT page
     /// turns. When it is absent, even with Paged selected, rendering remains
     /// continuous rather than pretending a page navigator exists.
+    /// True only when there is TRULY no chapter unit — not while the index is
+    /// still being built. Paged with `wantsPagedLayout` set means the index is
+    /// on its way; showing the "no chapters" notice for those ~300ms is what
+    /// read as the switch being undone, and it won the branch race against
+    /// `isPagedChapterMode` below.
     private var isChapterlessPagedFallback: Bool {
-        settingsStore?.epubLayout == .paged && viewModel.chapterIndex == nil
+        guard settingsStore?.epubLayout == .paged else { return false }
+        // Empty file: the index landed and has nothing in it. That is
+        // chapterless for real, unlike "the index is still building".
+        if let index = viewModel.chapterIndex, index.chapters.isEmpty { return true }
+        return viewModel.chapterIndex == nil && !viewModel.wantsPagedLayout
     }
 
     /// Whether the ViewModel is rendering chaptered TXT as one continuous
     /// scrollable surface (Bug #180 re-scoped fix). Drives the `body` branch.
     private var isContinuousChaptered: Bool {
-        viewModel.isContinuousMode
+        // `isPagedMode` first: while the reader is switching to paged and the
+        // chapter index is still building, `isContinuousMode` is still true
+        // (that is the surface on screen) and this branch would win the race
+        // against the paged one — the switch appeared to do nothing and then
+        // land back in scrolling.
+        !isPagedMode
+            && viewModel.isContinuousMode
             && viewModel.continuousChunks != nil
             && viewModel.continuousChunkStartOffsets != nil
     }
@@ -479,15 +494,18 @@ struct TXTReaderContainerView: View {
             // Paged TXT needs a chapter index for a real navigator. Preserve
             // readable continuous content until chapterless pagination exists.
             chapterlessPagedFallbackView
-        } else if isPagedChapterMode,
-                  let chapterText = viewModel.currentChapterText,
-                  let attrStr = chapterAttrString {
+        } else if isPagedChapterMode {
             // One paged surface for BOTH animations: 仿真 and 平移 differ only
             // in the page controller's transition style. Two separate paged
             // implementations is what made "switch mode" fragile.
+            //
+            // No `chapterText` unwrap here: mid-switch the index is still
+            // building, so the text does not exist yet. Requiring it dropped
+            // the reader back into scrolling for the ~300ms the index took.
+            // The surface draws its own spinner when it has no pages yet.
             curlPagedReaderContent(
-                text: chapterText,
-                attributedText: attrStr,
+                text: viewModel.currentChapterText ?? "",
+                attributedText: chapterAttrString ?? NSAttributedString(string: ""),
                 scheme: colorScheme
             )
 
@@ -1562,7 +1580,17 @@ struct TXTReaderContainerView: View {
         // A chapter index is the current real pagination model. If detection
         // yields no chapters, keep the existing continuous reader instead of
         // presenting a non-functional paged surface.
-        settingsStore?.epubLayout == .paged && hasChapterDisplay
+        guard settingsStore?.epubLayout == .paged else { return false }
+        // A loaded index with no chapters is an empty FILE, not a pending
+        // build: waiting for it would spin forever. Only a genuinely absent
+        // index counts as "still building".
+        if let index = viewModel.chapterIndex, index.chapters.isEmpty {
+            return false
+        }
+        // Mid-switch (index still building) the intent alone is enough: the
+        // paged surface shows its own spinner, while falling through to the
+        // scrolling branch is what looked like "the switch did nothing".
+        return viewModel.wantsPagedLayout || hasChapterDisplay
     }
 
     /// User-visible explanation for the explicit chapterless fallback. The
