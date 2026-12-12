@@ -113,7 +113,7 @@ final class EPUBChapterWebView: NSObject, WKNavigationDelegate {
         (function () {
           var style = document.createElement('style');
           style.id = 'vreader-page-css';
-          style.textContent = \(Self.jsString(css + Self.paginationCSS(insets: chapter.lastInsets)));
+          style.textContent = \(Self.jsString(css + Self.paginationCSS(insets: lastInsets)));
           document.head.appendChild(style);
         })();
         """
