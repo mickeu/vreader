@@ -146,9 +146,12 @@ actor TXTService: TXTServiceProtocol {
                 // Only the decoded text is needed to rebuild the index, and the
                 // cache can be read without knowing the encoding — so a cache hit
                 // here skips the sniff, the decode AND the file read cost twice.
-                let cachedText = TXTTextCacheStore.load(
+                // One meta read: text and its recorded encoding together, so the
+                // index rebuild never has to guess or re-sniff.
+                let cachedHit = TXTTextCacheStore.loadWithEncoding(
                     cacheDir: cacheDir, fileByteCount: fileByteCount, fileModDate: fileModDate
                 )
+                let cachedText = cachedHit?.text
 
                 if let cachedIndex = TXTChapterIndexStore.load(
                     cacheDir: cacheDir, fileByteCount: fileByteCount, fileModDate: fileModDate
@@ -182,10 +185,9 @@ actor TXTService: TXTServiceProtocol {
                 // was interrupted): reuse the text, just rebuild the chapters.
                 let decodedFullText: String
                 let encodingName: String
-                if let cachedText {
-                    decodedFullText = cachedText
-                    encodingName = TXTTextCacheStore
-                        .encodingName(cacheDir: cacheDir) ?? "UTF-8"
+                if let cachedHit {
+                    decodedFullText = cachedHit.text
+                    encodingName = cachedHit.encoding
                     DiagLog.write("txt open: text cache hit, index rebuilt from it")
                 } else if let decoded = Self.decodeForDisplayAndSearch(data) {
                     decodedFullText = decoded.0

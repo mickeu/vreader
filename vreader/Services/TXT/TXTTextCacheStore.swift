@@ -49,6 +49,28 @@ enum TXTTextCacheStore {
         let metaURL = cacheDir.appendingPathComponent(metaFileName)
         let textURL = cacheDir.appendingPathComponent(textFileName)
 
+        guard let hit = loadWithEncoding(
+            cacheDir: cacheDir, fileByteCount: fileByteCount,
+            fileModDate: fileModDate, detectedEncoding: detectedEncoding
+        ) else { return nil }
+        return hit.text
+    }
+
+    /// Text and its recorded encoding from ONE meta read.
+    ///
+    /// Reading them separately meant a caller that also needed the encoding did
+    /// two reads of the same file and could observe two different generations;
+    /// it also let "text hit, encoding missing" silently fall through to a full
+    /// re-decode.
+    static func loadWithEncoding(
+        cacheDir: URL,
+        fileByteCount: Int64,
+        fileModDate: Date,
+        detectedEncoding: String? = nil
+    ) -> (text: String, encoding: String)? {
+        let metaURL = cacheDir.appendingPathComponent(metaFileName)
+        let textURL = cacheDir.appendingPathComponent(textFileName)
+
         guard let metaData = try? Data(contentsOf: metaURL),
               let meta = try? JSONDecoder().decode(Meta.self, from: metaData),
               meta.fileByteCount == fileByteCount,
@@ -60,17 +82,7 @@ enum TXTTextCacheStore {
               text.utf16.count == meta.textLengthUTF16
         else { return nil }
 
-        return text
-    }
-
-    /// Encoding recorded for the cached text, so an index rebuild after a text
-    /// cache hit keeps the same encoding label the reader reports.
-    static func encodingName(cacheDir: URL) -> String? {
-        let metaURL = cacheDir.appendingPathComponent(metaFileName)
-        guard let metaData = try? Data(contentsOf: metaURL),
-              let meta = try? JSONDecoder().decode(Meta.self, from: metaData)
-        else { return nil }
-        return meta.detectedEncoding
+        return (text, meta.detectedEncoding)
     }
 
     /// Writes the decoded text. Best-effort: a failed write costs time later,

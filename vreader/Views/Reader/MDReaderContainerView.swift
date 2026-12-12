@@ -452,8 +452,9 @@ struct MDReaderContainerView: View {
                 topInset: ReaderTextMetrics.firstLineTop,
                 // Exactly what `paginatorViewportSize` reserved, indicator
                 // included: a page cut for less height repeats its last line.
-                bottomInset: Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible)
-                    + (chrome.bottomBarVisible ? 0 : 24),
+                // No readout reservation: the page number moved to the settings
+                // card, so reserving 24pt for it left a band under the last line.
+                bottomInset: Self.pagedBottomPadding(chromeVisible: chrome.bottomBarVisible),
                 onPageChanged: { newPage in
                     navigator.jumpToPage(newPage)
                     uiState.pagedCurrentPage = newPage
@@ -480,7 +481,7 @@ struct MDReaderContainerView: View {
         chromeVisible: Bool
     ) -> CGSize {
         let bottomPad = pagedBottomPadding(chromeVisible: chromeVisible)
-        let indicatorHeight: CGFloat = chromeVisible ? 0 : 24
+        let indicatorHeight: CGFloat = 0 // the readout lives in the settings card
         let inset = ReaderTextMetrics.textInset
         // The curl surface always keeps the first line at a fixed distance
         // below the glass, so the paginator has to reserve it unconditionally

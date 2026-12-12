@@ -675,11 +675,11 @@ final class TXTReaderViewModel {
                 let bytes = Int64(data.count)
                 let cacheDir = TXTService.cacheDirectoryFor(url: url)
                 let modDate = TXTService.fileModificationDateFor(url: url) ?? Date()
-                if let cached = TXTTextCacheStore.load(
+                if let hit = TXTTextCacheStore.loadWithEncoding(
                     cacheDir: cacheDir, fileByteCount: bytes, fileModDate: modDate
-                ), let name = TXTTextCacheStore.encodingName(cacheDir: cacheDir) {
+                ) {
                     DiagLog.write("openProgressive: text cache hit")
-                    return (cached, name, bytes, TXTService.countWords(cached))
+                    return (hit.text, hit.encoding, bytes, TXTService.countWords(hit.text))
                 }
                 guard let decoded = TXTService.decodeForDisplayAndSearch(data) else {
                     return nil
