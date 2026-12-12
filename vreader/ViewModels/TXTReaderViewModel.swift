@@ -667,6 +667,11 @@ final class TXTReaderViewModel {
         continuousChunkStartOffsets = built.chunkStartOffsets
         wantsPagedLayout = false
         openedContinuously = true
+        // Scrolling consumes global offsets: restore the map if a paged stint
+        // cleared it.
+        if chapterOffsetIndex == nil, let index = chapterIndex {
+            chapterOffsetIndex = TXTChapterOffsetIndex.build(from: index)
+        }
         isOpenComplete = true
         isLoading = false
         errorMessage = nil
@@ -815,9 +820,17 @@ final class TXTReaderViewModel {
         // model in a mixed state where a view branch could flip the reader out
         // of scrolling.
         guard wantsPagedLayout || !openedContinuously else {
+            // Scrolling reports DOCUMENT-GLOBAL offsets. This map is what tells
+            // `updateScrollPosition` so; without it `isChapterMode` was true
+            // while the map was nil and every global offset got re-read as
+            // chapter-local, drifting positions, bookmarks and locators.
+            chapterOffsetIndex = TXTChapterOffsetIndex.build(from: index)
             DiagLog.write("openProgressive: index ready, scroll layout keeps it shared-only")
             return
         }
+        // Paged reports CHAPTER-LOCAL offsets, so the global map must be absent
+        // or `updateScrollPosition` would add the chapter start a second time.
+        chapterOffsetIndex = nil
         publishChapter(from: index, text: text)
         DiagLog.write("openProgressive: adopted chapter \(currentChapterIdx)/\(index.chapters.count)")
     }
