@@ -396,6 +396,62 @@ struct MDReaderContainerView: View {
     }
 
 
+    private func curlPagedReaderContent(
+        attributedString: NSAttributedString,
+        navigator: NativeTextPageNavigator
+    ) -> some View {
+        GeometryReader { proxy in
+            // Measure the box the pages are actually drawn in and paginate to
+            // it. Without this MD fell back to the screen size, which is larger
+            // than the text box, so every page could hold a line more than it
+            // was cut for.
+            Color.clear
+                .onAppear {
+                    updatePaginationIfNeeded(
+                        viewportSize: Self.paginatorViewportSize(proxy: proxy.size)
+                    )
+                }
+                .onChange(of: proxy.size) { _, newSize in
+                    updatePaginationIfNeeded(
+                        viewportSize: Self.paginatorViewportSize(proxy: newSize)
+                    )
+                }
+
+            ZStack(alignment: .bottom) {
+                CurlPagedTextView(
+                navigator: navigator,
+                fullAttributedText: attributedString,
+                config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
+                currentPage: uiState.pagedCurrentPage,
+                isCurl: settingsStore?.pageTurnAnimation == .curl,
+                // Same fixed distance below the glass as TXT. MD's paginator
+                // reserved nothing at the top, so this must be mirrored there
+                // too or a page gains a line.
+                topInset: ReaderTextMetrics.firstLineTop,
+                // Exactly what `paginatorViewportSize` reserved, indicator
+                // included: a page cut for less height repeats its last line.
+                // No readout reservation: the page number moved to the settings
+                // card, so reserving 24pt for it left a band under the last line.
+                bottomInset: Self.pagedBottomPadding(),
+                onPageChanged: { newPage in
+                    navigator.jumpToPage(newPage)
+                    uiState.pagedCurrentPage = newPage
+                    // Persist where the reader actually stopped; dropping this
+                    // offset left the saved position on the page they left.
+                    if let offset = uiState.syncPagedState() {
+                        viewModel.updateScrollPosition(charOffsetUTF16: offset)
+                    }
+                }
+            )
+            // Transition style cannot change in place — recreate on switch.
+            .id(settingsStore?.pageTurnAnimation)
+            .ignoresSafeArea()
+            .onAppear { uiState.syncPagedState() }
+
+            }
+        }
+    }
+
     static func paginatorViewportSize(proxy: CGSize) -> CGSize {
         let bottomPad = pagedBottomPadding()
         let inset = ReaderTextMetrics.textInset
