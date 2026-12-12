@@ -31,9 +31,9 @@ extension ReadiumEPUBHost {
     var viewportInsets: EdgeInsets {
         guard !scrollLayout else { return EdgeInsets() }
         return EdgeInsets(
-            // Everything above the first line: the status bar / Dynamic Island
-            // band, the glass bar, and the 3pt of air the design asks for.
-            top: ReaderSafeAreaResolver.windowSafeAreaTop + ReaderTopChrome.barHeight + 3,
+            // Same absolute rule as every other format: first line 110pt below
+            // the top of the screen, measured from a screenshot.
+            top: ReaderTextMetrics.firstLineTop,
             leading: 0,
             bottom: chrome.bottomBarVisible ? ReaderBottomChrome.contentHeight : 0,
             trailing: 0

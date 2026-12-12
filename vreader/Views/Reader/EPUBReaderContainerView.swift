@@ -785,9 +785,12 @@ struct EPUBReaderContainerView: View {
                 // continuous mode pins that scroll view and scrolls the
                 // document's inner column instead, so it must not add up to a
                 // reserved strip the text can never scroll under.
-                safeAreaTopInset: ReaderSafeAreaResolver.topInsetWithFallback(
-                    proxy.safeAreaInsets.top
-                ),
+                // Paged layout uses the same absolute first-line rule as every
+                // other format; the scroll layout keeps the plain safe-area
+                // inset so its text can run under the glass.
+                safeAreaTopInset: isPaged
+                    ? ReaderTextMetrics.firstLineTop
+                    : ReaderSafeAreaResolver.topInsetWithFallback(proxy.safeAreaInsets.top),
                 scrollFraction: seekScrollFraction,
                 currentHref: viewModel.currentPosition?.href,
                 fingerprintKey: fingerprintKey,

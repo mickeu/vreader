@@ -36,11 +36,17 @@ enum FoliateStyleMapper {
         fontFamily: String?,
         textColor: String?,
         backgroundColor: String?,
-        accentColor: String? = nil
+        accentColor: String? = nil,
+        topPaddingPoints: Int = Int(ReaderTextMetrics.firstLineTop)
     ) -> String {
         let clampedSize = FoliateJSEscaper.clampFontSize(fontSize)
         let clampedHeight = FoliateJSEscaper.clampLineHeight(lineHeight)
         var rules: [String] = []
+
+        // Same absolute first-line rule as the native formats: 110pt below the
+        // top of the screen. The web view is full-bleed, so the padding has to
+        // come from the document itself.
+        rules.append("body { padding-top: \(topPaddingPoints)px !important; }")
 
         // Font size and line height are always included. Bug #261: pin BOTH
         // `html` and `body` (not `body` alone) so a book's `rem`-based CSS

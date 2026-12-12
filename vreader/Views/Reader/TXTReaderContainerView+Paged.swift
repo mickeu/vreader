@@ -271,10 +271,8 @@ extension TXTReaderContainerView {
     /// Dynamic Island device, so 110 puts the first line just under it. This is
     /// a total distance, not an inset to be added to anything — the page view is
     /// positioned at this offset rather than padded by it.
-    static let firstLineTop: CGFloat = 110
-
     @MainActor static func pagedTopPadding(chromeVisible: Bool) -> CGFloat {
-        firstLineTop
+        ReaderTextMetrics.firstLineTop
     }
 
     /// Height the paged text must leave free below it. When the chrome is
