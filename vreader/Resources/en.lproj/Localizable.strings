@@ -1149,5 +1149,4 @@
 "settings.tts.provider.azure" = "Azure";
 "settings.tts.provider.custom" = "Custom";
 "settings.close" = "Close";
-"reader.settings.page.position" = "Page";
 "reader.epub.pagefail" = "This book could not be laid out.";

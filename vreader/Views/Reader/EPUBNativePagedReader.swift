@@ -99,6 +99,10 @@ struct EPUBNativePagedReader: View {
                         onChapterChanged?(spine, pageInChapter, pageCount)
                     }
                 )
+                // The transition style is fixed when the page controller is
+                // created, so a new identity is the only way to change it —
+                // otherwise 仿真 silently stays 平移.
+                .id(settingsStore.pageTurnAnimation)
             }
         }
         // A theme or type change re-dates the stylesheet AND every live page's

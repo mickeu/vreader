@@ -101,7 +101,6 @@ final class PagedHostViewController: UIViewController,
     private weak var firstPage: PagedPageViewController?
     /// The page a live turn is heading to. Kept here, not published, so an
     /// asynchronous re-measure re-seats on the page the reader is reaching for.
-    private var pendingAnchor: Int?
 
     init(isCurl: Bool) {
         self.isCurl = isCurl
@@ -297,12 +296,14 @@ final class PagedHostViewController: UIViewController,
 
     /// A new page source invalidates every cached view.
     private func clearPageCache() {
-        // Detach the controller's pages first: it holds the visible one and any
-        // mid-turn neighbours, and those would keep a lease after the cache is
-        // gone — a web view that can never be retired and never be shown.
-        controller?.setViewControllers([], direction: .forward, animated: false)
-        // Dropping the dictionary alone leaves each page holding a lease on its
-        // chapter web view, so the source never learns it can retire it.
+        // Release the leases the cache held: without it the source never learns
+        // its chapter web view can be retired.
+        //
+        // The controller is deliberately NOT told `setViewControllers([])`:
+        // UIPageViewController raises "The number of provided view controllers
+        // (0) doesn't match the number required (1)" for a curl transition, and
+        // that abort is what crashed the reader on the way out. Its pages still
+        // hold their own leases, so they retire when it lets them go.
         for cached in pageCache.values {
             (cached.page as? NativeEPUBPageView)?.releaseChapterIfNeeded()
         }
@@ -329,20 +330,6 @@ final class PagedHostViewController: UIViewController,
 
     func pageViewController(
         _ pageViewController: UIPageViewController,
-        willTransitionTo pendingViewControllers: [UIViewController]
-    ) {
-        // Recorded INTERNALLY only. Publishing here fired `onPageChanged`,
-        // which SwiftUI answered with an `apply` → `setViewControllers`
-        // in the middle of the user's own turn and killed it. The anchor it
-        // protects is read by the re-measure path, not by SwiftUI.
-        guard !isSyncingIndex,
-              let pending = pendingViewControllers.first as? PagedPageViewController
-        else { return }
-        pendingAnchor = pending.index
-    }
-
-    func pageViewController(
-        _ pageViewController: UIPageViewController,
         didFinishAnimating finished: Bool,
         previousViewControllers: [UIViewController],
         transitionCompleted completed: Bool
@@ -350,19 +337,16 @@ final class PagedHostViewController: UIViewController,
         // A cancelled turn leaves the reader on the page they never left:
         // keeping its anchor would re-seat them there on the next re-measure.
         guard completed else {
-            pendingAnchor = nil
-            return
+                return
         }
         guard !isSyncingIndex,
               let visible = pageViewController.viewControllers?.first as? PagedPageViewController,
               visible.index != currentIndex
         else {
-            pendingAnchor = nil
             return
         }
         DiagLog.write("page turned: \(currentIndex) -> \(visible.index)")
         currentIndex = visible.index
-        pendingAnchor = nil
         firstPage = visible
         evictPages(keeping: visible.index)
         onPageChanged?(visible.index)

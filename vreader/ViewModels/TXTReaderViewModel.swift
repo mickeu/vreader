@@ -271,8 +271,35 @@ final class TXTReaderViewModel {
         return trimmed.range(of: cue, options: .regularExpression) != nil
     }
 
-    /// Total chapter count (WI-6 overlay).
-    var totalChapterCount: Int { chapterIndex?.count ?? 0 }
+    /// Real chapter count: the synthetic "前言" preamble that holds the title
+    /// page is the reader's own bookkeeping, not a chapter. Counting it made
+    /// the header say 318 where Contents listed 317 for the same book.
+    var totalChapterCount: Int { realChapterCount }
+
+    private var realChapterCount: Int {
+        guard let index = chapterIndex else { return 0 }
+        return index.chapters.reduce(0) { count, chapter in
+            count + (Self.isPreamble(chapter) ? 0 : 1)
+        }
+    }
+
+    /// The preamble is a synthetic chapter holding the title page / blurb. It
+    /// starts at offset 0 but is not a real chapter: the TOC skips it and so
+    /// must every chapter counter, or the bottom bar reads one too many.
+    static func isPreamble(_ chapter: TXTChapter) -> Bool {
+        chapter.globalStartUTF16 == 0 && chapter.title == "前言"
+    }
+
+    /// 1-based position among the real chapters, or 0 for the preamble.
+    var currentRealChapterNumber: Int {
+        guard let index = chapterIndex,
+              currentChapterIdx < index.chapters.count else { return 0 }
+        var number = 0
+        for i in 0...currentChapterIdx where !Self.isPreamble(index.chapters[i]) {
+            number += 1
+        }
+        return number
+    }
 
     /// Feature #68: for the current chapter, the UTF-16 length of the
     /// heading line that is part of `currentChapterText` (regex-detected
@@ -863,6 +890,10 @@ final class TXTReaderViewModel {
         // building must land in paged even though `openedContinuously` is still
         // true at this point. Reading the flag instead is what made a switch
         // during a cache miss quietly finish in the scrolling layout.
+        // Scrolling never publishes a chapter surface: its single-chapter
+        // view replaces the whole-book list, and dragging past a chapter end
+        // then goes nowhere. What scrolling needs from the index is the offset
+        // map, which the branch below builds.
         guard wantsPagedLayout || layoutPreference == .paged else {
             // Scrolling reports DOCUMENT-GLOBAL offsets. This map is what tells
             // `updateScrollPosition` so; without it `isChapterMode` was true
@@ -886,7 +917,13 @@ final class TXTReaderViewModel {
         guard !index.chapters.isEmpty else { return }
         let ns = text as NSString
         wantsPagedLayout = false
-        openedContinuously = false
+        // Reached only for paged surfaces (both callers set `.paged` first and
+        // `adoptChapterIndex` guards on it). Reading `wantsPagedLayout` here was
+        // self-defeating: the line above just cleared it, so the condition was
+        // always true and the reader's intent — not the flag — decides.
+        if layoutPreference != .scroll {
+            openedContinuously = false
+        }
         // Invariant: a paged surface reports CHAPTER-LOCAL offsets, so the
         // global map must be absent or `updateScrollPosition` adds the chapter
         // start twice. Clearing it here covers EVERY paged entry — including
@@ -1206,6 +1243,7 @@ final class TXTReaderViewModel {
         // reused model claim "still continuous" and skip the layout switch.
         openedContinuously = false
         layoutPreference = nil
+        wantsPagedLayout = false
         textContent = nil
         totalTextLengthUTF16 = 0
         totalWordCount = 0

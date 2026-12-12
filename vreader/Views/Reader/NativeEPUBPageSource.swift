@@ -242,8 +242,15 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ host: PagedHostViewController, context: Context) {
-        context.coordinator.insets = insets
+        // The transition style is fixed when UIPageViewController is created:
+        // switching 平移 ↔ 仿真 has to rebuild it, or the setting silently does
+        // nothing and every turn stays a slide.
+        // WKWebView's transition style is fixed at creation, so the SwiftUI
+        // wrapper carries `.id(isCurl)` and SwiftUI rebuilds this controller
+        // when the setting changes. Nothing to do here.
+
         context.coordinator.host = host
+        context.coordinator.insets = insets
         host.onPageChanged = { index in
             context.coordinator.source?.setAnchor(index: index)
             onPageChanged(index)

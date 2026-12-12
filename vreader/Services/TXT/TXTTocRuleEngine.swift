@@ -147,7 +147,15 @@ private extension TXTTocRuleEngine {
                 id: 1,
                 enabled: true,
                 name: "中文章节（通用）",
-                rule: #"^[ 　\t]{0,4}(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|第\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+?\s{0,4}(?:章|节(?!课)|卷|集(?![合和])|部(?![分赛游])|篇(?!张))).{0,30}$"#,
+                // Two shapes after the chapter marker:
+                //   - whitespace then a title of up to 30 characters, or
+                //   - the title glued straight on ("第1章黎苍"), capped at 16
+                //     characters and rejected if it carries dialogue quotes or
+                //     sentence punctuation — that is how a body paragraph
+                //     which opens by repeating the chapter name looks
+                //     ("第268章击穿外太空的金刚镯"轰……""). On /tmp/book8.txt
+                //     this yields exactly the 309 real chapters.
+                rule: #"^[ 　\t]{0,4}(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|第\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+?\s{0,4}(?:章|节(?!课)|卷|集(?![合和])|部(?![分赛游])|篇(?!张)))(?:[ 　\t]*[：:、.．][ 　\t]*[^\n]{0,30}|[ 　\t]+[^\n]{0,30}|(?!.*[\"“”「」『』…，。！？、；：,.;:])[^\s]{0,16})[ \t]*$"#,
                 example: "第一章 标题",
                 serialNumber: 1
             ),

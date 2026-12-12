@@ -604,11 +604,11 @@ struct TXTReaderContainerView: View {
                             seekValue: seekValue, chapter: chapter
                         )
                     },
-                    leadingLabel: String(
-                        format: L10n.text("reader.txt.chapter.progress %lld %lld", comment: ""),
-                        viewModel.currentChapterIdx + 1,
-                        viewModel.totalChapterCount
-                    ),
+                    // Real chapters only: the reader's index also carries
+                    // synthetic splits, so counting it here said "21" for a
+                    // book whose Contents lists 9. The TOC is the single
+                    // source of truth for what a chapter IS.
+                    leadingLabel: realChapterLabel,
                     // Feature #101: the trailing slot is the pages readout
                     // (chapter-local page in paged mode, scroll percent
                     // otherwise); session time lives inside the time readout.
@@ -1605,6 +1605,32 @@ struct TXTReaderContainerView: View {
     // MARK: - Chapter Progress (Bug #31)
 
     /// Current TOC-based chapter progress (nil if no TOC entries).
+    /// "Chapter N of M" from the real TOC. Falls back to the reader's own
+    /// index only when there is no TOC at all (a book with no detected
+    /// titles), where the synthetic split IS the chapter list.
+    private var realChapterLabel: String {
+        guard !tocEntries.isEmpty, let cp = tocChapterProgress else {
+            // No TOC at all: the reader's own index is the chapter list, and
+            // its preamble is still not a chapter.
+            // An empty book has no real chapters: "第 1 章 / 共 0 章" reads as a
+            // broken counter, so the total is floored at 1 and the index with
+            // it. Only reachable when the index holds nothing but a preamble.
+            let total = max(viewModel.totalChapterCount, 1)
+            // %lld is `long long`: an Int would read the wrong width off the
+            // varargs list.
+            return String(
+                format: L10n.text("reader.txt.chapter.progress %lld %lld", comment: ""),
+                Int64(min(max(viewModel.currentRealChapterNumber, 1), total)),
+                Int64(total)
+            )
+        }
+        return String(
+            format: L10n.text("reader.txt.chapter.progress %lld %lld", comment: ""),
+            cp.chapterIndex + 1,
+            tocEntries.count
+        )
+    }
+
     private var tocChapterProgress: TOCChapterProgressResult? {
         TOCChapterProgress.progress(
             currentOffsetUTF16: viewModel.currentOffsetUTF16,
