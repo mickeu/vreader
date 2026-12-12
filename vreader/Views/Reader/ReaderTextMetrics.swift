@@ -25,8 +25,8 @@ enum ReaderTextMetrics {
     static let doubleTapWindow: TimeInterval = 0.35
 
     /// Distance from the TOP OF THE SCREEN to the first line of text, for every
-    /// format. Measured from a screenshot: the glass's lower edge sits at 107pt
-    /// on a Dynamic Island device, so 110 puts the first line just under it.
+    /// format. The glass's lower edge sits at 107pt on this device (pixel-scanned
+    /// from a screenshot), so 120 leaves a 13pt breath under it.
     /// This is a total distance from the screen edge — do not add insets to it.
-    static let firstLineTop: CGFloat = 110
+    static let firstLineTop: CGFloat = 120
 }
