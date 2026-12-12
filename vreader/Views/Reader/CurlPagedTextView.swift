@@ -122,12 +122,21 @@ final class CurlPageViewController: UIViewController {
     /// page is respecting the safe area. Adding the two together is exactly
     /// what pushed the text a third of the screen down.
     private func applyTextInsets() {
-        let safe = view.safeAreaInsets
         var effective = textInsets
-        effective.top = max(textInsets.top - safe.top, 0)
-        effective.bottom = max(textInsets.bottom - safe.bottom, 0)
+        // Measured from where this page ACTUALLY sits on screen, not from its
+        // safe area. `safeAreaInsets` does not go to zero when a view ignores
+        // the safe area, so subtracting it here removed the status-bar band a
+        // second time and pulled the first line up against the top bar.
+        if let window = view.window {
+            let origin = view.convert(CGPoint.zero, to: window)
+            effective.top = max(textInsets.top - origin.y, 0)
+            let gapBelow = window.bounds.maxY - (origin.y + view.bounds.height)
+            effective.bottom = max(textInsets.bottom - max(gapBelow, 0), 0)
+        }
         if textView.textContainerInset != effective {
             textView.textContainerInset = effective
+            // Only on change: this runs on every layout pass.
+            DiagLog.write("curl insets top=\(effective.top) bottom=\(effective.bottom) h=\(view.bounds.height)")
         }
     }
 
