@@ -782,8 +782,18 @@ final class TXTReaderViewModel {
     private func adoptChapterIndex(_ index: TXTChapterIndex, text: String) {
         guard !index.chapters.isEmpty else { return }
         let ns = text as NSString
+        // Index + loader are shared data: both layouts need them (TOC, chapter
+        // jumps). The CHAPTER DISPLAY state below is paged-only — publishing it
+        // in the scrolling layout flipped `isChapterMode` on and left the model
+        // in a mixed state that depended on which branch the view happened to
+        // evaluate first.
         chapterIndex = index
         chapterContentLoader = TXTChapterContentLoader(decodedText: text, encoding: .utf8)
+
+        guard !openedContinuously else {
+            DiagLog.write("openProgressive: index ready, scroll layout keeps it shared-only")
+            return
+        }
 
         let global = min(max(currentOffsetUTF16, 0), ns.length)
         let idx = index.chapters.lastIndex(where: { $0.globalStartUTF16 <= global }) ?? 0
@@ -1053,6 +1063,13 @@ final class TXTReaderViewModel {
     // MARK: - Private: State Reset
 
     private func resetState() {
+        // The book identity must die with the text. Left behind, a later memory
+        // rebuild would build an index for the PREVIOUS book and write it into
+        // that book's cache directory.
+        openedURL = nil
+        openedEncoding = "UTF-8"
+        openedByteCount = 0
+
         // A closed book has no mode. Leaving the flag set made a reopened or
         // reused model claim "still continuous" and skip the layout switch.
         openedContinuously = false
