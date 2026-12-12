@@ -631,6 +631,32 @@ final class TXTReaderViewModel {
         return true
     }
 
+    /// Switch to the scrolling model WITHOUT touching the file — the mirror of
+    /// `rebuildPagedFromMemory`, and the way the reference reader switches: the
+    /// text is already in memory, so a mode change only rebuilds the display
+    /// model. Re-opening the file here is what made a switch slow and, when the
+    /// service refused, dropped the reader back to scrolling.
+    @discardableResult
+    func rebuildContinuousFromMemory() -> Bool {
+        guard let text = textContent, !text.isEmpty else {
+            DiagLog.write("rebuildContinuousFromMemory: content not ready")
+            return false
+        }
+        let built = TXTContinuousChunkBuilder.build(fullText: text)
+        guard !built.chunks.isEmpty else {
+            DiagLog.write("rebuildContinuousFromMemory: no chunks")
+            return false
+        }
+        continuousChunks = built.chunks
+        continuousChunkStartOffsets = built.chunkStartOffsets
+        openedContinuously = true
+        isOpenComplete = true
+        isLoading = false
+        errorMessage = nil
+        DiagLog.write("rebuildContinuousFromMemory ok chunks=\(built.chunks.count)")
+        return true
+    }
+
     func openContinuous(url: URL) async {
         guard beginOpen() else {
             DiagLog.write("openContinuous REFUSED: open already in flight")

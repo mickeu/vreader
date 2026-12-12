@@ -370,66 +370,34 @@ struct TXTReaderContainerView: View {
     /// `shouldOpenContinuous(epubLayout:)`.
     @MainActor
     private func applyLayoutChange(_ newLayout: EPUBLayoutPreference?) async {
-        let url = fileURL
         let wantContinuous = Self.shouldOpenContinuous(epubLayout: newLayout)
         DiagLog.write("layout switch want=\(wantContinuous) current=\(viewModel.isContinuousMode)")
+
         // Nothing loaded yet: this is the settings store publishing its first
-        // value, not a user switch. The open below will pick the right mode from
-        // the same setting; reacting here tried to re-paginate an empty model
-        // and then rolled back, which is why only the already-loaded book could
-        // reach the paged layout.
-        guard viewModel.textContent != nil || viewModel.isOpening else {
+        // value, not a user switch. The open below picks the right mode from the
+        // same setting.
+        guard viewModel.textContent != nil else {
             DiagLog.write("layout switch skipped: no book loaded yet")
             return
         }
         guard wantContinuous != viewModel.isContinuousMode else { return }
 
-        // A layout change must happen, so wait for any open already running
-        // instead of having the request dropped by the open guard.
-        await viewModel.awaitCurrentOpen()
-        // The open can finish its flag before the decoded text is published, and
-        // switching in that window found nothing to re-paginate — which is why
-        // only the book that happened to be fully loaded could switch modes.
-        // 2.4MB GB18030 books decode + index slowly; 1s was not enough.
-        for _ in 0..<120 where viewModel.textContent == nil {
-            try? await Task.sleep(nanoseconds: 25_000_000)
-        }
+        // Where the reader is, in the only coordinate both models share.
+        let offset = wantContinuous
+            ? viewModel.currentChapterLocalUTF16
+            : viewModel.currentOffsetUTF16
 
-        // Capture where the user was before re-opening.
-        let continuousOffset = viewModel.currentOffsetUTF16
-        let chapterOffset = viewModel.currentChapterLocalUTF16
-
-        viewModel.resetOpenFallbackBudget()
+        // A mode change swaps the RENDERER, not the book. Both models are rebuilt
+        // from the text already in memory — the reference reader never reopens
+        // the file here, which is why its switch is instant and cannot fail back
+        // to the old layout.
         if wantContinuous {
-            await viewModel.openContinuous(url: url)
-            guard viewModel.isOpenComplete else {
-                // The new layout could not be opened. Rolling back beats
-                // leaving the reader on an empty page with "cannot open file":
-                // the book it was showing a moment ago still works.
-                DiagLog.write("layout switch -> continuous FAILED, rolling back")
-                viewModel.resetOpenFallbackBudget()
-                await viewModel.openChapterBased(url: url)
-                return
-            }
-            initialRestoreOffset = continuousOffset
-            uiState.scrollToOffset = continuousOffset
+            guard viewModel.rebuildContinuousFromMemory() else { return }
+            uiState.scrollToOffset = offset
         } else {
-            // Build the paged model from the text already in memory. Re-reading
-            // the file here is what made a layout switch slow and, when the
-            // service refused, left the reader staring at an empty page.
-            if viewModel.rebuildPagedFromMemory() {
-                DiagLog.write("layout switch -> paged via memory")
-            } else {
-                await viewModel.openChapterBased(url: url)
-            }
-            guard viewModel.isOpenComplete else {
-                DiagLog.write("layout switch -> paged FAILED, rolling back")
-                viewModel.resetOpenFallbackBudget()
-                await viewModel.openContinuous(url: url)
-                return
-            }
-            initialRestoreOffset = chapterOffset
-            uiState.scrollToOffset = chapterOffset
+            guard viewModel.rebuildPagedFromMemory() else { return }
+            initialRestoreOffset = offset
+            uiState.scrollToOffset = offset
         }
     }
 
