@@ -58,8 +58,10 @@ extension EPUBReaderContainerView {
             pages: epubProgressLabel ?? (meta.spineCount > 0 ? "\(min(index + 1, meta.spineCount)) / \(meta.spineCount)" : ""),
             // The parser already resolved a nav title per spine item and falls
             // back to "Section N"; the href is a file name and belongs nowhere
-            // a reader can see.
-            title: meta.spineItems[index].title,
+            // a reader can see. An untitled section still needs a label, so the
+            // number stands in — never the file name.
+            title: meta.spineItems[index].title
+                ?? "Section \(index + 1)",
             onPrevious: { navigateToEPUBChapter(at: index - 1) },
             onNext: { navigateToEPUBChapter(at: index + 1) },
             canGoPrevious: index > 0,

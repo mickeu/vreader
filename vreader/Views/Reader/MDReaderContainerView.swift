@@ -346,13 +346,8 @@ struct MDReaderContainerView: View {
         }
         .onChange(of: ttsService?.state) { _, newState in
             // Clear highlight when TTS stops; updateHighlight handles
-            // the .speaking and .paused transitions. `TTSService.State` is
-            // spelled out: the optional-chained `onChange` value made the
-            // inference-heavy `.idle` branch blow the type-checker's budget.
-            let stopped: Bool = newState == TTSService.State.idle
-            if stopped {
-                ttsHighlightCoordinator?.clearHighlight()
-            }
+            // the .speaking and .paused transitions.
+            handleTTSStateChange(newState)
         }
         .readerNotificationHandlers(
             deps: makeNotificationDeps(),
@@ -485,6 +480,14 @@ struct MDReaderContainerView: View {
             canGoPrevious: currentIndex > 0,
             canGoNext: currentIndex + 1 < headings.count
         )
+    }
+
+    /// TTS state transitions. Pulled out of `body`: comparing the
+    /// optional-chained `onChange` value inline pushed the view builder past
+    /// the type-checker's time budget.
+    private func handleTTSStateChange(_ state: TTSService.State?) {
+        guard state == .idle else { return }
+        ttsHighlightCoordinator?.clearHighlight()
     }
 
     private func navigateToMDHeading(at index: Int) {
