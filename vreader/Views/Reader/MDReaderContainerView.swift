@@ -346,8 +346,11 @@ struct MDReaderContainerView: View {
         }
         .onChange(of: ttsService?.state) { _, newState in
             // Clear highlight when TTS stops; updateHighlight handles
-            // the .speaking and .paused transitions.
-            if newState == .idle {
+            // the .speaking and .paused transitions. `TTSService.State` is
+            // spelled out: the optional-chained `onChange` value made the
+            // inference-heavy `.idle` branch blow the type-checker's budget.
+            let stopped: Bool = newState == TTSService.State.idle
+            if stopped {
                 ttsHighlightCoordinator?.clearHighlight()
             }
         }
@@ -429,10 +432,6 @@ struct MDReaderContainerView: View {
                 // Exactly what the paginator reserved: the host reports its
                 // reading band and pages are cut from that same rectangle.
                 bottomInset: Self.pagedBottomPadding(),
-                onReadingBand: { size in
-                    lastBandSize = size
-                    updatePaginationIfNeeded(viewportSize: size)
-                },
                 onPageChanged: { newPage in
                     navigator.jumpToPage(newPage)
                     uiState.pagedCurrentPage = newPage
@@ -441,6 +440,10 @@ struct MDReaderContainerView: View {
                     if let offset = uiState.syncPagedState() {
                         viewModel.updateScrollPosition(charOffsetUTF16: offset)
                     }
+                },
+                onReadingBand: { size in
+                    lastBandSize = size
+                    updatePaginationIfNeeded(viewportSize: size)
                 }
             )
             // No `.id(...)`: the host swaps its own page controller, so a
@@ -488,7 +491,7 @@ struct MDReaderContainerView: View {
         guard let headings = viewModel.headings, headings.indices.contains(index) else { return }
         let offset = headings[index].charOffsetUTF16
         if isPagedMode, let navigator = uiState.pageNavigator {
-            navigator.jumpToOffset(offset)
+            navigator.jumpToOffset(utf16Offset: offset)
             if let currentOffset = uiState.syncPagedState() {
                 viewModel.updateScrollPosition(charOffsetUTF16: currentOffset)
             }

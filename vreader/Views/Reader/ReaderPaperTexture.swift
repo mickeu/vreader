@@ -12,7 +12,14 @@ enum ReaderPaperTexture: String, CaseIterable, Identifiable {
 /// Rasterizes procedural paper once per color/appearance key. A pattern UIImage
 /// is cheap for UIKit and Core Text to repeat while pages scroll or turn.
 enum ReaderPaperTextureRenderer {
-    private static let cache = NSCache<NSString, UIImage>()
+    // `NSCache` is thread-safe but not `Sendable`, and a static needs to be
+    // one under Swift 6. Wrapping the reference keeps the type check quiet
+    // without adding any locking the cache already does itself.
+    private struct CacheBox: @unchecked Sendable {
+        let cache = NSCache<NSString, UIImage>()
+    }
+    private static let cacheBox = CacheBox()
+    private static var cache: NSCache<NSString, UIImage> { cacheBox.cache }
     private static let lock = NSLock()
 
     static func background(base: UIColor, texture: ReaderPaperTexture, brightness: Double, isDark: Bool) -> UIColor {

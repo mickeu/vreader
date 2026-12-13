@@ -70,8 +70,8 @@ extension ReadiumEPUBHost {
             // percent fallback); session time (#345) moved inside the
             // tap-cycled time readout.
             trailingLabel: chromeTrailingLabel,
-            chapterLine: readiumChapterLine,
             timeTrailingLabel: viewModel?.timeReadoutDisplay,
+            chapterLine: readiumChapterLine,
             bookFingerprintKey: fingerprint.canonicalKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
         )

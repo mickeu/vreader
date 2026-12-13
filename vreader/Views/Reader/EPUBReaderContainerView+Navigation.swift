@@ -42,8 +42,8 @@ extension EPUBReaderContainerView {
             // N of M" — the legacy-EPUB plan contract); session time lives
             // inside the time readout.
             trailingLabel: epubProgressLabel ?? "",
-            chapterLine: epubChapterLine,
             timeTrailingLabel: viewModel.timeReadoutDisplay,
+            chapterLine: epubChapterLine,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
         )
@@ -55,7 +55,7 @@ extension EPUBReaderContainerView {
         guard meta.spineItems.indices.contains(index) else { return nil }
         return ChapterLine(
             percent: ScrollProgressHelper.percentageLabel(readingProgress),
-            pages: epubProgressLabel ?? "",
+            pages: epubProgressLabel ?? (meta.spineCount > 0 ? "\(min(index + 1, meta.spineCount)) / \(meta.spineCount)" : ""),
             // The parser already resolved a nav title per spine item and falls
             // back to "Section N"; the href is a file name and belongs nowhere
             // a reader can see.

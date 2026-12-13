@@ -82,12 +82,12 @@ enum AnnotationsSheetRoute: Equatable, Hashable, Identifiable, Sendable {
     /// just highlights).
     ///
     /// Only the two annotations-related buttons resolve to a route;
-    /// `.display` / `.ai` open their own surfaces and return `nil`.
+    /// `.display` / `.ai` / `.theme` open their own surfaces and return `nil`.
     static func route(forChromeButton button: ReaderBottomChromeButton) -> AnnotationsSheetRoute? {
         switch button {
         case .contents: return .toc(initialTab: .contents)
         case .notes:    return .highlights(initialFilter: .all)
-        case .display, .ai: return nil
+        case .display, .ai, .theme: return nil
         }
     }
 

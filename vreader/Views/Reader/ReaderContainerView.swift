@@ -371,7 +371,6 @@ struct ReaderContainerView: View {
                 annotationsRoute = AnnotationsSheetRoute.route(forChromeButton: .notes)
             },
             onDisplay: { showSettings = true },
-            onTheme: { showThemePanel = true },
             onAI: {
                 if resolvedAICoordinator.isAIAvailable {
                     showAIPanel = true
@@ -381,7 +380,8 @@ struct ReaderContainerView: View {
                     // user can enable AI + grant consent + add a provider in place.
                     showAIReadiness = true
                 }
-            }
+            },
+            onTheme: { showThemePanel = true }
         )
         // Feature #60 WI-6c: the More-menu popover posts the five
         // `.readerMore*` notifications; each maps 1:1 from a

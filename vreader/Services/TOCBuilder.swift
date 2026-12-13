@@ -101,14 +101,17 @@ enum TOCBuilder {
         _ chapters: [TXTChapter],
         fingerprint: DocumentFingerprint
     ) -> [TOCEntry] {
-        chapters.map { chapter in
-            TOCEntry(
+        chapters.compactMap { chapter in
+            // A chapter with no resolvable locator cannot be jumped to, so it
+            // is left out rather than listed as a dead row.
+            guard let locator = LocatorFactory.txtPosition(
+                fingerprint: fingerprint,
+                charOffsetUTF16: chapter.globalStartUTF16
+            ) else { return nil }
+            return TOCEntry(
                 title: chapter.title,
                 level: 0,
-                locator: LocatorFactory.forCharacterOffset(
-                    fingerprint: fingerprint,
-                    offset: chapter.globalStartUTF16
-                ),
+                locator: locator,
                 sequenceIndex: chapter.index
             )
         }

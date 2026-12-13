@@ -178,7 +178,7 @@ final class PagedHostViewController: UIViewController,
     /// with it reliable word selection — only survived the first style.
     private func makePagePanWaitForLongPress() {
         guard let longPress, let controller else { return }
-        for recognizer in controller.view.gestureRecognizers where recognizer is UIPanGestureRecognizer {
+        for recognizer in controller.view.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
             recognizer.require(toFail: longPress)
         }
     }
@@ -257,6 +257,7 @@ final class PagedHostViewController: UIViewController,
         case .previous: turnPage(by: -1)
         case .next: turnPage(by: 1)
         case .toggleChrome: postReaderTapRegion(at: point, in: bounds)
+        case nil: break
         }
     }
 
@@ -517,8 +518,8 @@ final class PagedHostViewController: UIViewController,
         guard completed else {
             // The page never left, so nothing on it should stay frozen.
             for visible in pageViewController.viewControllers ?? [] {
-                (visible as? PagedPageViewController)?.page
-                    .map { ($0 as? NativeEPUBPageView)?.unfreezeAfterCurl() }
+                guard let page = (visible as? PagedPageViewController)?.page else { continue }
+                (page as? NativeEPUBPageView)?.unfreezeAfterCurl()
             }
             return
         }

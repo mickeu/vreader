@@ -509,7 +509,10 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             tv.isEditable = false
             tv.isSelectable = true
             tv.isScrollEnabled = false
-            tv.textContainerInset = UIEdgeInsets(top: 0, left: config.pageMargin, bottom: 0, right: config.pageMargin)
+            // The cell has no coordinator yet at init, so it can only apply the
+            // default margin here; `applyConfig` re-insets it with the live one.
+            let margin = TXTViewConfig().pageMargin
+            tv.textContainerInset = UIEdgeInsets(top: 0, left: margin, bottom: 0, right: margin)
             tv.textContainer.lineFragmentPadding = 0
             tv.translatesAutoresizingMaskIntoConstraints = false
             tv.backgroundColor = .clear
@@ -880,6 +883,12 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             let (persisted, active) = chunkLocalHighlightRanges(forChunk: index)
             cell.textContentView.setHighlightRanges(persisted: persisted, active: active)
             cell.textContentView.backgroundColor = config.backgroundColor
+            // The cell was built before any coordinator existed, so it can only
+            // have the default margin; apply the live one on every reuse.
+            let margin = config.pageMargin
+            cell.textContentView.textContainerInset = UIEdgeInsets(
+                top: 0, left: margin, bottom: 0, right: margin
+            )
             // Bug #324 / GH #1546: tint each cell's selection (caret, grab
             // handles, selection-highlight) with the reader theme accent so it
             // matches the sepia/paper theme instead of the system blue. Applied

@@ -135,7 +135,7 @@ extension AIProviderEditSheet {
                 .accessibilityIdentifier("editProviderBaseURLHint")
         }
 
-        Section(L10n.text("settings.sampling")) {
+        Section {
             VStack(alignment: .leading) {
                 HStack {
                     Text(L10n.text("settings.temperature"))
@@ -155,6 +155,8 @@ extension AIProviderEditSheet {
             )
             .accessibilityIdentifier("editProviderMaxTokens")
             .onChange(of: maxTokens) { _, _ in resetTestResult() }  // Feature #80
+        } header: {
+            Text(L10n.text("settings.sampling"))
         } footer: {
             Text(L10n.text("settings.sampling.hint"))
                 .accessibilityIdentifier("editProviderSamplingHint")

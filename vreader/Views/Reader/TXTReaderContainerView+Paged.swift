@@ -100,7 +100,6 @@ extension TXTReaderContainerView {
                     // Exactly what the paginator reserved: a page that fits one
                     // line more than it was cut for repeats it on the next page.
                     bottomInset: Self.pagedBottomPadding(),
-                    onReadingBand: onReadingBand,
                     onPageChanged: { newPage in
                         // The navigator's own cursor must move with the paper.
                         // Left behind, every later notification-driven turn
@@ -111,7 +110,8 @@ extension TXTReaderContainerView {
                         if let range = nav.charRange(page: newPage) {
                             viewModel.updateScrollPosition(charOffsetUTF16: range.location)
                         }
-                    }
+                    },
+                    onReadingBand: onReadingBand
                 )
                 // No `.id(...)`: the host swaps its own page controller, so a
                 // style switch keeps the paginator and its page breaks.

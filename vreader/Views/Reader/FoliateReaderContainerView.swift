@@ -290,8 +290,8 @@ struct FoliateReaderContainerView: View {
             },
             leadingLabel: viewModel.currentTOCLabel ?? String(format: "%.0f%%", viewModel.currentProgress * 100),
             trailingLabel: String(format: "%.0f%%", viewModel.currentProgress * 100),
-            chapterLine: foliateChapterLine,
             timeTrailingLabel: viewModel.sessionTimeDisplay,
+            chapterLine: foliateChapterLine,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
         )

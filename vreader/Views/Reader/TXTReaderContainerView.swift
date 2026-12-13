@@ -49,7 +49,7 @@ struct TXTReaderContainerView: View {
     @Environment(ReaderChromeState.self) var chrome
     /// The reading band the paged host last laid out. Kept here because it is
     /// the property the paginator must cut against — one number, one source.
-    @State private var lastBandSize: CGSize = .zero
+    @State var lastBandSize: CGSize = .zero
     /// Serializes layout changes. The setting can publish more than once while
     /// SwiftUI is reconciling its picker; only the newest canonical offset may
     /// be allowed to reconfigure the renderer.
@@ -647,8 +647,8 @@ struct TXTReaderContainerView: View {
                     // (chapter-local page in paged mode, scroll percent
                     // otherwise); session time lives inside the time readout.
                     trailingLabel: chapterPagesReadout,
-                    chapterLine: txtChapterLine,
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
+                    chapterLine: txtChapterLine,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: PerBookSettingsStore.baseURL,
                 )
@@ -685,8 +685,8 @@ struct TXTReaderContainerView: View {
                         : scrollPageReadout)
                         ?? ScrollProgressHelper.readingProgressLabel(
                             viewModel.totalProgression ?? 0),
-                    chapterLine: txtChapterLine,
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
+                    chapterLine: txtChapterLine,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: PerBookSettingsStore.baseURL,
                 )

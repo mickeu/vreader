@@ -318,8 +318,12 @@ final class ReaderSettingsStore {
         )
     }
 
-    var uiBackgroundColor: UIColor { dynamicReaderColor { _ in readerBackgroundColor(for: .light) } }
-    var uiTextColor: UIColor { dynamicReaderColor { _ in readerTextColor(for: .light) } }
+    var uiBackgroundColor: UIColor {
+        dynamicReaderColor { [self] _ in readerBackgroundColor(for: .light) }
+    }
+    var uiTextColor: UIColor {
+        dynamicReaderColor { [self] _ in readerTextColor(for: .light) }
+    }
     var uiSecondaryTextColor: UIColor { dynamicReaderColor { $0.subColor } }
     /// Leading (point) for the *unified* font size — the anchor / preview
     /// metric. `ReaderSettingsPanel`'s live-preview `Text` reads this
