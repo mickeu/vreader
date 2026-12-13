@@ -88,7 +88,6 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
         if let existing = context.coordinator.source,
            existing.navigator === navigator,
            existing.attributedText.isEqual(to: attributedText),
-           existing.textInsets == insets,
            // Type settings change where every line breaks, so the slices the
            // old source hands out are wrong for the new one.
            existing.config.fontSize == config.fontSize,
