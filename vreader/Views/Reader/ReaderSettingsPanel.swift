@@ -86,7 +86,8 @@ struct ReaderSettingsPanel: View {
                     decrement: stepFontSize(-1),
                     increment: stepFontSize(1)
                 ) {
-                    Text("Aa").font(.system(size: 13, weight: .medium))
+                    Image(systemName: "textformat.size")
+                        .font(.system(size: 13, weight: .medium))
                 }
                 compactValueCard(
                     value: store.typography.lineSpacing,
@@ -117,7 +118,8 @@ struct ReaderSettingsPanel: View {
             }
             HStack(spacing: 12) {
                 compactNavigationCard(value: fontFamilyName) {
-                    Text("Aa").font(.system(size: 13, design: .serif))
+                    Image(systemName: "textformat")
+                        .font(.system(size: 13, weight: .medium))
                 } action: {
                     activePopover = .fontFamily
                 }

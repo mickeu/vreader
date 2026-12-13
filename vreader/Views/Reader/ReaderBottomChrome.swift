@@ -201,7 +201,11 @@ struct ReaderBottomChrome: View {
     /// metrics line wherever the book has chapters.
     private func chapterStrip(_ line: ChapterLine) -> some View {
         VStack(spacing: 6) {
-            Text("\(line.percent) · \(line.pages)")
+            // Numbers only — the separator is a layout concern, and a
+            // hard-coded glyph between them is not translatable copy.
+            (Text(verbatim: "\(line.percent)")
+                + Text(verbatim: " · ")
+                + Text(verbatim: "\(line.pages)"))
                 .font(.system(size: 11))
                 .monospacedDigit()
                 .foregroundStyle(Color(theme.subColor))

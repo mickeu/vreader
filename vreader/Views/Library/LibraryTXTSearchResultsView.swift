@@ -32,7 +32,7 @@ struct LibraryTXTSearchResultsView: View {
                 .font(.headline)
             if let progress = viewModel.progress {
                 ProgressView(value: progress.fraction)
-                Text("已搜索 \(progress.completed)/\(progress.total) 本")
+                Text(String(format: L10n.text("library.search.progress"), progress.completed, progress.total))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else if viewModel.isSearching {
@@ -77,7 +77,7 @@ struct LibraryTXTSearchResultsView: View {
 
     private var resultList: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("\(matchCount) 个内容匹配")
+            Text(String(format: L10n.text("library.search.match.count"), matchCount))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             ForEach(viewModel.results) { bookResult in

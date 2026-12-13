@@ -1177,3 +1177,5 @@
 "reader.chapter.position %lld %lld" = "第 %lld 节 / 共 %lld 节";
 "settings.sampling.hint" = "「回答随机性」越低越稳定，适合翻译和总结；越高越有变化，适合闲聊和创作。「最长回答」限制一次回复的长度，1 字大约等于 1～2 个外部计量单位。";
 "library.search.index.unavailable" = "内容搜索索引暂时无法打开，请稍后再试";
+"library.search.progress" = "已搜索 %1$d/%2$d 本";
+"library.search.match.count" = "%d 个内容匹配";

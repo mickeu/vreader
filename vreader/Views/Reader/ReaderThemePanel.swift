@@ -116,7 +116,10 @@ struct ReaderThemePanel: View {
                                 Text(L10n.text("reader.theme.text.auto"))
                                     .font(.caption2)
                             } else {
-                                Text("Aa").font(.headline)
+                                // A type sample rendered in the chosen ink —
+                                // a glyph, not copy, so it carries no language.
+                                Image(systemName: "textformat.size")
+                                    .font(.system(size: 15, weight: .semibold))
                             }
                         }
                         .foregroundStyle(Color(uiColor: ReaderThemeAppearance.textColor(style, over: background)))
