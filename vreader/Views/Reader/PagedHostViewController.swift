@@ -53,15 +53,21 @@ final class PagedPageViewController: UIViewController {
         let origin = view.convert(CGPoint.zero, to: window)
         let screen = window.bounds.size
         let text = CGRect(
-            x: -origin.x,
+            x: insets.left - origin.x,
             y: insets.top - origin.y,
-            width: screen.width,
-            height: max(screen.height - insets.top, 1)
+            width: max(screen.width - insets.left - insets.right, 1),
+            height: max(screen.height - insets.top - insets.bottom, 1)
         )
-        if page.frame != text {
-            page.frame = text
-            page.applyPageInsets(insets)
-        }
+        // Two different rectangles, exactly as build 115 had them:
+        //   - the PAGE runs full-bleed, top at `insets.top` from the screen;
+        //   - the TEXT is that paper inset by all four insets, so the frame the
+        //     Core Text view lays out in is already the reading band and the
+        //     view itself needs no insets.
+        // Collapsing the two (page = text rect, insets handed to the view) is
+        // what produced a white page: the Core Text rect ended up smaller than
+        // a line and `draw` bailed out.
+        page.frame = text
+        page.applyPageInsets(.zero)
     }
 }
 
@@ -275,6 +281,11 @@ final class PagedHostViewController: UIViewController,
         page.backgroundColor = source.pageBackground
         let pageController = PagedPageViewController(index: clamped, page: page)
         pageController.loadViewIfNeeded()
+        // Force the sheet geometry before Core Text lays out: `loadViewIfNeeded`
+        // alone runs the layout with an empty frame, and the text stayed
+        // invisible until something forced a second pass.
+        pageController.view.setNeedsLayout()
+        pageController.view.layoutIfNeeded()
         pageController.layoutSheet(insets: textInsets)
         pageCache[clamped] = pageController
         evictPages(keeping: clamped)

@@ -17,7 +17,6 @@ final class TextPageSource: PagedPageSource {
     let navigator: NativeTextPageNavigator
     let attributedText: NSAttributedString
     let config: TXTViewConfig
-    let textInsets: UIEdgeInsets
 
     var pageCount: Int { navigator.totalPages }
 
@@ -30,7 +29,6 @@ final class TextPageSource: PagedPageSource {
         self.navigator = navigator
         self.attributedText = attributedText
         self.config = config
-        self.textInsets = textInsets
     }
 
     /// The sheet's paper. The page controller is transparent so the chrome can
@@ -41,9 +39,12 @@ final class TextPageSource: PagedPageSource {
         guard let slice = navigator.attributedText(forPage: index, from: attributedText) else {
             return nil
         }
+        // No insets on the view: the host already sized this view to the
+        // reading band (paper frame inset by all four). Handing the insets in
+        // as well subtracted them a second time and left a rect too small for
+        // one line, so `draw` drew nothing — a blank page.
         let view = CoreTextPageView()
         view.backgroundColor = config.backgroundColor
-        view.textInsets = textInsets
         view.attributedText = slice
         return view
     }

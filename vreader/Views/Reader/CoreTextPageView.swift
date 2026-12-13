@@ -211,8 +211,11 @@ extension CoreTextPageView {
     /// frame, because the frame is in screen coordinates and the text must
     /// remain tied to the reading band the paginator measured.
     func applyPageInsets(_ insets: UIEdgeInsets) {
-        guard textInsets != insets else { return }
-        textInsets = insets
+        // No equality guard: the frame may have changed while the insets did
+        // not, and Core Text lays out against the frame it sees at draw time.
+        // A skipped redraw there is exactly how a page ended up blank with a
+        // correct page count beside it.
+        if textInsets != insets { textInsets = insets }
         setNeedsDisplay()
     }
 

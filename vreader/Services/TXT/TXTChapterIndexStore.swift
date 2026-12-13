@@ -22,8 +22,16 @@ enum TXTChapterIndexStore {
     struct CacheWrapper: Codable {
         let fileByteCount: Int64
         let fileModTime: TimeInterval  // Date.timeIntervalSince1970
+        /// Bumped whenever the chapter rules change. Without it a book opened
+        /// once keeps the chapters detected by an older rule set forever, so a
+        /// rule fix never reaches books already in the library.
+        let ruleVersion: Int?
         let index: TXTChapterIndex
     }
+
+    /// Increment when `TXTTocRuleEngine.defaultRules` changes shape, or when the
+    /// synthetic-chapter thresholds change.
+    static let currentRuleVersion = 1
 
     // MARK: - Public API
 
@@ -37,7 +45,8 @@ enum TXTChapterIndexStore {
 
         // Validate file metadata
         guard wrapper.fileByteCount == fileByteCount,
-              wrapper.fileModTime == fileModDate.timeIntervalSince1970 else {
+              wrapper.fileModTime == fileModDate.timeIntervalSince1970,
+              wrapper.ruleVersion == Self.currentRuleVersion else {
             return nil
         }
 
@@ -54,6 +63,7 @@ enum TXTChapterIndexStore {
         let wrapper = CacheWrapper(
             fileByteCount: fileByteCount,
             fileModTime: fileModDate.timeIntervalSince1970,
+            ruleVersion: Self.currentRuleVersion,
             index: index
         )
 

@@ -99,8 +99,7 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
         let source = TextPageSource(
             navigator: navigator,
             attributedText: attributedText,
-            config: config,
-            textInsets: insets
+            config: config
         )
         context.coordinator.source = source
         return source
