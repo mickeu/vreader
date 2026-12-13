@@ -102,41 +102,7 @@ struct MDReaderContainerView: View {
             }
             .accessibilityIdentifier("mdReaderContainer")
 
-            // Bottom overlay for progress, scrubber, and session time (WI-004b)
-            // Hidden when TTS is active to avoid overlap (bug #97)
-            // The four-way condition lives on a property: spelled out inline in
-            // the view builder it pushed the whole body past the type-checker's
-            // time budget.
-            if showsBottomChrome {
-                // Feature #60 WI-6b: shared bottom chrome (scrubber +
-                // labels + Contents/Notes/Display/AI toolbar) replaces
-                // the legacy ReadingProgressBar + ReaderBottomOverlay.
-                ReaderBottomChrome(
-                    theme: settingsStore?.effectiveTheme ?? .paper,
-                    progress: $uiState.readingProgress,
-                    onSeek: { seekValue in
-                        let charOffset = ScrollProgressHelper.charOffsetFromProgress(
-                            progress: seekValue,
-                            totalLengthUTF16: viewModel.renderedTextLengthUTF16
-                        )
-                        uiState.scrollToOffset = charOffset
-                    },
-                    // Bug #215 / GH #837 — design §3.2: in paged mode the
-                    // chrome's leading label is the single source of truth
-                    // for the page count; the content-bottom indicator only
-                    // appears when chrome is hidden. Scroll mode keeps the
-                    // legacy percentage label (no page concept).
-                    leadingLabel: pagedLeadingLabel(),
-                    // Feature #101: the trailing slot is the pages readout
-                    // ("Page N of M" paged / percent scroll — the plan's MD
-                    // contract); session time lives inside the time readout.
-                    trailingLabel: pagedLeadingLabel(),
-                    chapterLine: mdChapterLine,
-                    timeTrailingLabel: viewModel.timeReadoutDisplay,
-                    bookFingerprintKey: viewModel.bookFingerprintKey,
-                    perBookBaseURL: PerBookSettingsStore.baseURL,
-                )
-            }
+            bottomChromeOverlay
         }
         // Feature #60 WI-7c4: present `SelectionPopoverView` (WI-7a)
         // when a long-press selection finishes in MD. MD's SCROLL mode
@@ -490,6 +456,38 @@ struct MDReaderContainerView: View {
     private func handleTTSStateChange(_ state: TTSService.State?) {
         guard state == .idle else { return }
         ttsHighlightCoordinator?.clearHighlight()
+    }
+
+    /// The bottom chrome, built outside `body`: its dozen closure arguments
+    /// are what pushed the enclosing view builder past the type-checker's time
+    /// budget.
+    @ViewBuilder
+    private var bottomChromeOverlay: some View {
+        if showsBottomChrome {
+            ReaderBottomChrome(
+                theme: settingsStore?.effectiveTheme ?? .paper,
+                progress: $uiState.readingProgress,
+                onSeek: { seekValue in
+                    let charOffset = ScrollProgressHelper.charOffsetFromProgress(
+                        progress: seekValue,
+                        totalLengthUTF16: viewModel.renderedTextLengthUTF16
+                    )
+                    uiState.scrollToOffset = charOffset
+                },
+                // Bug #215 / GH #837 — design §3.2: in paged mode the chrome's
+                // leading label is the single source of truth for the page
+                // count; the content-bottom indicator only appears when chrome
+                // is hidden. Scroll mode keeps the legacy percentage label.
+                leadingLabel: pagedLeadingLabel(),
+                // Feature #101: the trailing slot is the pages readout; session
+                // time lives inside the time readout.
+                trailingLabel: pagedLeadingLabel(),
+                timeTrailingLabel: viewModel.timeReadoutDisplay,
+                chapterLine: mdChapterLine,
+                bookFingerprintKey: viewModel.bookFingerprintKey,
+                perBookBaseURL: PerBookSettingsStore.baseURL
+            )
+        }
     }
 
     /// The bottom overlay only makes sense once the text is rendered, the load
