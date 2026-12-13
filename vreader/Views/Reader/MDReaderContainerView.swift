@@ -104,8 +104,10 @@ struct MDReaderContainerView: View {
 
             // Bottom overlay for progress, scrubber, and session time (WI-004b)
             // Hidden when TTS is active to avoid overlap (bug #97)
-            if viewModel.renderedText != nil && !viewModel.isLoading && chrome.bottomBarVisible
-                && (ttsService?.state ?? .idle) == .idle {
+            // The four-way condition lives on a property: spelled out inline in
+            // the view builder it pushed the whole body past the type-checker's
+            // time budget.
+            if showsBottomChrome {
                 // Feature #60 WI-6b: shared bottom chrome (scrubber +
                 // labels + Contents/Notes/Display/AI toolbar) replaces
                 // the legacy ReadingProgressBar + ReaderBottomOverlay.
@@ -488,6 +490,16 @@ struct MDReaderContainerView: View {
     private func handleTTSStateChange(_ state: TTSService.State?) {
         guard state == .idle else { return }
         ttsHighlightCoordinator?.clearHighlight()
+    }
+
+    /// The bottom overlay only makes sense once the text is rendered, the load
+    /// has settled, the reader asked for the bar, and TTS is not speaking over
+    /// it (bug #97).
+    private var showsBottomChrome: Bool {
+        guard viewModel.renderedText != nil, !viewModel.isLoading, chrome.bottomBarVisible else {
+            return false
+        }
+        return (ttsService?.state ?? .idle) == .idle
     }
 
     private func navigateToMDHeading(at index: Int) {
