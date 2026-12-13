@@ -295,9 +295,6 @@
 "reader.already.translated.u.2014.switching.back.is.inst" = "Already translated \u{2014} switching back is instant";
 "reader.apply.u.b7.re.translate.as.you.read" = "Apply \u{B7} re-translate as you read";
 "reader.ask.ai" = "Ask AI";
-"reader.auto.page.turn" = "Auto Page Turn";
-"reader.auto.page.turn.f462a" = "Auto page turn";
-"reader.auto.page.turn.interval" = "Auto page turn interval";
 "reader.auto.turn.pages" = "Auto-turn pages";
 "reader.back.to.library" = "Back to library";
 "reader.background.opacity" = "Background opacity";
@@ -370,9 +367,14 @@
 "reader.import.failed.error.localizeddescription" = "Import failed: %@";
 "reader.in.use" = "In use";
 "reader.index.1" = "\\%@";
-"reader.int.store.autopageturninterval.s" = "\\%@s";
 "reader.int.store.backgroundopacity.100" = "\\%@%%";
-"reader.interval" = "Interval";
+"reader.font.system" = "System";
+"reader.font.serif" = "Serif";
+"reader.font.monospace" = "Monospace";
+"reader.animation.curl.description" = "Turns pages like a book";
+"reader.animation.slide.description" = "Switch pages by swiping left and right";
+"reader.animation.scroll" = "Scroll";
+"reader.animation.scroll.description" = "Read continuously up and down";
 "reader.item" = "• \\%@";
 "reader.keep.original" = "Keep original";
 "reader.keep.term.overrides" = "Keep term overrides";
@@ -614,7 +616,7 @@
 "settings.replacement.rules" = "Replacement Rules";
 "settings.restore" = "Restore";
 "settings.rule.pattern.rule.replacement" = "\\\\\\\"\\%@\\\\\\\" → \\\\\\\"\\%@\\\\\\\"";
-"settings.sampling" = "Sampling";
+"settings.sampling" = "Response style";
 "settings.save.key" = "Save Key";
 "settings.save.password" = "Save Password";
 "settings.save.the.profile.first.then.return.here.to.test." = "Save the profile first, then return here to test the connection.";
@@ -625,7 +627,7 @@
 "settings.servers" = "Servers";
 "settings.stats" = "Stats";
 "settings.support" = "Support";
-"settings.temperature" = "Temperature";
+"settings.temperature" = "Randomness";
 "settings.test.connection" = "Test Connection";
 "settings.the.password.is.stored.only.after.the.profile.is" = "The password is stored only after the profile is saved. Enter the password above, then tap Add at the top of this sheet.";
 "settings.this.merges.backup.data.for.candidate.bookcount." = "This merges backup data for \\%@ books into your library. Annotations and bookmarks dedupe by ID and reader location; existing matches will be overwritten with the backup's values. Reading positions and settings are replaced. Book files themselves are not restored.";
@@ -724,6 +726,28 @@
 "reader.follow.system" = "Follow system appearance";
 "reader.follow.system.footer" = "The reader theme follows your device Light/Dark appearance. Turn off to pick a theme manually.";
 "reader.theme" = "Theme";
+"reader.theme.brightness" = "Brightness";
+"reader.theme.paper.color" = "Paper";
+"reader.theme.texture" = "Texture";
+"reader.theme.text.color" = "Text";
+"reader.theme.text.auto" = "Auto";
+"reader.theme.text.automatic" = "Auto";
+"reader.theme.text.black" = "Black";
+"reader.theme.text.blue" = "Blue";
+"reader.theme.text.brown" = "Dark brown";
+"reader.theme.text.gray" = "Dark gray";
+"reader.texture.solid" = "Solid";
+"reader.texture.paper" = "Paper";
+"reader.texture.linen" = "Linen";
+"reader.texture.parchment" = "Parchment";
+"reader.texture.bookPaper" = "Book paper";
+"reader.texture.kraftPaper" = "Kraft paper";
+"reader.texture.cottonPaper" = "Cotton paper";
+"reader.texture.mist" = "Mist";
+"reader.texture.sand" = "Fine sand";
+"reader.texture.wood" = "Wood";
+"reader.texture.silk" = "Silk";
+"reader.texture.image" = "Custom";
 "settings.your.library" = "Your library";
 "settings.profile.book" = "book";
 "settings.profile.books" = "books";
@@ -749,7 +773,7 @@
 "models.id" = "Model ID";
 "models.display.name" = "Display name (optional)";
 "models.context.window" = "Context window";
-"models.max.output" = "Max output tokens";
+"models.max.output" = "Max answer length";
 "models.reasoning" = "Thinking";
 "models.refresh.done" = "Added %d, removed %d";
 "models.profile.missing" = "Profile not found.";
@@ -1116,7 +1140,6 @@
 "import.picker.unavailable" = "Could not open the file picker. Try again.";
 "reader.conversion.simp.to.trad" = "Simp → Trad";
 "reader.conversion.trad.to.simp" = "Trad → Simp";
-"reader.hide.settings" = "Hide settings";
 
 /* Replacement rules editor. */
 "settings.edit.rule" = "Edit Rule";
@@ -1145,8 +1168,12 @@
 "booksource.field.content" = "Content";
 "booksource.field.next.content.url" = "Next Content URL";
 "booksource.field.replace.regex" = "Replace Regex";
-"settings.provider.max.tokens" = "Max Tokens: %d";
+"settings.provider.max.tokens" = "Max answer length: %d";
 "settings.tts.provider.azure" = "Azure";
 "settings.tts.provider.custom" = "Custom";
 "settings.close" = "Close";
 "reader.epub.pagefail" = "This book could not be laid out.";
+"reader.settings" = "Settings";
+"reader.chapter.position %lld %lld" = "Section %lld of %lld";
+"settings.sampling.hint" = "Lower randomness gives steadier answers (good for translation and summaries); higher gives more variety (good for chat and writing). Max answer length caps a single reply.";
+"library.search.index.unavailable" = "The search index could not be opened. Please try again later.";

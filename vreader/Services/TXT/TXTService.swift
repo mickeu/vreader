@@ -619,6 +619,70 @@ actor TXTService: TXTServiceProtocol {
         let wordCount: Int
     }
 
+    /// Decodes only a byte window around a saved byte position. The caller uses
+    /// this solely for the first render while `prepareText(at:)` continues in
+    /// the background; it intentionally neither reads nor writes the full-text
+    /// disk cache.
+    ///
+    /// The window is expanded to newline boundaries so the first visible line
+    /// is not a fragment. `documentStartUTF16` records the source-text offset
+    /// of the returned window, allowing the scroll renderer to retain the
+    /// document-global coordinate contract before the full decode lands.
+    struct PreparedTextWindow: Sendable {
+        let text: String
+        let encoding: String
+        let byteCount: Int64
+        let documentStartUTF16: Int
+    }
+
+    nonisolated static func prepareTextWindow(
+        at url: URL, aroundByteOffset: Int64, radius: Int = 256 * 1024
+    ) throws -> PreparedTextWindow? {
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard !data.isEmpty else {
+            return PreparedTextWindow(
+                text: "", encoding: "UTF-8", byteCount: 0, documentStartUTF16: 0
+            )
+        }
+
+        // Detect from the first sample, but decode the full prefix only after
+        // the window bounds are known. `Data.prefix` produces a subsequence on
+        // some SDKs, so copy it explicitly for the shared decoder signature.
+        let sample = Data(data.prefix(min(data.count, encodingSampleSize)))
+        let detected = decodeForDisplayAndSearch(sample)
+        guard let (_, encoding) = detected else { return nil }
+        // `decodeForDisplayAndSearch` may report the canonical lower-case
+        // gb18030 name while `encodingFromName` retains the older GBK spelling.
+        let stringEncoding = encodingFromName(encoding)
+            ?? (encoding == "gb18030" ? gbkEncoding : nil)
+        guard let stringEncoding else { return nil }
+
+        let target = min(max(aroundByteOffset, 0), Int64(data.count))
+        var lower = max(0, Int(target) - radius)
+        var upper = min(data.count, Int(target) + radius)
+        if lower > 0 {
+            while lower > 0, data[lower - 1] != 0x0A, data[lower - 1] != 0x0D {
+                lower -= 1
+            }
+        }
+        if upper < data.count {
+            while upper < data.count, data[upper] != 0x0A, data[upper] != 0x0D {
+                upper += 1
+            }
+        }
+
+        let prefix = Data(data.prefix(lower))
+        let window = Data(data[lower..<upper])
+        guard let prefixText = String(data: prefix, encoding: stringEncoding),
+              let windowText = String(data: window, encoding: stringEncoding) else { return nil }
+        return PreparedTextWindow(
+            text: windowText,
+            encoding: encoding,
+            byteCount: Int64(data.count),
+            documentStartUTF16: prefixText.utf16.count
+        )
+    }
+
     nonisolated static func prepareText(at url: URL) throws -> PreparedText? {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         // An empty file is a valid book with no text, not a failure: the

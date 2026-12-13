@@ -49,15 +49,17 @@ enum ReaderTopChromeSlot: String, CaseIterable, Equatable {
     }
 }
 
-/// Button identity in the bottom reader chrome toolbar. The 4 buttons
-/// match the design's `[Contents, Notes, Display, AI]` array (with AI
-/// painted in the accent color as the "primary" action of the
-/// toolbar).
+/// Button identity in the bottom reader chrome toolbar. `[Contents, Notes,
+/// Display, AI, Theme]`, with AI painted in the accent color as the
+/// "primary" action of the toolbar. Theme opens the appearance card —
+/// paper, texture, text colour, brightness — which used to have no entry
+/// point of its own.
 enum ReaderBottomChromeButton: String, CaseIterable, Equatable {
     case contents
     case notes
     case display
     case ai
+    case theme
 
     /// Accessibility identifier used by XCUITest + verify-cron
     /// snapshots. Stable contract.
@@ -67,6 +69,7 @@ enum ReaderBottomChromeButton: String, CaseIterable, Equatable {
         case .notes:    return "readerNotesButton"
         case .display:  return "readerDisplayButton"
         case .ai:       return "readerAIButton"
+        case .theme:    return "readerThemeButton"
         }
     }
 

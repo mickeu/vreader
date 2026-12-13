@@ -62,6 +62,11 @@ final class TXTReaderViewModel {
     /// scan on top of the one already in flight.
     private var indexBuildInFlight = false
 
+    /// Serializes layout-mode handoffs. The renderer reports offsets while
+    /// SwiftUI is reconciling the old and new surfaces; only one handoff may
+    /// capture and consume that canonical document-global offset at a time.
+    private var isSwitchingPageMode = false
+
     /// Identity of the book currently in memory, so a layout switch can rebuild
     /// the chapter index without touching the file again.
     private var openedURL: URL?
@@ -231,6 +236,10 @@ final class TXTReaderViewModel {
     private(set) var continuousChunks: [String]?
     /// Cumulative document-global UTF-16 start offset of each continuous chunk.
     private(set) var continuousChunkStartOffsets: [Int]?
+    /// The document-global UTF-16 offset represented by the first currently
+    /// loaded continuous chunk. A cold open initially renders only a window
+    /// near the saved position; when the full decode arrives it returns to 0.
+    private(set) var continuousLoadedStartUTF16: Int = 0
     /// Document-global UTF-16 offset to restore the continuous surface to on
     /// first layout. Nil when no saved position.
     private(set) var continuousRestoreGlobalOffset: Int?
@@ -692,6 +701,25 @@ final class TXTReaderViewModel {
         return .indexPending
     }
 
+    /// Rebuilds the display mode from a document-global UTF-16 anchor. This is
+    /// intentionally the one switch gateway: page indices are renderer-local
+    /// and cannot survive a font, viewport, or layout-mode change.
+    @discardableResult
+    func switchPageMode(to layout: EPUBLayoutPreference?, atCanonicalOffset offset: Int) -> PagedRebuild? {
+        guard !isSwitchingPageMode else { return nil }
+        isSwitchingPageMode = true
+        defer { isSwitchingPageMode = false }
+
+        let canonical = min(max(offset, 0), totalTextLengthUTF16)
+        currentOffsetUTF16 = canonical
+        continuousRestoreGlobalOffset = canonical
+
+        if layout != .paged {
+            return rebuildContinuousFromMemory() ? .rebuilt : .unavailable
+        }
+        return rebuildPagedFromMemory()
+    }
+
     /// Switch to the scrolling model WITHOUT touching the file — the mirror of
     /// `rebuildPagedFromMemory`, and the way the reference reader switches: the
     /// text is already in memory, so a mode change only rebuilds the display
@@ -753,15 +781,58 @@ final class TXTReaderViewModel {
         isLoading = true
         errorMessage = nil
 
-        // Read + decode (or read the cache) off the main thread — the only
-        // unavoidable wait; everything else is deferred.
-        // One pure, thread-agnostic call does the cache lookup / decode / cache
-        // write. Keeping it in the service means the open path and the paged
-        // rebuild cannot drift apart, and the closure carries only a URL.
-        let prepared: TXTService.PreparedText?
+        // Restore the locator before selecting a cold-cache window. Its canonical
+        // UTF-16 offset is preserved throughout: the temporary chunks are simply
+        // stamped with their document-global start offset.
+        let savedLocator = try? await positionStore.loadPosition(
+            bookFingerprintKey: bookFingerprintKey
+        )
+        guard myGeneration == openGeneration else { return }
+        let savedCharOffset = savedLocator?.charOffsetUTF16 ?? 0
+        if layout == .paged { pendingSavedLocator = savedLocator }
+
+        // Hot handoff remains byte-for-byte the old path: it can publish the
+        // complete source immediately and needs no streaming bridge.
+        if let cached = TXTDecodedTextMemoryCache.shared.value(for: bookFingerprintKey) {
+            publishPreparedText(
+                TXTService.PreparedText(
+                    text: cached.text, encoding: cached.encoding,
+                    byteCount: cached.byteCount, wordCount: cached.wordCount
+                ), url: url, layout: layout, savedOffset: savedCharOffset,
+                hadSavedPosition: savedLocator?.charOffsetUTF16 != nil
+            )
+            startPreparedTextBackgroundWork(
+                cached.text, encoding: cached.encoding, bytes: cached.byteCount,
+                url: url, generation: myGeneration
+            )
+            DiagLog.write("openProgressive: memory text hit")
+            return
+        }
+
+        // Cold open: decode only a ~512 KB window around the recovery point.
+        // This is the sole awaited decode on the first-render path; the full
+        // decode/cache write/index construction starts only after publication.
+        // A UTF-16 locator cannot be passed to a byte-oriented window reader.
+        // The first window supplies a decoded prefix ratio; one corrected read
+        // moves the first paint near the recovered document coordinate.
+        let initialByteHint = Int64(max(savedCharOffset, 0))
+        let window: TXTService.PreparedTextWindow?
         do {
-            prepared = try await Task.detached {
-                try TXTService.prepareText(at: url)
+            window = try await Task.detached(priority: .userInitiated) {
+                let initial = try TXTService.prepareTextWindow(
+                    at: url, aroundByteOffset: initialByteHint
+                )
+                guard let initial, savedCharOffset > 0,
+                      initial.documentStartUTF16 > 0 else { return initial }
+
+                let estimatedByteOffset = Int64(
+                    (Double(savedCharOffset) / Double(initial.documentStartUTF16))
+                    * Double(initialByteHint)
+                )
+                guard abs(estimatedByteOffset - initialByteHint) > 1 else { return initial }
+                return try TXTService.prepareTextWindow(
+                    at: url, aroundByteOffset: estimatedByteOffset
+                )
             }.value
         } catch is CancellationError {
             resetState(); isLoading = false; return
@@ -769,31 +840,84 @@ final class TXTReaderViewModel {
             errorMessage = error.localizedDescription
             isLoading = false; return
         }
-
-        guard myGeneration == openGeneration else { return }
-        guard let prepared else {
-            errorMessage = "无法打开文件。"
-            isLoading = false; return
+        guard myGeneration == openGeneration, let window else {
+            if myGeneration == openGeneration {
+                errorMessage = "无法打开文件。"
+                isLoading = false
+            }
+            return
         }
 
-        // Read the saved locator once. The global offset is all a scrolling
-        // open needs; a paged open also needs the chapter stamp, and the index
-        // that resolves it does not exist yet — so the stamp is kept and
-        // applied in `publishChapter` once the index lands.
-        let savedLocator = try? await positionStore.loadPosition(
-            bookFingerprintKey: bookFingerprintKey
+        let windowText = window.text
+        let built = TXTContinuousChunkBuilder.build(fullText: windowText)
+        textContent = windowText
+        openedURL = url
+        openedEncoding = window.encoding
+        openedByteCount = window.byteCount
+        // Until full decode lands, this is deliberately the known window length
+        // plus its global base. It prevents clamping the restored coordinate to
+        // the small window and keeps locator/scroll handoff in global UTF-16.
+        totalTextLengthUTF16 = window.documentStartUTF16 + windowText.utf16.count
+        totalWordCount = TXTService.countWords(windowText)
+        continuousChunks = built.chunks
+        continuousChunkStartOffsets = built.chunkStartOffsets.map {
+            $0 + window.documentStartUTF16
+        }
+        continuousLoadedStartUTF16 = window.documentStartUTF16
+        layoutPreference = layout
+        // Paged still renders the temporary continuous window until the full
+        // text/index arrives; keep the mode continuous so it cannot attempt a
+        // chapter index built from a partial document.
+        openedContinuously = true
+        isOpenComplete = true
+        isLoading = false
+        let windowEnd = totalTextLengthUTF16
+        currentOffsetUTF16 = min(max(savedCharOffset, window.documentStartUTF16), windowEnd)
+        currentChapterLocalUTF16 = currentOffsetUTF16
+        continuousRestoreGlobalOffset = currentOffsetUTF16
+        restoreSuppressUntil = savedLocator?.charOffsetUTF16 != nil
+            ? Date().addingTimeInterval(Self.restoreSuppressDuration) : nil
+        DiagLog.write(
+            "openProgressive window ready: base=\(window.documentStartUTF16) chars=\(windowText.utf16.count) chunks=\(built.chunks.count) at=\(currentOffsetUTF16)"
         )
-        guard myGeneration == openGeneration else { return }
-        let savedCharOffset = savedLocator?.charOffsetUTF16
-        if layout == .paged {
-            pendingSavedLocator = savedLocator
-        }
-        let restored: (offset: Int, hadSaved: Bool) = {
-            guard let savedCharOffset else { return (0, false) }
-            return (min(max(savedCharOffset, 0), prepared.text.utf16.count), true)
-        }()
+        do { try lifecycle.beginSession() } catch { }
+        Task { await lifecycle.updateLastOpened() }
+        broadcastPosition(makeLocator())
 
-        // First line is readable from here on.
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                guard let prepared = try await Task.detached(priority: .utility, operation: {
+                    try TXTService.prepareText(at: url)
+                }).value else {
+                    self.failBackgroundPreparedText(generation: myGeneration)
+                    return
+                }
+                await self.adoptFullPreparedText(
+                    prepared, url: url, layout: layout, savedOffset: savedCharOffset,
+                    hadSavedPosition: savedLocator?.charOffsetUTF16 != nil,
+                    generation: myGeneration
+                )
+            } catch is CancellationError {
+                return
+            } catch {
+                await self.failBackgroundPreparedText(generation: myGeneration)
+            }
+        }
+    }
+
+    /// Publishes a complete prepared text (memory hit or post-window upgrade).
+    /// The renderer uses document-global offsets, so restoring after replacing
+    /// temporary chunks does not move the visible reading location.
+    private func publishPreparedText(
+        _ prepared: TXTService.PreparedText, url: URL, layout: EPUBLayoutPreference?,
+        savedOffset: Int, hadSavedPosition: Bool
+    ) {
+        TXTDecodedTextMemoryCache.shared.insert(
+            .init(text: prepared.text, encoding: prepared.encoding,
+                  byteCount: prepared.byteCount, wordCount: prepared.wordCount),
+            for: bookFingerprintKey
+        )
         textContent = prepared.text
         openedURL = url
         openedEncoding = prepared.encoding
@@ -803,28 +927,59 @@ final class TXTReaderViewModel {
         let built = TXTContinuousChunkBuilder.build(fullText: prepared.text)
         continuousChunks = built.chunks
         continuousChunkStartOffsets = built.chunkStartOffsets
+        continuousLoadedStartUTF16 = 0
         layoutPreference = layout
-        openedContinuously = (layout != .paged)
+        openedContinuously = layout != .paged
         isOpenComplete = true
         isLoading = false
-        currentOffsetUTF16 = restored.offset
-        continuousRestoreGlobalOffset = restored.offset
-        restoreSuppressUntil = restored.hadSaved
-            ? Date().addingTimeInterval(Self.restoreSuppressDuration)
-            : nil
+        currentOffsetUTF16 = min(max(savedOffset, 0), totalTextLengthUTF16)
+        currentChapterLocalUTF16 = currentOffsetUTF16
+        continuousRestoreGlobalOffset = currentOffsetUTF16
+        restoreSuppressUntil = hadSavedPosition
+            ? Date().addingTimeInterval(Self.restoreSuppressDuration) : nil
         DiagLog.write(
-            "openProgressive ready: \(totalTextLengthUTF16) chars, \(built.chunks.count) chunks, at=\(restored.offset)"
+            "openProgressive full ready: \(totalTextLengthUTF16) chars, \(built.chunks.count) chunks, at=\(currentOffsetUTF16)"
         )
+        do { try lifecycle.beginSession() } catch { }
+        Task { await lifecycle.updateLastOpened() }
+        broadcastPosition(makeLocator())
+    }
 
-        // The index is CPU work, not I/O: build it from the text we already have
-        // rather than re-opening the file, then adopt it when it lands.
+    private func startPreparedTextBackgroundWork(
+        _ text: String, encoding: String, bytes: Int64, url: URL, generation: Int
+    ) {
         indexBuildInFlight = true
         Task { [weak self] in
             await self?.buildChapterIndexInBackground(
-                text: prepared.text, encoding: prepared.encoding,
-                bytes: prepared.byteCount, url: url, generation: myGeneration
+                text: text, encoding: encoding, bytes: bytes, url: url, generation: generation
             )
         }
+    }
+
+    private func adoptFullPreparedText(
+        _ prepared: TXTService.PreparedText, url: URL, layout: EPUBLayoutPreference?,
+        savedOffset: Int, hadSavedPosition: Bool, generation: Int
+    ) {
+        guard generation == openGeneration, !Task.isCancelled else { return }
+        // Preserve a user scroll made while the cold window was visible. The
+        // saved offset remains the fallback if no renderer update arrived.
+        let liveOffset = currentOffsetUTF16
+        publishPreparedText(
+            prepared, url: url, layout: layout,
+            savedOffset: liveOffset > 0 ? liveOffset : savedOffset,
+            hadSavedPosition: hadSavedPosition
+        )
+        startPreparedTextBackgroundWork(
+            prepared.text, encoding: prepared.encoding, bytes: prepared.byteCount,
+            url: url, generation: generation
+        )
+    }
+
+    private func failBackgroundPreparedText(generation: Int) {
+        guard generation == openGeneration else { return }
+        // The already-published window remains readable. Full decode failures
+        // must never turn a successful first paint back into a blank error view.
+        DiagLog.write("openProgressive: background full decode unavailable; keeping window")
     }
 
     /// Background half of `openProgressive`. No file access, no service state:
@@ -835,7 +990,7 @@ final class TXTReaderViewModel {
     ) async {
         defer { indexBuildInFlight = false }
         let started = Date()
-        let index = await Task.detached { () -> TXTChapterIndex in
+        let index = await Task.detached(priority: .utility) { () -> TXTChapterIndex in
             let rule = TXTTocRuleEngine.detectBestRule(
                 text: text, rules: TXTTocRuleEngine.defaultRules
             )
@@ -1266,6 +1421,7 @@ final class TXTReaderViewModel {
         chapterOffsetIndex = nil
         continuousChunks = nil
         continuousChunkStartOffsets = nil
+        continuousLoadedStartUTF16 = 0
         continuousRestoreGlobalOffset = nil
     }
 

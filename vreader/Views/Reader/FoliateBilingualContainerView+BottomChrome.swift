@@ -44,7 +44,6 @@ extension FoliateBilingualContainerView {
             timeTrailingLabel: sessionLifecycle?.timeReadoutDisplay,
             bookFingerprintKey: fingerprintKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
-                onClose: { chrome.closeBottomBar() }
         )
     }
 

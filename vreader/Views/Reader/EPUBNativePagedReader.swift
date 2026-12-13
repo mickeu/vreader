@@ -87,6 +87,7 @@ struct EPUBNativePagedReader: View {
                     topInset: ReaderTextMetrics.firstLineTop,
                     bottomInset: ReaderBottomChrome.textBottomReserve,
                     currentPage: page,
+                    pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
                     onPageChanged: { newPage in
                         page = newPage
@@ -99,10 +100,8 @@ struct EPUBNativePagedReader: View {
                         onChapterChanged?(spine, pageInChapter, pageCount)
                     }
                 )
-                // The transition style is fixed when the page controller is
-                // created, so a new identity is the only way to change it —
-                // otherwise 仿真 silently stays 平移.
-                .id(settingsStore.pageTurnAnimation)
+                // No `.id(...)`: the host swaps its own page controller, so
+                // a style switch keeps every chapter's measured page count.
             }
         }
         // A theme or type change re-dates the stylesheet AND every live page's
@@ -173,6 +172,9 @@ struct EPUBNativePagedReader: View {
         css = theme.epubOverrideCSS(
             fontSize: settingsStore.typography.fontSize,
             lineHeight: settingsStore.typography.lineSpacing,
+            paragraphSpacing: settingsStore.typography.paragraphSpacing,
+            pageMargin: settingsStore.typography.pageMargin,
+            firstLineIndentCharacters: settingsStore.typography.firstLineIndentCharacters,
             fontFamily: settingsStore.typography.fontFamily
         )
     }

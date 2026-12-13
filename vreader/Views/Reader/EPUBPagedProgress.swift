@@ -13,7 +13,7 @@
 // Key decisions:
 // - Pure namespace-only `enum`, every call a `static func` with no shared state
 //   — mirrors `EPUBPaginationHelper`, `EPUBProgressCalculator`,
-//   `EPUBChapterNavigationRouter`, `ReaderTapZoneRouter`.
+//   `EPUBChapterNavigationRouter`.
 // - Fraction formula matches `BasePageNavigator.progression` exactly
 //   (`currentPage / (totalPages - 1)`) so the live page navigator and the
 //   persisted fraction never disagree. Single-page / not-yet-paginated chapters

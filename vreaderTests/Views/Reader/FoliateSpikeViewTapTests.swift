@@ -1,51 +1,140 @@
-// Purpose: RED test for bug #108 — AZW3/Foliate reader center tap doesn't
-// toggle chrome. FoliateSpikeView's Coordinator handled `bridge-ready`,
-// `book-ready`, and `error` messages but no-oped on the `tap` message
-// the JS bundle posts on center taps. The chrome-toggle path
-// (`.readerContentTapped` notification observed by `ReaderContainerView`)
-// never fired.
+// Purpose: AZW3/Foliate centre-tap routing. FoliateSpikeView's Coordinator
+// handles the `tap` message the JS bundle posts on a content click.
+//
+// Spec (locked by the user):
+// - A tap carrying geometry routes through `postReaderTapRegion`, so a paged
+//   side tap turns the page and the centre third toggles the chrome.
+// - A tap with NO usable geometry (a bare `tap`, or a payload missing
+//   `x/y/w/h`) can only mean "centre": it posts the chrome toggle and never
+//   guesses a turn.
 
 #if canImport(UIKit)
 import Testing
 import Foundation
+import UIKit
 @testable import vreader
 
 @MainActor
-@Suite("Bug #108 — FoliateSpikeView center tap toggles chrome")
+@Suite("Foliate content tap — three-column routing")
 struct FoliateSpikeViewTapTests {
 
-    /// Reference holder for notification capture from a notification
-    /// observer that runs on `.main` queue but isn't statically known
-    /// to Swift concurrency as MainActor-isolated.
+    /// Counts posts for one notification name. `queue: nil` delivers
+    /// synchronously on the posting thread, and `handleMessage` runs on the
+    /// main actor, so no runloop drain (and no flake under load) is needed.
     @MainActor
     private final class NotificationCapture {
-        var fired: Bool = false
+        private(set) var count = 0
+        private let token: NSObjectProtocol
+
+        init(_ name: Notification.Name) {
+            var observer: NSObjectProtocol?
+            observer = NotificationCenter.default.addObserver(
+                forName: name, object: nil, queue: nil
+            ) { _ in
+                MainActor.assumeIsolated { self.count += 1 }
+            }
+            token = observer!
+        }
+
+        func stop() {
+            NotificationCenter.default.removeObserver(token)
+        }
     }
 
-    @Test func tapMessage_postsReaderContentTappedNotification() async {
-        let coordinator = FoliateSpikeView.Coordinator(
-            initialLayoutFlow: "paginated",
+    private func makeCoordinator(flow: String) -> FoliateSpikeView.Coordinator {
+        FoliateSpikeView.Coordinator(
+            initialLayoutFlow: flow,
             onBookReady: { _ in },
             onError: { _ in }
         )
+    }
 
-        let capture = NotificationCapture()
-        // queue: nil → synchronous in-thread delivery on the same
-        // thread that posts the notification. The handleMessage call
-        // is @MainActor, the post happens on MainActor, and our
-        // observer runs synchronously inside the post — no runloop
-        // drain needed and no flake under load.
-        let token = NotificationCenter.default.addObserver(
-            forName: .readerContentTapped, object: nil, queue: nil
-        ) { _ in
-            MainActor.assumeIsolated { capture.fired = true }
+    @Test func tapWithoutGeometry_postsChromeToggle() async {
+        let coordinator = makeCoordinator(flow: "paginated")
+        let chrome = NotificationCapture(.readerContentDoubleTapped)
+        let next = NotificationCapture(.readerNextPage)
+        let previous = NotificationCapture(.readerPreviousPage)
+        defer {
+            chrome.stop()
+            next.stop()
+            previous.stop()
         }
-        defer { NotificationCenter.default.removeObserver(token) }
 
         await coordinator.handleMessage(name: "tap", body: NSNull())
 
-        #expect(capture.fired,
-                "Bug #108: FoliateSpikeView's Coordinator must post `.readerContentTapped` on `tap` messages so ReaderContainerView's chrome-toggle observer fires")
+        #expect(chrome.count == 1,
+                "a bare tap has no position — it can only toggle the chrome")
+        #expect(next.count == 0)
+        #expect(previous.count == 0)
+    }
+
+    @Test func tapWithEmptyPayload_postsChromeToggle() async {
+        let coordinator = makeCoordinator(flow: "paginated")
+        let chrome = NotificationCapture(.readerContentDoubleTapped)
+        let next = NotificationCapture(.readerNextPage)
+        defer {
+            chrome.stop()
+            next.stop()
+        }
+
+        await coordinator.handleMessage(name: "tap", body: [String: Any]())
+
+        #expect(chrome.count == 1)
+        #expect(next.count == 0)
+    }
+
+    @Test func pagedSideTap_turnsThePage() async {
+        let coordinator = makeCoordinator(flow: "paginated")
+        let chrome = NotificationCapture(.readerContentDoubleTapped)
+        let next = NotificationCapture(.readerNextPage)
+        defer {
+            chrome.stop()
+            next.stop()
+        }
+
+        await coordinator.handleMessage(
+            name: "tap", body: ["x": 950.0, "y": 500.0, "w": 1000.0, "h": 1000.0] as [String: Any]
+        )
+
+        #expect(next.count == 1)
+        #expect(chrome.count == 0)
+    }
+
+    @Test func pagedCentreTap_togglesChrome() async {
+        let coordinator = makeCoordinator(flow: "paginated")
+        let chrome = NotificationCapture(.readerContentDoubleTapped)
+        let next = NotificationCapture(.readerNextPage)
+        defer {
+            chrome.stop()
+            next.stop()
+        }
+
+        await coordinator.handleMessage(
+            name: "tap", body: ["x": 500.0, "y": 500.0, "w": 1000.0, "h": 1000.0] as [String: Any]
+        )
+
+        #expect(chrome.count == 1)
+        #expect(next.count == 0)
+    }
+
+    @Test func scrollSideTap_isInert() async {
+        let coordinator = makeCoordinator(flow: "scroll")
+        let chrome = NotificationCapture(.readerContentDoubleTapped)
+        let next = NotificationCapture(.readerNextPage)
+        let previous = NotificationCapture(.readerPreviousPage)
+        defer {
+            chrome.stop()
+            next.stop()
+            previous.stop()
+        }
+
+        await coordinator.handleMessage(
+            name: "tap", body: ["x": 950.0, "y": 500.0, "w": 1000.0, "h": 1000.0] as [String: Any]
+        )
+
+        #expect(next.count == 0, "scroll mode has no turn columns")
+        #expect(previous.count == 0)
+        #expect(chrome.count == 0)
     }
 }
 #endif

@@ -23,6 +23,31 @@ import SwiftUI
 /// Re-skinned bottom reader chrome (Feature #60 WI-6b). Composed inside
 /// each paginated format container with that format's own `progress`
 /// binding + `onSeek` closure.
+/// The chapter strip under the metrics: where the reader is, and the two
+/// actions that move a whole chapter at a time.
+struct ChapterLine: Equatable {
+    /// "5%" — position through the whole book.
+    let percent: String
+    /// "第 3 页 / 共 30 页" — position inside the chapter.
+    let pages: String
+    /// The chapter's own title, e.g. "第 26 章 肖师弟好久不见！".
+    let title: String
+    let onPrevious: () -> Void
+    let onNext: () -> Void
+    /// False on the first page of the first chapter: the chevron dims and
+    /// does nothing rather than pretending there is a chapter before it.
+    let canGoPrevious: Bool
+    let canGoNext: Bool
+
+    static func == (lhs: ChapterLine, rhs: ChapterLine) -> Bool {
+        lhs.percent == rhs.percent
+            && lhs.pages == rhs.pages
+            && lhs.title == rhs.title
+            && lhs.canGoPrevious == rhs.canGoPrevious
+            && lhs.canGoNext == rhs.canGoNext
+    }
+}
+
 struct ReaderBottomChrome: View {
     /// Visual-identity-v2 theme tokens for the active book.
     let theme: ReaderThemeV2
@@ -51,15 +76,16 @@ struct ReaderBottomChrome: View {
     /// the tap is inert.
     var timeTrailingLabel: String? = nil
 
+    /// The chapter line: book percentage + page position above, a chapter
+    /// title flanked by the previous/next chapter actions below. `nil` where
+    /// the format has no chapters (PDF); the plain readout is used instead.
+    var chapterLine: ChapterLine? = nil
+
     /// Feature #101: the book key + per-book settings base URL for the
     /// persisted readout choice. nil (previews / non-book surfaces)
     /// disables persistence — the choice is session-local.
     var bookFingerprintKey: String? = nil
     var perBookBaseURL: URL? = nil
-
-    /// Dismisses the chrome. Double-tap opens this panel, so it needs a
-    /// visible way out that does not require knowing the gesture again.
-    var onClose: (() -> Void)? = nil
 
     /// Feature #101: the current readout. Seeded from the persisted
     /// per-book choice on appear; toggled by tapping the trailing label.
@@ -76,7 +102,11 @@ struct ReaderBottomChrome: View {
             VStack(spacing: 10) {
                 // Progress scrubber removed: the bottom bar carries the page
                 // readout only (e.g. "12 / 240") plus the toolbar.
-                metricsLine
+                if let chapterLine {
+                    chapterStrip(chapterLine)
+                } else {
+                    metricsLine
+                }
                 toolbar
             }
             .padding(.horizontal, 16)
@@ -166,6 +196,59 @@ struct ReaderBottomChrome: View {
         ) { $0.metricsReadout = readout.rawValue }
     }
 
+    /// Position over the chapter, and a chapter title flanked by the actions
+    /// that move a whole chapter at a time. The strip replaces the plain
+    /// metrics line wherever the book has chapters.
+    private func chapterStrip(_ line: ChapterLine) -> some View {
+        VStack(spacing: 6) {
+            Text("\(line.percent) · \(line.pages)")
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .foregroundStyle(Color(theme.subColor))
+                .lineLimit(1)
+
+            HStack(spacing: 8) {
+                chapterStep(
+                    systemImage: "chevron.left",
+                    identifier: "readerPreviousChapter",
+                    enabled: line.canGoPrevious,
+                    action: line.onPrevious
+                )
+                Text(line.title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color(theme.inkColor))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity)
+                chapterStep(
+                    systemImage: "chevron.right",
+                    identifier: "readerNextChapter",
+                    enabled: line.canGoNext,
+                    action: line.onNext
+                )
+            }
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func chapterStep(
+        systemImage: String,
+        identifier: String,
+        enabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color(theme.subColor).opacity(enabled ? 1 : 0.3))
+                .frame(width: 44, height: 30)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityIdentifier(identifier)
+    }
+
     // MARK: - Toolbar
 
     private var toolbar: some View {
@@ -173,18 +256,6 @@ struct ReaderBottomChrome: View {
             ForEach(ReaderBottomChromeButton.allCases, id: \.self) { button in
                 toolbarButton(button)
                     .frame(maxWidth: .infinity)
-            }
-            if let onClose {
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(theme.subColor))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(L10n.text("reader.hide.settings")))
-                .accessibilityIdentifier("readerBottomChromeClose")
             }
         }
         .padding(.horizontal, 4)
@@ -256,6 +327,7 @@ struct ReaderBottomChrome: View {
         case .notes:    return .readerOpenNotes
         case .display:  return .readerOpenDisplay
         case .ai:       return .readerOpenAI
+        case .theme:    return .readerOpenTheme
         }
     }
 
@@ -265,6 +337,7 @@ struct ReaderBottomChrome: View {
         case .notes:    return "highlighter"
         case .display:  return "textformat.size"
         case .ai:       return "sparkles"
+        case .theme:    return "paintpalette"
         }
     }
 
@@ -272,8 +345,9 @@ struct ReaderBottomChrome: View {
         switch button {
         case .contents: return L10n.text("reader.contents")
         case .notes:    return L10n.text("stats.notes")
-        case .display:  return L10n.text("sheetsectioncontract.swift.display")
+        case .display:  return L10n.text("reader.settings")
         case .ai:       return "AI"
+        case .theme:    return L10n.text("reader.theme")
         }
     }
 }

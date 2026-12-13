@@ -55,6 +55,7 @@ struct ReaderContainerView: View {
     @State var settingsStore = ReaderSettingsStore()
     @State var chrome = ReaderChromeState()
     @State var showSettings = false
+    @State var showThemePanel = false
     /// Feature #61 WI-3: whether the reader Book Details sheet is
     /// presented — driven by the More-menu's "Book details" row,
     /// replacing the feature-#60 WI-6c settings-panel interim.
@@ -274,12 +275,8 @@ struct ReaderContainerView: View {
             // The theme surface, full bleed, always. Anything the reader
             // content is inset away from shows this rather than a system white
             // strip (which is what made dark mode look broken).
-            Color(settingsStore.effectiveTheme(for: colorScheme).backgroundColor)
+            ThemeBackgroundView(settingsStore: settingsStore)
                 .ignoresSafeArea()
-            if settingsStore.useCustomBackground {
-                ThemeBackgroundView(settingsStore: settingsStore)
-                    .ignoresSafeArea()
-            }
 
             Group {
                 if let fingerprint = DocumentFingerprint(canonicalKey: book.fingerprintKey) {
@@ -343,21 +340,15 @@ struct ReaderContainerView: View {
         }
         .environment(chrome)
         .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
-            // Toggle: a double tap shows the settings bar, and a second double
-            // tap puts it away. Single taps do nothing at all, so this is the
-            // only way in or out.
+            // Historical notification name; `ReaderTapRegions` now posts it
+            // for the centre third of the single-tap three-column model —
+            // the only content tap a scrolling surface reports.
             if chrome.bottomBarVisible {
                 chrome.closeBottomBar()
             } else {
                 chrome.openBottomBar()
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
-            // A single tap hides the settings bar again; the top chrome stays.
-            if chrome.bottomBarVisible {
-                chrome.closeBottomBar()
-            }
-            // Ordinary content taps may also dismiss the More popover.
+            // A content tap also dismisses the More popover.
             if showMorePopover {
                 showMorePopover = false
             }
@@ -380,6 +371,7 @@ struct ReaderContainerView: View {
                 annotationsRoute = AnnotationsSheetRoute.route(forChromeButton: .notes)
             },
             onDisplay: { showSettings = true },
+            onTheme: { showThemePanel = true },
             onAI: {
                 if resolvedAICoordinator.isAIAvailable {
                     showAIPanel = true
@@ -849,6 +841,9 @@ struct ReaderContainerView: View {
             )
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showThemePanel) {
+            ReaderThemePanel(store: settingsStore)
         }
         // Feature #62: the annotations panel split — Contents/Bookmarks
         // present `TOCSheet`, the review filters present `HighlightsSheet`.

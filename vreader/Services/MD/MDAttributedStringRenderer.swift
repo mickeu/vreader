@@ -112,9 +112,31 @@ enum MDAttributedStringRenderer {
             }
 
             // Regular paragraph
-            let paraResult = renderInlineMarkup(text: line, config: config)
+            let paragraphStyle = NSMutableParagraphStyle()
+            paragraphStyle.lineSpacing = config.lineSpacing
+            paragraphStyle.paragraphSpacing = config.paragraphSpacing
+            if config.firstLineIndentCharacters > 0 {
+                paragraphStyle.firstLineHeadIndent = config.fontSize * config.firstLineIndentCharacters
+            }
+            let paraResult = NSMutableAttributedString(
+                attributedString: renderInlineMarkup(text: line, config: config)
+            )
+            if paraResult.length > 0 {
+                paraResult.addAttribute(
+                    .paragraphStyle,
+                    value: paragraphStyle,
+                    range: NSRange(location: 0, length: paraResult.length)
+                )
+                if config.letterSpacing > 0 {
+                    paraResult.addAttribute(
+                        .kern,
+                        value: config.letterSpacing,
+                        range: NSRange(location: 0, length: paraResult.length)
+                    )
+                }
+            }
             result.append(paraResult)
-            result.append(NSAttributedString(string: "\n"))
+            result.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraphStyle]))
             index += 1
         }
 
@@ -232,6 +254,7 @@ enum MDAttributedStringRenderer {
         if content.hasPrefix(" ") { content = String(content.dropFirst()) }
 
         let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.paragraphSpacing = config.paragraphSpacing
         paragraphStyle.headIndent = 20
         paragraphStyle.firstLineHeadIndent = 20
 

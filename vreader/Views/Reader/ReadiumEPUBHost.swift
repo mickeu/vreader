@@ -214,6 +214,8 @@ struct ReadiumEPUBHost: View {
     @State var chromeLeadingLabel: String = ""
     /// Bottom-chrome trailing label — section position.
     @State var chromeTrailingLabel: String = ""
+    /// Most recent Readium locator, used by the chapter line for intra-spine progress.
+    @State var chromeLocator: ReadiumShared.Locator?
 
     var body: some View {
         // WI-7: compose the decorative background BEHIND the navigator, mirroring

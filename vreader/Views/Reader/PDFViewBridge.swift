@@ -52,9 +52,9 @@ struct PDFViewBridge: UIViewRepresentable {
 
     /// Bug #239 — current reader layout preference. When `.paged`, the tap
     /// recognizer's `handleTap` routes side-zone taps to `.readerNextPage` /
-    /// `.readerPreviousPage` via `ReaderTapZoneRouter`. In `.scroll` /
-    /// the safe `nil` default (the PDF default mode), every tap collapses
-    /// to `.readerContentTapped` — the legacy chrome-toggle behavior.
+    /// `.readerPreviousPage`. In `.scroll` / the safe `nil` default (the PDF
+    /// default mode), the side zones are inert and only the centre column
+    /// toggles the chrome.
     var layout: EPUBLayoutPreference?
     /// Selected page-turn style for programmatic page changes.
     var pageTurnAnimation: PageTurnAnimation = .slide
@@ -102,20 +102,7 @@ struct PDFViewBridge: UIViewRepresentable {
             action: #selector(Coordinator.handleTap(_:))
         )
         tapGesture.delegate = context.coordinator
-        let doubleTapGesture = UITapGestureRecognizer(
-            target: context.coordinator,
-            action: #selector(Coordinator.handleDoubleTap(_:))
-        )
-        doubleTapGesture.numberOfTapsRequired = 2
-        doubleTapGesture.delegate = context.coordinator
-        // PDFKit has a built-in double-tap recognizer (typically zoom). Make
-        // it yield to this chrome recognizer, but do NOT add a reverse
-        // dependency from the single tap: that reverse dependency would make
-        // every page-turn/highlight tap wait for the double-tap timeout.
-        // Because the recognizers recognize simultaneously below, the first
-        // tap remains immediate and the second tap still reaches this handler.
         pdfView.addGestureRecognizer(tapGesture)
-        pdfView.addGestureRecognizer(doubleTapGesture)
 
         // Paging by swipe, like the other four formats. PDFKit's own pan keeps
         // its scroll/zoom; this one only claims a drag that is clearly
@@ -171,6 +158,29 @@ struct PDFViewBridge: UIViewRepresentable {
         // Bug #239 — keep the layout snapshot current so a user toggling
         // Paged ↔ Scroll mid-session re-routes the next tap immediately.
         context.coordinator.pagedLayout = layout
+
+        // The layout setting is a real display mode here, not just a hint for
+        // the tap router: scroll means one continuous column, paged means one
+        // page at a time. Without this the reader stayed continuous no matter
+        // which mode the settings card showed.
+        let wantedMode: PDFDisplayMode = layout == .paged ? .singlePage : .singlePageContinuous
+        if pdfView.displayMode != wantedMode {
+            // Capture where in the page the reader actually is. A bare page
+            // number sent a reader parked halfway down a long page back to its
+            // first line on every mode switch, and the next save then recorded
+            // that wrong position.
+            let destination = pdfView.currentDestination
+            let fallbackPage = context.coordinator.lastDisplayedPage
+            pdfView.displayMode = wantedMode
+            // Switching modes resets the scroll position inside PDFKit.
+            if let destination {
+                pdfView.go(to: destination)
+            } else if let fallbackPage, let document = pdfView.document,
+                      fallbackPage < document.pageCount,
+                      let target = document.page(at: fallbackPage) {
+                pdfView.go(to: target)
+            }
+        }
 
         // Handle password retry: if attempt ID changed, try unlocking
         if let password,
@@ -443,11 +453,10 @@ struct PDFViewBridge: UIViewRepresentable {
 
         /// Bug #239 — current layout preference, mirrored from the bridge's
         /// `layout` parameter on every `makeUIView` / `updateUIView`. The
-        /// PDF tap handler consults this via `ReaderTapZoneRouter` so a
-        /// side-tap in `.paged` layout posts `.readerNextPage` /
-        /// `.readerPreviousPage` instead of toggling chrome. In `.scroll`
-        /// (PDFKit's `.singlePageContinuous` default) every tap collapses
-        /// to `.readerContentTapped`.
+        /// PDF tap handler gates on this so a side-tap in `.paged` layout
+        /// posts `.readerNextPage` / `.readerPreviousPage`. In `.scroll`
+        /// (PDFKit's `.singlePageContinuous` default) the side zones are
+        /// inert and only the centre column toggles the chrome.
         var pagedLayout: EPUBLayoutPreference?
 
         @objc func pageDidChange(_ notification: Notification) {
@@ -562,11 +571,6 @@ struct PDFViewBridge: UIViewRepresentable {
             }
         }
 
-        @objc func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
-            guard let pdfView, pdfView.currentSelection == nil else { return }
-            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-        }
-
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
             // Gate tap on no active selection to avoid clearing selection
             if let pdfView, pdfView.currentSelection != nil {
@@ -577,7 +581,7 @@ struct PDFViewBridge: UIViewRepresentable {
             // highlight annotation before the chrome-toggle path. If it did,
             // post `.readerHighlightTapped` (which the unified highlight-action
             // popover observes via `HighlightPopoverModifier`) and DO NOT fire
-            // `.readerContentTapped`. WI-7 removed feature #53's long-press
+            // `.readerContentDoubleTapped`. WI-7 removed feature #53's long-press
             // delete `UIMenu` and feature #55's read-only note preview — a tap
             // now opens the unified popover.
             if let event = resolveHighlightTapEvent(at: gesture.location(in: pdfView ?? UIView())) {
@@ -587,16 +591,11 @@ struct PDFViewBridge: UIViewRepresentable {
                 return
             }
 
-            // Bug #239 — route the content-tap through the tap-zone router
-            // so side-zone taps in Paged layout fire `.readerNextPage` /
-            // `.readerPreviousPage` (the producer feature #54 WI-3 deleted).
-            // In Scroll layout (or nil), the router collapses to
-            // `.readerContentTapped` — the legacy chrome-toggle behavior.
             if let pdfView {
-                let location = gesture.location(in: pdfView)
-            } else {
-                // Single tap on the page is inert now: it only used to cancel
-                // the double tap that opens the settings bar.
+                postReaderTapRegion(
+                    at: gesture.location(in: pdfView), in: pdfView.bounds,
+                    isPaged: pagedLayout == .paged
+                )
             }
         }
 
@@ -674,21 +673,6 @@ struct PDFViewBridge: UIViewRepresentable {
             guard pdfView.scaleFactor <= pdfView.minScaleFactor + 0.01 else { return false }
             let velocity = pan.velocity(in: pdfView)
             return abs(velocity.x) > abs(velocity.y)
-        }
-
-        /// PDFKit installs its own double-tap recognizer for zoom. This makes
-        /// that recognizer yield to VReader's double-tap chrome gesture without
-        /// imposing a failure dependency on the single-tap recognizer.
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            guard let ownedDoubleTap = gestureRecognizer as? UITapGestureRecognizer,
-                  ownedDoubleTap.numberOfTapsRequired == 2,
-                  let otherTap = otherGestureRecognizer as? UITapGestureRecognizer else {
-                return false
-            }
-            return otherTap.numberOfTapsRequired == 2
         }
 
         deinit {

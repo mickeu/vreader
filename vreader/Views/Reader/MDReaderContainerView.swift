@@ -37,6 +37,10 @@ struct MDReaderContainerView: View {
 
     /// Captured scroll position for one-shot restore. Set once after file opens.
     @State private var initialRestoreOffset: Int?
+    /// The reading band the page host last laid out. Every pagination that is
+    /// not triggered by the host itself cuts against this, so the page breaks
+    /// and the drawn text come from one rectangle.
+    @State private var lastBandSize: CGSize = .zero
 
     // MARK: - Shared UI State (Phase R3) + Highlight Coordination (Phase R4)
 
@@ -125,10 +129,10 @@ struct MDReaderContainerView: View {
                     // ("Page N of M" paged / percent scroll — the plan's MD
                     // contract); session time lives inside the time readout.
                     trailingLabel: pagedLeadingLabel(),
+                    chapterLine: mdChapterLine,
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: PerBookSettingsStore.baseURL,
-                    onClose: { chrome.closeBottomBar() }
                 )
             }
         }
@@ -151,10 +155,9 @@ struct MDReaderContainerView: View {
         // and feature #53's long-press delete `UIMenu`. MD's SCROLL mode
         // routes through the shared `TXTTextViewBridge`'s tap recognizer,
         // which posts `.readerHighlightTapped`. MD's PAGED mode (Bug #215
-        // wiring) routes the bridge-equivalent tap recognizer on
-        // `NativePagedContainer` through `ReaderTapZoneRouter` (page-turn
-        // / chrome-toggle, no highlight hit-test yet — same Bug #218 facet
-        // as the selection-popover producer above).
+        // wiring) routes its page-controller tap through `postReaderTapRegion`
+        // (page-turn / chrome-toggle, no highlight hit-test yet — same Bug
+        // #218 facet as the selection-popover producer above).
         .unifiedHighlightPopoverPresenterIfAvailable(
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
@@ -278,7 +281,9 @@ struct MDReaderContainerView: View {
                 name: .readerPositionDidChange, object: locator
             )
         }
-        .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
+            // Centre-third tap (the only tap a scrolling MD surface reports):
+            // a user interaction, so auto page turning stops.
             uiState.autoPageTurner?.pause()
         }
         .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
@@ -304,6 +309,12 @@ struct MDReaderContainerView: View {
             schedulePaginationUpdate()
         }
         .onChange(of: settingsStore?.typography.lineSpacing) { _, _ in
+            schedulePaginationUpdate()
+        }
+        .onChange(of: settingsStore?.typography.paragraphSpacing) { _, _ in
+            schedulePaginationUpdate()
+        }
+        .onChange(of: settingsStore?.typography.pageMargin) { _, _ in
             schedulePaginationUpdate()
         }
         .onChange(of: settingsStore?.autoPageTurn) { _, newValue in
@@ -400,24 +411,11 @@ struct MDReaderContainerView: View {
         attributedString: NSAttributedString,
         navigator: NativeTextPageNavigator
     ) -> some View {
-        GeometryReader { proxy in
-            // Measure the box the pages are actually drawn in and paginate to
-            // it. Without this MD fell back to the screen size, which is larger
-            // than the text box, so every page could hold a line more than it
-            // was cut for.
-            Color.clear
-                .onAppear {
-                    updatePaginationIfNeeded(
-                        viewportSize: Self.paginatorViewportSize(proxy: proxy.size)
-                    )
-                }
-                .onChange(of: proxy.size) { _, newSize in
-                    updatePaginationIfNeeded(
-                        viewportSize: Self.paginatorViewportSize(proxy: newSize)
-                    )
-                }
-
-            ZStack(alignment: .bottom) {
+        // The page host reports the reading band it actually laid out, and the
+        // paginator cuts with exactly that — the same rule TXT follows. Reading
+        // a GeometryReader instead left MD cutting pages for one rectangle and
+        // drawing them in another.
+        ZStack(alignment: .bottom) {
                 CurlPagedTextView(
                 navigator: navigator,
                 fullAttributedText: attributedString,
@@ -428,11 +426,13 @@ struct MDReaderContainerView: View {
                 // reserved nothing at the top, so this must be mirrored there
                 // too or a page gains a line.
                 topInset: ReaderTextMetrics.firstLineTop,
-                // Exactly what `paginatorViewportSize` reserved, indicator
-                // included: a page cut for less height repeats its last line.
-                // No readout reservation: the page number moved to the settings
-                // card, so reserving 24pt for it left a band under the last line.
+                // Exactly what the paginator reserved: the host reports its
+                // reading band and pages are cut from that same rectangle.
                 bottomInset: Self.pagedBottomPadding(),
+                onReadingBand: { size in
+                    lastBandSize = size
+                    updatePaginationIfNeeded(viewportSize: size)
+                },
                 onPageChanged: { newPage in
                     navigator.jumpToPage(newPage)
                     uiState.pagedCurrentPage = newPage
@@ -443,27 +443,11 @@ struct MDReaderContainerView: View {
                     }
                 }
             )
-            // Transition style cannot change in place — recreate on switch.
-            .id(settingsStore?.pageTurnAnimation)
+            // No `.id(...)`: the host swaps its own page controller, so a
+            // style switch keeps the paginator and its page breaks.
             .ignoresSafeArea()
             .onAppear { uiState.syncPagedState() }
-
-            }
         }
-    }
-
-    static func paginatorViewportSize(proxy: CGSize) -> CGSize {
-        let bottomPad = pagedBottomPadding()
-        let inset = ReaderTextMetrics.textInset
-        // Constant box, like TXT: the first line sits a fixed distance below the
-        // top of the screen and the bars float over the page, so nothing here
-        // depends on chrome visibility.
-        let topPad: CGFloat = ReaderTextMetrics.firstLineTop
-        let width = max(proxy.width - 2 * inset, 1)
-        // No extra 16pt on the vertical axis: topPad/bottomPad are total
-        // distances and the curl page uses them as-is.
-        let height = max(proxy.height - topPad - bottomPad, 1)
-        return CGSize(width: width, height: height)
     }
 
     /// Bug #215 / GH #837 — design §3.2: in paged mode the chrome's leading
@@ -478,6 +462,41 @@ struct MDReaderContainerView: View {
             return "Page \(uiState.pagedCurrentPage + 1) of \(nav.totalPages)"
         }
         return ScrollProgressHelper.percentageLabel(uiState.readingProgress)
+    }
+
+    /// Markdown headings are its chapter boundaries. The parser reports their
+    /// rendered UTF-16 offsets, so jumping uses the same scroll/paging position
+    /// channel as search and preserves a single source of truth for persistence.
+    private var mdChapterLine: ChapterLine? {
+        guard let headings = viewModel.headings, !headings.isEmpty else { return nil }
+        let currentIndex = headings.lastIndex {
+            $0.charOffsetUTF16 <= viewModel.currentOffsetUTF16
+        } ?? 0
+        let heading = headings[currentIndex]
+        return ChapterLine(
+            percent: ScrollProgressHelper.percentageLabel(uiState.readingProgress),
+            pages: pagedLeadingLabel(),
+            title: heading.text,
+            onPrevious: { navigateToMDHeading(at: currentIndex - 1) },
+            onNext: { navigateToMDHeading(at: currentIndex + 1) },
+            canGoPrevious: currentIndex > 0,
+            canGoNext: currentIndex + 1 < headings.count
+        )
+    }
+
+    private func navigateToMDHeading(at index: Int) {
+        guard let headings = viewModel.headings, headings.indices.contains(index) else { return }
+        let offset = headings[index].charOffsetUTF16
+        if isPagedMode, let navigator = uiState.pageNavigator {
+            navigator.jumpToOffset(offset)
+            if let currentOffset = uiState.syncPagedState() {
+                viewModel.updateScrollPosition(charOffsetUTF16: currentOffset)
+            }
+        } else {
+            uiState.scrollSnapToTop = true
+            uiState.scrollToOffset = offset
+            viewModel.updateScrollPosition(charOffsetUTF16: offset)
+        }
     }
 
     /// Bug #215 design §3.1: chrome-aware content inset.
@@ -530,9 +549,9 @@ struct MDReaderContainerView: View {
                 delegate: viewModel,
                 // Bug #239 — gate side-tap → page-turn dispatch in the
                 // bridge's tap recognizer on the current paged/scroll layout.
-                // MD scroll mode collapses to chrome-toggle; MD paged mode
-                // (when wired) produces `.readerNextPage` /
-                // `.readerPreviousPage`.
+                // MD scroll mode leaves side taps inert (centre toggles the
+                // chrome); MD paged mode (when wired) produces
+                // `.readerNextPage` / `.readerPreviousPage`.
                 layout: settingsStore?.epubLayout
             )
         }
@@ -557,12 +576,10 @@ struct MDReaderContainerView: View {
     /// `NativeTextPagedView` box from the `pagedReaderContent`'s
     /// `GeometryReader` into the paginator. Callers without a measured size
     /// (the `.task` block at first appearance, or the `.onChange(of:
-    /// epubLayout / font)` handlers) fall through to the default
-    /// `UIScreen.main.bounds.size` — a re-paginate fires from
-    /// `pagedReaderContent`'s `.onAppear` / `.onChange(of: proxy.size)`
-    /// the moment the GeometryReader measures, so the wrong-size paginate
-    /// is corrected within the same render cycle.
     /// Defers synchronous TextKit pagination until a typography slider pauses.
+    /// The size comes from the band the page host last reported, never from the
+    /// screen: a typography change does not move the band, so there is no later
+    /// report that could correct a wrong-size cut.
     private func schedulePaginationUpdate() {
         paginationDebounceTask?.cancel()
         paginationDebounceTask = Task { @MainActor in
@@ -573,7 +590,12 @@ struct MDReaderContainerView: View {
     }
 
     private func updatePaginationIfNeeded(viewportSize: CGSize? = nil) {
-        if let viewportSize {
+        // Every caller without an explicit size uses the band the page host
+        // actually laid out. Falling back to the screen size cut pages for one
+        // rectangle and drew them in another — and a typography change, which
+        // never moves the band, had no later report to correct it.
+        let viewportSize = viewportSize ?? lastBandSize
+        if viewportSize.width > 1, viewportSize.height > 1 {
             uiState.updatePagination(
                 isPagedMode: isPagedMode,
                 attributedText: viewModel.renderedAttributedString,

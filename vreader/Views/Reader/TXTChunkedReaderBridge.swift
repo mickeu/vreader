@@ -99,8 +99,8 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
     /// coordinator on each `makeUIView` / `updateUIView` so the content-tap
     /// handler can route side-zone taps to `.readerNextPage` /
     /// `.readerPreviousPage` in `.paged` layout. In `.scroll` (the chunked
-    /// renderer's natural mode) every tap collapses to
-    /// `.readerContentTapped` per the legacy chrome-toggle contract.
+    /// renderer's natural mode) side taps are inert and only the centre
+    /// column toggles the chrome.
     var layout: EPUBLayoutPreference?
 
     func makeCoordinator() -> Coordinator {
@@ -267,11 +267,6 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         tapRecognizer.delegate = context.coordinator
         tableView.addGestureRecognizer(tapRecognizer)
 
-        // Double tap reveals the bottom chrome (single tap toggles it).
-        let doubleTapRecognizer = UITapGestureRecognizer(
-            target: context.coordinator,
-            action: #selector(Coordinator.handleContentDoubleTap)
-        )
         // Only a long press may start a selection. This is our own recogniser:
         // it flips a flag the selection delegate reads and never touches
         // UIKit's recognisers, which is the difference between this and the
@@ -286,26 +281,6 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             gate.delegate = context.coordinator
             tableView.addGestureRecognizer(gate)
             context.coordinator.selectionGate = gate
-        }
-
-        doubleTapRecognizer.numberOfTapsRequired = 2
-        // Claims the touch the moment it lands, before UIKit's own text view
-        // recognisers see it, so the word never gets selected in the first
-        // place. `delaysTouchesEnded` holds the text view's reaction until this
-        // one has decided.
-        doubleTapRecognizer.cancelsTouchesInView = true
-        doubleTapRecognizer.delaysTouchesEnded = true
-        doubleTapRecognizer.delegate = context.coordinator
-        tapRecognizer.require(toFail: doubleTapRecognizer)
-        tableView.addGestureRecognizer(doubleTapRecognizer)
-        // UITextView ships its own double-tap recogniser that selects a word.
-        // Ours must win, otherwise a double tap in TXT reading silently turns
-        // into text selection and the bottom settings never appear.
-        for existing in tableView.gestureRecognizers ?? [] {
-            guard let tap = existing as? UITapGestureRecognizer,
-                  tap !== doubleTapRecognizer,
-                  tap.numberOfTapsRequired == 2 else { continue }
-            tap.require(toFail: doubleTapRecognizer)
         }
 
         // Feature #64 WI-6: the feature #53 highlight long-press gesture (which
@@ -534,7 +509,7 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             tv.isEditable = false
             tv.isSelectable = true
             tv.isScrollEnabled = false
-            tv.textContainerInset = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+            tv.textContainerInset = UIEdgeInsets(top: 0, left: config.pageMargin, bottom: 0, right: config.pageMargin)
             tv.textContainer.lineFragmentPadding = 0
             tv.translatesAutoresizingMaskIntoConstraints = false
             tv.backgroundColor = .clear
@@ -662,12 +637,12 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
 
         /// Bug #239 — current layout preference, mirrored from the bridge's
         /// `layout` parameter on every `updateUIView`. The chunked TXT
-        /// content-tap handler consults this via `ReaderTapZoneRouter` so a
+        /// content-tap handler consults this via `postReaderTapRegion` so a
         /// side-tap in `.paged` layout posts `.readerNextPage` /
         /// `.readerPreviousPage` instead of toggling chrome. In `.scroll`
         /// (the chunked TXT renderer's default mode, since its surface is
-        /// inherently scroll-based) every tap collapses to
-        /// `.readerContentTapped` — preserving the chrome-toggle behavior.
+        /// inherently scroll-based) side taps are inert and only the centre
+        /// column toggles the chrome.
         var pagedLayout: EPUBLayoutPreference?
 
         /// Observation token for the `.searchHighlightClear` notification
@@ -980,29 +955,6 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
 
         // MARK: - Content Tap (Toolbar Toggle / Tap-on-Highlight)
 
-        /// Double-tap on page content: show the bottom chrome (metrics +
-        /// toolbar). A single tap still toggles the top chrome, so the two
-        /// gestures stay independent.
-        @objc func handleContentDoubleTap(_ gesture: UITapGestureRecognizer) {
-            // A double tap means "show the settings", never "select a word".
-            // UIKit selects on the second tap before our recogniser fires, so
-            // clear that selection and dismiss the edit menu it opened —
-            // otherwise the user gets a selection card plus the settings card.
-            // The tap lands on the table, not the text view inside the cell, so
-            // the selection has to be found through the point rather than cast
-            // from the gesture's own view.
-            let point = gesture.location(in: gesture.view)
-            if let table = gesture.view as? UITableView,
-               let indexPath = table.indexPathForRow(at: point),
-               let cell = table.cellForRow(at: indexPath) as? ChunkedTextCell {
-                cell.textContentView.selectedRange = NSRange(location: 0, length: 0)
-            }
-            if #available(iOS 16.0, *) {
-                UIMenuController.shared.hideMenu()
-            }
-            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-        }
-
         @objc func handleContentTap(_ gesture: UITapGestureRecognizer) {
             // Bug #322 / GH #1542 (design §3 interruptibility): a tap is a user
             // interaction — cancel any pending/in-flight locate bloom before
@@ -1028,15 +980,11 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
                 )
                 return
             }
-            // Bug #239 — restore side-tap → page-turn for the chunked TXT
-            // surface. Mirrors `TXTTextViewBridgeCoordinator.handleContentTap`:
-            // in `.paged` layout the router posts `.readerNextPage` /
-            // `.readerPreviousPage`; in `.scroll` / nil it collapses to
-            // `.readerContentTapped` (the legacy chrome-toggle).
             if let tableView = gesture.view as? UITableView {
-                let location = gesture.location(in: tableView)
-            } else {
-                TXTBridgeShared.postContentTappedNotification()
+                postReaderTapRegion(
+                    at: gesture.location(in: tableView), in: tableView.bounds,
+                    isPaged: pagedLayout == .paged
+                )
             }
         }
 
@@ -1199,23 +1147,8 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
-            // The content double tap owns the gesture exclusively. Running it
-            // alongside the text view's own double tap let the word get
-            // selected and its menu open before ours fired, so a double tap
-            // showed a selection card on top of the settings.
-            if Self.isDoubleTap(gestureRecognizer) || Self.isDoubleTap(otherGestureRecognizer) {
-                return false
-            }
-            // Feature #64 WI-6: with the feature #53 highlight long-press
-            // removed, the only custom recognizer is the content-tap, which
-            // keeps the legacy "always simultaneous" answer alongside the
-            // cell UITextView's native gestures.
-            return TXTBridgeShared.gestureRecognizerShouldRecognizeSimultaneously()
-        }
-
-        private static func isDoubleTap(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let tap = recognizer as? UITapGestureRecognizer else { return false }
-            return tap.numberOfTapsRequired >= 2
+            // The reading tap must not race UIKit's text-selection gestures.
+            return false
         }
 
         /// Only a deliberate long press may start a selection. TextKit also
@@ -1254,19 +1187,11 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
         func textViewDidChangeSelection(_ textView: UITextView) {
             // Suppress during text replacement to prevent crash (bug #47 v11)
             if let htv = textView as? HighlightableTextView, htv.isReplacingText { return }
-            // A tap or double tap that made UIKit select a word is dropped
-            // here — deferred one turn so it cannot cut the double tap short.
+            // A reading tap that made UIKit select a word is dropped before
+            // selection UI observes it. Only the long-press gate may retain a
+            // text selection.
             if textView.selectedRange.length > 0, !selectionInProgress {
-                // TextKit wins the double tap on text and answers it by
-                // selecting a word; that selection is the only reliable signal
-                // that a double tap happened, so it is used as one: clear the
-                // word and ask for the bottom bar. Long presses set
-                // `selectionInProgress` and never reach here.
                 textView.selectedRange = NSRange(location: 0, length: 0)
-                NotificationCenter.default.post(
-                    name: .readerContentDoubleTapped,
-                    object: nil
-                )
                 return
             }
             let nsRange = textView.selectedRange

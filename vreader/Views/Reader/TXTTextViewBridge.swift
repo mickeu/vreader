@@ -86,10 +86,10 @@ struct TXTTextViewBridge: UIViewRepresentable {
 
     /// Bug #239 — current reader layout preference. When `.paged`, side-zone
     /// taps in the coordinator's tap recognizer route to
-    /// `.readerNextPage` / `.readerPreviousPage` via `ReaderTapZoneRouter`.
+    /// `.readerNextPage` / `.readerPreviousPage` via `postReaderTapRegion`.
     /// In `.scroll` (and the safe `nil` default, used by clients that have
-    /// not yet been threaded), every tap collapses to `.readerContentTapped`
-    /// — preserving the legacy chrome-toggle behavior.
+    /// not yet been threaded), side taps are inert and only the centre
+    /// column toggles the chrome.
     var layout: EPUBLayoutPreference?
 
     func makeUIView(context: Context) -> UITextView {
@@ -139,29 +139,9 @@ struct TXTTextViewBridge: UIViewRepresentable {
         tapRecognizer.delegate = context.coordinator
         textView.addGestureRecognizer(tapRecognizer)
 
-        // Double tap reveals the bottom chrome; the single tap above toggles it,
-        // so require the single tap to wait for a possible second tap.
-        let doubleTapRecognizer = UITapGestureRecognizer(
-            target: context.coordinator,
-            action: #selector(Coordinator.handleContentDoubleTap)
-        )
-        doubleTapRecognizer.numberOfTapsRequired = 2
-        doubleTapRecognizer.delegate = context.coordinator
-        // Recorded so the delegate can let these two through while refusing
-        // every other tap.
+        // Exactly one reading tap recognizer is installed. It routes a single
+        // tap through the shared three-column model (`postReaderTapRegion`).
         context.coordinator.ownTap = tapRecognizer
-        context.coordinator.ownDoubleTap = doubleTapRecognizer
-        tapRecognizer.require(toFail: doubleTapRecognizer)
-        textView.addGestureRecognizer(doubleTapRecognizer)
-        // UITextView ships its own double-tap recogniser that selects a word.
-        // Ours must win, otherwise a double tap in TXT reading silently turns
-        // into text selection and the bottom settings never appear.
-        for existing in textView.gestureRecognizers ?? [] {
-            guard let tap = existing as? UITapGestureRecognizer,
-                  tap !== doubleTapRecognizer,
-                  tap.numberOfTapsRequired == 2 else { continue }
-            tap.require(toFail: doubleTapRecognizer)
-        }
 
         // Feature #64 WI-6: the feature #53 highlight long-press gesture (which
         // opened the bare delete `UIMenu`) is removed. A *tap* on a highlight

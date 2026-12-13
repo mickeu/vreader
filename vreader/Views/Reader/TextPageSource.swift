@@ -23,8 +23,7 @@ final class TextPageSource: PagedPageSource {
     init(
         navigator: NativeTextPageNavigator,
         attributedText: NSAttributedString,
-        config: TXTViewConfig,
-        textInsets: UIEdgeInsets
+        config: TXTViewConfig
     ) {
         self.navigator = navigator
         self.attributedText = attributedText
@@ -45,6 +44,7 @@ final class TextPageSource: PagedPageSource {
         // one line, so `draw` drew nothing — a blank page.
         let view = CoreTextPageView()
         view.backgroundColor = config.backgroundColor
+        view.isOpaque = true
         view.attributedText = slice
         return view
     }

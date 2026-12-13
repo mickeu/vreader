@@ -47,6 +47,19 @@ struct TXTReaderContainerView: View {
     /// local flag controls only the TXT bottom reading-settings chrome.
     @State var isChromeVisible = true
     @Environment(ReaderChromeState.self) var chrome
+    /// The reading band the paged host last laid out. Kept here because it is
+    /// the property the paginator must cut against — one number, one source.
+    @State private var lastBandSize: CGSize = .zero
+    /// Serializes layout changes. The setting can publish more than once while
+    /// SwiftUI is reconciling its picker; only the newest canonical offset may
+    /// be allowed to reconfigure the renderer.
+    @State private var isApplyingLayoutChange = false
+    @State private var queuedLayoutChange: EPUBLayoutPreference?
+    /// Canonical document-global UTF-16 anchor captured before a renderer swap.
+    /// Page numbers are local to a paginator and must never cross this boundary.
+    @State private var pendingPageModeSwitchOffset: Int?
+    /// Suppresses stale scroll callbacks emitted by the outgoing surface.
+    @State private var scrollTrackingSuppressed = false
 
     /// Files with more UTF-16 code units than this use chunked rendering.
     static let largeFileThreshold = 500_000
@@ -138,6 +151,13 @@ struct TXTReaderContainerView: View {
     /// Whether the loaded text exceeds the large file threshold.
     private var isLargeFile: Bool {
         viewModel.totalTextLengthUTF16 > Self.largeFileThreshold
+    }
+
+    /// A cold progressive open may initially hold only a decoded window around
+    /// the saved location. It must use the chunked renderer even when that
+    /// window is smaller than the legacy large-file threshold.
+    private var hasProgressiveWindow: Bool {
+        viewModel.continuousLoadedStartUTF16 > 0
     }
 
     /// Whether the ViewModel has chapter-based display data available.
@@ -242,7 +262,7 @@ struct TXTReaderContainerView: View {
     ) -> String {
         // Palette identity comes from the already-resolved SwiftUI appearance,
         // not UIColor.hash (which is not a stable render identity).
-        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.letterSpacing)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)"
+        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.paragraphSpacing)-\(config.pageMargin)-\(config.letterSpacing)-\(config.firstLineIndentCharacters)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)"
     }
 
     var body: some View {
@@ -338,10 +358,12 @@ struct TXTReaderContainerView: View {
                     break
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .readerContentTapped)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .readerContentDoubleTapped)) { _ in
                 // The parent owns the always-visible top bar. Ordinary taps
                 // retain their normal routing (center chrome handling or page
                 // turns) and must not independently toggle TXT bottom chrome.
+                // The centre third is the only tap a scrolling TXT surface
+                // reports, so pausing here covers both layouts.
                 uiState.autoPageTurner?.pause()
             }
             .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
@@ -385,41 +407,53 @@ struct TXTReaderContainerView: View {
     /// `shouldOpenContinuous(epubLayout:)`.
     @MainActor
     private func applyLayoutChange(_ newLayout: EPUBLayoutPreference?) async {
+        // Coalesce SwiftUI's repeated settings publications. A queued switch
+        // captures its own offset only after the active handoff has released the
+        // old renderer, preventing stale callbacks from overwriting it.
+        guard !isApplyingLayoutChange else {
+            queuedLayoutChange = newLayout
+            return
+        }
+        isApplyingLayoutChange = true
+        defer {
+            isApplyingLayoutChange = false
+            if let queued = queuedLayoutChange {
+                queuedLayoutChange = nil
+                Task { await applyLayoutChange(queued) }
+            }
+        }
+
         let wantContinuous = Self.shouldOpenContinuous(epubLayout: newLayout)
         DiagLog.write("layout switch want=\(wantContinuous) current=\(viewModel.isContinuousMode)")
 
-        // Nothing loaded yet: this is the settings store publishing its first
-        // value, not a user switch. The open below picks the right mode from the
-        // same setting.
         guard viewModel.textContent != nil else {
             DiagLog.write("layout switch skipped: no book loaded yet")
             return
         }
         guard wantContinuous != viewModel.isContinuousMode else { return }
 
-        // Where the reader is, in the only coordinate both models share: the
-        // document-global UTF-16 offset. The scroll surface indexes the whole
-        // book, so handing it a chapter-local offset dropped a reader in chapter
-        // 12 back near the start of the book.
-        let offset = viewModel.currentOffsetUTF16
+        // Canonical UTF-16 document offset is the sole handoff currency. For
+        // paged mode the VM translates it through the chapter index into a
+        // chapter-local offset; for scrolling it remains document-global.
+        let canonicalOffset = viewModel.currentOffsetUTF16
+        pendingPageModeSwitchOffset = canonicalOffset
+        scrollTrackingSuppressed = true
+        defer { scrollTrackingSuppressed = false }
 
-        // A mode change swaps the RENDERER, not the book. Both models are rebuilt
-        // from the text already in memory — the reference reader never reopens
-        // the file here, which is why its switch is instant and cannot fail back
-        // to the old layout.
-        if wantContinuous {
-            guard viewModel.rebuildContinuousFromMemory() else { return }
-            uiState.scrollToOffset = offset
-        } else {
-            // `.indexPending` is a success path: the reader keeps the surface it
-            // has and the switch happens when the index lands. Only a genuinely
-            // unavailable model stops here.
-            switch viewModel.rebuildPagedFromMemory() {
-            case .rebuilt, .indexPending:
-                break
-            case .unavailable:
-                DiagLog.write("layout switch: paged rebuild unavailable")
-            }
+        guard let result = viewModel.switchPageMode(
+            to: newLayout, atCanonicalOffset: canonicalOffset
+        ) else { return }
+        switch result {
+        case .rebuilt:
+            if wantContinuous { uiState.scrollToOffset = canonicalOffset }
+            pendingPageModeSwitchOffset = nil
+        case .indexPending:
+            // The paged surface will consume currentOffsetUTF16 after the
+            // background index arrives; keep the canonical anchor intact.
+            break
+        case .unavailable:
+            pendingPageModeSwitchOffset = nil
+            DiagLog.write("layout switch: paged rebuild unavailable")
         }
     }
 
@@ -476,7 +510,7 @@ struct TXTReaderContainerView: View {
     /// past the Swift type-checker's complexity limit.
     @ViewBuilder
     private var readerContentGroup: some View {
-        if viewModel.isLoading || isBuildingInitialAttrString {
+        if (viewModel.isLoading && viewModel.textContent == nil) || isBuildingInitialAttrString {
             loadingView
         } else if let errorMessage = viewModel.errorMessage,
                   viewModel.textContent == nil && viewModel.currentChapterText == nil {
@@ -516,8 +550,8 @@ struct TXTReaderContainerView: View {
         } else if viewModel.currentChapterText != nil {
             // Chapter text available but attributed string still building
             loadingView
-        } else if viewModel.textContent != nil && isLargeFile {
-            // Legacy: large file → chunked renderer (fallback when no chapter index)
+        } else if viewModel.textContent != nil && (isLargeFile || hasProgressiveWindow) {
+            // Large file / cold progressive window → chunked renderer (fallback when no chapter index)
             if let chunks = textChunks, let offsets = chunkStartOffsets {
                 chunkedReaderContent(chunks: chunks, offsets: offsets)
             } else {
@@ -613,10 +647,10 @@ struct TXTReaderContainerView: View {
                     // (chapter-local page in paged mode, scroll percent
                     // otherwise); session time lives inside the time readout.
                     trailingLabel: chapterPagesReadout,
+                    chapterLine: txtChapterLine,
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: PerBookSettingsStore.baseURL,
-                onClose: { chrome.closeBottomBar() }
                 )
             } else {
                 ReaderBottomChrome(
@@ -651,10 +685,10 @@ struct TXTReaderContainerView: View {
                         : scrollPageReadout)
                         ?? ScrollProgressHelper.readingProgressLabel(
                             viewModel.totalProgression ?? 0),
+                    chapterLine: txtChapterLine,
                     timeTrailingLabel: viewModel.timeReadoutDisplay,
                     bookFingerprintKey: viewModel.bookFingerprintKey,
                     perBookBaseURL: PerBookSettingsStore.baseURL,
-                onClose: { chrome.closeBottomBar() }
                 )
             }
         }
@@ -695,7 +729,7 @@ struct TXTReaderContainerView: View {
         // Bug #258 / GH #1125: install the auto-page-turn position-persist
         // side-effect before pagination creates the turner.
         uiState.onAutoAdvancePersist = { [weak viewModel] offset in
-            guard let offset, let viewModel else { return }
+            guard let offset, let viewModel, !scrollTrackingSuppressed else { return }
             viewModel.updateScrollPosition(charOffsetUTF16: offset)
         }
         // PERF: open already called by TXTReaderHost — skip if content loaded.
@@ -1089,8 +1123,8 @@ struct TXTReaderContainerView: View {
                 // Bug #239 — gate side-tap → page-turn dispatch in the
                 // bridge's tap recognizer on the current layout. Paged
                 // surfaces produce `.readerNextPage` / `.readerPreviousPage`
-                // for left/right zones; scroll surfaces collapse every tap
-                // to the legacy `.readerContentTapped` chrome toggle.
+                // for left/right zones; on scroll surfaces the side zones are
+                // inert and only the centre column toggles the chrome.
                 layout: settingsStore?.epubLayout
             )
         }
@@ -1284,8 +1318,8 @@ struct TXTReaderContainerView: View {
                 restoreGlobalOffset: viewModel.continuousRestoreGlobalOffset,
                 // Bug #239 — gate side-tap → page-turn dispatch on the
                 // current paged/scroll layout (continuous chaptered TXT
-                // ships in scroll mode, so this collapses to chrome-toggle,
-                // but plumb it through for completeness).
+                // ships in scroll mode, so its side taps are inert and only
+                // the centre column toggles the chrome).
                 layout: settingsStore?.epubLayout
             )
         }
@@ -1350,7 +1384,7 @@ struct TXTReaderContainerView: View {
         let cfg = config ?? TXTViewConfig()
         // Chrome visibility is in the key too: it changes the usable height,
         // so the page list has to be rebuilt when the bottom bar comes back.
-        return "\(Int(size.width))x\(Int(size.height))|\(cfg.fontName ?? "-")|\(cfg.fontSize)|\(cfg.lineSpacing)|\(cfg.letterSpacing)|\(length)|\(chromeVisible)"
+        return "\(Int(size.width))x\(Int(size.height))|\(cfg.fontName ?? "-")|\(cfg.fontSize)|\(cfg.lineSpacing)|\(cfg.paragraphSpacing)|\(cfg.pageMargin)|\(cfg.letterSpacing)|\(cfg.firstLineIndentCharacters)|\(length)|\(chromeVisible)"
     }
 
     /// Page readout for the scroll layout, measured on a SMALL sample.
@@ -1366,7 +1400,7 @@ struct TXTReaderContainerView: View {
         guard let text, !text.isEmpty, viewport.width > 1, viewport.height > 1 else {
             return nil
         }
-        let inset = ReaderTextMetrics.textInset
+        let inset = config?.pageMargin ?? TypographySettings.defaultPageMargin
         // Same vertical rule as the paged surfaces: the paddings are totals,
         // no extra 16pt on top or bottom. Otherwise the scroll readout quoted a
         // smaller page than the reader actually sees.
@@ -1422,6 +1456,10 @@ struct TXTReaderContainerView: View {
             ?? UIFont.systemFont(ofSize: cfg.fontSize)
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = cfg.lineSpacing
+        paragraph.paragraphSpacing = cfg.paragraphSpacing
+        if cfg.firstLineIndentCharacters > 0 {
+            paragraph.firstLineHeadIndent = font.pointSize * cfg.firstLineIndentCharacters
+        }
         return NSAttributedString(
             string: text,
             attributes: [
@@ -1608,6 +1646,34 @@ struct TXTReaderContainerView: View {
     /// "Chapter N of M" from the real TOC. Falls back to the reader's own
     /// index only when there is no TOC at all (a book with no detected
     /// titles), where the synthetic split IS the chapter list.
+    /// The bottom bar's chapter strip: book percentage and in-chapter page
+    /// position over a chapter title flanked by the two chapter actions.
+    ///
+    /// The title comes from the TOC when the book has one — the reader's own
+    /// index also carries synthetic splits, and those are not chapters the
+    /// reader can name.
+    private var txtChapterLine: ChapterLine {
+        let percent = ScrollProgressHelper.readingProgressLabel(
+            viewModel.totalProgression ?? 0)
+        let title: String = {
+            if let cp = tocChapterProgress, cp.chapterIndex < tocEntries.count {
+                return tocEntries[cp.chapterIndex].title
+            }
+            return viewModel.currentChapterTitle ?? realChapterLabel
+        }()
+        let hasChapters = viewModel.totalChapterCount > 0
+        return ChapterLine(
+            percent: percent,
+            pages: chapterPagesReadout,
+            title: title,
+            onPrevious: { Task { await viewModel.previousChapter() } },
+            onNext: { Task { await viewModel.nextChapter() } },
+            canGoPrevious: hasChapters && viewModel.currentRealChapterNumber > 1,
+            canGoNext: hasChapters
+                && viewModel.currentRealChapterNumber < viewModel.totalChapterCount
+        )
+    }
+
     private var realChapterLabel: String {
         guard !tocEntries.isEmpty, let cp = tocChapterProgress else {
             // No TOC at all: the reader's own index is the chapter list, and

@@ -87,11 +87,11 @@ extension TXTTextViewBridge {
 
         /// Bug #239 — current layout preference, mirrored from the bridge's
         /// `layout` parameter on every `updateUIView`. The content-tap path
-        /// consults this via `ReaderTapZoneRouter` so a side-tap in `.paged`
+        /// consults this via `postReaderTapRegion` so a side-tap in `.paged`
         /// layout posts `.readerNextPage` / `.readerPreviousPage` instead of
-        /// toggling chrome. In `.scroll` (and `nil`, the safe default) every
-        /// tap collapses to `.readerContentTapped` — preserving the legacy
-        /// pre-paged behavior the TXT scroll surface has always shipped.
+        /// toggling chrome. In `.scroll` (and `nil`, the safe default) there
+        /// are no turn columns: side taps are inert and only the centre column
+        /// toggles the chrome.
         var pagedLayout: EPUBLayoutPreference?
 
         init(delegate: TXTTextViewBridgeDelegate?, config: TXTViewConfig = TXTViewConfig()) {
@@ -246,21 +246,6 @@ extension TXTTextViewBridge {
 
         // MARK: - Content Tap (Toolbar Toggle)
 
-        /// Double-tap on page content reveals the bottom chrome band.
-        @objc func handleContentDoubleTap(_ gesture: UITapGestureRecognizer) {
-            // A double tap means "show the settings", never "select a word".
-            // UIKit selects on the second tap before our recogniser fires, so
-            // clear that selection and dismiss the edit menu it opened —
-            // otherwise the user gets a selection card plus the settings card.
-            if let textView = gesture.view as? UITextView {
-                textView.selectedRange = NSRange(location: 0, length: 0)
-            }
-            if #available(iOS 16.0, *) {
-                UIMenuController.shared.hideMenu()
-            }
-            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-        }
-
         @objc func handleContentTap(_ gesture: UITapGestureRecognizer) {
             // Feature #64 WI-6: hit-test against persisted highlight ranges
             // first. On hit, post `.readerHighlightTapped` and SKIP the
@@ -291,17 +276,11 @@ extension TXTTextViewBridge {
             if let tv = gesture.view as? UITextView {
                 rebuildHighlights(in: tv)
             }
-            // Bug #239 — restore side-tap → page-turn in Paged layout. The
-            // legacy `TapZoneOverlay` SwiftUI surface that used to dispatch
-            // these notifications was deleted by feature #54 WI-3; the
-            // native bridge's own tap recognizer is now the producer.
-            // In `.scroll` layout (and the safe `nil` default), the router
-            // collapses every tap to `.readerContentTapped` — preserving the
-            // pre-paged chrome-toggle behavior.
-            if let tv = gesture.view as? UITextView {
-                let location = gesture.location(in: tv)
-            } else {
-                TXTBridgeShared.postContentTappedNotification()
+            if let textView = gesture.view as? UITextView {
+                postReaderTapRegion(
+                    at: gesture.location(in: textView), in: textView.bounds,
+                    isPaged: pagedLayout == .paged
+                )
             }
         }
 
@@ -382,13 +361,9 @@ extension TXTTextViewBridge {
         /// double tap or a swipe must leave the text alone. Same rule as the
         /// chunked scroll layout so both TXT surfaces read alike.
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            // The reader's OWN tap and double tap must pass: the rule below
-            // refuses every tap so a word is never selected by a tap, and
-            // without this exemption it refused those two as well — the local
-            // double tap failed at once, the text view's built-in one took
-            // over, and a double tap selected a word instead of opening the
-            // bottom bar.
-            if gestureRecognizer === ownTap || gestureRecognizer === ownDoubleTap {
+            // The reader's own tap recognizer must pass while all UIKit text
+            // selection taps remain blocked.
+            if gestureRecognizer === ownTap {
                 return true
             }
             guard let textView = gestureRecognizer.view as? UITextView else { return true }
@@ -462,10 +437,9 @@ extension TXTTextViewBridge {
             return UIMenu(children: [])
         }
 
-        /// The reader's own tap handlers, exempted from the "no tap may select"
+        /// The reader's own tap handler, exempted from the "no tap may select"
         /// rule in `gestureRecognizerShouldBegin`.
         weak var ownTap: UITapGestureRecognizer?
-        weak var ownDoubleTap: UITapGestureRecognizer?
 
         /// True between a long press starting and the finger lifting. Only a
         /// selection born in that window is allowed to survive.
@@ -482,23 +456,10 @@ extension TXTTextViewBridge {
         func textViewDidChangeSelection(_ textView: UITextView) {
             // Suppress during text replacement to prevent crash (bug #47 v11)
             if let htv = textView as? HighlightableTextView, htv.isReplacingText { return }
-            // A tap or a double tap must never leave a word selected: drop it
-            // before anything downstream sees it, so no selection card and no
-            // blue flash can appear.
+            // A tap must never leave a word selected: drop it before anything
+            // downstream sees it, so no selection card or blue flash appears.
             if textView.selectedRange.length > 0, !selectionInProgress {
-                // One turn later: clearing inside the delegate re-enters
-                // selection handling and eats the double tap that should open
-                // the bottom bar.
-                // TextKit wins the double tap on text and answers it by
-                // selecting a word; that selection is the only reliable signal
-                // that a double tap happened, so it is used as one: clear the
-                // word and ask for the bottom bar. Long presses set
-                // `selectionInProgress` and never reach here.
                 textView.selectedRange = NSRange(location: 0, length: 0)
-                NotificationCenter.default.post(
-                    name: .readerContentDoubleTapped,
-                    object: nil
-                )
                 return
             }
             let nsRange = textView.selectedRange

@@ -16,7 +16,7 @@
 //
 // Key decisions:
 // - Pure, namespace-only `enum` — every call is a `static func` with no
-//   shared state, mirroring `ReaderTapZoneRouter` and `EPUBPaginationHelper`.
+//   shared state, mirroring `EPUBPagedProgress` and `EPUBPaginationHelper`.
 // - The `Decision` enum is exhaustive over the four possible outcomes;
 //   the container switches on the value and performs exactly one of:
 //   call `pageNavigator.{next,previous}Page()`, call

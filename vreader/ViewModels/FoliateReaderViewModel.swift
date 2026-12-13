@@ -43,6 +43,10 @@ final class FoliateReaderViewModel {
     /// Human-readable TOC label for the current section.
     private(set) var currentTOCLabel: String?
 
+    /// Zero-based current spine section and total, supplied by Foliate relocate events.
+    private(set) var currentSectionIndex: Int = 0
+    private(set) var currentSectionTotal: Int = 0
+
     /// Formatted session reading time (e.g., "5m"), forwarded from lifecycle helper.
     var sessionTimeDisplay: String? { lifecycle.sessionTimeDisplay }
 
@@ -102,6 +106,15 @@ final class FoliateReaderViewModel {
         await lifecycle.close(locator: currentLocator())
     }
 
+    /// Writes the position now, without tearing the reader down. A book that
+    /// stays warm in `BookOpenCache` takes the early return in `onDisappear`,
+    /// so without this the last debounced save could still be pending — or
+    /// never scheduled — when the reader leaves.
+    func persistPositionNow() async {
+        guard let locator = currentLocator() else { return }
+        await lifecycle.positionService.saveNow(locator: locator)
+    }
+
     /// Saves position on background.
     func onBackground() async {
         await lifecycle.onBackground(locator: currentLocator())
@@ -121,6 +134,8 @@ final class FoliateReaderViewModel {
         currentCFI = event.cfi
         currentProgress = event.fraction.isFinite ? min(max(event.fraction, 0), 1) : 0
         currentTOCLabel = event.tocLabel
+        currentSectionIndex = max(0, event.sectionIndex)
+        currentSectionTotal = max(0, event.sectionTotal)
         lastTOCHref = event.tocHref
 
         // Schedule debounced position save via lifecycle helper.

@@ -21,7 +21,8 @@ extension ReadiumEPUBHost {
     var shouldRenderTransparentBackground: Bool {
         ReadiumEPUBReaderViewModel.shouldRenderTransparentBackground(
             useCustomBackground: settingsStore.useCustomBackground,
-            hasBackgroundImage: hasBackgroundImage
+            hasBackgroundImage: hasBackgroundImage,
+            usesImageTexture: settingsStore.textureStyle == ReaderPaperTexture.image.rawValue
         )
     }
 
@@ -32,14 +33,15 @@ extension ReadiumEPUBHost {
     @ViewBuilder
     func backgroundComposited(_ content: some View) -> some View {
         ZStack {
-            if settingsStore.useCustomBackground {
-                ThemeBackgroundView(settingsStore: settingsStore)
-            }
+            // Procedural textures live in the shared UIKit pattern color, so
+            // they must be present even when no user photo is enabled.
+            ThemeBackgroundView(settingsStore: settingsStore)
             content
         }
         .onAppear { reloadHasBackgroundImage() }
         .onChange(of: settingsStore.theme) { _, _ in reloadHasBackgroundImage() }
         .onChange(of: settingsStore.useCustomBackground) { _, _ in reloadHasBackgroundImage() }
+        .onChange(of: settingsStore.textureStyle) { _, _ in reloadHasBackgroundImage() }
         .onChange(of: settingsStore.customBackgroundRevision) { _, _ in reloadHasBackgroundImage() }
     }
 

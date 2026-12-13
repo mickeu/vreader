@@ -80,6 +80,16 @@ enum ReaderTOCFactory {
             guard let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe) else {
                 return DetailedResult(entries: [], spineHrefs: [])
             }
+            let cacheDir = TXTService.cacheDirectoryFor(url: fileURL)
+            let bytes = Int64(data.count)
+            let modDate = TXTService.fileModificationDateFor(url: fileURL) ?? Date()
+            if let cached = TXTChapterIndexStore.load(
+                cacheDir: cacheDir, fileByteCount: bytes, fileModDate: modDate
+            ) {
+                return DetailedResult(
+                    entries: TOCBuilder.fromTXTChapters(cached.chapters, fingerprint: fingerprint),
+                    spineHrefs: [])
+            }
             return DetailedResult(
                 entries: TXTService.buildTXTTOCEntries(data: data, fingerprint: fingerprint),
                 spineHrefs: [])

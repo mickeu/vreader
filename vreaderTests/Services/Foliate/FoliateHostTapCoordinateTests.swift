@@ -1,15 +1,15 @@
 // Purpose: regression guard for Bug #108 REOPEN (GH #224) — AZW3/MOBI Foliate
 // center tap must toggle chrome, not turn the page. The Bug #239 fix
 // (bd7564c7) made foliate-host.js's content-tap handler post `{x, w}` so
-// paged-mode side taps could route through `ReaderTapZoneRouter`. But the
+// paged-mode side taps could route through the tap router. But the
 // handler measured `x` as `event.clientX` (the click's coordinate INSIDE the
 // section's iframe, which foliate-js renders as a 2-column-wide page shifted
 // horizontally to show one column) while reporting `w` as
 // `documentElement.clientWidth` (a SINGLE column's width). The two are in
 // different coordinate spaces, so on every page whose visible column is the
-// right column of the spread, `ReaderTapZoneRouter` saw `x/w > 2/3` and
+// right column of the spread, the tap router saw `x/w > 2/3` and
 // classified a center tap as a right-zone tap → `.readerNextPage` instead of
-// `.readerContentTapped`. Center tap turned the page (or no-oped at the right
+// the chrome toggle. Center tap turned the page (or no-oped at the right
 // edge) and never toggled the toolbar.
 //
 // Device confirmation (iPhone 17 Pro Simulator, AZW3 mini fixture, paginated
@@ -34,7 +34,7 @@
 //
 // @coordinates-with: vreader/Services/Foliate/JS/foliate-host.js,
 //   vreader/Services/Foliate/JS/foliate-bundle.js,
-//   vreader/Views/Reader/ReaderTapZoneRouter.swift,
+//   vreader/Views/Reader/ReaderTapRegions.swift,
 //   vreader/Views/Reader/FoliateSpikeView.swift
 
 import Testing
@@ -196,23 +196,42 @@ struct FoliateHostTapCoordinateTests {
         // Scope to the click-handler region (the `view.addEventListener('load'`
         // block that calls post('tap', ...)). The regressing shape posted
         // `{ x: x, w: w }` where `w = doc.documentElement.clientWidth`. The
-        // fixed handler posts `{ x: mapped.x, w: mapped.w }`.
+        // fixed handler maps first and posts the RESULT — `post('tap', mapped)`
+        // or `post('tap', mapped || {})` — so the coordinate-carrying post is
+        // the last, not the first, thing the handler does.
         let source = try loadFoliateHostSource()
-        guard let postIdx = source.range(of: "post('tap', { x")
-            ?? source.range(of: "post(\"tap\", { x") else {
-            // No coordinate-bearing tap post at all — acceptable (bare tap
-            // only), the bug can't manifest.
+        let anchors = [
+            "post('tap', mapped || {})", "post(\"tap\", mapped || {})",
+            "post('tap', mapped)", "post(\"tap\", mapped)",
+        ]
+        var postIdx: Range<String.Index>?
+        for anchor in anchors {
+            if let r = source.range(of: anchor) { postIdx = r; break }
+        }
+        guard let postIdx else {
+            // Failing loudly, not silently: without a coordinate-carrying
+            // post the handler cannot route a side tap at all, which IS the
+            // regression this test exists to catch.
+            Issue.record("foliate-host.js has no coordinate-carrying `post('tap', mapped)` — the tap handler lost its host-mapped payload")
             return
         }
-        // Extend the window PAST the post call so the `{ x: mapped.x, w:
-        // mapped.w }` argument is inside the region.
-        let lo = source.index(postIdx.lowerBound, offsetBy: -300,
-                              limitedBy: source.startIndex) ?? source.startIndex
-        let hi = source.index(postIdx.upperBound, offsetBy: 120,
-                              limitedBy: source.endIndex) ?? source.endIndex
-        let region = stripComments(String(source[lo..<hi]))
-        #expect(region.contains("mapped.x") && region.contains("mapped.w"),
-                "foliate-host.js's coordinate-bearing tap post must use the host-mapped `{ x: mapped.x, w: mapped.w }`, not the raw iframe `{ x: x, w: w }` (Bug #108 regression shape).")
+        // The posted value must be the RESULT of the host mapping, not raw
+        // iframe coordinates. Anchor on the statement immediately before the
+        // post: the bundle renames locals (`x3`, `y3`, `mapped`), so the exact
+        // `(doc, x, y)` call shape cannot be matched verbatim in both files.
+        let postIndex = source.distance(from: source.startIndex, to: postIdx.lowerBound)
+        // The anchor sits at the START of its own line (trailing whitespace is
+        // all that is before it), so the mapping assignment is the last
+        // NON-EMPTY line above it.
+        let above = source[..<postIdx.lowerBound].split(separator: "\n")
+        let preceding = above.reversed()
+            .first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
+            .map(String.init) ?? ""
+        let precedingFlat = collapseSpaces(stripComments(preceding))
+        #expect(precedingFlat.contains("const mapped = mapTapToHostViewport(doc,")
+                || precedingFlat.contains("mapped = mapTapToHostViewport(doc,"),
+                "the tap post must send the result of `mapTapToHostViewport(doc, …)` — the statement right before it is `\(precedingFlat)`. Posting raw iframe coordinates is the pre-fix Bug #108 shape.")
+        #expect(postIndex > 0)
     }
 
     // MARK: - Built bundle stays in sync (must be rebuilt after editing source)

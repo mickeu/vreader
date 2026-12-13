@@ -11,7 +11,9 @@
 //
 // Key decisions:
 // - Pure namespace-only `enum`, mirroring `ReaderTapZoneRouter` /
-//   `EPUBChapterNavigationRouter` / `EPUBPagedProgress`.
+//   `EPUBChapterNavigationRouter` / `EPUBPagedProgress` (same shape: an
+//   enum used purely as a namespace; `ReaderTapZoneRouter` keeps only the
+//   selection-popover flag now that tap routing moved to ReaderTapRegions).
 // - `dx` convention: positive `dx` = a leftward swipe (finger right→left,
 //   start.x - end.x > 0) = advance to the NEXT page, matching natural
 //   page-turn affordance (push the page leftwards). Negative dx = previous.
@@ -23,7 +25,7 @@
 //
 // @coordinates-with: EPUBPaginationHelper.pagedSwipeTrackingJS,
 //   EPUBWebViewBridgeCoordinator (routes the parsed payload through
-//   ReaderTapZoneRouter's notifications), EPUBReaderContainerView.swift
+//   postReaderTapRegion's notifications), EPUBReaderContainerView.swift
 //   (.readerNextPage / .readerPreviousPage observers).
 
 import Foundation

@@ -241,58 +241,16 @@ extension EPUBWebViewBridge {
 
     // MARK: - JavaScript
 
-    /// Content tap tracking — sends message on non-link clicks for toolbar
-    /// toggle / side-tap page-turn. Bug #239: the message body now carries the
-    /// tap's x-coordinate in viewport pixels and the viewport width so the
-    /// Swift coordinator can route through `ReaderTapZoneRouter` (the side-tap
-    /// → `.readerNextPage` / `.readerPreviousPage` producer restored after
-    /// feature #54 WI-3 deleted the legacy `TapZoneOverlay` mount).
-    /// `clientX` is in CSS pixels relative to the viewport, which the JS
-    /// also measures via `document.documentElement.clientWidth`. Falls back
-    /// to a bare `'tap'` (legacy chrome-toggle) if `clientX` is missing
-    /// (synthetic click events from a11y, for example).
+    /// Content tap tracking. A non-link click is forwarded immediately with
+    /// viewport coordinates to the shared native three-column router. A click
+    /// that carries no usable geometry (synthetic / a11y click) posts the bare
+    /// `'tap'` string, which the coordinator routes as a centre tap — the
+    /// chrome still toggles instead of the tap being swallowed.
     static let contentTapTrackingJS = """
     (function() {
-        var lastTapAt = 0;
-        // Click clock that selection listeners never reset — the double-tap
-        // test reads this one, so a word WebKit selects on the second tap can
-        // no longer swallow the gesture.
-        var lastClickAt = 0;
-        // The single tap waiting out the double-tap window.
-        var pendingTapTimer = null;
-        // Track native text-selection initiation independently from clicks.
-        // A browser double-click normally selects a word; it must never be
-        // reinterpreted as the reader's chrome gesture.
-        var selectionGestureActive = false;
-        document.addEventListener('selectstart', function() {
-            selectionGestureActive = true;
-            lastTapAt = 0;
-        }, true);
-        document.addEventListener('selectionchange', function() {
-            var selection = window.getSelection && window.getSelection();
-            if (selection && !selection.isCollapsed) {
-                selectionGestureActive = true;
-                lastTapAt = 0;
-            }
-        }, true);
         document.addEventListener('click', function(e) {
-            // Bug #281 / GH #1258: when a horizontal swipe was just detected
-            // (paged-mode swipe-to-turn), WebKit still fires a synthetic click
-            // at touchend. Swallow that single click so a swipe doesn't ALSO
-            // trigger a side-tap page-turn (double-advance) — OR activate a link
-            // the swipe happened to end on. Codex Gate-4 round-1 [M2]: this MUST
-            // run BEFORE the anchor guard so a swipe ending on an `<a>` both
-            // suppresses the link click AND clears the flag (a stranded flag
-            // would otherwise swallow the next genuine non-link tap). The flag
-            // is set by `pagedSwipeTrackingJS` (same threshold/dominance as the
-            // Swift classifier) and cleared here so the next genuine tap routes
-            // normally.
             if (window.__vreaderSwipeConsumedTap) {
                 window.__vreaderSwipeConsumedTap = false;
-                // Codex Gate-4 round-2 [Low]: cancel the swipe's pending
-                // self-expiry timer now that the synthetic click has consumed
-                // the flag, so that timer can't later clear a fresh flag set by
-                // a subsequent rapid swipe before ITS click arrives.
                 if (window.__vreaderSwipeExpireTimer) {
                     clearTimeout(window.__vreaderSwipeExpireTimer);
                     window.__vreaderSwipeExpireTimer = null;
@@ -302,55 +260,18 @@ extension EPUBWebViewBridge {
                 return;
             }
             if (e.target.closest('a')) return;
-            // A previous gesture may have left the selection latch set (word
-            // selected, then dismissed). Clear it once the selection is gone,
-            // otherwise double tap stays dead after the chrome is closed.
-            var liveSelection = window.getSelection && window.getSelection();
-            if (!liveSelection || liveSelection.isCollapsed) selectionGestureActive = false;
-            var now = Date.now();
-            // Double tap is checked BEFORE the selection guard AND off its own
-            // clock. WebKit starts a word selection on the first tap of a pair,
-            // which sets `selectionGestureActive` and resets `lastTapAt` — the
-            // old code then treated the second tap as an unrelated event and
-            // the bottom bar never came back. `lastClickAt` is never touched by
-            // the selection listeners, so the pair is still recognised.
-            var isDoubleClick = (now - lastClickAt < 350);
-            lastClickAt = isDoubleClick ? 0 : now;
-            if (isDoubleClick) {
-                // Cancel the single tap that was already scheduled.
-                if (pendingTapTimer) { clearTimeout(pendingTapTimer); pendingTapTimer = null; }
-                lastTapAt = 0;
-                selectionGestureActive = false;
-                // Drop the word WebKit just selected so the gesture reads as a
-                // tap, not a text selection.
-                var sel = window.getSelection && window.getSelection();
-                if (sel && sel.removeAllRanges) sel.removeAllRanges();
-                window.webkit.messageHandlers.contentTapHandler.postMessage('doubleTap');
-                return;
-            }
             var selection = window.getSelection && window.getSelection();
-            if (selectionGestureActive || (selection && !selection.isCollapsed)) {
-                selectionGestureActive = false;
-                lastTapAt = 0;
+            if (selection && !selection.isCollapsed) return;
+            var w = document.documentElement.clientWidth || window.innerWidth || 0;
+            var h = document.documentElement.clientHeight || window.innerHeight || 0;
+            if (typeof e.clientX !== 'number' || typeof e.clientY !== 'number'
+                || !isFinite(e.clientX) || !isFinite(e.clientY) || w <= 0 || h <= 0) {
+                window.webkit.messageHandlers.contentTapHandler.postMessage('tap');
                 return;
             }
-            lastTapAt = now;
-            var x = (typeof e.clientX === 'number') ? e.clientX : null;
-            var w = document.documentElement.clientWidth || window.innerWidth || 0;
-            // A single tap is held for the double-tap window before it is
-            // reported. Without the delay the first tap of every double tap
-            // toggled the chrome (hiding the bar), and the second tap's
-            // `doubleTap` arrived to toggle it straight back — the bar never
-            // appeared to come up at all.
-            if (pendingTapTimer) { clearTimeout(pendingTapTimer); pendingTapTimer = null; }
-            pendingTapTimer = setTimeout(function() {
-                pendingTapTimer = null;
-                if (x === null || !isFinite(x) || w <= 0) {
-                    window.webkit.messageHandlers.contentTapHandler.postMessage('tap');
-                    return;
-                }
-                window.webkit.messageHandlers.contentTapHandler.postMessage({ x: x, w: w });
-            }, 300);
+            window.webkit.messageHandlers.contentTapHandler.postMessage({
+                x: e.clientX, y: e.clientY, w: w, h: h
+            });
         }, false);
     })();
     """

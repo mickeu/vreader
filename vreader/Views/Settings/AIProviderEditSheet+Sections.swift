@@ -155,6 +155,9 @@ extension AIProviderEditSheet {
             )
             .accessibilityIdentifier("editProviderMaxTokens")
             .onChange(of: maxTokens) { _, _ in resetTestResult() }  // Feature #80
+        } footer: {
+            Text(L10n.text("settings.sampling.hint"))
+                .accessibilityIdentifier("editProviderSamplingHint")
         }
     }
 

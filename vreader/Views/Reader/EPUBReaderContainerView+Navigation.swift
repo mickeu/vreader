@@ -42,11 +42,34 @@ extension EPUBReaderContainerView {
             // N of M" — the legacy-EPUB plan contract); session time lives
             // inside the time readout.
             trailingLabel: epubProgressLabel ?? "",
+            chapterLine: epubChapterLine,
             timeTrailingLabel: viewModel.timeReadoutDisplay,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
-                onClose: { chrome.closeBottomBar() }
         )
+    }
+
+    private var epubChapterLine: ChapterLine? {
+        guard let meta = viewModel.metadata, meta.spineCount > 0 else { return nil }
+        let index = viewModel.currentSpineIndex
+        guard meta.spineItems.indices.contains(index) else { return nil }
+        return ChapterLine(
+            percent: ScrollProgressHelper.percentageLabel(readingProgress),
+            pages: epubProgressLabel ?? "",
+            // The parser already resolved a nav title per spine item and falls
+            // back to "Section N"; the href is a file name and belongs nowhere
+            // a reader can see.
+            title: meta.spineItems[index].title,
+            onPrevious: { navigateToEPUBChapter(at: index - 1) },
+            onNext: { navigateToEPUBChapter(at: index + 1) },
+            canGoPrevious: index > 0,
+            canGoNext: index + 1 < meta.spineCount
+        )
+    }
+
+    private func navigateToEPUBChapter(at index: Int) {
+        guard let meta = viewModel.metadata, meta.spineItems.indices.contains(index) else { return }
+        handleProgressSeek(Double(index) / Double(meta.spineCount))
     }
 
     // MARK: - Progress Bar

@@ -31,7 +31,6 @@ final class NativeEPUBPageSource: PagedPageSource {
     let css: String
     private var pageCounts: [Int?]
     var onRelayout: (() -> Void)?
-    private var lastInsets: UIEdgeInsets = .zero
     private var cells: [EPUBPageRef] = []
     /// One live web view per chapter, shared by every page of it. The
     /// previous shape built a web view per page, so a chapter was parsed once
@@ -97,7 +96,8 @@ final class NativeEPUBPageSource: PagedPageSource {
         let view = NativeEPUBPageView(
             chapter: chapterView,
             pageIndex: cell.page,
-            insets: lastInsets
+            insets: .zero,
+            pageBackground: pageBackground
         )
         let chapter = cell.chapter
         view.onPageCount = { [weak self] pages in
@@ -109,15 +109,20 @@ final class NativeEPUBPageSource: PagedPageSource {
             self.rebuildCells()
             self.onRelayout?()
         }
-        view.applyPageInsets(lastInsets)
         return view
     }
 
     /// Re-flows every measured chapter when the text box changes size: a page
     /// count measured for the old width is wrong for the new one.
-    func invalidateLayout(insets: UIEdgeInsets) {
-        guard insets != lastInsets else { return }
-        lastInsets = insets
+    /// Width of the reading band, reported by the host. The chapter CSS cuts
+    /// one column to exactly this width.
+    private var lastBandWidth: CGFloat = 0
+
+    /// Re-flows every measured chapter when the text box changes size: a page
+    /// count measured for the old width is wrong for the new one.
+    func invalidateLayout(bandWidth: CGFloat) {
+        guard abs(bandWidth - lastBandWidth) > 0.5 else { return }
+        lastBandWidth = bandWidth
         for index in pageCounts.indices {
             if pageCounts[index] != nil { pageCounts[index] = nil }
         }
@@ -199,6 +204,7 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
     let topInset: CGFloat
     let bottomInset: CGFloat
     let currentPage: Int
+    let pageMargin: CGFloat
     /// A chapter to jump to (TOC / bookmark). Consumed once, then cleared by
     /// the container; the bridge moves the page controller itself.
     let jumpRequest: (chapter: Int, progression: Double)?
@@ -211,9 +217,9 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
     private var insets: UIEdgeInsets {
         UIEdgeInsets(
             top: topInset,
-            left: ReaderTextMetrics.textInset,
+            left: pageMargin,
             bottom: bottomInset,
-            right: ReaderTextMetrics.textInset
+            right: pageMargin
         )
     }
 
@@ -221,6 +227,13 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
         let host = PagedHostViewController(isCurl: isCurl)
         context.coordinator.host = host
         context.coordinator.insets = insets
+        // Installed before the first `apply`: the host reports its band from
+        // its first layout pass, and a source built without that width sizes
+        // every column to one character.
+        host.onReadingBand = { [weak host] size in
+            guard let host, size.width > 1 else { return }
+            context.coordinator.source?.invalidateLayout(bandWidth: size.width)
+        }
         host.onPageChanged = { index in
             // The flat index moves whenever a chapter re-measures; the anchor
             // is what survives that, so it is recorded on every turn.
@@ -242,12 +255,10 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ host: PagedHostViewController, context: Context) {
-        // The transition style is fixed when UIPageViewController is created:
-        // switching 平移 ↔ 仿真 has to rebuild it, or the setting silently does
-        // nothing and every turn stays a slide.
-        // WKWebView's transition style is fixed at creation, so the SwiftUI
-        // wrapper carries `.id(isCurl)` and SwiftUI rebuilds this controller
-        // when the setting changes. Nothing to do here.
+        // The style is fixed when the controller is created, so the host swaps
+        // the controller itself — keeping this source, and with it every
+        // chapter's measured column count.
+        host.setPageTurnStyle(isCurl: isCurl)
 
         context.coordinator.host = host
         context.coordinator.insets = insets
@@ -259,7 +270,7 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
             }
         }
         let source = makeSource(context: context)
-        source.invalidateLayout(insets: insets)
+        source.invalidateLayout(bandWidth: host.readingBand.width)
         // A non-nil request is always fresh: the container clears it the
         // moment the jump lands (inside `onPageChanged`). Comparing chapters
         // here let a second tap on the SAME entry do nothing.

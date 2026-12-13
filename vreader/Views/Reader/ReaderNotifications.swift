@@ -10,10 +10,9 @@ import Foundation
 import CoreGraphics
 
 extension Notification.Name {
-    /// Posted by reader bridges when the user taps the content area.
-    /// Used by ReaderContainerView to toggle toolbar visibility.
-    static let readerContentTapped = Notification.Name("vreader.readerContentTapped")
-    /// Double-tap on page content — reveals the bottom chrome.
+    /// Posted by `ReaderTapRegions` when a tap lands in the centre third —
+    /// toggles the bottom chrome. Historical name: it is now posted by a
+    /// single tap, never by a double tap.
     static let readerContentDoubleTapped = Notification.Name("vreader.readerContentDoubleTapped")
     /// Posted by ReaderContainerView when the user taps the bookmark button.
     /// Format-specific container views observe this and save a bookmark at the current position.
@@ -42,9 +41,11 @@ extension Notification.Name {
     /// The notification's `object` is the current `Locator`.
     /// ReaderContainerView observes this to pass the live locator to the AI panel.
     static let readerPositionDidChange = Notification.Name("vreader.readerPositionDidChange")
-    /// Posted by TapZoneOverlay when the user taps the "previous page" zone.
+    /// Posted by `ReaderTapRegions.postReaderTapRegion` when a paged surface
+    /// gets a tap in its left third. A scrolling surface never posts it.
     static let readerPreviousPage = Notification.Name("vreader.readerPreviousPage")
-    /// Posted by TapZoneOverlay when the user taps the "next page" zone.
+    /// Posted by `ReaderTapRegions.postReaderTapRegion` when a paged surface
+    /// gets a tap in its right third. A scrolling surface never posts it.
     static let readerNextPage = Notification.Name("vreader.readerNextPage")
     /// Posted by text view bridges when the user selects "Define" from the edit menu.
     /// The notification's `object` is a `TextSelectionInfo` with selected text and range.
@@ -105,6 +106,8 @@ extension Notification.Name {
     static let readerOpenNotes = Notification.Name("vreader.readerOpenNotes")
     static let readerOpenDisplay = Notification.Name("vreader.readerOpenDisplay")
     static let readerOpenAI = Notification.Name("vreader.readerOpenAI")
+    /// The appearance card: paper, texture, text colour, brightness.
+    static let readerOpenTheme = Notification.Name("vreader.readerOpenTheme")
     /// Feature #60 WI-6c / Feature #56 WI-8: posted by the reader
     /// More-menu popover (`ReaderMorePopover`) when the user taps a row.
     /// `ReaderContainerView` observes these and runs the matching

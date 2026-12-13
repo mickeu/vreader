@@ -18,20 +18,6 @@ import ReadiumNavigator
 
 @MainActor
 final class ReadiumReaderCoordinator: NSObject {
-    /// Maximum gap between two taps that still counts as a double tap. Shared
-    /// with the native paged view so a tap feels the same in every format.
-    private static let doubleTapWindow: TimeInterval = ReaderTextMetrics.doubleTapWindow
-    /// Maximum distance (pt) between two taps that still counts as one.
-    private static let doubleTapSlop: CGFloat = 30
-
-    /// Timestamp and location of the previous single tap, for double-tap
-    /// detection. Cleared once a pair is matched.
-    private var lastTapTime: Date?
-    private var lastTapPoint: CGPoint?
-    /// The single tap waiting out the double-tap window. Cancelled when the
-    /// second tap arrives.
-    private var pendingSingleTap: DispatchWorkItem?
-
     private let fingerprintKey: String
     private let readerToken: UUID
     // Not `private`/`fileprivate` so the WI-9a `+Navigation` extension's nav
@@ -46,9 +32,9 @@ final class ReadiumReaderCoordinator: NSObject {
 
     /// WI-9a: the current reading layout, set by the representable from
     /// `ReaderSettingsStore.epubLayout` (kept in sync on each preference update).
-    /// `navigator(_:didTapAt:)` passes it to `ReaderTapZoneRouter` so a side-tap
-    /// turns the page only in `.paged` layout (in `.scroll` every tap toggles
-    /// chrome, matching the legacy reader's tap contract).
+    /// `navigator(_:didTapAt:)` gates on it so a side-tap turns the page only
+    /// in `.paged` layout. In `.scroll` the side zones are inert and only the
+    /// centre column toggles the chrome.
     var currentLayout: EPUBLayoutPreference = .paged
 
     /// The reader's page-turn style, mirrored from `ReaderSettingsStore`.
@@ -234,54 +220,11 @@ extension ReadiumReaderCoordinator: EPUBNavigatorDelegate {
         }
     }
 
-    /// WI-9a: Readium reports taps via the `VisualNavigatorDelegate` but does
-    /// NOT auto-navigate on tap (the host decides) — which is why a bare reader
-    /// tap did nothing before this. Route the tap through the shared
-    /// `ReaderTapZoneRouter` (the same dispatcher the legacy bridges use): in
-    /// `.paged` layout a left/right-zone tap posts `.readerNextPage` /
-    /// `.readerPreviousPage` (→ the host's WI-9a observers → `goForward` /
-    /// `goBackward`), a center tap posts `.readerContentTapped` (chrome toggle);
-    /// in `.scroll` layout every tap toggles chrome. `point` is in the
-    /// navigator view's coordinate space, so its `.x` against the view width is
-    /// the correct zone fraction.
+    /// Readium reports a single tap in navigator-view coordinates. Route it
+    /// immediately through the same three-column model used by every reader.
     func navigator(_ navigator: VisualNavigator, didTapAt point: CGPoint) {
-        let width = boundNavigator?.view.bounds.width ?? 0
-        guard width > 0 else { return }
-        // Readium reports single taps only, so a second tap close in time and
-        // space is what tells a double tap apart. Without this the EPUB reader
-        // had no way to ask for the settings bar: every tap routed as a single
-        // content tap.
-        let now = Date()
-        if let lastTapTime, let lastTapPoint,
-           now.timeIntervalSince(lastTapTime) < Self.doubleTapWindow,
-           abs(point.x - lastTapPoint.x) < Self.doubleTapSlop,
-           abs(point.y - lastTapPoint.y) < Self.doubleTapSlop {
-            // Second tap: it was a double tap, so cancel the single tap the
-            // first one queued and reveal the settings bar instead.
-            pendingSingleTap?.cancel()
-            pendingSingleTap = nil
-            self.lastTapTime = nil
-            self.lastTapPoint = point
-            NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-            return
-        }
-        self.lastTapTime = now
-        self.lastTapPoint = point
-        // Hold the single tap for the double-tap window. Dispatching it
-        // immediately made the first half of a double tap turn a page (or
-        // toggle the chrome) before the second half opened the settings bar.
-        pendingSingleTap?.cancel()
-        // Capture the layout now: by the time the window closes the reader may
-        // have switched to scrolling, and a deferred paged tap would turn a
-        // page the user was about to scroll.
-        let layout = currentLayout
-        let scheduled = DispatchWorkItem { [weak self] in
-            self?.pendingSingleTap = nil
-        }
-        pendingSingleTap = scheduled
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + Self.doubleTapWindow, execute: scheduled
-        )
+        guard let bounds = boundNavigator?.view.bounds else { return }
+        postReaderTapRegion(at: point, in: bounds, isPaged: currentLayout == .paged)
     }
 
     /// WI-8 (new-highlight): Readium fires this once when a text selection is

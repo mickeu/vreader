@@ -52,6 +52,13 @@ struct MDRenderConfig: @unchecked Sendable, Equatable {
     /// Line spacing between lines.
     var lineSpacing: CGFloat = 6
 
+    /// Extra paragraph gap in points.
+    var paragraphSpacing: CGFloat = 0
+    /// First-line indent in characters; 0 disables it.
+    var firstLineIndentCharacters: CGFloat = 0
+    /// Extra tracking between glyphs, in points.
+    var letterSpacing: CGFloat = 0
+
     #if canImport(UIKit)
     /// Text color for body text.
     var textColor: UIColor = .label
@@ -92,6 +99,9 @@ struct MDRenderConfig: @unchecked Sendable, Equatable {
         #if canImport(UIKit)
         return lhs.fontSize == rhs.fontSize
             && lhs.lineSpacing == rhs.lineSpacing
+            && lhs.paragraphSpacing == rhs.paragraphSpacing
+            && lhs.firstLineIndentCharacters == rhs.firstLineIndentCharacters
+            && lhs.letterSpacing == rhs.letterSpacing
             && lhs.textColor == rhs.textColor
             && lhs.secondaryColor == rhs.secondaryColor
             && lhs.codeBackgroundColor == rhs.codeBackgroundColor
@@ -99,6 +109,9 @@ struct MDRenderConfig: @unchecked Sendable, Equatable {
             && lhs.chapterHeadingColor == rhs.chapterHeadingColor
         #else
         return lhs.fontSize == rhs.fontSize && lhs.lineSpacing == rhs.lineSpacing
+            && lhs.paragraphSpacing == rhs.paragraphSpacing
+            && lhs.firstLineIndentCharacters == rhs.firstLineIndentCharacters
+            && lhs.letterSpacing == rhs.letterSpacing
         #endif
     }
 }

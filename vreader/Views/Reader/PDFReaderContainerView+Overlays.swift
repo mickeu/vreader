@@ -97,7 +97,6 @@ extension PDFReaderContainerView {
             timeTrailingLabel: viewModel.timeReadoutDisplay,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
-                onClose: { chrome.closeBottomBar() }
         )
     }
 

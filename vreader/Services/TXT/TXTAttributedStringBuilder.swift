@@ -44,6 +44,13 @@ enum TXTAttributedStringBuilder {
 
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = config.lineSpacing
+        paragraphStyle.paragraphSpacing = config.paragraphSpacing
+        if config.firstLineIndentCharacters > 0 {
+            // Indent is authored in characters so it tracks the font size,
+            // matching how CJK typesetting expresses "空两格".
+            let spaceWidth = (baseFont as UIFont).pointSize
+            paragraphStyle.firstLineHeadIndent = spaceWidth * config.firstLineIndentCharacters
+        }
         // Feature #92: justify so both margins are flush (the convention CJK
         // readers expect — CJK fills per full-width cell, so the ragged right
         // edge that read as "uneven margins" disappears). TextKit justifies

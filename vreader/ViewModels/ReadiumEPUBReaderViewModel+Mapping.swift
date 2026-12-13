@@ -172,9 +172,14 @@ extension ReadiumEPUBReaderViewModel {
     /// unchanged (no regression for normal themes or enabled-but-no-image).
     nonisolated static func shouldRenderTransparentBackground(
         useCustomBackground: Bool,
-        hasBackgroundImage: Bool
+        hasBackgroundImage: Bool,
+        usesImageTexture: Bool = true
     ) -> Bool {
-        useCustomBackground && hasBackgroundImage
+        // The photo only exists under the image texture: `ThemeBackgroundView`
+        // draws it for that texture alone, so a transparent navigator over any
+        // other texture would show the host's own background instead of the
+        // paper the user picked.
+        useCustomBackground && hasBackgroundImage && usesImageTexture
     }
 
     /// Collapses vreader's 5 themes onto Readium's 3 base themes. The base seeds

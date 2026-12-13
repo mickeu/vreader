@@ -29,7 +29,16 @@ enum FoliateStyleMapper {
     ///   - accentColor: Optional CSS color string for the feature #68
     ///     chapter-start drop-cap (`body > p:first-of-type::first-letter`).
     ///     Omitted when nil/empty or when `sanitizeCSSColor` rejects it.
+    ///   - letterSpacingEm: Extra tracking in em; 0 leaves `letter-spacing`
+    ///     untouched. Mirrors the EPUB path's `letterSpacing`.
+    ///   - paragraphSpacingEm: Gap after body paragraphs, in em.
+    ///   - pageMarginPoints: Horizontal body padding, in points.
+    ///   - firstLineIndentEm: Body `text-indent`, in em.
     /// - Returns: A CSS string suitable for Foliate-js setStyles().
+    ///
+    /// The last four are what the reader's typography panel edits. Leaving
+    /// them out made AZW3/MOBI the only format where those controls moved a
+    /// slider and nothing on the page changed.
     static func themeCSS(
         fontSize: Int,
         lineHeight: Double,
@@ -37,7 +46,11 @@ enum FoliateStyleMapper {
         textColor: String?,
         backgroundColor: String?,
         accentColor: String? = nil,
-        topPaddingPoints: Int = 0
+        topPaddingPoints: Int = 0,
+        letterSpacingEm: Double = 0,
+        paragraphSpacingEm: Double? = nil,
+        pageMarginPoints: Double? = nil,
+        firstLineIndentEm: Double? = nil
     ) -> String {
         let clampedSize = FoliateJSEscaper.clampFontSize(fontSize)
         let clampedHeight = FoliateJSEscaper.clampLineHeight(lineHeight)
@@ -59,7 +72,12 @@ enum FoliateStyleMapper {
         // resolves against the calibrated size, not the 16px UA root default.
         // Mirrors the EPUB path's `html, body { font-size: <n>px }` base rule
         // (`ReaderThemeV2+EPUBCSS.swift`).
-        rules.append("html, body { font-size: \(clampedSize)px !important; line-height: \(formatLineHeight(clampedHeight)) !important; }")
+        var baseRule = "html, body { font-size: \(clampedSize)px !important; line-height: \(formatLineHeight(clampedHeight)) !important;"
+        if letterSpacingEm > 0 {
+            baseRule += " letter-spacing: \(formatEm(letterSpacingEm)) !important;"
+        }
+        baseRule += " }"
+        rules.append(baseRule)
 
         // Bug #261: cascade-flatten. AZW3/MOBI (Kindle) books frequently carry
         // their own `em`/`%`-based font-size CSS on text containers, which
@@ -125,6 +143,25 @@ enum FoliateStyleMapper {
             rules.append("body { background: \(bg) !important; }")
         }
 
+        // Typography panel: paragraph gap, horizontal margin, first-line
+        // indent. Same shapes as `epubOverrideCSS` so a reader switching
+        // between EPUB and AZW3 sees the same page.
+        if let pageMarginPoints {
+            let margin = max(0, pageMarginPoints)
+            rules.append("body { padding-left: \(formatPx(margin)) !important; padding-right: \(formatPx(margin)) !important; }")
+        }
+        if let paragraphSpacingEm, paragraphSpacingEm >= 0 {
+            rules.append("p { margin-bottom: \(formatEm(paragraphSpacingEm)) !important; }")
+        }
+        if let firstLineIndentEm, firstLineIndentEm > 0 {
+            rules.append("p { text-indent: \(formatEm(firstLineIndentEm)) !important; }")
+            // Verse, captions and list items are not prose: cancel the indent
+            // there, exactly as the EPUB rule does.
+            rules.append(
+                "blockquote p, figcaption p, li p, td p, th p, "
+                + ".center p, .centered p, .copyright p { text-indent: 0 !important; }")
+        }
+
         // Feature #95: justify body prose by default (the EPUB analog of #92
         // TXT), guarded against intentionally-aligned paragraphs (inline
         // text-align / the deprecated `align` attr / common center|right
@@ -173,6 +210,16 @@ enum FoliateStyleMapper {
     /// Format line height to one decimal place for consistent CSS output.
     private static func formatLineHeight(_ value: Double) -> String {
         String(format: "%.1f", value)
+    }
+
+    /// Em value with two decimals — the same shape `epubOverrideCSS` emits.
+    private static func formatEm(_ value: Double) -> String {
+        String(format: "%.2fem", value)
+    }
+
+    /// Whole-pixel value, matching the EPUB path's `pageMargin` output.
+    private static func formatPx(_ value: Double) -> String {
+        String(format: "%.0fpx", value)
     }
 
     /// Feature #68: builds the chapter-start drop-cap rule for Foliate

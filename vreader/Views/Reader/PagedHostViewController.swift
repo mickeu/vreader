@@ -1,12 +1,12 @@
-// Purpose: the shared paged host. It owns the system page controller, the two
-// gestures every format agrees on (double tap opens the bottom bar, long press
-// selects a word), and the page-index bookkeeping. What a page LOOKS like is
-// delegated to the format.
+// Purpose: the shared paged host. It owns the system page controller, the
+// gestures every format agrees on (a centre tap toggles the chrome, a long
+// press selects a word), and the page-index bookkeeping. What a page LOOKS
+// like is delegated to the format.
 //
 // Why the system controller: `UIPageViewController(.pageCurl)` is the only
 // component on the platform that produces a real curl that follows the finger,
-// and it also turns on a single tap by itself — which is why TXT paging works
-// on a tap with no tap code of ours anywhere.
+// and it also turns side taps into page turns by itself — which is why the
+// host's own tap recogniser only claims the centre region.
 //
 // @coordinates-with: PagedSurface.swift, CurlPagedTextView.swift,
 //   CoreTextPageView.swift
@@ -30,44 +30,51 @@ final class PagedPageViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
 
+    /// The sheet. A page only covers the reading band, so without this the
+    /// strip under the glass and the side margins showed whatever was behind
+    /// the page controller.
+    private let paper = UIView()
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        paper.isUserInteractionEnabled = false
+        view.addSubview(paper)
         view.addSubview(page)
     }
 
-    /// The paper covers the whole window; the text sits in the reading band.
+    var pageBackgroundColor: UIColor? {
+        get { paper.backgroundColor }
+        set { paper.backgroundColor = newValue }
+    }
+
+    /// The SHEET spans the whole window; only the text sits in the band.
     ///
-    /// The frame is in SCREEN coordinates, because the page controller hands
-    /// each page a frame that may already be inset — measuring from
-    /// `view.bounds` is what once put the first line 175pt down instead of 120.
+    /// A page controller hands its child an inset frame and curls exactly that.
+    /// Sizing the page to the band therefore curled a rectangle that started
+    /// 120 points down — the paper never reached the top of the display and the
+    /// curl peeled from under the chrome instead of off the screen edge. The
+    /// sheet is the screen; the band is applied to the text inside it.
     ///
-    /// Both edges the reader actually sees are FULL-BLEED by design: the page
-    /// runs to the bottom of the screen and the left/right edges, exactly as
-    /// the TXT paged surface does. Only the TOP is a distance (the first line
-    /// sits below the glass); the bottom reserve and the side margin belong to
-    /// each page's own content, not to this frame — insetting the frame here
-    /// would shrink the paper and paint a visible band around the page.
-    func layoutSheet(insets: UIEdgeInsets) {
+    /// The SIZE comes from the host, never from this view's own `window` — a
+    /// page that has not been installed yet has none, and measuring it produced
+    /// a 1x1 sheet that Core Text refused to draw at all.
+    func layoutSheet(in band: CGRect) {
         let window: UIView = view.window ?? view
         let origin = view.convert(CGPoint.zero, to: window)
         let screen = window.bounds.size
-        let text = CGRect(
-            x: insets.left - origin.x,
-            y: insets.top - origin.y,
-            width: max(screen.width - insets.left - insets.right, 1),
-            height: max(screen.height - insets.top - insets.bottom, 1)
-        )
-        // Two different rectangles, exactly as build 115 had them:
-        //   - the PAGE runs full-bleed, top at `insets.top` from the screen;
-        //   - the TEXT is that paper inset by all four insets, so the frame the
-        //     Core Text view lays out in is already the reading band and the
-        //     view itself needs no insets.
-        // Collapsing the two (page = text rect, insets handed to the view) is
-        // what produced a white page: the Core Text rect ended up smaller than
-        // a line and `draw` bailed out.
-        page.frame = text
-        page.applyPageInsets(.zero)
+        // The turned sheet is the whole screen: a full-screen curl starts at the
+        // display edge, not under the chrome. The reading band is then expressed
+        // as insets inside that sheet, so the first line still lands at 120pt.
+        let sheet = CGRect(x: -origin.x, y: -origin.y, width: screen.width, height: screen.height)
+        if page.frame != sheet { page.frame = sheet }
+        if paper.frame != sheet { paper.frame = sheet }
+        page.applyPageInsets(UIEdgeInsets(
+            top: band.minY - origin.y,
+            left: band.minX - origin.x,
+            bottom: screen.height - band.maxY,
+            right: screen.width - band.maxX
+        ))
     }
 }
 
@@ -76,17 +83,42 @@ final class PagedHostViewController: UIViewController,
     UIPageViewControllerDataSource, UIPageViewControllerDelegate {
 
     var onPageChanged: ((Int) -> Void)?
+    /// Reports the reading band whenever it changes. The paginator cuts pages
+    /// with exactly this rectangle, so the page count and the drawn text can
+    /// never be cut for different sizes.
+    var onReadingBand: ((CGSize) -> Void)?
     /// Long press found a word. The host reports it with the page's first
     /// character offset, so the reader can map it to a book position.
     var onSelectWord: ((_ word: NSRange, _ pageOffset: Int, _ pageText: String) -> Void)?
 
     private(set) var source: PagedPageSource?
     private var textInsets: UIEdgeInsets = .zero
+    /// The band the paginator must cut against, in the page controller's
+    /// coordinates. The host is the only view guaranteed to have a real size.
+    var readingBand: CGRect {
+        let top = textInsets.top
+        let bottom = textInsets.bottom
+        return CGRect(
+            x: textInsets.left,
+            y: top,
+            width: max(view.bounds.width - textInsets.left - textInsets.right, 1),
+            height: max(view.bounds.height - top - bottom, 1)
+        )
+    }
+    /// The band insets the host was most recently given. A format that keeps
+    /// its own margins (EPUB's column width) needs them back.
+    var textInsetsForPages: UIEdgeInsets { textInsets }
+    /// Last band handed to `onReadingBand`, so a layout pass that changed
+    /// nothing does not re-paginate the whole chapter.
+    private var reportedReadingBand: CGSize = .zero
     private var currentIndex = 0
-    private let isCurl: Bool
+    private(set) var isCurl: Bool
     private var controller: UIPageViewController?
     private var isSyncingIndex = false
     private var syncGeneration = 0
+    /// Held so a freshly installed page controller can be told its pan must
+    /// wait for this recogniser.
+    private weak var longPress: UILongPressGestureRecognizer?
     /// The page list version last applied. A page source can rebuild itself
     /// (EPUB measures a chapter and every later flat index shifts), and the
     /// cached pages are keyed by that old flat index.
@@ -99,8 +131,6 @@ final class PagedHostViewController: UIViewController,
     /// Current page plus two on each side. Three (one each side) meant every
     /// turn back had already evicted the page it needed and rebuilt it.
     private static let pageCacheLimit = 5
-    /// One clock for the whole reader: two pages can both see the same tap.
-    private var lastDoubleTapAt: Date?
 
     /// Seen by the page under the finger. Weak, because the page controller
     /// owns pages and the host owns the controller.
@@ -123,8 +153,40 @@ final class PagedHostViewController: UIViewController,
         // bounds, so the fold is still correct while the backdrop is not cut.
         view.clipsToBounds = false
 
-        // Slide and curl are the SAME reader: one paged model, one page
-        // controller, only the transition style differs.
+        installPageController()
+
+        // The target app owns taps with a custom recogniser: a horizontal
+        // drag cancels its tap path before it can turn a page twice.
+        let pagingTap = ReaderPagingTapGestureRecognizer(target: self, action: #selector(handlePagingTap(_:)))
+        pagingTap.delegate = gestureDelegate
+        view.addGestureRecognizer(pagingTap)
+
+        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.5
+        longPress.delegate = gestureDelegate
+        view.addGestureRecognizer(longPress)
+        self.longPress = longPress
+        makePagePanWaitForLongPress()
+    }
+
+    /// The page pan must wait for a deliberate press so word selection is not
+    /// lost to the page controller before the long press can begin.
+    ///
+    /// Runs again on every controller install: swapping slide ↔ curl builds a
+    /// brand-new `UIPageViewController`, and its pan is a new object that the
+    /// `viewDidLoad` pass never saw. Without this the failure relation — and
+    /// with it reliable word selection — only survived the first style.
+    private func makePagePanWaitForLongPress() {
+        guard let longPress, let controller else { return }
+        for recognizer in controller.view.gestureRecognizers where recognizer is UIPanGestureRecognizer {
+            recognizer.require(toFail: longPress)
+        }
+    }
+
+    /// Slide and curl are the SAME reader: one paged model, one page
+    /// controller, only the transition style differs. The style is fixed at
+    /// init, so this runs again whenever the reader swaps it.
+    private func installPageController() {
         let controller = UIPageViewController(
             transitionStyle: isCurl ? .pageCurl : .scroll,
             navigationOrientation: .horizontal,
@@ -135,35 +197,101 @@ final class PagedHostViewController: UIViewController,
         controller.view.backgroundColor = .clear
         controller.view.frame = view.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-
+        // Under the gestures the host installed once in `viewDidLoad`.
+        view.insertSubview(controller.view, at: 0)
         addChild(controller)
-        view.addSubview(controller.view)
         controller.didMove(toParent: self)
         self.controller = controller
+        makePagePanWaitForLongPress()
+    }
 
-        // Exactly two recognisers, and a delegate that lets every gesture
-        // coexist: page turning belongs to the page controller itself, which
-        // is also what turns on a single tap.
-        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
-        doubleTap.numberOfTapsRequired = 2
-        doubleTap.delegate = gestureDelegate
-        view.addGestureRecognizer(doubleTap)
+    /// Swaps 平移 ↔ 仿真 without losing the page source.
+    ///
+    /// `UIPageViewController.transitionStyle` is fixed at init, so the only way
+    /// to change it is a new controller — but rebuilding the whole reader (what
+    /// `.id(...)` did) also threw away every measured column count, so a style
+    /// switch re-measured the entire book. The source here is untouched: it is
+    /// re-seated on the page the reader was looking at.
+    func setPageTurnStyle(isCurl: Bool) {
+        guard isCurl != self.isCurl else { return }
+        self.isCurl = isCurl
+        let previous = controller
+        // The old controller still owns its visible page and the neighbour a
+        // live turn was heading for; neither is guaranteed to still be in the
+        // cache, so they are released here rather than left to deallocation.
+        for child in previous?.viewControllers ?? [] {
+            (child as? PagedPageViewController).map(releaseChapter(of:))
+        }
+        previous?.dataSource = nil
+        previous?.delegate = nil
+        previous?.willMove(toParent: nil)
+        previous?.view.removeFromSuperview()
+        previous?.removeFromParent()
 
-        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
-        longPress.minimumPressDuration = 0.5
-        longPress.delegate = gestureDelegate
-        view.addGestureRecognizer(longPress)
+        let visible = currentIndex
+        clearPageCache()
+        installPageController()
+        guard let target = makePage(visible) else { return }
+        firstPage = target
+        currentIndex = visible
+        controller?.setViewControllers([target], direction: .forward, animated: false)
     }
 
     // MARK: - Gestures
 
-    @objc private func handleDoubleTap() {
-        reportDoubleTap()
+    @objc private func handlePagingTap(_ gesture: ReaderPagingTapGestureRecognizer) {
+        guard gesture.state == .ended else { return }
+        let point = gesture.location(in: view)
+        let bounds = view.bounds
+        guard bounds.width > 0, bounds.height > 0 else { return }
+
+        // `UIPageViewController(.pageCurl)` already turns a side tap into a
+        // page turn by itself. Posting our own turn for a side tap as well
+        // would advance twice, so in curl the host only claims the centre —
+        // the one region the system leaves alone. `(.scroll)` does no such
+        // thing: it turns on a drag only, so a side tap there is ours to
+        // answer or paging stops responding to a tap entirely.
+        let region = readerTapRegion(at: point, in: bounds)
+        if isCurl, region != .toggleChrome { return }
+        switch region {
+        case .previous: turnPage(by: -1)
+        case .next: turnPage(by: 1)
+        case .toggleChrome: postReaderTapRegion(at: point, in: bounds)
+        }
     }
 
-    /// A word is only ever selected by a long press: a tap turns the page and
-    /// a double tap opens the bar, both of which the platform used to answer
-    /// by selecting text.
+    /// Moves one page from a tap. The paged surfaces used to rely on the outer
+    /// container hearing a notification and re-applying a page index, but the
+    /// host owns the live controller: driving it here keeps a side tap
+    /// instant, and leaves `onPageChanged` as the only report path.
+    func turnPage(by delta: Int) {
+        guard let source, !isSyncingIndex else { return }
+        let total = max(source.pageCount, 1)
+        let target = min(max(currentIndex + delta, 0), total - 1)
+        guard target != currentIndex, let page = makePage(target) else { return }
+        let direction: UIPageViewController.NavigationDirection = delta > 0 ? .forward : .reverse
+        currentIndex = target
+        isSyncingIndex = true
+        syncGeneration += 1
+        let syncToken = syncGeneration
+        firstPage = page
+        controller?.setViewControllers([page], direction: direction, animated: true) { [weak self] _ in
+            guard let self, self.syncGeneration == syncToken else { return }
+            self.isSyncingIndex = false
+        }
+        // UIKit does not guarantee the completion runs when a transition is
+        // interrupted. Without a backstop a single interrupted turn would hold
+        // `isSyncingIndex` forever and every later side tap would be dropped.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, self.syncGeneration == syncToken else { return }
+            self.isSyncingIndex = false
+        }
+        onPageChanged?(target)
+    }
+
+    /// A word is only ever selected by a long press: taps turn pages and
+    /// toggle the bar, both of which the platform used to answer by selecting
+    /// text.
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
         guard let page = firstPage,
@@ -190,12 +318,21 @@ final class PagedHostViewController: UIViewController,
             live.view.frame = view.bounds
         }
         for page in controller?.viewControllers?.compactMap({ $0 as? PagedPageViewController }) ?? [] {
-            page.layoutSheet(insets: textInsets)
+            page.layoutSheet(in: readingBand)
+        }
+        // A host that has not been laid out yet has no band. Reporting the 1x1
+        // floor would make every paginator cut a whole chapter against a single
+        // pixel and then throw that work away on the next pass.
+        let band = readingBand.size
+        if band.width > 1, band.height > 1, band != reportedReadingBand {
+            reportedReadingBand = band
+            onReadingBand?(band)
         }
     }
 
     /// SwiftUI is taking the reader down.
     func tearDown() {
+        releaseControllerPages()
         controller?.dataSource = nil
         controller?.delegate = nil
         clearPageCache()
@@ -222,7 +359,7 @@ final class PagedHostViewController: UIViewController,
         self.textInsets = textInsets
 
         for visible in controller?.viewControllers ?? [] {
-            (visible as? PagedPageViewController)?.layoutSheet(insets: textInsets)
+            (visible as? PagedPageViewController)?.layoutSheet(in: readingBand)
         }
 
         let total = max(source?.pageCount ?? 1, 1)
@@ -261,32 +398,32 @@ final class PagedHostViewController: UIViewController,
         view.setNeedsLayout()
     }
 
-    func reportDoubleTap() {
-        let now = Date()
-        if let last = lastDoubleTapAt, now.timeIntervalSince(last) < 0.25 { return }
-        lastDoubleTapAt = now
-        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-    }
-
     // MARK: - Pages
 
     private func makePage(_ index: Int) -> PagedPageViewController? {
         guard let source, source.pageCount > 0 else { return nil }
         let clamped = min(max(index, 0), source.pageCount - 1)
         if let cached = pageCache[clamped] {
-            cached.layoutSheet(insets: textInsets)
+            // The theme can change under a cached page: a colour-only switch
+            // keeps the same source and font, so nothing else rebuilds it.
+            cached.pageBackgroundColor = source.pageBackground
+            cached.page.backgroundColor = source.pageBackground
+            cached.layoutSheet(in: readingBand)
             return cached
         }
         guard let page = source.pageView(at: clamped) else { return nil }
         page.backgroundColor = source.pageBackground
+        let paperColor = source.pageBackground
         let pageController = PagedPageViewController(index: clamped, page: page)
+        pageController.loadViewIfNeeded()
+        pageController.pageBackgroundColor = paperColor
         pageController.loadViewIfNeeded()
         // Force the sheet geometry before Core Text lays out: `loadViewIfNeeded`
         // alone runs the layout with an empty frame, and the text stayed
         // invisible until something forced a second pass.
         pageController.view.setNeedsLayout()
         pageController.view.layoutIfNeeded()
-        pageController.layoutSheet(insets: textInsets)
+        pageController.layoutSheet(in: readingBand)
         pageCache[clamped] = pageController
         evictPages(keeping: clamped)
         return pageController
@@ -316,9 +453,37 @@ final class PagedHostViewController: UIViewController,
         // that abort is what crashed the reader on the way out. Its pages still
         // hold their own leases, so they retire when it lets them go.
         for cached in pageCache.values {
-            (cached.page as? NativeEPUBPageView)?.releaseChapterIfNeeded()
+            releaseChapter(of: cached)
         }
         pageCache.removeAll()
+    }
+
+    /// PNG-style pages (EPUB) are frozen to a still before the system curls
+    /// them: a live `WKWebView` renders out of process and cannot supply a
+    /// texture on every frame of a curl. Text and PDF pages draw in-process,
+    /// so they are left alone.
+    private func freezeForCurl(_ page: PagedPageViewController) {
+        guard isCurl else { return }
+        (page.page as? NativeEPUBPageView)?.freezeForCurl()
+    }
+
+    /// Hands an EPUB page's chapter lease back. A page the page controller is
+    /// still showing may no longer be in `pageCache` — the cache evicts by
+    /// distance and the controller keeps its own — so every release path sweeps
+    /// the controller's own list as well.
+    private func releaseChapter(of page: PagedPageViewController) {
+        (page.page as? NativeEPUBPageView)?.releaseChapterIfNeeded()
+    }
+
+    /// Releases the pages the page controller is holding right now. Run before
+    /// the controller goes away: `NativeEPUBPageView` has no `deinit` fallback
+    /// (a `@MainActor` one may not touch isolated state), so anything not
+    /// released here keeps its chapter and its WebContent process alive.
+    private func releaseControllerPages() {
+        guard let live = controller else { return }
+        for child in live.viewControllers ?? [] {
+            (child as? PagedPageViewController).map(releaseChapter(of:))
+        }
     }
 
     // MARK: - Data source / delegate
@@ -328,6 +493,7 @@ final class PagedHostViewController: UIViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
         guard let current = viewController as? PagedPageViewController else { return nil }
+        freezeForCurl(current)
         return makePage(current.index - 1)
     }
 
@@ -336,6 +502,7 @@ final class PagedHostViewController: UIViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
         guard let current = viewController as? PagedPageViewController else { return nil }
+        freezeForCurl(current)
         return makePage(current.index + 1)
     }
 
@@ -348,7 +515,12 @@ final class PagedHostViewController: UIViewController,
         // A cancelled turn leaves the reader on the page they never left:
         // keeping its anchor would re-seat them there on the next re-measure.
         guard completed else {
-                return
+            // The page never left, so nothing on it should stay frozen.
+            for visible in pageViewController.viewControllers ?? [] {
+                (visible as? PagedPageViewController)?.page
+                    .map { ($0 as? NativeEPUBPageView)?.unfreezeAfterCurl() }
+            }
+            return
         }
         guard !isSyncingIndex,
               let visible = pageViewController.viewControllers?.first as? PagedPageViewController,
@@ -357,20 +529,13 @@ final class PagedHostViewController: UIViewController,
             return
         }
         DiagLog.write("page turned: \(currentIndex) -> \(visible.index)")
+        // The turn is over: the new page shows its live column again.
+        (visible.page as? NativeEPUBPageView)?.unfreezeAfterCurl()
         currentIndex = visible.index
         firstPage = visible
         evictPages(keeping: visible.index)
         onPageChanged?(visible.index)
     }
-}
-
-/// Lets every recogniser run alongside every other one, so the page
-/// controller's own pan is never cancelled by the two gestures above.
-private final class SimultaneousGestureDelegate: NSObject, UIGestureRecognizerDelegate {
-    func gestureRecognizer(
-        _: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer
-    ) -> Bool { true }
 }
 
 #endif

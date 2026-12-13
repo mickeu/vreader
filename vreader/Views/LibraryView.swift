@@ -60,6 +60,10 @@ struct LibraryView: View {
     /// Feature #60 WI-9: raw search text. Empty unless the search bar
     /// is open and the user has typed. `LibraryContainerModel` trims it.
     @State private var searchQuery: String = ""
+    @State private var libraryTXTSearchViewModel = LibraryTXTSearchViewModel()
+    /// The in-flight index open for the current query; the generation it
+    /// belongs to lives in the view model.
+    @State private var libraryTXTSearchPreparation: Task<Void, Never>?
     /// Feature #60 WI-9: whether the toggleable search bar is shown.
     @State private var isSearchVisible: Bool = false
     @State var collectionRecords: [CollectionRecord] = []
@@ -162,6 +166,16 @@ struct LibraryView: View {
                 if !newPath.isEmpty { BookPrewarmer.cancelAll() }
                 // Reset chrome visibility when returning from reader (bug #72)
                 if newPath.isEmpty { isPushingReader = false }
+                // Opening a book leaves the library behind the reader, so the
+                // scan keeps running: stopping it there would hand back a
+                // result set silently missing its tail. Coming back to the
+                // root re-runs the query when the previous pass was cut short,
+                // so the results on screen are always the whole library's.
+                if newPath.isEmpty,
+                   !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   !libraryTXTSearchViewModel.hasCompleted {
+                    startLibraryTXTSearch(searchQuery)
+                }
             }
             .onChange(of: viewModel.isEmpty) { _, isEmpty in
                 // When the last book is removed, the Search pill is
@@ -171,7 +185,11 @@ struct LibraryView: View {
                 if isEmpty {
                     isSearchVisible = false
                     searchQuery = ""
+                    libraryTXTSearchViewModel.cancel()
                 }
+            }
+            .onChange(of: searchQuery) { _, query in
+                startLibraryTXTSearch(query)
             }
             .onReceive(NotificationCenter.default.publisher(
                 for: .readerBookTranslationProgressDidChange)) { notification in
@@ -280,6 +298,13 @@ struct LibraryView: View {
                 if isSearchVisible {
                     LibrarySearchBar(query: $searchQuery)
                         .padding(.bottom, 12)
+                    if containerModel.normalizedQuery != nil {
+                        LibraryTXTSearchResultsView(
+                            query: searchQuery,
+                            viewModel: libraryTXTSearchViewModel,
+                            onSelect: openBook(_:at:)
+                        )
+                    }
                 }
                 LibraryFilterChips(
                     activeFilter: $activeFilter,
@@ -433,7 +458,12 @@ struct LibraryView: View {
     private var libraryMenuItems: some View {
         Button {
             isSearchVisible.toggle()
-            if !isSearchVisible { searchQuery = "" }
+            if !isSearchVisible {
+                searchQuery = ""
+                libraryTXTSearchViewModel.cancel()
+                libraryTXTSearchPreparation?.cancel()
+                libraryTXTSearchPreparation = nil
+            }
         } label: {
             Label(L10n.text("library.search.title.author.content"), systemImage: "magnifyingglass")
         }
@@ -605,6 +635,60 @@ struct LibraryView: View {
     private func checkForBookSourceUpdates() async {
         // TODO: Wire up once books track their source URL and chapter count.
         // For now this is a no-op infrastructure hook for pull-to-refresh.
+    }
+
+    /// Opens the search index and starts the body search for one query.
+    ///
+    /// Opening the store is the expensive half and cannot be interrupted, so
+    /// the work is bound to a token: a query typed while an earlier one was
+    /// still opening discards that earlier result instead of letting it
+    /// finish late and restart the search for the text the reader has already
+    /// deleted.
+    private func startLibraryTXTSearch(_ query: String) {
+        libraryTXTSearchViewModel.cancel()
+        libraryTXTSearchPreparation?.cancel()
+        let token = libraryTXTSearchViewModel.claimPreparationToken()
+        let persistence = PersistenceActor(modelContainer: modelContext.container)
+        // Snapshot on the main actor: the task must not capture `viewModel`
+        // (a `@MainActor` class) across the detached-index hop — Swift 6's
+        // strict concurrency rejects the transfer.
+        let books = viewModel.books
+        let searchViewModel = libraryTXTSearchViewModel
+        libraryTXTSearchPreparation = Task { [searchViewModel, books] in
+            // The in-memory fallback is an EMPTY index: every book would come
+            // back "no match", which reads as "this word is not in your
+            // library". Better to say the index is unavailable than to answer
+            // a question nobody asked.
+            let opened = try? await Task.detached(priority: .userInitiated) {
+                try PersistentSearchIndex.makeStoreStrict()
+            }.value
+            guard let store = opened else {
+                await MainActor.run {
+                    guard searchViewModel.isCurrent(preparationToken: token) else { return }
+                    searchViewModel.markIndexUnavailable()
+                }
+                return
+            }
+            guard !Task.isCancelled else { return }
+            let backend = LibrarySearchBackendAdapter(
+                library: persistence,
+                index: store,
+                search: SearchService(store: store)
+            )
+            await MainActor.run {
+                guard searchViewModel.isCurrent(preparationToken: token) else { return }
+                searchViewModel.beginSearch(
+                    query: query,
+                    books: books,
+                    backend: backend
+                )
+            }
+        }
+    }
+
+    private func openBook(_ book: LibraryBookItem, at locator: Locator) {
+        ReaderPositionHandoff.shared.record(locator, forKey: book.fingerprintKey)
+        openBook(book)
     }
 
     // MARK: - Navigation (bug #72)

@@ -464,6 +464,7 @@ struct EPUBReaderContainerView: View {
         .onChange(of: settingsStore?.theme) { _, _ in refreshPhotoBackgroundImage() }
         .onChange(of: settingsStore?.useCustomBackground) { _, _ in refreshPhotoBackgroundImage() }
         .onChange(of: settingsStore?.customBackgroundRevision) { _, _ in refreshPhotoBackgroundImage() }
+        .onChange(of: settingsStore?.textureStyle) { _, _ in refreshPhotoBackgroundImage() }
         // Feature #71 WI-6b-i hard-block (Gate-4 round-2): live mode-switching is
         // not supported until WI-6b-iii (coordinator teardown + observer-script
         // swap + window rebuild). If the reader leaves `.scroll` after continuous
@@ -560,7 +561,11 @@ struct EPUBReaderContainerView: View {
     private func refreshPhotoBackgroundImage() {
         guard let store = settingsStore,
               store.effectiveTheme(for: colorScheme).usesBackgroundImage,
-              store.useCustomBackground else {
+              store.useCustomBackground,
+              // The photo is only painted under the image texture, so any other
+              // texture must drop it — otherwise EPUB keeps a photo the rest of
+              // the reader has already switched away from.
+              store.textureStyle == ReaderPaperTexture.image.rawValue else {
             photoBackgroundDataURL = nil
             return
         }
@@ -762,7 +767,12 @@ struct EPUBReaderContainerView: View {
                         // slider value. Clamped to the 12...64 text band.
                         fontSize: Self.calibratedEPUBFontSize(for: $0),
                         lineHeight: $0.typography.lineSpacing,
-                        letterSpacing: $0.typography.cjkSpacing ? $0.typography.fontSize * 0.05 / $0.typography.fontSize : 0,
+                        letterSpacing: $0.typography.characterSpacing > 0
+                            ? $0.typography.characterSpacing / $0.typography.fontSize
+                            : ($0.typography.cjkSpacing ? 0.05 : 0),
+                        paragraphSpacing: $0.typography.paragraphSpacing,
+                        pageMargin: $0.typography.pageMargin,
+                        firstLineIndentCharacters: $0.typography.firstLineIndentCharacters,
                         fontFamily: $0.typography.fontFamily,
                         // Feature #60 WI-12 (#795): the Photo theme's
                         // background image. Cached in `@State` (see

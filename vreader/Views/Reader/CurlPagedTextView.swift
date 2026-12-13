@@ -27,19 +27,24 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
     let topInset: CGFloat
     let bottomInset: CGFloat
     let onPageChanged: (Int) -> Void
+    /// Fires once the host knows its real reading band. The paginator cuts
+    /// pages with exactly this rectangle, so what it lays out and what the
+    /// page draws cannot drift apart.
+    let onReadingBand: (CGSize) -> Void
 
     private var insets: UIEdgeInsets {
         UIEdgeInsets(
             top: topInset,
-            left: ReaderTextMetrics.textInset,
+            left: config.pageMargin,
             bottom: bottomInset,
-            right: ReaderTextMetrics.textInset
+            right: config.pageMargin
         )
     }
 
     func makeUIViewController(context: Context) -> PagedHostViewController {
         let host = PagedHostViewController(isCurl: isCurl)
         host.onPageChanged = onPageChanged
+        host.onReadingBand = onReadingBand
         host.onSelectWord = { word, offset, text in
             // Same notification the scrolling surface posts, so paged and
             // scrolling show one card for one gesture.
@@ -64,6 +69,8 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ host: PagedHostViewController, context: Context) {
+        host.onReadingBand = onReadingBand
+        host.setPageTurnStyle(isCurl: isCurl)
         host.onPageChanged = onPageChanged
         context.coordinator.host = host
         host.apply(
@@ -92,7 +99,9 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
            // old source hands out are wrong for the new one.
            existing.config.fontSize == config.fontSize,
            existing.config.fontName == config.fontName,
-           existing.config.lineSpacing == config.lineSpacing {
+           existing.config.lineSpacing == config.lineSpacing,
+           existing.config.paragraphSpacing == config.paragraphSpacing,
+           existing.config.pageMargin == config.pageMargin {
             return existing
         }
         let source = TextPageSource(

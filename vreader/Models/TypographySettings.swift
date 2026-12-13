@@ -65,6 +65,22 @@ struct TypographySettings: Codable, Sendable, Equatable {
     /// Allowed line spacing multiplier range.
     static let lineSpacingRange: ClosedRange<CGFloat> = 1.0...2.0
 
+    /// Paragraph spacing in em (multiplied by fontSize). 0 = no extra gap.
+    static let paragraphSpacingRange: ClosedRange<CGFloat> = 0...2.0
+    static let defaultParagraphSpacing: CGFloat = 0
+
+    /// Horizontal reading margin in points.
+    static let pageMarginRange: ClosedRange<CGFloat> = 8...40
+    static let defaultPageMargin: CGFloat = 16
+
+    /// Extra tracking between CJK glyphs, in points. 0 = untouched.
+    static let characterSpacingRange: ClosedRange<CGFloat> = 0...4
+    static let defaultCharacterSpacing: CGFloat = 0
+
+    /// First-line indent, expressed in characters so it follows the font size.
+    static let firstLineIndentRange: ClosedRange<CGFloat> = 0...2
+    static let defaultFirstLineIndentCharacters: CGFloat = 2
+
     // MARK: - Properties
 
     /// Font size in points. Clamped to `fontSizeRange`.
@@ -79,6 +95,31 @@ struct TypographySettings: Codable, Sendable, Equatable {
         set { _lineSpacing = Self.clamp(newValue, to: Self.lineSpacingRange) }
     }
 
+    /// Paragraph spacing in em. Clamped to `paragraphSpacingRange`.
+    var paragraphSpacing: CGFloat {
+        get { _paragraphSpacing }
+        set { _paragraphSpacing = Self.clamp(newValue, to: Self.paragraphSpacingRange) }
+    }
+
+    /// Horizontal reading margin in points. Clamped to `pageMarginRange`.
+    var pageMargin: CGFloat {
+        get { _pageMargin }
+        set { _pageMargin = Self.clamp(newValue, to: Self.pageMarginRange) }
+    }
+
+    /// Extra tracking between CJK glyphs, in points. Clamped to `characterSpacingRange`.
+    var characterSpacing: CGFloat {
+        get { _characterSpacing }
+        set { _characterSpacing = Self.clamp(newValue, to: Self.characterSpacingRange) }
+    }
+
+    /// First-line indent measured in characters, not points. Clamped to
+    /// `firstLineIndentRange`; 0 disables the indent entirely.
+    var firstLineIndentCharacters: CGFloat {
+        get { _firstLineIndentCharacters }
+        set { _firstLineIndentCharacters = Self.clamp(newValue, to: Self.firstLineIndentRange) }
+    }
+
     /// Selected font family.
     var fontFamily: ReaderFontFamily
 
@@ -89,17 +130,29 @@ struct TypographySettings: Codable, Sendable, Equatable {
 
     private var _fontSize: CGFloat
     private var _lineSpacing: CGFloat
+    private var _paragraphSpacing: CGFloat
+    private var _pageMargin: CGFloat
+    private var _characterSpacing: CGFloat
+    private var _firstLineIndentCharacters: CGFloat
 
     // MARK: - Init
 
     init(
         fontSize: CGFloat = TypographySettings.defaultFontSize,
         lineSpacing: CGFloat = 1.4,
+        paragraphSpacing: CGFloat = TypographySettings.defaultParagraphSpacing,
+        pageMargin: CGFloat = TypographySettings.defaultPageMargin,
+        characterSpacing: CGFloat = TypographySettings.defaultCharacterSpacing,
+        firstLineIndentCharacters: CGFloat = TypographySettings.defaultFirstLineIndentCharacters,
         fontFamily: ReaderFontFamily = .system,
         cjkSpacing: Bool = false
     ) {
         self._fontSize = Self.clamp(fontSize, to: Self.fontSizeRange)
         self._lineSpacing = Self.clamp(lineSpacing, to: Self.lineSpacingRange)
+        self._paragraphSpacing = Self.clamp(paragraphSpacing, to: Self.paragraphSpacingRange)
+        self._pageMargin = Self.clamp(pageMargin, to: Self.pageMarginRange)
+        self._characterSpacing = Self.clamp(characterSpacing, to: Self.characterSpacingRange)
+        self._firstLineIndentCharacters = Self.clamp(firstLineIndentCharacters, to: Self.firstLineIndentRange)
         self.fontFamily = fontFamily
         self.cjkSpacing = cjkSpacing
     }
@@ -109,6 +162,10 @@ struct TypographySettings: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case fontSize
         case lineSpacing
+        case paragraphSpacing
+        case pageMargin
+        case characterSpacing
+        case firstLineIndentCharacters
         case fontFamily
         case cjkSpacing
     }
@@ -117,8 +174,20 @@ struct TypographySettings: Codable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let rawFontSize = (try? container.decodeIfPresent(CGFloat.self, forKey: .fontSize)) ?? Self.defaultFontSize
         let rawLineSpacing = (try? container.decodeIfPresent(CGFloat.self, forKey: .lineSpacing)) ?? 1.4
+        let rawParagraphSpacing = (try? container.decodeIfPresent(CGFloat.self, forKey: .paragraphSpacing)) ?? Self.defaultParagraphSpacing
+        let rawPageMargin = (try? container.decodeIfPresent(CGFloat.self, forKey: .pageMargin)) ?? Self.defaultPageMargin
+        let rawCharacterSpacing = (try? container.decodeIfPresent(CGFloat.self, forKey: .characterSpacing)) ?? Self.defaultCharacterSpacing
+        // A book read before this control existed must keep the typography it
+        // was read with. Only a payload that carries the key can express an
+        // intent; a missing key is an older settings blob, not a request for
+        // the new default.
+        let rawIndent = (try? container.decodeIfPresent(CGFloat.self, forKey: .firstLineIndentCharacters)) ?? 0
         self._fontSize = Self.clamp(rawFontSize, to: Self.fontSizeRange)
         self._lineSpacing = Self.clamp(rawLineSpacing, to: Self.lineSpacingRange)
+        self._paragraphSpacing = Self.clamp(rawParagraphSpacing, to: Self.paragraphSpacingRange)
+        self._pageMargin = Self.clamp(rawPageMargin, to: Self.pageMarginRange)
+        self._characterSpacing = Self.clamp(rawCharacterSpacing, to: Self.characterSpacingRange)
+        self._firstLineIndentCharacters = Self.clamp(rawIndent, to: Self.firstLineIndentRange)
         // Decode fontFamily with fallback to .system for unknown raw values
         if let rawFamily = try? container.decodeIfPresent(String.self, forKey: .fontFamily),
            let family = ReaderFontFamily(rawValue: rawFamily) {
@@ -133,6 +202,10 @@ struct TypographySettings: Codable, Sendable, Equatable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(_fontSize, forKey: .fontSize)
         try container.encode(_lineSpacing, forKey: .lineSpacing)
+        try container.encode(_paragraphSpacing, forKey: .paragraphSpacing)
+        try container.encode(_pageMargin, forKey: .pageMargin)
+        try container.encode(_characterSpacing, forKey: .characterSpacing)
+        try container.encode(_firstLineIndentCharacters, forKey: .firstLineIndentCharacters)
         try container.encode(fontFamily, forKey: .fontFamily)
         try container.encode(cjkSpacing, forKey: .cjkSpacing)
     }
@@ -142,6 +215,10 @@ struct TypographySettings: Codable, Sendable, Equatable {
     static func == (lhs: TypographySettings, rhs: TypographySettings) -> Bool {
         lhs._fontSize == rhs._fontSize
             && lhs._lineSpacing == rhs._lineSpacing
+            && lhs._paragraphSpacing == rhs._paragraphSpacing
+            && lhs._pageMargin == rhs._pageMargin
+            && lhs._characterSpacing == rhs._characterSpacing
+            && lhs._firstLineIndentCharacters == rhs._firstLineIndentCharacters
             && lhs.fontFamily == rhs.fontFamily
             && lhs.cjkSpacing == rhs.cjkSpacing
     }

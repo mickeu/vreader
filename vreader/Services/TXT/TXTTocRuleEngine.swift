@@ -64,8 +64,7 @@ enum TXTTocRuleEngine {
                 options: [.anchorsMatchLines]
             ) else { continue }
 
-            let range = NSRange(sample.startIndex..., in: sample)
-            let count = regex.numberOfMatches(in: sample, range: range)
+            let count = chapterMatches(in: sample, regex: regex).count
 
             if count > bestCount {
                 bestCount = count
@@ -99,7 +98,7 @@ enum TXTTocRuleEngine {
 
         let nsString = text as NSString
         let fullRange = NSRange(location: 0, length: nsString.length)
-        let matches = regex.matches(in: text, range: fullRange)
+        let matches = chapterMatches(in: text, regex: regex)
 
         var entries: [TOCEntry] = []
 
@@ -130,6 +129,30 @@ enum TXTTocRuleEngine {
 
         return entries
     }
+
+    /// Removes lines that quote a chapter in body text, e.g. “第3章的内容”.
+    private static func chapterMatches(
+        in text: String,
+        regex: NSRegularExpression
+    ) -> [NSTextCheckingResult] {
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.matches(in: text, range: range).filter { match in
+            let lineRange = (text as NSString).lineRange(for: match.range)
+            let line = (text as NSString).substring(with: lineRange)
+            return bodyReferenceRegex.firstMatch(
+                in: line,
+                range: NSRange(line.startIndex..., in: line)
+            ) == nil
+        }
+    }
+
+    /// Body-text references are not chapter titles.
+    private static let bodyReferenceRegex: NSRegularExpression = {
+        // Rule B: 第3章的内容 / 第一章里 / 第十节中 / 第两回课
+        try! NSRegularExpression(
+            pattern: #"^第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+\s*[章回节](?:的|里|中|课)"#
+        )
+    }()
 }
 
 // MARK: - Rule Definitions (Private)
@@ -155,7 +178,7 @@ private extension TXTTocRuleEngine {
                 //     which opens by repeating the chapter name looks
                 //     ("第268章击穿外太空的金刚镯"轰……""). On /tmp/book8.txt
                 //     this yields exactly the 309 real chapters.
-                rule: #"^[ 　\t]{0,4}(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|第\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+?\s{0,4}(?:章|节(?!课)|卷|集(?![合和])|部(?![分赛游])|篇(?!张)))(?:[ 　\t]*[：:、.．][ 　\t]*[^\n]{0,30}|[ 　\t]+[^\n]{0,30}|(?!.*[\"“”「」『』…，。！？、；：,.;:])[^\s]{0,16})[ \t]*$"#,
+                rule: #"^[ 　\t]{0,4}(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|第\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+?\s{0,4}(?:章|节(?!课)|卷|集(?![合和])|部(?![分赛游])|篇(?!张)))(?:[ 　\t]*[：:、.．][ 　\t]*[^\n]{0,30}|[ 　\t]+[^\n]{0,30}|(?!.*[\"“”「」『』…，。！？、；：,.;:])[^\s]{0,16})[ \t]*$"#,
                 example: "第一章 标题",
                 serialNumber: 1
             ),
@@ -163,7 +186,7 @@ private extension TXTTocRuleEngine {
                 id: 2,
                 enabled: true,
                 name: "中文数字章节",
-                rule: #"^[ 　\t]{0,4}[第（\(]?\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+?\s{0,4}[章节卷集部篇回话]\s?.{0,30}$"#,
+                rule: #"^[ 　\t]{0,4}[第（\(]?\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+?\s{0,4}[章节卷集部篇回话]\s?.{0,30}$"#,
                 example: "第123章 标题",
                 serialNumber: 2
             ),
@@ -171,7 +194,7 @@ private extension TXTTocRuleEngine {
                 id: 3,
                 enabled: true,
                 name: "英文Chapter/Section/Part",
-                rule: #"^[ 　\t]{0,4}(?:[Cc]hapter|[Ss]ection|[Pp]art|[Ee]pisode)\s{0,4}\d{1,4}.{0,30}$"#,
+                rule: #"^[ 　\t]{0,4}(?:[Cc]hapter|[Ss]ection|[Pp]art|[Ee]pisode)\s{0,4}[0-9０-９IVXLCDM]{1,16}(?:\s|[:：.．]|$).{0,30}$"#,
                 example: "Chapter 1 Title",
                 serialNumber: 3
             ),
@@ -203,7 +226,7 @@ private extension TXTTocRuleEngine {
                 id: 7,
                 enabled: true,
                 name: "中文卷/篇/部/集",
-                rule: #"^[ 　\t]{0,4}(?:卷|篇|部|集)\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+.{0,30}$"#,
+                rule: #"^[ 　\t]{0,4}(?:第\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+\s{0,4}[卷部集]|[卷部集]\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+)(?:\s+.+|[:：].*|$)"#,
                 example: "卷五 开源盛世",
                 serialNumber: 7
             ),
@@ -334,7 +357,7 @@ private extension TXTTocRuleEngine {
                 id: 23,
                 enabled: true,
                 name: "中文回/话",
-                rule: #"^[ 　\t]{0,4}第\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+?\s{0,4}[回话].{0,30}$"#,
+                rule: #"^[ 　\t]{0,4}第\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+?\s{0,4}[回话].{0,30}$"#,
                 example: "第一回 标题",
                 serialNumber: 23
             ),

@@ -62,6 +62,9 @@ extension ReaderThemeV2 {
         fontSize: CGFloat,
         lineHeight: CGFloat = 1.6,
         letterSpacing: CGFloat = 0,
+        paragraphSpacing: CGFloat = TypographySettings.defaultParagraphSpacing,
+        pageMargin: CGFloat = TypographySettings.defaultPageMargin,
+        firstLineIndentCharacters: CGFloat = 0,
         fontFamily: ReaderFontFamily = .system,
         backgroundImageURL: URL? = nil
     ) -> String {
@@ -77,6 +80,10 @@ extension ReaderThemeV2 {
         let ls = letterSpacing > 0
             ? String(format: "%.2fem", letterSpacing)
             : "normal"
+        let paragraphGap = String(format: "%.2fem", paragraphSpacing)
+        let horizontalMargin = String(format: "%.0fpx", pageMargin)
+        // Indent in em so it tracks the font size the way CJK typesetting expects.
+        let indentEm = String(format: "%.2fem", firstLineIndentCharacters)
         let fontStack = ReaderTypography.cssFontStack(for: fontFamily)
 
         let imageRule = Self.backgroundImageRule(
@@ -119,8 +126,16 @@ extension ReaderThemeV2 {
         }\
         body { \
           background-color: \(paperBG) !important; \
-          padding: 2em 16px !important; \
+          padding: 2em \(horizontalMargin) !important; \
           margin: 0 !important; \
+        }\
+        /* Body copy only. A blanket `p` rule with !important also re-indents
+           verse, captions, epigraphs and list items the book laid out itself,
+           so the rule is scoped to paragraphs that read as prose and then
+           cancelled back out inside the containers that are not prose. */
+        p { margin-bottom: \(paragraphGap) !important; text-indent: \(indentEm) !important; }\
+        blockquote p, figcaption p, li p, td p, th p, .center p, .centered p, .copyright p { \
+          text-indent: 0 !important; \
         }\
         p, div, span, li, td, th, dd, dt, blockquote, figcaption, section, article, aside, main, header, footer, figure, font { \
           font-size: inherit !important; \

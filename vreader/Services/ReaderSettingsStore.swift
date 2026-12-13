@@ -19,6 +19,10 @@ final class ReaderSettingsStore {
     /// follows the device Light/Dark appearance (light→paper, dark→dark)
     /// instead of the manually-picked theme.
     static let followSystemAppearanceKey = "reader.follow.system.appearance"
+    static let paperColorIndexKey = "reader.theme.paper.color.index"
+    static let textureStyleKey = "reader.theme.texture.style"
+    static let textColorStyleKey = "reader.theme.text.color.style"
+    static let brightnessKey = "reader.theme.brightness"
 
     /// Canonical list of every UserDefaults key this store persists. Single
     /// source of truth so consumers that need to clear/enumerate reader settings
@@ -29,6 +33,7 @@ final class ReaderSettingsStore {
         themeKey, typographyKey, useCustomBackgroundKey, backgroundOpacityKey,
         epubLayoutKey, autoPageTurnKey, autoPageTurnIntervalKey,
         pageTurnAnimationKey, chineseConversionKey, followSystemAppearanceKey,
+        paperColorIndexKey, textureStyleKey, textColorStyleKey, brightnessKey,
     ]
 
     /// The reader color theme. Feature #60 WI-11: migrated from the
@@ -76,6 +81,14 @@ final class ReaderSettingsStore {
         didSet { guard !suppressPersistence else { return }; if let data = try? JSONEncoder().encode(typography) { defaults.set(data, forKey: Self.typographyKey) } }
     }
     var useCustomBackground: Bool { didSet { guard !suppressPersistence else { return }; defaults.set(useCustomBackground, forKey: Self.useCustomBackgroundKey) } }
+    var paperColorIndex: Int { didSet { guard !suppressPersistence else { return }; defaults.set(paperColorIndex, forKey: Self.paperColorIndexKey) } }
+    var textureStyle: String { didSet { guard !suppressPersistence else { return }; defaults.set(textureStyle, forKey: Self.textureStyleKey) } }
+    var textColorStyle: String { didSet { guard !suppressPersistence else { return }; defaults.set(textColorStyle, forKey: Self.textColorStyleKey) } }
+    var brightness: Double {
+        get { _brightness }
+        set { _brightness = min(max(newValue, 0.35), 1.0); if !suppressPersistence { defaults.set(_brightness, forKey: Self.brightnessKey) } }
+    }
+    private var _brightness: Double
     var backgroundOpacity: Double {
         get { _backgroundOpacity }
         set { _backgroundOpacity = min(max(newValue, 0.0), 1.0); if !suppressPersistence { defaults.set(_backgroundOpacity, forKey: Self.backgroundOpacityKey) } }
@@ -117,6 +130,10 @@ final class ReaderSettingsStore {
         // would route through the clamping setter for no benefit.
         self._autoPageTurnInterval = Self.loadAutoPageTurnInterval(defaults)
         self.useCustomBackground = defaults.bool(forKey: Self.useCustomBackgroundKey)
+        self.paperColorIndex = Self.loadPaperColorIndex(defaults)
+        self.textureStyle = Self.loadTextureStyle(defaults)
+        self.textColorStyle = Self.loadTextColorStyle(defaults)
+        self._brightness = Self.loadBrightness(defaults)
         self._backgroundOpacity = Self.loadBackgroundOpacity(defaults)
     }
 
@@ -173,6 +190,22 @@ final class ReaderSettingsStore {
     private static func loadBackgroundOpacity(_ defaults: UserDefaults) -> Double {
         min(max((defaults.object(forKey: backgroundOpacityKey) as? Double) ?? 0.15, 0.0), 1.0)
     }
+    private static func loadPaperColorIndex(_ defaults: UserDefaults) -> Int {
+        let value = defaults.object(forKey: paperColorIndexKey) as? Int ?? 1
+        return max(0, min(value, ReaderThemeAppearance.paperColors.count - 1))
+    }
+    private static func loadTextureStyle(_ defaults: UserDefaults) -> String {
+        let value = defaults.string(forKey: textureStyleKey) ?? ReaderPaperTexture.solid.rawValue
+        return ReaderPaperTexture(rawValue: value)?.rawValue ?? ReaderPaperTexture.solid.rawValue
+    }
+    private static func loadTextColorStyle(_ defaults: UserDefaults) -> String {
+        let value = defaults.string(forKey: textColorStyleKey) ?? ReaderTextColorStyle.automatic.rawValue
+        return ReaderTextColorStyle(rawValue: value)?.rawValue ?? ReaderTextColorStyle.automatic.rawValue
+    }
+    private static func loadBrightness(_ defaults: UserDefaults) -> Double {
+        let value = defaults.object(forKey: brightnessKey) as? Double ?? 1.0
+        return min(max(value, 0.35), 1.0)
+    }
     /// Bug #147: re-reads every key from UserDefaults and mirrors the
     /// values into this store. Used by `ReaderSettingsPanel` after
     /// disabling a per-book override — the override file is deleted but
@@ -206,6 +239,14 @@ final class ReaderSettingsStore {
         if autoPageTurnInterval != newInterval { autoPageTurnInterval = newInterval }
         let newUseCustomBg = defaults.bool(forKey: Self.useCustomBackgroundKey)
         if useCustomBackground != newUseCustomBg { useCustomBackground = newUseCustomBg }
+        let newPaperColorIndex = Self.loadPaperColorIndex(defaults)
+        if paperColorIndex != newPaperColorIndex { paperColorIndex = newPaperColorIndex }
+        let newTextureStyle = Self.loadTextureStyle(defaults)
+        if textureStyle != newTextureStyle { textureStyle = newTextureStyle }
+        let newTextColorStyle = Self.loadTextColorStyle(defaults)
+        if textColorStyle != newTextColorStyle { textColorStyle = newTextColorStyle }
+        let newBrightness = Self.loadBrightness(defaults)
+        if brightness != newBrightness { brightness = newBrightness }
         let newOpacity = Self.loadBackgroundOpacity(defaults)
         if backgroundOpacity != newOpacity { backgroundOpacity = newOpacity }
     }
@@ -222,6 +263,12 @@ final class ReaderSettingsStore {
         if let t = ReaderThemeV2(recognized: resolved.themeName), t != theme { theme = t }
         if resolved.fontSize != typography.fontSize { typography.fontSize = resolved.fontSize }
         if resolved.lineSpacing != typography.lineSpacing { typography.lineSpacing = resolved.lineSpacing }
+        if resolved.paragraphSpacing != typography.paragraphSpacing { typography.paragraphSpacing = resolved.paragraphSpacing }
+        if resolved.pageMargin != typography.pageMargin { typography.pageMargin = resolved.pageMargin }
+        if resolved.characterSpacing != typography.characterSpacing { typography.characterSpacing = resolved.characterSpacing }
+        if resolved.firstLineIndentCharacters != typography.firstLineIndentCharacters {
+            typography.firstLineIndentCharacters = resolved.firstLineIndentCharacters
+        }
         if let f = ReaderFontFamily(rawValue: resolved.fontName), f != typography.fontFamily {
             typography.fontFamily = f
         }
@@ -254,8 +301,25 @@ final class ReaderSettingsStore {
         return key(style == .dark ? .dark : .paper)
     }
 
-    var uiBackgroundColor: UIColor { dynamicReaderColor { $0.backgroundColor } }
-    var uiTextColor: UIColor { dynamicReaderColor { $0.inkColor } }
+    func readerBackgroundColor(for scheme: ColorScheme) -> UIColor {
+        let base = ReaderThemeAppearance.baseColor(index: paperColorIndex, scheme: scheme)
+        return ReaderPaperTextureRenderer.background(
+            base: base,
+            texture: ReaderPaperTexture(rawValue: textureStyle) ?? .solid,
+            brightness: brightness,
+            isDark: scheme == .dark
+        )
+    }
+
+    func readerTextColor(for scheme: ColorScheme) -> UIColor {
+        ReaderThemeAppearance.textColor(
+            ReaderTextColorStyle(rawValue: textColorStyle) ?? .automatic,
+            over: readerBackgroundColor(for: scheme)
+        )
+    }
+
+    var uiBackgroundColor: UIColor { dynamicReaderColor { _ in readerBackgroundColor(for: .light) } }
+    var uiTextColor: UIColor { dynamicReaderColor { _ in readerTextColor(for: .light) } }
     var uiSecondaryTextColor: UIColor { dynamicReaderColor { $0.subColor } }
     /// Leading (point) for the *unified* font size — the anchor / preview
     /// metric. `ReaderSettingsPanel`'s live-preview `Text` reads this
@@ -280,7 +344,13 @@ final class ReaderSettingsStore {
     /// Feature #70: CJK inter-character spacing derived from a target's
     /// *calibrated* base glyph size (5% of it), so it tracks the calibrated
     /// glyph. `0` when CJK spacing is disabled.
+    ///
+    /// The explicit `characterSpacing` setting wins whenever it is non-zero:
+    /// that control exists on the settings card, and a slider that changes
+    /// nothing is worse than no slider. The calibrated 5% remains the fallback
+    /// so books read before the control existed keep their look.
     private func calibratedCJKLetterSpacing(for target: CalibrationTarget) -> CGFloat {
+        if typography.characterSpacing > 0 { return typography.characterSpacing }
         guard typography.cjkSpacing else { return 0 }
         return calibrator.calibratedSize(forUnified: typography.fontSize, target: target) * 0.05
     }
@@ -299,6 +369,9 @@ final class ReaderSettingsStore {
         MDRenderConfig(
             fontSize: calibrator.calibratedSize(forUnified: typography.fontSize, target: .md),
             lineSpacing: calibratedLineSpacingPoints(for: .md),
+            paragraphSpacing: typography.paragraphSpacing * calibrator.calibratedSize(forUnified: typography.fontSize, target: .md),
+            firstLineIndentCharacters: typography.firstLineIndentCharacters,
+            letterSpacing: calibratedCJKLetterSpacing(for: .md),
             textColor: uiTextColor,
             secondaryColor: uiSecondaryTextColor,
             codeBackgroundColor: theme.paperColor,
@@ -323,9 +396,13 @@ final class ReaderSettingsStore {
         var c = TXTViewConfig()
         c.fontSize = calibrator.calibratedSize(forUnified: typography.fontSize, target: .txt)
         c.lineSpacing = calibratedLineSpacingPoints(for: .txt)
-        c.textColor = resolvedTheme.inkColor
-        c.backgroundColor = resolvedTheme.backgroundColor
+        c.paragraphSpacing = typography.paragraphSpacing * c.fontSize
+        c.pageMargin = typography.pageMargin
+        c.textInset = UIEdgeInsets(top: 16, left: typography.pageMargin, bottom: 16, right: typography.pageMargin)
+        c.textColor = readerTextColor(for: theme.isDark ? .dark : .light)
+        c.backgroundColor = readerBackgroundColor(for: theme.isDark ? .dark : .light)
         c.letterSpacing = calibratedCJKLetterSpacing(for: .txt)
+        c.firstLineIndentCharacters = typography.firstLineIndentCharacters
         c.accentColor = resolvedTheme.accentColor
         c.chapterHeadingColor = resolvedTheme.subColor
         switch typography.fontFamily {

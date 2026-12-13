@@ -163,31 +163,30 @@ extension EPUBWebViewBridge {
             didReceive message: WKScriptMessage
         ) {
             if message.name == "contentTapHandler" {
-                if let body = message.body as? String, body == "doubleTap" {
-                    DiagLog.write("epub doubleTap paged=\(isPaged) continuous=\(continuousScroll != nil)")
-                    NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-                    return
-                }
-                // Bug #239 — the JS `contentTapTrackingJS` now sends either a
-                // bare `'tap'` (synthetic clicks without coordinates) or a
-                // `{x, w}` dict carrying the click's viewport-x and the
-                // viewport width. In paged layout, side-tap zones route to
-                // `.readerNextPage` / `.readerPreviousPage` via
-                // `ReaderTapZoneRouter`; in scroll layout (or when only the
-                // bare `'tap'` is available), the router collapses to
-                // `.readerContentTapped` — the legacy chrome-toggle.
+                // JavaScript supplies viewport coordinates for one tap. The
+                // native bridge applies the shared three-column routing. A body
+                // without geometry (a bare `'tap'`) falls back to the centre.
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     if let dict = message.body as? [String: Any],
                        let x = (dict["x"] as? NSNumber)?.doubleValue,
+                       let y = (dict["y"] as? NSNumber)?.doubleValue,
                        let w = (dict["w"] as? NSNumber)?.doubleValue,
-                       w > 0 {
-                        // Feature #75 WI-4: mirror the tap zones for an RTL /
-                        // vertical-rl document so they follow reading order,
-                        // without changing the shared router default.
+                       let h = (dict["h"] as? NSNumber)?.doubleValue,
+                       w > 0, h > 0 {
+                        postReaderTapRegion(
+                            at: CGPoint(x: x, y: y),
+                            in: CGRect(x: 0, y: 0, width: w, height: h),
+                            isPaged: isPaged
+                        )
                     } else {
-                        // A single tap on the page does nothing now — it used to
-                        // hide the bar and cancel the double tap that opens it.
+                        // Any other body — the bare string `'tap'` a synthetic
+                        // click sends, or a payload missing geometry — has no
+                        // usable position. Route it as a centre tap so the
+                        // chrome still toggles; never guess a page turn.
+                        NotificationCenter.default.post(
+                            name: .readerContentDoubleTapped, object: nil
+                        )
                     }
                 }
                 return
@@ -255,7 +254,7 @@ extension EPUBWebViewBridge {
         /// `pagedSwipeHandler` channel and, in paged layout, route a horizontal
         /// swipe through `EPUBSwipeGestureClassifier` to the SAME
         /// `.readerNextPage` / `.readerPreviousPage` notifications side-tap
-        /// produces (`ReaderTapZoneRouter`'s contract). Adds no new chrome — it
+        /// produces (`postReaderTapRegion`'s contract). Adds no new chrome — it
         /// reaches the existing page-turn parity with the AZW3/Foliate paged
         /// reader. In scroll mode (or when not paged) the payload is dropped so
         /// a horizontal flick never turns a "page" that doesn't exist.

@@ -178,20 +178,4 @@ struct TXTBridgeSharedTests {
         #expect(received?.requestToken == requestToken,
                 "WI-7c5a: postSelectionNotification must forward requestToken into the posted payload.")
     }
-
-    // MARK: - postContentTappedNotification
-
-    @Test @MainActor func postContentTappedNotificationPostsCorrectName() {
-        var received = false
-        let observer = NotificationCenter.default.addObserver(
-            forName: .readerContentTapped, object: nil, queue: .main
-        ) { _ in
-            received = true
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
-
-        TXTBridgeShared.postContentTappedNotification()
-
-        #expect(received == true)
-    }
 }

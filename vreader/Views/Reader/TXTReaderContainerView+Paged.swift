@@ -42,26 +42,25 @@ extension TXTReaderContainerView {
         // paged surface has. Without them the navigator was never built, so
         // this branch sat on its spinner forever and pagination mode was
         // unreachable with curl selected.
-        GeometryReader { proxy in
-            curlPagedSurface(text: text, attributedText: attributedText, scheme: scheme)
-                .onAppear {
-                    schedulePagedRepagination(
-                        attributedText: attributedText,
-                        viewportSize: Self.paginatorViewportSize(proxy: proxy.size)
-                    )
-                }
-                .onChange(of: proxy.size) { _, newSize in
-                    schedulePagedRepagination(
-                        attributedText: attributedText,
-                        viewportSize: Self.paginatorViewportSize(proxy: newSize)
-                    )
-                }
-                .onChange(of: ObjectIdentifier(attributedText)) { _, _ in
-                    schedulePagedRepagination(
-                        attributedText: attributedText,
-                        viewportSize: Self.paginatorViewportSize(proxy: proxy.size)
-                    )
-                }
+        // The page host reports the reading band it actually laid out, and the
+        // paginator cuts with exactly that. Measuring a GeometryReader instead
+        // meant the cut and the drawing came from two different numbers that
+        // only happened to agree on a full-screen phone.
+        curlPagedSurface(
+            text: text,
+            attributedText: attributedText,
+            scheme: scheme,
+            onReadingBand: { size in
+                lastBandSize = size
+                schedulePagedRepagination(attributedText: attributedText, viewportSize: size)
+            }
+        )
+        // A font, spacing or theme change re-cuts the chapter at the band the
+        // host last reported. Without this trigger only a size change
+        // re-paginated, so type changes kept the old page breaks.
+        .onChange(of: ObjectIdentifier(attributedText)) { _, _ in
+            guard lastBandSize.width > 1 else { return }
+            schedulePagedRepagination(attributedText: attributedText, viewportSize: lastBandSize)
         }
         .accessibilityIdentifier("txtReaderCurlContent")
     }
@@ -83,10 +82,11 @@ extension TXTReaderContainerView {
         )
     }
 
-    private func curlPagedSurface(
+    fileprivate func curlPagedSurface(
         text: String,
         attributedText: NSAttributedString,
-        scheme: ColorScheme
+        scheme: ColorScheme,
+        onReadingBand: @escaping (CGSize) -> Void
     ) -> some View {
         ZStack(alignment: .bottom) {
             if let nav = uiState.pageNavigator {
@@ -100,6 +100,7 @@ extension TXTReaderContainerView {
                     // Exactly what the paginator reserved: a page that fits one
                     // line more than it was cut for repeats it on the next page.
                     bottomInset: Self.pagedBottomPadding(),
+                    onReadingBand: onReadingBand,
                     onPageChanged: { newPage in
                         // The navigator's own cursor must move with the paper.
                         // Left behind, every later notification-driven turn
@@ -112,10 +113,8 @@ extension TXTReaderContainerView {
                         }
                     }
                 )
-                // The transition style is fixed when the page controller is
-                // created, so switching 平移 ↔ 仿真 has to recreate the whole
-                // representable rather than update it in place.
-                .id(settingsStore?.pageTurnAnimation)
+                // No `.id(...)`: the host swaps its own page controller, so a
+                // style switch keeps the paginator and its page breaks.
                 .ignoresSafeArea()
                 // The readout moved out of the bottom bar and into the settings
                 // card; publish it for that card to read.
@@ -297,23 +296,6 @@ extension TXTReaderContainerView {
     /// Footprint of the page readout shown under the text when the bottom bar
     /// is away. The paginator subtracts exactly this, and the readout occupies
     /// exactly this, so a page never ends with a clipped or repeated line.
-
-    @MainActor static func paginatorViewportSize(proxy: CGSize) -> CGSize {
-        let inset = ReaderTextMetrics.textInset
-        return CGSize(
-            width: max(proxy.width - 2 * inset, 1),
-            // Vertical space is top and bottom padding only: those values are
-            // already total distances from the screen edges, and the curl page
-            // uses them verbatim. Subtracting the 16pt text inset here as well
-            // cut every page for less height than it is drawn in.
-            height: max(
-                proxy.height
-                    - pagedTopPadding()
-                    - pagedBottomPadding(),
-                1
-            )
-        )
-    }
 }
 
 /// Small value key for TXT pagination request coalescing.

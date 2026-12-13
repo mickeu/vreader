@@ -8,7 +8,7 @@
 // - Error display driven by viewModel.errorMessage via .onChange + @State showError.
 // - Pure logic extracted to FoliateContainerErrorLogic, FoliateSelectionMapper,
 //   FoliateNavigationHelper for testability.
-// - Chrome toggle via .readerContentTapped notification (same as EPUB/PDF/TXT).
+// - Chrome toggle via .readerContentDoubleTapped notification (same as EPUB/PDF/TXT).
 // - Bookmark via .readerBookmarkRequested notification.
 // - FoliateViewBridge wired with all bridge callbacks routed to ViewModel/handlers.
 // - lastLocationCFI passed from host for position restore on book-ready.
@@ -103,7 +103,17 @@ struct FoliateReaderContainerView: View {
             FoliateWebSessionCache.shared.releaseDeferred()
             // A cached book stays open so re-entry renders immediately. When
             // the cache no longer holds it, closing here releases the reader.
-            guard !BookOpenCache.shared.contains(viewModel.bookFingerprintKey) else {
+            let staysCached = BookOpenCache.shared.contains(viewModel.bookFingerprintKey)
+            if staysCached {
+                // Leaving a warm book takes the early return below, which used
+                // to mean the last position was never written at all.
+                let bgTaskID = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+                Task {
+                    await viewModel.persistPositionNow()
+                    if bgTaskID != .invalid {
+                        UIApplication.shared.endBackgroundTask(bgTaskID)
+                    }
+                }
                 return
             }
             let bgTaskID = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
@@ -204,7 +214,20 @@ struct FoliateReaderContainerView: View {
                     // format; scrolling text runs under the glass instead.
                     topPaddingPoints: store.epubLayout == .paged
                         ? Int(ReaderTextMetrics.firstLineTop)
-                        : 0
+                        : 0,
+                    // The four typography controls EPUB and TXT already
+                    // honour; without them AZW3/MOBI is the one format where
+                    // those sliders do nothing. Tracking uses the EPUB
+                    // conversion: points → em against the reader's font size,
+                    // with the CJK default.
+                    letterSpacingEm: Double(
+                        store.typography.characterSpacing > 0
+                            ? store.typography.characterSpacing / store.typography.fontSize
+                            : (store.typography.cjkSpacing ? 0.05 : 0)
+                    ),
+                    paragraphSpacingEm: Double(store.typography.paragraphSpacing),
+                    pageMarginPoints: Double(store.typography.pageMargin),
+                    firstLineIndentEm: Double(store.typography.firstLineIndentCharacters)
                 )
             },
             layoutFlow: FoliateLayoutFlowMapper.layoutFlow(for: settingsStore?.epubLayout),
@@ -267,12 +290,42 @@ struct FoliateReaderContainerView: View {
             },
             leadingLabel: viewModel.currentTOCLabel ?? String(format: "%.0f%%", viewModel.currentProgress * 100),
             trailingLabel: String(format: "%.0f%%", viewModel.currentProgress * 100),
+            chapterLine: foliateChapterLine,
             timeTrailingLabel: viewModel.sessionTimeDisplay,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
-            onClose: { chrome.closeBottomBar() }
         )
         .accessibilityIdentifier("foliateBottomOverlay")
+    }
+
+    private var foliateChapterLine: ChapterLine? {
+        // Foliate reports the current spine section but does not expose a stable
+        // chapter-level previous/next API here; whole-book fraction seeks map to
+        // adjacent sections and use the renderer's existing navigation channel.
+        guard viewModel.currentSectionTotal > 0 else { return nil }
+        let index = viewModel.currentSectionIndex
+        let total = viewModel.currentSectionTotal
+        return ChapterLine(
+            percent: String(format: "%.0f%%", viewModel.currentProgress * 100),
+            pages: "第 \(index + 1) 节 / 共 \(total) 节",
+            title: viewModel.currentTOCLabel ?? "第 \(index + 1) 节",
+            onPrevious: { requestFoliateSection(index - 1, total: total) },
+            onNext: { requestFoliateSection(index + 1, total: total) },
+            canGoPrevious: index > 0,
+            canGoNext: index + 1 < total
+        )
+    }
+
+    private func requestFoliateSection(_ index: Int, total: Int) {
+        guard index >= 0, index < total else { return }
+        NotificationCenter.default.post(
+            name: .foliateRequestSeekFraction,
+            object: nil,
+            userInfo: [
+                "fraction": Double(index) / Double(total),
+                "fingerprintKey": viewModel.bookFingerprintKey,
+            ]
+        )
     }
 
     // MARK: - Helpers

@@ -1,0 +1,178 @@
+import SwiftUI
+
+/// Compact Liquid Glass card for choosing a page-turn style.
+/// The three ways a reader can move between pages. Scroll is a layout, not a
+/// transition, so it cannot live in `PageTurnAnimation`; this is the single
+/// value the card, the panel row and the reader all agree on.
+enum PageTurnStyle: Hashable {
+    case curl
+    case slide
+    case scroll
+
+    var animation: PageTurnAnimation? {
+        switch self {
+        case .curl: return .curl
+        case .slide: return .slide
+        case .scroll: return nil
+        }
+    }
+
+    var localizationKey: String {
+        switch self {
+        case .curl: return "reader.animation.curl"
+        case .slide: return "reader.animation.slide"
+        case .scroll: return "reader.animation.scroll"
+        }
+    }
+
+    var descriptionKey: String { localizationKey + ".description" }
+}
+
+struct PageTurnStyleCard: View {
+    @Binding var selection: PageTurnStyle
+    let onSelect: () -> Void
+
+    var body: some View {
+        SettingsChoiceCard {
+            ForEach([PageTurnStyle.curl, .slide, .scroll], id: \.self) { style in
+                SettingsChoiceRow(
+                    title: L10n.text(style.localizationKey),
+                    subtitle: L10n.text(style.descriptionKey),
+                    isSelected: selection == style
+                ) {
+                    selection = style
+                    onSelect()
+                }
+            }
+        }
+        .accessibilityIdentifier("pageTurnStyleCard")
+    }
+}
+
+/// Compact Liquid Glass card for choosing a reading font family.
+struct FontFamilyCard: View {
+    @Binding var selection: ReaderFontFamily
+    @Binding var cjkSpacing: Bool
+    @Binding var chineseConversion: ChineseConversionDirection
+    @Binding var isPerBookEnabled: Bool
+    let previewBackground: Color
+    let previewText: Color
+    let onPerBookChange: (Bool) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("字体")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                GlassSegmentedPicker(
+                    options: [("系统", ReaderFontFamily.system), ("衬线", ReaderFontFamily.serif), ("等宽", ReaderFontFamily.monospace)],
+                    selection: $selection
+                )
+                settingsToggle("中日韩字符间距", isOn: $cjkSpacing)
+                helpText("为中日韩字符增加额外字距，提升可读性。")
+                GlassSegmentedPicker(
+                    options: [("无", ChineseConversionDirection.none), ("简→繁", ChineseConversionDirection.simpToTrad), ("繁→简", ChineseConversionDirection.tradToSimp)],
+                    selection: $chineseConversion
+                )
+                helpText("在简体与繁体之间转换中文文本。")
+                settingsToggle("本书的自定义设置", isOn: $isPerBookEnabled)
+                    .onChange(of: isPerBookEnabled) { _, value in onPerBookChange(value) }
+                helpText(isPerBookEnabled ? "字体、间距和主题改动只应用于本书。" : "所有书籍共用同一组设置。")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("预览").font(.footnote).foregroundStyle(.secondary)
+                    Text("敏捷的棕色狐狸跳过懒狗。\n排版对舒适阅读很重要。")
+                        .foregroundStyle(previewText)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(previewBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+            }
+            .padding(20)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .padding()
+        }
+        .accessibilityIdentifier("fontFamilyCard")
+    }
+
+    private func settingsToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: isOn)
+            .padding(14)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func helpText(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct GlassSegmentedPicker<Value: Hashable>: View {
+    let options: [(String, Value)]
+    @Binding var selection: Value
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options, id: \.0) { title, value in
+                Button { selection = value } label: {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.primary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background {
+                            if selection == value {
+                                Color(uiColor: .tertiarySystemBackground)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .glassEffect(.clear.interactive(), in: Capsule())
+    }
+}
+
+private struct SettingsChoiceCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 6) { content }
+            .padding(12)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .padding()
+    }
+}
+
+private struct SettingsChoiceRow: View {
+    let title: String
+    var subtitle: String? = nil
+    let isSelected: Bool
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.body.weight(.medium))
+                    if let subtitle {
+                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if isSelected { Image(systemName: "checkmark").fontWeight(.semibold) }
+            }
+            .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(isSelected ? .clear.interactive() : .clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+    }
+}

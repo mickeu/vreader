@@ -70,10 +70,10 @@ extension ReadiumEPUBHost {
             // percent fallback); session time (#345) moved inside the
             // tap-cycled time readout.
             trailingLabel: chromeTrailingLabel,
+            chapterLine: readiumChapterLine,
             timeTrailingLabel: viewModel?.timeReadoutDisplay,
             bookFingerprintKey: fingerprint.canonicalKey,
             perBookBaseURL: PerBookSettingsStore.baseURL,
-                onClose: { chrome.closeBottomBar() }
         )
     }
 
@@ -95,8 +95,28 @@ extension ReadiumEPUBHost {
     /// `currentVReaderLocator` normalization, then `progress(index:intra:)` gives
     /// the whole-book fraction. Falls back to Readium's exact `totalProgression`
     /// only when the spine match is unavailable.
+    private var readiumChapterLine: ChapterLine? {
+        guard let locator = chromeLocator,
+              let current = currentVReaderLocator(from: locator),
+              let href = current.href,
+              let index = bilingualSpineHrefs.firstIndex(of: href),
+              !bilingualSpineHrefs.isEmpty else { return nil }
+        let total = bilingualSpineHrefs.count
+        let intra = max(0, min(1, current.progression ?? 0))
+        return ChapterLine(
+            percent: ScrollProgressHelper.percentageLabel(readingProgress),
+            pages: "\(Int((intra * 100).rounded()))%",
+            title: chromeLeadingLabel,
+            onPrevious: { navigateBottomChromeChapter(to: index - 1) },
+            onNext: { navigateBottomChromeChapter(to: index + 1) },
+            canGoPrevious: index > 0,
+            canGoNext: index + 1 < total
+        )
+    }
+
     @MainActor
     func updateBottomChrome(from locator: ReadiumShared.Locator) {
+        chromeLocator = locator
         if let v = currentVReaderLocator(from: locator),
            let href = v.href,
            !bilingualSpineHrefs.isEmpty,
@@ -107,9 +127,34 @@ extension ReadiumEPUBHost {
             readingProgress = max(0, min(1, locator.locations.totalProgression ?? readingProgress))
         }
         let pct = Int((readingProgress * 100).rounded())
+        // A chapter line that falls back to "45%" repeats the percentage token
+        // on the same row. Keep the locator title when there is one and name the
+        // section by its position when there is not.
         let chapter = locator.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        chromeLeadingLabel = (chapter?.isEmpty == false) ? chapter! : "\(pct)%"
+        if let chapter, !chapter.isEmpty {
+            chromeLeadingLabel = chapter
+        } else {
+            let count = max(bilingualSpineHrefs.count, 1)
+            let position: Int
+            if let v = currentVReaderLocator(from: locator),
+               let href = v.href,
+               let found = bilingualSpineHrefs.firstIndex(of: href) {
+                position = found + 1
+            } else {
+                position = 1
+            }
+            chromeLeadingLabel = String(
+                format: L10n.text("reader.chapter.position %lld %lld", comment: ""),
+                Int64(min(position, count)), Int64(count)
+            )
+        }
         chromeTrailingLabel = "\(pct)%"
+    }
+
+    @MainActor
+    private func navigateBottomChromeChapter(to index: Int) {
+        guard bilingualSpineHrefs.indices.contains(index) else { return }
+        seekBottomChrome(toFraction: Double(index) / Double(bilingualSpineHrefs.count))
     }
 
     /// Seek to a whole-book fraction. Maps it onto a spine index + intra-chapter

@@ -26,6 +26,10 @@ struct PerBookSettingsOverride: Codable, Sendable, Equatable {
     var fontName: String?
     var lineSpacing: CGFloat?
     var letterSpacing: CGFloat?
+    var paragraphSpacing: CGFloat?
+    var pageMargin: CGFloat?
+    var characterSpacing: CGFloat?
+    var firstLineIndentCharacters: CGFloat?
     var themeName: String?
 
     /// Feature #56 — whether bilingual reading mode is on for this book.
@@ -49,6 +53,10 @@ struct PerBookSettingsOverride: Codable, Sendable, Equatable {
         fontName: String? = nil,
         lineSpacing: CGFloat? = nil,
         letterSpacing: CGFloat? = nil,
+        paragraphSpacing: CGFloat? = nil,
+        pageMargin: CGFloat? = nil,
+        characterSpacing: CGFloat? = nil,
+        firstLineIndentCharacters: CGFloat? = nil,
         themeName: String? = nil,
         bilingualEnabled: Bool? = nil,
         bilingualTargetLanguage: String? = nil,
@@ -58,6 +66,10 @@ struct PerBookSettingsOverride: Codable, Sendable, Equatable {
         self.fontName = fontName
         self.lineSpacing = lineSpacing
         self.letterSpacing = letterSpacing
+        self.paragraphSpacing = paragraphSpacing
+        self.pageMargin = pageMargin
+        self.characterSpacing = characterSpacing
+        self.firstLineIndentCharacters = firstLineIndentCharacters
         self.themeName = themeName
         self.bilingualEnabled = bilingualEnabled
         self.bilingualTargetLanguage = bilingualTargetLanguage
@@ -73,6 +85,10 @@ struct ResolvedSettings: Sendable, Equatable {
     let fontName: String
     let lineSpacing: CGFloat
     let letterSpacing: CGFloat
+    let paragraphSpacing: CGFloat
+    let pageMargin: CGFloat
+    let characterSpacing: CGFloat
+    let firstLineIndentCharacters: CGFloat
     let themeName: String
 }
 
@@ -146,6 +162,10 @@ enum PerBookSettingsStore {
                 fontName: globalFontName,
                 lineSpacing: global.typography.lineSpacing,
                 letterSpacing: globalLetterSpacing,
+                paragraphSpacing: global.typography.paragraphSpacing,
+                pageMargin: global.typography.pageMargin,
+                characterSpacing: global.typography.characterSpacing,
+                firstLineIndentCharacters: global.typography.firstLineIndentCharacters,
                 themeName: global.theme.rawValue
             )
         }
@@ -155,6 +175,10 @@ enum PerBookSettingsStore {
             fontName: perBook.fontName ?? globalFontName,
             lineSpacing: perBook.lineSpacing ?? global.typography.lineSpacing,
             letterSpacing: perBook.letterSpacing ?? globalLetterSpacing,
+            paragraphSpacing: perBook.paragraphSpacing ?? global.typography.paragraphSpacing,
+            pageMargin: perBook.pageMargin ?? global.typography.pageMargin,
+            characterSpacing: perBook.characterSpacing ?? global.typography.characterSpacing,
+            firstLineIndentCharacters: perBook.firstLineIndentCharacters ?? global.typography.firstLineIndentCharacters,
             themeName: perBook.themeName ?? global.theme.rawValue
         )
     }

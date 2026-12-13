@@ -94,6 +94,26 @@ enum TOCBuilder {
         )
     }
 
+    /// Converts the already-validated TXT chapter index into TOC entries.
+    /// This is deliberately a mapping only: callers with a cache hit must not
+    /// decode or re-run heading detection just to populate the Contents sheet.
+    static func fromTXTChapters(
+        _ chapters: [TXTChapter],
+        fingerprint: DocumentFingerprint
+    ) -> [TOCEntry] {
+        chapters.map { chapter in
+            TOCEntry(
+                title: chapter.title,
+                level: 0,
+                locator: LocatorFactory.forCharacterOffset(
+                    fingerprint: fingerprint,
+                    offset: chapter.globalStartUTF16
+                ),
+                sequenceIndex: chapter.index
+            )
+        }
+    }
+
     /// Legacy no-argument version for backward compatibility.
     static func forTXT() -> [TOCEntry] {
         []

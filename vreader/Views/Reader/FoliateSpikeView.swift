@@ -685,8 +685,8 @@ extension FoliateSpikeView {
         nonisolated(unsafe) private var foliateBilingualEvalToken: NSObjectProtocol?
 
         /// Bug #239 — observer for `.readerNextPage`. Side-tap in paged
-        /// AZW3/MOBI: `ReaderTapZoneRouter.dispatch(...)` (driven by the
-        /// foliate-host.js content-tap handler's `{x, w}` payload) posts
+        /// AZW3/MOBI: `postReaderTapRegion(...)` (driven by the
+        /// foliate-host.js content-tap handler's `{x, y, w, h}` payload) posts
         /// this notification; the observer evaluates `readerAPI.next()`
         /// against the live `WKWebView`. The notification is global, so
         /// the observer cannot be filtered by `fingerprintKey` — Foliate
@@ -792,7 +792,7 @@ extension FoliateSpikeView {
             }
             // Bug #239 — paged-mode side-tap → page-turn observers. The
             // content-tap handler (foliate-host.js → spike's `tap` case →
-            // `ReaderTapZoneRouter.dispatch`) posts `.readerNextPage` /
+            // `postReaderTapRegion`) posts `.readerNextPage` /
             // `.readerPreviousPage`; these observers call into the
             // Foliate-js engine via `readerAPI.next()` / `prev()`. The
             // notification is global (no fingerprintKey filter) — the
@@ -1061,28 +1061,26 @@ extension FoliateSpikeView {
                         Coordinator.setStylesJS(forCSS: css), completionHandler: nil)
                 }
 
-            case "doubleTap":
-                NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-
             case "tap":
-                // Ordinary taps retain navigation routing but no longer toggle
-                // the parent top chrome; only a double tap controls bottom chrome.
-                // Bug #239: the JS now carries
-                // `{x, w}` for non-synthetic clicks; in paginated layout,
-                // side zones route to `.readerNextPage` /
-                // `.readerPreviousPage` via `ReaderTapZoneRouter`, restoring
-                // the producer feature #54 WI-3 deleted. In scrolled layout
-                // (Foliate-js owns swipe/scroll internally), every tap
-                // collapses to `.readerContentTapped`.
                 if let dict = body as? [String: Any],
                    let x = (dict["x"] as? NSNumber)?.doubleValue,
+                   let y = (dict["y"] as? NSNumber)?.doubleValue,
                    let w = (dict["w"] as? NSNumber)?.doubleValue,
-                   w > 0 {
-                    let layout: EPUBLayoutPreference =
-                        (currentLayoutFlow == "paginated") ? .paged : .scroll
+                   let h = (dict["h"] as? NSNumber)?.doubleValue,
+                   w > 0, h > 0 {
+                    postReaderTapRegion(
+                        at: CGPoint(x: x, y: y),
+                        in: CGRect(x: 0, y: 0, width: w, height: h),
+                        isPaged: currentLayoutFlow == "paginated"
+                    )
                 } else {
-                    // Single tap on the page is inert now: it only used to
-                    // cancel the double tap that opens the settings bar.
+                    // foliate-host.js posts a bare `tap` when a click carries
+                    // no coordinates (synthetic / a11y click) or its
+                    // iframe→host mapping failed. Unusable geometry can only
+                    // mean "centre": toggle the chrome, never guess a turn.
+                    NotificationCenter.default.post(
+                        name: .readerContentDoubleTapped, object: nil
+                    )
                 }
 
             case "selection":

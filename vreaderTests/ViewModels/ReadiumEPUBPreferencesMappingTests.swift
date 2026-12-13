@@ -289,17 +289,24 @@ struct ReadiumEPUBPreferencesMappingTests {
     /// is enabled AND an image actually exists for the theme. Either missing →
     /// opaque (no regression for normal themes / enabled-but-no-image).
     @Test(arguments: [
-        (true, true, true),
-        (true, false, false),
-        (false, true, false),
-        (false, false, false),
+        (true, true, true, true),
+        (true, false, true, false),
+        (false, true, true, false),
+        (false, false, true, false),
+        // The photo is drawn only under the image texture: any other texture
+        // must keep the navigator opaque, or the host's own background shows.
+        (true, true, false, false),
+        (true, false, false, false),
     ])
-    func shouldRenderTransparent_requiresBothEnabledAndImage(
-        _ useCustomBackground: Bool, _ hasImage: Bool, _ expected: Bool
+    func shouldRenderTransparent_requiresBothEnabledAndImageUnderImageTexture(
+        _ useCustomBackground: Bool, _ hasImage: Bool,
+        _ usesImageTexture: Bool, _ expected: Bool
     ) {
         #expect(
             ReadiumEPUBReaderViewModel.shouldRenderTransparentBackground(
-                useCustomBackground: useCustomBackground, hasBackgroundImage: hasImage
+                useCustomBackground: useCustomBackground,
+                hasBackgroundImage: hasImage,
+                usesImageTexture: usesImageTexture
             ) == expected
         )
     }

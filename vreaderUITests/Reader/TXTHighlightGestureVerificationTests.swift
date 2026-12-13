@@ -101,7 +101,7 @@ final class TXTHighlightGestureVerificationTests: XCTestCase {
         highlightElement.tap()
 
         // 7. Open the Annotations panel.
-        //    A tap on the TXT text view TOGGLES chrome (postContentTappedNotification).
+        //    A tap on the centre third of the TXT text view toggles the chrome.
         //    Only tap if the chrome is currently hidden (annotations button absent from
         //    the view hierarchy). Tapping when chrome is already visible would hide it.
         // Feature #62: the Notes bottom-chrome button opens `HighlightsSheet`.

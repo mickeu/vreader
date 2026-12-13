@@ -13,9 +13,15 @@ struct TXTViewConfig: @unchecked Sendable {
     var fontSize: CGFloat = 18
     var fontName: String? = nil // nil = system font
     var lineSpacing: CGFloat = 6
+    /// Extra paragraph gap in points.
+    var paragraphSpacing: CGFloat = 0
+    /// Horizontal reading margin in points.
+    var pageMargin: CGFloat = TypographySettings.defaultPageMargin
     var textColor: UIColor = UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1.0)
     var backgroundColor: UIColor = .systemBackground
     var letterSpacing: CGFloat = 0
+    /// First-line indent measured in characters. 0 removes the indent.
+    var firstLineIndentCharacters: CGFloat = 0
     var textInset: UIEdgeInsets = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
 
     /// Feature #68: drop-cap color for the chapter-start initial. Used
@@ -36,9 +42,12 @@ struct TXTViewConfig: @unchecked Sendable {
         fontSize == other.fontSize
             && fontName == other.fontName
             && lineSpacing == other.lineSpacing
+            && paragraphSpacing == other.paragraphSpacing
+            && pageMargin == other.pageMargin
             && textColor == other.textColor
             && backgroundColor == other.backgroundColor
             && letterSpacing == other.letterSpacing
+            && firstLineIndentCharacters == other.firstLineIndentCharacters
             && accentColor == other.accentColor
             && chapterHeadingColor == other.chapterHeadingColor
     }

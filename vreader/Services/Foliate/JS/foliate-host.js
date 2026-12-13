@@ -169,12 +169,8 @@ view.addEventListener('external-link', e => {
     })
 }
 
-// Content tap (chrome toggle + bug #239 side-tap page-turn). The body now
-// carries the tap's x-coordinate and the width in *host-viewport* pixels so
-// the Swift FoliateSpikeView coordinator can route through
-// `ReaderTapZoneRouter` for paged-mode side-tap → next/prev page. Synthetic
-// clicks that lack `clientX` post the empty body (`{}`) and fall through to the
-// chrome-toggle path.
+// Content tap: forward host-viewport coordinates to Swift's common
+// three-column reader router.
 //
 // Bug #108 REOPEN (GH #224): the click `event` fires inside the section's
 // iframe document. In paginated mode foliate-js renders the section as a
@@ -194,7 +190,6 @@ view.addEventListener('external-link', e => {
 // turning the page on a wrong coordinate.
 view.addEventListener('load', e => {
     const doc = e.detail.doc
-    let lastTapAt = 0
     doc.addEventListener('click', event => {
         // Bug #287 / GH #1268: a highlight tap (exact OR within the 44pt
         // tolerance) was marked by view.js's capture-phase annotation handler,
@@ -206,32 +201,23 @@ view.addEventListener('load', e => {
         // Ignore if text is selected
         const sel = doc.getSelection()
         if (sel && !sel.isCollapsed) return
-        const now = Date.now()
-        if (now - lastTapAt < 300) {
-            lastTapAt = 0
-            post('doubleTap', {})
-            return
-        }
-        lastTapAt = now
         const x = (typeof event.clientX === 'number') ? event.clientX : null
-        if (x === null || !isFinite(x)) {
+        const y = (typeof event.clientY === 'number') ? event.clientY : null
+        // No coordinates (synthetic / a11y click) or no usable iframe→host
+        // mapping: post the bare tap, which the spike routes as a centre tap
+        // (chrome toggle). Never guess a side-tap from unusable geometry.
+        if (x === null || y === null || !isFinite(x) || !isFinite(y)) {
             post('tap', {})
             return
         }
-        const mapped = mapTapToHostViewport(doc, x)
-        if (!mapped) {
-            // No reliable host-viewport mapping — toggle chrome rather than
-            // risk a wrong side-tap classification.
-            post('tap', {})
-            return
-        }
-        post('tap', { x: mapped.x, w: mapped.w })
+        const mapped = mapTapToHostViewport(doc, x, y)
+        post('tap', mapped || {})
     })
 })
 
 // Bug #108 REOPEN: convert a click's iframe-internal `clientX` into the host
 // viewport's coordinate space + return the host viewport width, so
-// `ReaderTapZoneRouter`'s 30/40/30 zone split lands on the screen the user
+// `readerTapRegion`'s thirds split lands on the screen the user
 // actually sees. Returns `null` when no usable mapping exists (caller then
 // posts the bare chrome-toggle tap).
 //
@@ -251,7 +237,7 @@ view.addEventListener('load', e => {
 // would re-introduce the mixed-coordinate bug. When `hostWin.innerWidth`
 // isn't a usable number we return `null` so the caller posts the bare
 // chrome-toggle `tap` (the safe default) rather than risk a wrong side-tap.
-function mapTapToHostViewport(doc, clientX) {
+function mapTapToHostViewport(doc, clientX, clientY) {
     try {
         // `docWin` is the section document's own window — NOT the module-level
         // `view` (<foliate-view>). Named distinctly to avoid shadowing it.
@@ -262,17 +248,22 @@ function mapTapToHostViewport(doc, clientX) {
             // host viewport space (matches the EPUB top-level-document case).
             const w = doc.documentElement?.clientWidth
                 || (docWin && docWin.innerWidth) || 0
-            if (!isFinite(w) || w <= 0) return null
-            return { x: clientX, w: w }
+            const h = doc.documentElement?.clientHeight
+                || (docWin && docWin.innerHeight) || 0
+            if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return null
+            return { x: clientX, y: clientY, w: w, h: h }
         }
-        const frameLeft = frameEl.getBoundingClientRect().left
+        const frameRect = frameEl.getBoundingClientRect()
         const hostWin = frameEl.ownerDocument
             && frameEl.ownerDocument.defaultView
         const hostW = hostWin && hostWin.innerWidth
-        // Only the HOST viewport width is a valid `w`. No iframe-width
-        // fallback — that would re-mix coordinate spaces (Bug #108).
-        if (!isFinite(frameLeft) || !isFinite(hostW) || hostW <= 0) return null
-        return { x: clientX + frameLeft, w: hostW }
+        const hostH = hostWin && hostWin.innerHeight
+        if (!isFinite(frameRect.left) || !isFinite(frameRect.top)
+            || !isFinite(hostW) || !isFinite(hostH) || hostW <= 0 || hostH <= 0) return null
+        // Bug #108 REOPEN: the executable transform the regression guard pins.
+        const frameLeft = frameRect.left
+        const frameTop = frameRect.top
+        return { x: clientX + frameLeft, y: clientY + frameTop, w: hostW, h: hostH }
     } catch (e) {
         // Cross-origin frame access (should not happen for blob: sections,
         // but defensive) — no reliable mapping.

@@ -20,6 +20,7 @@ struct ReaderToolbarActionObservers: ViewModifier {
     let onNotes: () -> Void
     let onDisplay: () -> Void
     let onAI: () -> Void
+    let onTheme: () -> Void
 
     func body(content: Content) -> some View {
         content
@@ -35,6 +36,9 @@ struct ReaderToolbarActionObservers: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .readerOpenAI)) { _ in
                 onAI()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .readerOpenTheme)) { _ in
+                onTheme()
+            }
     }
 }
 
@@ -45,13 +49,15 @@ extension View {
         onContents: @escaping () -> Void,
         onNotes: @escaping () -> Void,
         onDisplay: @escaping () -> Void,
-        onAI: @escaping () -> Void
+        onAI: @escaping () -> Void,
+        onTheme: @escaping () -> Void
     ) -> some View {
         modifier(ReaderToolbarActionObservers(
             onContents: onContents,
             onNotes: onNotes,
             onDisplay: onDisplay,
-            onAI: onAI
+            onAI: onAI,
+            onTheme: onTheme
         ))
     }
 }

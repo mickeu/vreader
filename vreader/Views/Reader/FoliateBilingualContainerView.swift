@@ -346,7 +346,7 @@ struct FoliateBilingualContainerView: View {
             )
         }
         // Bug #239 — paged-mode side-tap → page-turn for AZW3/MOBI.
-        // `ReaderTapZoneRouter` (fed by the foliate-host.js content-tap
+        // `postReaderTapRegion` (fed by the foliate-host.js content-tap
         // handler in `FoliateSpikeView`) posts `.readerNextPage` /
         // `.readerPreviousPage`. The spike's coordinator observes those
         // notifications directly and evaluates `readerAPI.next()` /

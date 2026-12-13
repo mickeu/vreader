@@ -7122,46 +7122,39 @@ ${doc.querySelector("parsererror").innerText}`);
   }
   view.addEventListener("load", (e3) => {
     const doc = e3.detail.doc;
-    let lastTapAt = 0;
     doc.addEventListener("click", (event) => {
       if (event.__vreaderAnnotationHit) return;
       if (event.target.closest("a[href]")) return;
       const sel = doc.getSelection();
       if (sel && !sel.isCollapsed) return;
-      const now = Date.now();
-      if (now - lastTapAt < 300) {
-        lastTapAt = 0;
-        post("doubleTap", {});
-        return;
-      }
-      lastTapAt = now;
       const x3 = typeof event.clientX === "number" ? event.clientX : null;
-      if (x3 === null || !isFinite(x3)) {
+      const y3 = typeof event.clientY === "number" ? event.clientY : null;
+      if (x3 === null || y3 === null || !isFinite(x3) || !isFinite(y3)) {
         post("tap", {});
         return;
       }
-      const mapped = mapTapToHostViewport(doc, x3);
-      if (!mapped) {
-        post("tap", {});
-        return;
-      }
-      post("tap", { x: mapped.x, w: mapped.w });
+      const mapped = mapTapToHostViewport(doc, x3, y3);
+      post("tap", mapped || {});
     });
   });
-  function mapTapToHostViewport(doc, clientX) {
+  function mapTapToHostViewport(doc, clientX, clientY) {
     try {
       const docWin = doc.defaultView;
       const frameEl = docWin && docWin.frameElement;
       if (!frameEl) {
         const w2 = doc.documentElement?.clientWidth || docWin && docWin.innerWidth || 0;
-        if (!isFinite(w2) || w2 <= 0) return null;
-        return { x: clientX, w: w2 };
+        const h3 = doc.documentElement?.clientHeight || docWin && docWin.innerHeight || 0;
+        if (!isFinite(w2) || !isFinite(h3) || w2 <= 0 || h3 <= 0) return null;
+        return { x: clientX, y: clientY, w: w2, h: h3 };
       }
-      const frameLeft = frameEl.getBoundingClientRect().left;
+      const frameRect = frameEl.getBoundingClientRect();
       const hostWin = frameEl.ownerDocument && frameEl.ownerDocument.defaultView;
       const hostW = hostWin && hostWin.innerWidth;
-      if (!isFinite(frameLeft) || !isFinite(hostW) || hostW <= 0) return null;
-      return { x: clientX + frameLeft, w: hostW };
+      const hostH = hostWin && hostWin.innerHeight;
+      if (!isFinite(frameRect.left) || !isFinite(frameRect.top) || !isFinite(hostW) || !isFinite(hostH) || hostW <= 0 || hostH <= 0) return null;
+      const frameLeft = frameRect.left;
+      const frameTop = frameRect.top;
+      return { x: clientX + frameLeft, y: clientY + frameTop, w: hostW, h: hostH };
     } catch (e3) {
       return null;
     }

@@ -3,7 +3,7 @@
 // reader-bridge coordinators on tap to decide whether to fire
 // `.readerHighlightTapped` (with the resolved UUID — feature #64's unified
 // highlight-action popover observes it) or fall through to the existing
-// `.readerContentTapped` chrome-toggle path.
+// `.readerContentDoubleTapped` chrome-toggle path.
 //
 // Kept separate from the bridge coordinator so the resolution logic is
 // fully unit-testable without needing a live UITextView.
