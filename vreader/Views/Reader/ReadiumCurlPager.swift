@@ -63,6 +63,14 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
     private func install(on surface: UIView) {
         self.surface = surface
         silencePagingPans(in: surface)
+        // Diagnosable from `diag.log`: which view we took over and what we
+        // silenced. Without this a "still slides" report cannot be told apart
+        // from "the pager never ran".
+        DiagLog.write(
+            "curl pager: install on \(NSStringFromClass(type(of: surface))) "
+                + "silenced=\(silenced.count) "
+                + silenced.map { NSStringFromClass(type(of: $0.view ?? UIView())) }.joined(separator: ",")
+        )
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handle(_:)))
         pan.maximumNumberOfTouches = 1
         pan.delegate = self
@@ -115,6 +123,7 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
               abs(translation.x) > abs(translation.y)
         else { return }
         let name: Notification.Name = translation.x < 0 ? .readerNextPage : .readerPreviousPage
+        DiagLog.write("curl pager: turn dx=\(Int(translation.x)) name=\(name.rawValue)")
         NotificationCenter.default.post(name: name, object: nil)
     }
 
@@ -124,7 +133,11 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
         let velocity = pan.velocity(in: pan.view)
-        return abs(velocity.x) > abs(velocity.y) * 1.2
+        let horizontal = abs(velocity.x) > abs(velocity.y) * 1.2
+        if !horizontal {
+            DiagLog.write("curl pager: refused pan vx=\(Int(velocity.x)) vy=\(Int(velocity.y))")
+        }
+        return horizontal
     }
 
     /// One finger, one turn: never run alongside the content's own gestures.

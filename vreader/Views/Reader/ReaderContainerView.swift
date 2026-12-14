@@ -837,7 +837,9 @@ struct ReaderContainerView: View {
                 // denormalized `book.format` column, which can go stale.
                 bookFormat: resolvedFingerprintFormat
             )
-                .presentationDetents([.large])
+                // The panel is a few rows tall; a full-screen sheet left most
+                // of it empty. Height follows the content instead.
+                .presentationDetents([.height(360)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showThemePanel) {

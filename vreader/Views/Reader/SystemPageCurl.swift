@@ -214,22 +214,28 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         controller.view.clipsToBounds = true
         pageController = controller
 
+        // Open on the page that has a neighbour in the turn's direction, so
+        // the animated step that follows is the one UIKit will actually curl.
+        let first = forward ? oldPage : newPage
+        let target = forward ? newPage : oldPage
+        let direction: UIPageViewController.NavigationDirection = forward ? .forward : .reverse
+
+        // The page has to be stashed BEFORE the view joins a window.
+        // `addSubview` is what sends `viewWillAppear`, and that call derives the
+        // pending spine from the stashed controllers: with none, UIKit raises
+        // "missing content controller", an uncatchable abort. This is the crash
+        // build 129 and build 133 both took on every paged turn — the stack
+        // starts at `_addSubview` → `viewWillMoveToWindow` → `viewWillAppear` →
+        // `_viewControllersForPendingSpineLocation`, i.e. before the first
+        // `setViewControllers` had run.
+        controller.setViewControllers([first], direction: direction, animated: false)
+
         // Mounted on the window so the sheet can paint above the reading
         // container's own bounds; the chrome is a later SwiftUI layer and still
         // rides on top of anything added here.
         host.addChild(controller)
         container.addSubview(controller.view)
         controller.didMove(toParent: host)
-
-        // Open on the page that has a neighbour in the turn's direction, so
-        // the animated step that follows is the one UIKit will actually curl.
-        let first = forward ? oldPage : newPage
-        let target = forward ? newPage : oldPage
-        let direction: UIPageViewController.NavigationDirection = forward ? .forward : .reverse
-        // Mounts the face the turn starts from. The data source answers from
-        // `forward` alone and `forward` is already set, so UIKit cannot ask it
-        // for a neighbour before it has an answer.
-        controller.setViewControllers([first], direction: direction, animated: false)
         // Armed before animating: UIKit is not obliged to call the animation
         // completion when the turn is interrupted. Without this backstop the
         // presenter would stay in `Self.active` forever and the caller would

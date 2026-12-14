@@ -253,6 +253,9 @@ struct ReaderSettingsPanel: View {
                 return store.pageTurnAnimation == .curl ? .curl : .slide
             },
             set: { value in
+                // Diagnosable: a tap that does not reach the store and a layout
+                // that does not reach the reader look identical on screen.
+                DiagLog.write("settings: page turn set \(String(describing: value)) from \(String(describing: store.epubLayout)) anim=\(String(describing: store.pageTurnAnimation))")
                 switch value {
                 case .curl, .slide:
                     store.epubLayout = .paged
@@ -260,6 +263,7 @@ struct ReaderSettingsPanel: View {
                 case .scroll:
                     store.epubLayout = .scroll
                 }
+                DiagLog.write("settings: page turn now layout=\(String(describing: store.epubLayout)) anim=\(String(describing: store.pageTurnAnimation))")
             }
         )
     }
