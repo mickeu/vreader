@@ -13,6 +13,7 @@
 
 #if canImport(UIKit)
 import UIKit
+import QuartzCore
 
 /// One page on the sheet. Draws its content and nothing else.
 final class PagedPageViewController: UIViewController {
@@ -245,6 +246,8 @@ final class PagedHostViewController: UIViewController,
     private var deferredApply: (source: PagedPageSource?, textInsets: UIEdgeInsets, page: Int)?
     /// Invalidates a pending transition watchdog.
     private var turnToken = 0
+    /// Invalidates a pending style-switch cover removal.
+    private var styleToken = 0
     /// The index to report once the running turn has landed. Bound to the
     /// generation that queued it, so a turn cancelled by teardown or replaced
     /// by a newer one can never report a stale page.
@@ -351,16 +354,12 @@ final class PagedHostViewController: UIViewController,
         deferredApply = nil
         pendingReport = nil
         let previous = controller
-        // The old controller still owns its visible page and the neighbour a
-        // live turn was heading for; neither is guaranteed to still be in the
-        // cache, so they are released here rather than left to deallocation.
-        for child in previous?.viewControllers ?? [] {
-            (child as? PagedPageViewController).map(releaseChapter(of:))
-        }
-        // The swap has a gap: the old controller's view comes out before the
-        // new one has drawn anything, and that gap is the flash the reader sees
-        // when switching 平移 ↔ 仿真. A snapshot of what is on screen covers it
-        // and is removed once the new page has laid out.
+        // Cover FIRST, then tear anything down: the snapshot has to be of the
+        // page as the reader sees it, and releasing a chapter (or removing the
+        // controller) before the photograph leaves the cover blank — the very
+        // flash it exists to hide.
+        styleToken += 1
+        let token = styleToken
         let cover = view.snapshotView(afterScreenUpdates: false)
         if let cover {
             cover.frame = view.bounds
@@ -369,6 +368,12 @@ final class PagedHostViewController: UIViewController,
             view.addSubview(cover)
         }
 
+        // The old controller still owns its visible page and the neighbour a
+        // live turn was heading for; neither is guaranteed to still be in the
+        // cache, so they are released here rather than left to deallocation.
+        for child in previous?.viewControllers ?? [] {
+            (child as? PagedPageViewController).map(releaseChapter(of:))
+        }
         previous?.dataSource = nil
         previous?.delegate = nil
         previous?.willMove(toParent: nil)
@@ -379,26 +384,32 @@ final class PagedHostViewController: UIViewController,
         clearPageCache()
         installPageController()
         guard let target = makePage(visible) else {
-            cover?.removeFromSuperview()
+            // Nothing to show. Lifting the cover would expose an empty host, so
+            // it stays up and the reader sees the last good page while the log
+            // records the failure.
+            DiagLog.write("style switch: no page for index=\(visible), cover kept")
             return
         }
         firstPage = target
         currentIndex = visible
         controller?.setViewControllers([target], direction: .forward, animated: false)
-        // One forced layout so the new page has drawn, then lift the cover in
-        // the same turn — no fade, no second flash.
         target.view.setNeedsLayout()
         target.view.layoutIfNeeded()
-        // Lift the cover only after the new page has had a frame to draw.
-        // `CATransaction.setCompletionBlock` on an EMPTY transaction fires
-        // before that (there is nothing to commit), which lifted the cover on
-        // a page that had not painted yet — the flash was still there.
-        // Two main-queue hops put the removal after this run loop's commit.
-        DispatchQueue.main.async { [weak cover] in
+        target.view.setNeedsDisplay()
+        // A REAL layer change inside the transaction: an empty transaction's
+        // completion fires before anything is committed, which lifted the cover
+        // on a page that had not painted yet.
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self, weak cover] in
+            guard let self, self.styleToken == token else { return }
             DispatchQueue.main.async { cover?.removeFromSuperview() }
         }
-        // Backstop: a cover that is never lifted would hide the reader forever.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak cover] in
+        target.view.layer.setNeedsDisplay()
+        target.view.layer.displayIfNeeded()
+        CATransaction.commit()
+        // Backstop for a completion that never fires.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak cover] in
+            guard let self, self.styleToken == token else { return }
             cover?.removeFromSuperview()
         }
     }
