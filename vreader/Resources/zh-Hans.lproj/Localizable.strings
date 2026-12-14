@@ -1205,3 +1205,5 @@
 "reader.language.russian" = "俄语";
 "reader.language.arabic" = "阿拉伯语";
 "reader.bilingual.on.target" = "双语已开启，目标语言：%@";
+
+"reader.setting.stepper" = "%1$@ %2$@";

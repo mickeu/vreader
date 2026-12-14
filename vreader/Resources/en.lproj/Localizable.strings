@@ -1205,3 +1205,5 @@
 "reader.language.russian" = "Russian";
 "reader.language.arabic" = "Arabic";
 "reader.bilingual.on.target" = "Bilingual reading on, target language %@";
+
+"reader.setting.stepper" = "%1$@ %2$@";

@@ -267,7 +267,9 @@ struct ReaderSettingsPanel: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("readerSetting.\(key).\(isIncrement ? "increment" : "decrement")")
-        .accessibilityLabel(Text("\(settingName) \(label)"))
+        .accessibilityLabel(
+            Text(String(format: L10n.text("reader.setting.stepper"), settingName, label))
+        )
     }
 
     // MARK: - Per-book override
