@@ -52,5 +52,10 @@
 	</array>
 	<key>UISupportsDocumentBrowser</key>
 	<true/>
+	<!-- Content pack source (manifest.json + versions/<ver>/…). Empty until a
+	     host is deployed; the version row then reports "未配置" instead of
+	     failing a request. -->
+	<key>ContentUpdateBaseURL</key>
+	<string></string>
 </dict>
 </plist>

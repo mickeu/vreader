@@ -860,7 +860,17 @@ struct TXTReaderContainerView: View {
                 unit: unit,
                 viewModel: bilingualViewModel
             )
+            // The .task(id:) can already be cancelled (chapter or settings
+            // moved on while this build ran); writing the stale string and
+            // asking for a cut would then land behind the newer one.
+            guard !Task.isCancelled else { return }
             chapterAttrString = composed.attributedString
+            // The paged surface can only cut pages once this string exists:
+            // the surface is entered on the layout intent alone, so a fresh
+            // build is the first moment that has both new text and a settled
+            // band. Firing from an onChange of the build key would run BEFORE
+            // this assignment and paginate the previous chapter.
+            requestPagedRepaginationForCurrentChapter(attributedText: composed.attributedString)
             bilingualSegmentMap = composed.segmentMap
             bilingualBridgeDelegate = Self.makeBilingualDelegateIfNeeded(
                 map: composed.segmentMap, wrapping: viewModel

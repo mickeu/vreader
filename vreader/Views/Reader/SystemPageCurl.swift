@@ -226,6 +226,9 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
         let first = forward ? oldPage : newPage
         let target = forward ? newPage : oldPage
         let direction: UIPageViewController.NavigationDirection = forward ? .forward : .reverse
+        // Mounts the face the turn starts from. The data source answers from
+        // `forward` alone and `forward` is already set, so UIKit cannot ask it
+        // for a neighbour before it has an answer.
         controller.setViewControllers([first], direction: direction, animated: false)
         // Armed before animating: UIKit is not obliged to call the animation
         // completion when the turn is interrupted. Without this backstop the
@@ -307,23 +310,45 @@ final class SystemPageCurlPresenter: NSObject, UIPageViewControllerDataSource, U
 
     // MARK: Data source
 
-    /// Forward: the old page has the new one after it. Reverse: the new page
-    /// has the old one before it. Anything else returns nil so UIKit never
-    /// tries to curl in a direction the turn did not ask for.
+    /// Which side of the sheet this turn asks about. A forward turn mounts the
+    /// page the reader was on and curls toward the next one, so the answer they
+    /// need is the trailing neighbour; a reverse turn mounts the previous page
+    /// and curls back, so it needs the leading one.
+    enum AnsweredSide: Equatable {
+        case leading
+        case trailing
+    }
+
+    /// The whole decision, kept pure so the crash shape is testable without a
+    /// live `UIPageViewController`.
+    static func answeredSide(forward: Bool) -> AnsweredSide {
+        forward ? .trailing : .leading
+    }
+
+    /// UIKit asks the data source for neighbours while it animates between the
+    /// two `setViewControllers` calls, and it re-wraps children
+    /// (`_UIQueuingScrollView`), so the controller it hands in is not
+    /// necessarily the instance we passed — which is why the old identity
+    /// comparison (`viewController === oldPage`) answered `nil` and UIKit
+    /// aborted with "missing content controller" (build 129, five crashes).
+    ///
+    /// So the argument is ignored: the direction alone decides, and the side
+    /// this turn asks about always gets a page. The other side returns `nil`
+    /// on purpose — a turn has exactly two faces and a curl never folds a page
+    /// on the side it is not moving toward. Handing the same page back on both
+    /// sides would make it its own neighbour.
     func pageViewController(
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        guard !forward, viewController === newPage else { return nil }
-        return oldPage
+        Self.answeredSide(forward: forward) == .leading ? oldPage : nil
     }
 
     func pageViewController(
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        guard forward, viewController === oldPage else { return nil }
-        return newPage
+        Self.answeredSide(forward: forward) == .trailing ? newPage : nil
     }
 
     // MARK: Delegate

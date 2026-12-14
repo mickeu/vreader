@@ -55,14 +55,50 @@ extension TXTReaderContainerView {
                 schedulePagedRepagination(attributedText: attributedText, viewportSize: size)
             }
         )
-        // A font, spacing or theme change re-cuts the chapter at the band the
-        // host last reported. Without this trigger only a size change
-        // re-paginated, so type changes kept the old page breaks.
-        .onChange(of: ObjectIdentifier(attributedText)) { _, _ in
-            guard lastBandSize.width > 1 else { return }
-            schedulePagedRepagination(attributedText: attributedText, viewportSize: lastBandSize)
-        }
+        // The chapter text arrives AFTER this surface is first laid out (the
+        // paged branch is entered on the intent alone, so it can draw before
+        // the attrString exists). `curlPagedSurface` shows a spinner until
+        // `pageNavigator` exists, and the navigator is only built by a
+        // pagination request. The request cannot come from an onChange of the
+        // build key (that fires before the async rebuild lands, cutting the
+        // previous chapter) nor from the string's object identity (new every
+        // redraw), so the rebuild itself asks — see
+        // `requestPagedRepaginationForCurrentChapter(attributedText:)`.
         .accessibilityIdentifier("txtReaderCurlContent")
+    }
+
+    /// Band for a cold entry, measured from the spinner the surface shows
+    /// before any page host exists. Accepted only while no navigator exists —
+    /// once one does, this surface is gone and the host's own report is the
+    /// authority, so this can never fight it. Within that window every size
+    /// counts, including a rotation before the first cut.
+    fileprivate func bootstrapPagedBand(_ size: CGSize, scheme: ColorScheme) {
+        guard uiState.pageNavigator == nil else { return }
+        let margin = settingsStore?.txtViewConfig(for: scheme).pageMargin ?? 16
+        let band = CGSize(
+            width: max(size.width - margin * 2, 1),
+            height: max(size.height - Self.pagedTopPadding() - Self.pagedBottomPadding(), 1)
+        )
+        guard band.width > 1, band.height > 1 else { return }
+        lastBandSize = band
+        // The string may already have been rebuilt while no band existed; in
+        // that case the rebuild's own request was dropped and this is the only
+        // chance to cut pages.
+        if let attributed = chapterAttrString, !attributed.string.isEmpty {
+            schedulePagedRepagination(attributedText: attributed, viewportSize: band)
+        }
+    }
+
+    /// A rebuilt chapter string is the only moment the paged surface has both
+    /// fresh text and a known band. Called from the rebuild task, not from the
+    /// view body, so the string being cut is the one that will be drawn.
+    func requestPagedRepaginationForCurrentChapter(attributedText: NSAttributedString) {
+        guard isPagedChapterMode,
+              lastBandSize.width > 1,
+              lastBandSize.height > 1,
+              !attributedText.string.isEmpty
+        else { return }
+        schedulePagedRepagination(attributedText: attributedText, viewportSize: lastBandSize)
     }
 
     /// Mirrors the page readout into the relay the settings card reads.
@@ -127,8 +163,27 @@ extension TXTReaderContainerView {
                 }
 
             } else {
-                ProgressView()
-                    .accessibilityIdentifier("txtPaginationLoading")
+                // `CurlPagedTextView` only exists once `pageNavigator` does, and
+                // the navigator only exists once a band is known — so on a cold
+                // entry nothing would ever ask and the spinner stayed forever.
+                // The spinner still owns the whole screen, so its own size is
+                // the honest geometry for that first request; the host reports
+                // the real band moments later and its report re-cuts on it.
+                GeometryReader { geo in
+                    ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .onAppear { bootstrapPagedBand(geo.size, scheme: scheme) }
+                        .onChange(of: geo.size) { _, size in
+                            bootstrapPagedBand(size, scheme: scheme)
+                        }
+                }
+                // The page host below ignores the safe area, so the band it
+                // reports is measured against the full screen. Measuring the
+                // spinner inside the safe area would cut the first round of
+                // pages against a shorter, narrower band and re-flow a moment
+                // later.
+                .ignoresSafeArea()
+                .accessibilityIdentifier("txtPaginationLoading")
             }
         }
     }

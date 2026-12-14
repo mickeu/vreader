@@ -72,6 +72,10 @@ struct SettingsView: View {
     /// the per-open builder; tests substitute a stub builder.
     @State var statsPresenter = SettingsStatsPresenter()
 
+    /// The version row opens the content-update sheet (content packs, not the
+    /// app binary — that still needs a signed install).
+    @State private var showContentUpdate = false
+
     /// Settings keeps the system's native Liquid Glass appearance. Text and
     /// controls therefore use semantic system colors rather than the reader's
     /// fixed light-paper palette, which would become dark ink on a dark Form.
@@ -156,6 +160,9 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openReadingStatsRequested)) { _ in
             statsPresenter.present(build: makeProductionStatsViewModel)
+        }
+        .sheet(isPresented: $showContentUpdate) {
+            ContentUpdateSheet()
         }
         .sheet(
             isPresented: $statsPresenter.isShowing,
@@ -354,14 +361,22 @@ struct SettingsView: View {
             .accessibilityIdentifier("settingsHelpFeedback")
             .glassSettingsRow()
 
-            SettingsIconRow(
-                theme: theme,
-                icon: Image(systemName: SettingsRowPalette.version.symbolName),
-                iconBackground: SettingsRowPalette.version.background.color,
-                title: L10n.text("settings.version"),
-                trailingValue: Self.appVersion,
-                showsChevron: false
-            )
+            // Tappable: the row is where a reader looks for "am I current".
+            // It opens the content-pack check, which is what can be updated
+            // without a new signed build.
+            Button {
+                showContentUpdate = true
+            } label: {
+                SettingsIconRow(
+                    theme: theme,
+                    icon: Image(systemName: SettingsRowPalette.version.symbolName),
+                    iconBackground: SettingsRowPalette.version.background.color,
+                    title: L10n.text("settings.version"),
+                    trailingValue: Self.appVersion,
+                    showsChevron: true
+                )
+            }
+            .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settingsVersion")
             .glassSettingsRow()

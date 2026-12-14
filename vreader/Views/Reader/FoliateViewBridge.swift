@@ -207,7 +207,7 @@ struct FoliateViewBridge: UIViewRepresentable {
     /// The book is embedded as base64 in a script that auto-opens it on load.
     /// This is the exact approach proven in the spike (FoliateSpikeView).
     private static func buildReaderHTML(bookBase64: String?, bookFormat: String) -> String? {
-        guard let bundleURL = Bundle.main.url(forResource: "foliate-bundle", withExtension: "js"),
+        guard let bundleURL = VReaderContentStore.url(forResource: "foliate-bundle", withExtension: "js"),
               let jsCode = try? String(contentsOf: bundleURL, encoding: .utf8) else {
             return nil
         }

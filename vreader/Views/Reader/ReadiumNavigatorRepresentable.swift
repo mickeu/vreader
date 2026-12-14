@@ -138,6 +138,11 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             context.coordinator.currentLayout = resolvedLayout
             context.coordinator.pageTurnAnimation = pageTurnAnimation
             context.coordinator.attach(navigator: navigator)
+            // 「仿真」 must govern the gesture too, not only notification-driven
+            // turns; see `ReadiumCurlPager`.
+            context.coordinator.applyCurlPager(
+                enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
+            )
             // WI-8: bind the highlight adapter to the same navigator + the
             // publication's spine hrefs so stored decorations render on the live
             // spine. The spine hrefs let the adapter resolve a LEGACY stored href
@@ -189,6 +194,9 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
         // Feature #83: a layout change clears the continuous-scroll in-flight
         // guard (a scroll→paged→scroll switch must not carry a stale flag).
         context.coordinator.pageTurnAnimation = pageTurnAnimation
+        context.coordinator.applyCurlPager(
+            enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
+        )
         if context.coordinator.currentLayout != resolvedLayout {
             context.coordinator.continuousScrollAdvancing = false
         }

@@ -8,10 +8,16 @@ struct ReaderSettingsPanel: View {
     @Bindable var store: ReaderSettingsStore
     var bookFingerprintKey: String?
     var perBookBaseURL: URL?
-    var formatCapabilities: FormatCapabilities? = nil
+    /// Authoritative format of the open book. The conversion gate needs it:
+    /// EPUB/AZW3 render through engines that apply their own styling, so the
+    /// picker stays disabled there.
     var bookFormat: BookFormat? = nil
 
     @State private var isPerBookEnabled = false
+    /// Value the store was loaded with. The panel's own load writes
+    /// `isPerBookEnabled`, and without this the `onChange` below would treat
+    /// that read as a user action and rewrite the override on every open.
+    @State private var loadedPerBookValue = false
     @State private var activePopover: SettingsPopover?
 
     /// `Identifiable.ID` must be `Hashable`; `Self` is only usable as the id
@@ -30,18 +36,20 @@ struct ReaderSettingsPanel: View {
     var body: some View {
         ReaderSheetChrome(theme: sheetTheme, title: "设置", onClose: { dismiss() }) {
             ScrollView {
+                // Everything below the numeric grid — CJK tracking, the
+                // simplified/traditional switch, the per-book toggle and the
+                // preview — now lives in the font-family popover card.
                 VStack(spacing: 20) {
                     controlGrid
-                    cjkCard
-                    conversionCard
-                    if bookFingerprintKey != nil { perBookCard }
-                    previewCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
         }
-        .onAppear { loadPerBookState() }
+        .onAppear {
+            loadPerBookState()
+            loadedPerBookValue = isPerBookEnabled
+        }
         .onChange(of: store.typography.fontSize) { _, _ in syncPerBookIfEnabled() }
         .onChange(of: store.typography.lineSpacing) { _, _ in syncPerBookIfEnabled() }
         .onChange(of: store.typography.paragraphSpacing) { _, _ in syncPerBookIfEnabled() }
@@ -51,6 +59,14 @@ struct ReaderSettingsPanel: View {
         .onChange(of: store.typography.fontFamily) { _, _ in syncPerBookIfEnabled() }
         .onChange(of: store.typography.cjkSpacing) { _, _ in syncPerBookIfEnabled() }
         .onChange(of: store.chineseConversion) { _, _ in syncPerBookIfEnabled() }
+        // The card binds straight to `isPerBookEnabled`; creating or deleting
+        // the per-book override happens here, where the loaded state lives.
+        // A change that matches what was loaded is that load, not a tap.
+        .onChange(of: isPerBookEnabled) { _, enabled in
+            guard enabled != loadedPerBookValue else { return }
+            loadedPerBookValue = enabled
+            if enabled { savePerBookSnapshot() } else { deletePerBookOverride() }
+        }
         .sheet(item: $activePopover) { popover in
             switch popover {
             case .pageTurn:
@@ -62,10 +78,10 @@ struct ReaderSettingsPanel: View {
                     selection: $store.typography.fontFamily,
                     cjkSpacing: $store.typography.cjkSpacing,
                     chineseConversion: $store.chineseConversion,
+                    chineseConversionEnabled: Self.chineseConversionDisableReason(for: bookFormat) == nil,
                     isPerBookEnabled: $isPerBookEnabled,
                     previewBackground: Color(store.readerBackgroundColor(for: colorScheme)),
-                    previewText: Color(store.readerTextColor(for: colorScheme)),
-                    onPerBookChange: updatePerBookSetting
+                    previewText: Color(store.readerTextColor(for: colorScheme))
                 )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -105,7 +121,9 @@ struct ReaderSettingsPanel: View {
                     decrement: stepParagraphSpacing(-1),
                     increment: stepParagraphSpacing(1)
                 ) {
-                    Text("¶").font(.body)
+                    // A pilcrow is a typesetting mark, not copy: rendered
+                    // verbatim so it is never mistaken for translatable text.
+                    Text(verbatim: "¶").font(.body)
                 }
                 compactValueCard(
                     value: store.typography.pageMargin,
@@ -192,68 +210,38 @@ struct ReaderSettingsPanel: View {
         .buttonStyle(.plain)
     }
 
-    private func settingTitle(_ title: String) -> some View {
-        Text(title)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    // MARK: - Per-book override
+
+    private func loadPerBookState() {
+        guard let key = bookFingerprintKey, let baseURL = perBookBaseURL else { return }
+        isPerBookEnabled = PerBookSettingsStore.settings(for: key, baseURL: baseURL) != nil
     }
 
-    // MARK: - Additional settings
-
-    private var cjkCard: some View {
-        SettingsGlassCard {
-            Toggle("中日韩字符间距", isOn: $store.typography.cjkSpacing)
-                .tint(Color.accentColor)
-            Text("为中日韩字符增加额外字距，提升可读性。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
+    private func savePerBookSnapshot() {
+        guard let key = bookFingerprintKey, let baseURL = perBookBaseURL else { return }
+        let override = PerBookSettingsOverride(
+            fontSize: store.typography.fontSize,
+            fontName: store.typography.fontFamily.rawValue,
+            lineSpacing: store.typography.lineSpacing,
+            letterSpacing: store.typography.cjkSpacing ? store.typography.fontSize * 0.05 : 0,
+            paragraphSpacing: store.typography.paragraphSpacing,
+            pageMargin: store.typography.pageMargin,
+            characterSpacing: store.typography.characterSpacing,
+            firstLineIndentCharacters: store.typography.firstLineIndentCharacters,
+            themeName: store.effectiveTheme(for: colorScheme).rawValue
+        )
+        try? PerBookSettingsStore.save(override, for: key, baseURL: baseURL)
     }
 
-    private var conversionCard: some View {
-        SettingsGlassCard {
-            Picker("", selection: $store.chineseConversion) {
-                Text("无").tag(ChineseConversionDirection.none)
-                Text("简→繁").tag(ChineseConversionDirection.simpToTrad)
-                Text("繁→简").tag(ChineseConversionDirection.tradToSimp)
-            }
-            .pickerStyle(.segmented)
-            .disabled(chineseConversionDisableReason != nil)
-            Text("在简体与繁体之间转换中文文本。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
+    private func deletePerBookOverride() {
+        guard let key = bookFingerprintKey, let baseURL = perBookBaseURL else { return }
+        PerBookSettingsStore.delete(for: key, baseURL: baseURL)
+        store.reconcileFromDefaults()
     }
 
-    private var perBookCard: some View {
-        SettingsGlassCard {
-            Toggle("本书的自定义设置", isOn: $isPerBookEnabled)
-                .tint(Color.accentColor)
-                .onChange(of: isPerBookEnabled) { _, enabled in
-                    if enabled { savePerBookSnapshot() } else { deletePerBookOverride() }
-                }
-            Text(isPerBookEnabled ? "字体、间距和主题改动只应用于本书。" : "所有书籍共用同一组设置。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var previewCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            settingTitle("预览")
-            Text("敏捷的棕色狐狸跳过懒狗。")
-                .font(previewFont)
-                .tracking(store.cjkLetterSpacing)
-                .lineSpacing(store.lineSpacingPoints)
-                .foregroundStyle(Color(store.uiTextColor))
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
+    private func syncPerBookIfEnabled() {
+        guard isPerBookEnabled else { return }
+        savePerBookSnapshot()
     }
 
     private var pageTurnBinding: Binding<PageTurnStyle> {
@@ -302,12 +290,7 @@ struct ReaderSettingsPanel: View {
         { store.typography.pageMargin = SettingsSliderRow.quantize(store.typography.pageMargin + direction, in: TypographySettings.pageMarginRange, step: 1) }
     }
 
-
     enum ChineseConversionDisableReason: Equatable { case nativeMode, formatUnsupported }
-
-    private var chineseConversionDisableReason: ChineseConversionDisableReason? {
-        Self.chineseConversionDisableReason(for: bookFormat)
-    }
 
     static func chineseConversionDisableReason(for format: BookFormat?) -> ChineseConversionDisableReason? {
         switch format {
@@ -317,58 +300,4 @@ struct ReaderSettingsPanel: View {
         }
     }
 
-    private func updatePerBookSetting(_ enabled: Bool) {
-        if enabled { savePerBookSnapshot() } else { deletePerBookOverride() }
-    }
-
-    private func loadPerBookState() {
-        guard let key = bookFingerprintKey, let baseURL = perBookBaseURL else { return }
-        isPerBookEnabled = PerBookSettingsStore.settings(for: key, baseURL: baseURL) != nil
-    }
-
-    private func savePerBookSnapshot() {
-        guard let key = bookFingerprintKey, let baseURL = perBookBaseURL else { return }
-        let override = PerBookSettingsOverride(
-            fontSize: store.typography.fontSize,
-            fontName: store.typography.fontFamily.rawValue,
-            lineSpacing: store.typography.lineSpacing,
-            letterSpacing: store.typography.cjkSpacing ? store.typography.fontSize * 0.05 : 0,
-            paragraphSpacing: store.typography.paragraphSpacing,
-            pageMargin: store.typography.pageMargin,
-            characterSpacing: store.typography.characterSpacing,
-            firstLineIndentCharacters: store.typography.firstLineIndentCharacters,
-            themeName: store.effectiveTheme(for: colorScheme).rawValue
-        )
-        try? PerBookSettingsStore.save(override, for: key, baseURL: baseURL)
-    }
-
-    private func deletePerBookOverride() {
-        guard let key = bookFingerprintKey, let baseURL = perBookBaseURL else { return }
-        PerBookSettingsStore.delete(for: key, baseURL: baseURL)
-        store.reconcileFromDefaults()
-    }
-
-    private func syncPerBookIfEnabled() {
-        guard isPerBookEnabled else { return }
-        savePerBookSnapshot()
-    }
-
-    private var previewFont: Font {
-        let size = store.typography.fontSize
-        switch store.typography.fontFamily {
-        case .system: return .system(size: size)
-        case .monospace: return .system(size: size, design: .monospaced)
-        case .serif, .sourceSerif4, .inter:
-            return Font(ReaderTypography.body(for: store.typography.fontFamily, size: size))
-        }
-    }
-}
-
-private struct SettingsGlassCard<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        VStack(spacing: 10) { content }
-            .padding(14)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-    }
 }

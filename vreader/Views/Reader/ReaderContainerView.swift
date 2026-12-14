@@ -832,11 +832,9 @@ struct ReaderContainerView: View {
                 store: settingsStore,
                 bookFingerprintKey: book.fingerprintKey,
                 perBookBaseURL: PerBookSettingsStore.baseURL,
-                formatCapabilities: resolvedFingerprintFormat.capabilities,
-                // The reader engine dispatches on the canonical fingerprint
-                // format, not the denormalized `book.format` column. Pass that
-                // same authoritative value to the conversion gate so TXT/MD
-                // never inherit a stale/unknown format and become disabled.
+                // The dispatch and the conversion gate must read the SAME
+                // authoritative format: the canonical fingerprint, not the
+                // denormalized `book.format` column, which can go stale.
                 bookFormat: resolvedFingerprintFormat
             )
                 .presentationDetents([.large])
@@ -1164,6 +1162,29 @@ struct ReaderContainerView: View {
     /// surfaces and pinned by `ReaderContainerViewEngineDispatchTests`;
     /// `fingerprint.format` is already a typed `BookFormat` so this
     /// dispatch reaches every case unconditionally.
+    /// The engine the EPUB dispatcher installs for this book right now. Pure
+    /// over the flag and the layout, so the dispatch branch, the host identity
+    /// and the eval probe cannot drift apart.
+    var epubRouteForHost: ReaderEngine {
+        ReaderEngine.routeEPUB(
+            readiumFlagEnabled: FeatureFlags.shared.isEnabled(.readiumEPUBEngine),
+            layout: settingsStore.epubLayout
+        )
+    }
+
+    /// Identity for the EPUB host subtree. Two hosts that own UIKit surfaces
+    /// and async `@State` must not share a SwiftUI identity across a route
+    /// change, or the outgoing layer can stay on screen. The layout preference
+    /// is what changes the route at runtime (the engine flag is a launch-time
+    /// switch and publishes no change), so the key is the route and the book —
+    /// theme and typography leave the host alone.
+    func epubHostIdentity(_ fingerprint: DocumentFingerprint) -> String {
+        Self.epubHostIdentity(
+            fingerprintKey: fingerprint.canonicalKey,
+            route: epubRouteForHost
+        )
+    }
+
     /// Feature #85 WI-1: whether EPUB eval should target the Readium navigator
     /// (paged) vs the legacy keyed WebView (scroll → the #71 stitch), by the
     /// SAME flag+layout decision the dispatcher uses. Extracted so the
@@ -1173,6 +1194,13 @@ struct ReaderContainerView: View {
         ReaderEngine.routeEPUB(
             readiumFlagEnabled: FeatureFlags.shared.isEnabled(.readiumEPUBEngine),
             layout: store.epubLayout) == .epubReadium
+    }
+
+    static func epubHostIdentity(
+        fingerprintKey: String,
+        route: ReaderEngine
+    ) -> String {
+        "\(fingerprintKey)-\(route.rawValue)"
     }
 
     @ViewBuilder
@@ -1187,28 +1215,36 @@ struct ReaderContainerView: View {
             // (not an inner `switch`) so the EPUB dispatch keeps a single
             // `case` label — the source-level dispatch guard slices on case
             // boundaries.
-            if ReaderEngine.routeEPUB(
-                readiumFlagEnabled: FeatureFlags.shared.isEnabled(.readiumEPUBEngine),
-                layout: settingsStore.epubLayout
-            ) == .epubReadium {
-                ReadiumEPUBHost(
-                    fileURL: resolvedFileURL,
-                    fingerprint: fingerprint,
-                    modelContainer: modelContext.container,
-                    settingsStore: settingsStore,
-                    readerToken: readerToken,
-                    ttsService: ttsService,
-                )
-            } else {
-                EPUBReaderHost(
-                    fileURL: resolvedFileURL,
-                    fingerprint: fingerprint,
-                    modelContainer: modelContext.container,
-                    settingsStore: settingsStore,
-                    ttsService: ttsService,
-                    readerToken: readerToken
-                )
+            // The layout preference picks the ENGINE, not just a flag, so a
+            // switch tears one host down and builds the other. Both hosts own
+            // async `@State` and a UIKit surface, and SwiftUI cannot infer that
+            // from two structurally different branches — without an explicit
+            // identity the old host's UIKit layer can stay on screen and the
+            // reader sees the old page. Key on the route (and the book) so a
+            // switch is a real replacement, while typography and theme changes
+            // leave the host alone.
+            Group {
+                if epubRouteForHost == .epubReadium {
+                    ReadiumEPUBHost(
+                        fileURL: resolvedFileURL,
+                        fingerprint: fingerprint,
+                        modelContainer: modelContext.container,
+                        settingsStore: settingsStore,
+                        readerToken: readerToken,
+                        ttsService: ttsService,
+                    )
+                } else {
+                    EPUBReaderHost(
+                        fileURL: resolvedFileURL,
+                        fingerprint: fingerprint,
+                        modelContainer: modelContext.container,
+                        settingsStore: settingsStore,
+                        ttsService: ttsService,
+                        readerToken: readerToken
+                    )
+                }
             }
+            .id(epubHostIdentity(fingerprint))
         case .epubReadium:
             // `resolve(format:)` never returns this (the Readium choice is made
             // by `routeEPUB` above); handled for switch totality.

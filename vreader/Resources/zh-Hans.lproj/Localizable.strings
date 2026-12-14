@@ -1179,3 +1179,17 @@
 "library.search.index.unavailable" = "内容搜索索引暂时无法打开，请稍后再试";
 "library.search.progress" = "已搜索 %1$d/%2$d 本";
 "library.search.match.count" = "%d 个内容匹配";
+"content.update.title" = "版本";
+"content.update.app.version" = "App 版本";
+"content.update.content.version" = "内容版本";
+"content.update.builtin" = "内置";
+"content.update.check" = "检查更新";
+"content.update.close" = "关闭";
+"content.update.unconfigured" = "更新源未配置。";
+"content.update.checking" = "正在检查…";
+"content.update.installing" = "正在启用…";
+"content.update.up.to.date %@" = "已是最新（内容 %@）";
+"content.update.downloading %lld %lld" = "正在下载 %lld/%lld";
+"content.update.ready %@" = "已更新到内容 %@，下次打开书籍生效。";
+"content.update.failed %@" = "检查更新失败：%@";
+"content.update.footer" = "只下载缺失或已变更的内容文件，全部校验通过后才启用。改动在下次打开书籍时生效。";

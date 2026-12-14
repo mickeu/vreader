@@ -37,6 +37,20 @@ final class ReadiumReaderCoordinator: NSObject {
     /// centre column toggles the chrome.
     var currentLayout: EPUBLayoutPreference = .paged
 
+    /// Takes page turns away from the navigator's own paging scroll view while
+    /// the curl animation is selected: a swipe has to curl like a tap does.
+    private let curlPager = ReadiumCurlPager()
+
+    /// Enables or drops the swipe takeover for the live navigator view.
+    @MainActor
+    func applyCurlPager(enabled: Bool) {
+        guard enabled, let surface = boundNavigator?.view else {
+            curlPager.disable()
+            return
+        }
+        curlPager.apply(to: surface, enabled: true)
+    }
+
     /// The reader's page-turn style, mirrored from `ReaderSettingsStore`.
     /// The host animates turns; the navigator only has to know whether to run
     /// its own transition (it must not, when the host is curling the page).
@@ -166,6 +180,9 @@ final class ReadiumReaderCoordinator: NSObject {
     /// and drops the navigator delegate + ref so no stale delegate callback
     /// fires after the host leaves the hierarchy.
     func detach() {
+        // The pager holds a gesture on the navigator's view; dealloc is not a
+        // lifecycle, so the takeover is dropped here or it outlives its page.
+        curlPager.disable()
         // Feature #83: clear the continuous-scroll in-flight guard on teardown
         // so a stale flag can't wedge a future navigator.
         continuousScrollAdvancing = false

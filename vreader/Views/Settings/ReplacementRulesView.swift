@@ -44,18 +44,18 @@ struct ReplacementRulesView: View {
             // native Markdown applies rules automatically (WI-7 wired
             // `MDFileLoader` through `ReplacementTransform`); EPUB / AZW3 /
             // TXT support is pending Phase D / feature #42; PDF is not
-            // supported.
-            GlassSettingsSection {
-                Label {
-                    Text(Self.nativeModeBannerText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } icon: {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
-                }
-                .glassSettingsRow()
+            // supported. Rendered as plain secondary prose rather than a card:
+            // it is a coverage caveat and should not compete with the rules
+            // list for attention.
+            Label {
+                Text(Self.nativeModeBannerText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 16)
 
             if rules.isEmpty {
                 ContentUnavailableView(

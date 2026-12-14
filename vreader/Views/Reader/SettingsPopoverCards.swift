@@ -54,10 +54,16 @@ struct FontFamilyCard: View {
     @Binding var selection: ReaderFontFamily
     @Binding var cjkSpacing: Bool
     @Binding var chineseConversion: ChineseConversionDirection
+    /// False for formats whose engine cannot apply the conversion (EPUB/AZW3/
+    /// PDF). The picker keeps its place so the list does not reflow; it greys
+    /// out with the reason underneath.
+    let chineseConversionEnabled: Bool
+    /// One source of truth: the panel owns this flag, loads it from the store
+    /// and writes the override from its own `onChange`. A card-local copy would
+    /// drift from it whenever the sheet is re-presented.
     @Binding var isPerBookEnabled: Bool
     let previewBackground: Color
     let previewText: Color
-    let onPerBookChange: (Bool) -> Void
 
     var body: some View {
         ScrollView {
@@ -73,11 +79,17 @@ struct FontFamilyCard: View {
                 helpText("为中日韩字符增加额外字距，提升可读性。")
                 GlassSegmentedPicker(
                     options: [("无", ChineseConversionDirection.none), ("简→繁", ChineseConversionDirection.simpToTrad), ("繁→简", ChineseConversionDirection.tradToSimp)],
-                    selection: $chineseConversion
+                    selection: $chineseConversion,
+                    disabledHint: chineseConversionEnabled
+                        ? nil
+                        : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"),
+                    isEnabled: chineseConversionEnabled
                 )
-                helpText("在简体与繁体之间转换中文文本。")
+                .opacity(chineseConversionEnabled ? 1 : 0.4)
+                helpText(chineseConversionEnabled
+                         ? "在简体与繁体之间转换中文文本。"
+                         : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"))
                 settingsToggle("本书的自定义设置", isOn: $isPerBookEnabled)
-                    .onChange(of: isPerBookEnabled) { _, value in onPerBookChange(value) }
                 helpText(isPerBookEnabled ? "字体、间距和主题改动只应用于本书。" : "所有书籍共用同一组设置。")
                 VStack(alignment: .leading, spacing: 8) {
                     Text("预览").font(.footnote).foregroundStyle(.secondary)
@@ -111,28 +123,49 @@ struct FontFamilyCard: View {
 private struct GlassSegmentedPicker<Value: Hashable>: View {
     let options: [(String, Value)]
     @Binding var selection: Value
+    /// Spoken on every segment while the control is disabled: a greyed control
+    /// with no reason is a dead end under VoiceOver.
+    var disabledHint: String? = nil
+    var isEnabled = true
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(options, id: \.0) { title, value in
-                Button { selection = value } label: {
-                    Text(title)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.primary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background {
-                            if selection == value {
-                                Color(uiColor: .tertiarySystemBackground)
-                                    .clipShape(Capsule())
+                hinted(
+                    Button { selection = value } label: {
+                        Text(title)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.primary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background {
+                                if selection == value {
+                                    Color(uiColor: .tertiarySystemBackground)
+                                        .clipShape(Capsule())
+                                }
                             }
-                        }
-                }
-                .buttonStyle(.plain)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == value ? .isSelected : [])
+                )
             }
         }
         .padding(4)
+        .disabled(!isEnabled)
         .glassEffect(.clear.interactive(), in: Capsule())
+    }
+
+    /// Asks for the segment without a hint when there is none: an empty hint
+    /// is still an entry in the accessibility tree.
+    @ViewBuilder
+    private func hinted<V: View>(_ segment: V) -> some View {
+        if isEnabled {
+            segment
+        } else if let disabledHint {
+            segment.accessibilityHint(Text(disabledHint))
+        } else {
+            segment
+        }
     }
 }
 

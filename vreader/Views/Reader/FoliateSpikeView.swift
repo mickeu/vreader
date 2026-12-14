@@ -384,7 +384,7 @@ private struct FoliateSpikeWebView: UIViewRepresentable {
         }
 
         // Build HTML with inline IIFE bundle
-        guard let bundleURL = Bundle.main.url(forResource: "foliate-bundle", withExtension: "js"),
+        guard let bundleURL = VReaderContentStore.url(forResource: "foliate-bundle", withExtension: "js"),
               let jsCode = try? String(contentsOf: bundleURL, encoding: .utf8) else {
             Task { @MainActor in onError("foliate-bundle.js not found") }
             return webView

@@ -1179,3 +1179,17 @@
 "library.search.index.unavailable" = "The search index could not be opened. Please try again later.";
 "library.search.progress" = "Searched %1$d of %2$d books";
 "library.search.match.count" = "%d text matches";
+"content.update.title" = "Version";
+"content.update.app.version" = "App version";
+"content.update.content.version" = "Content version";
+"content.update.builtin" = "Built in";
+"content.update.check" = "Check for update";
+"content.update.close" = "Close";
+"content.update.unconfigured" = "No update source is configured.";
+"content.update.checking" = "Checking…";
+"content.update.installing" = "Activating…";
+"content.update.up.to.date %@" = "Up to date (content %@)";
+"content.update.downloading %lld %lld" = "Downloading %lld/%lld";
+"content.update.ready %@" = "Updated to content %@. It applies the next time a book is opened.";
+"content.update.failed %@" = "Update check failed: %@";
+"content.update.footer" = "Downloads only missing or changed content files, and activates them after every hash verifies. Changes apply the next time a book is opened.";
