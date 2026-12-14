@@ -34,6 +34,9 @@ final class PagedPageViewController: UIViewController {
     /// strip under the glass and the side margins showed whatever was behind
     /// the page controller.
     private let paper = UIView()
+    /// The reading band in window coordinates, kept so a later layout pass can
+    /// re-derive the text insets against the page's REAL position.
+    private var bandInWindow: CGRect = .zero
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -59,21 +62,61 @@ final class PagedPageViewController: UIViewController {
     /// The SIZE comes from the host, never from this view's own `window` — a
     /// page that has not been installed yet has none, and measuring it produced
     /// a 1x1 sheet that Core Text refused to draw at all.
+    /// `band` is in WINDOW coordinates (see `PagedHostViewController
+    /// .readingBandInWindow`), and the page's own position is MEASURED rather
+    /// than assumed.
+    ///
+    /// The sheet is meant to cover the whole window, but `UIPageViewController`
+    /// repositions its children itself — in the slide style it keeps them in a
+    /// horizontally paging scroll view and moves their frames on every turn. A
+    /// page therefore is NOT reliably at the window origin, and the old code
+    /// derived the text insets from the position it *wanted* (`-origin`),
+    /// not the one the page actually had. That is why the first line sat at a
+    /// different height on every page: the error was the page's own offset.
     func layoutSheet(in band: CGRect) {
+        self.bandInWindow = band
         let window: UIView = view.window ?? view
-        let origin = view.convert(CGPoint.zero, to: window)
         let screen = window.bounds.size
-        // The turned sheet is the whole screen: a full-screen curl starts at the
-        // display edge, not under the chrome. The reading band is then expressed
-        // as insets inside that sheet, so the first line still lands at 120pt.
+        // Put the sheet back on the window. `UIPageViewController` repositions
+        // its children itself, so this has to be re-asserted, not assumed.
+        // `page` is a child of `self.view`; subtracting where this container
+        // sits in the window is what makes the sheet land on the window origin.
+        let origin = view.convert(CGPoint.zero, to: window)
         let sheet = CGRect(x: -origin.x, y: -origin.y, width: screen.width, height: screen.height)
         if page.frame != sheet { page.frame = sheet }
         if paper.frame != sheet { paper.frame = sheet }
+        // The sheet covers the window, so the band's WINDOW rect IS the inset.
+        // No origin subtraction: the first line is an absolute 120pt from the
+        // top of the screen, and any arithmetic on it is how it ended up at 0.
         page.applyPageInsets(UIEdgeInsets(
-            top: band.minY - origin.y,
-            left: band.minX - origin.x,
+            top: band.minY,
+            left: band.minX,
             bottom: screen.height - band.maxY,
             right: screen.width - band.maxX
+        ))
+    }
+
+    /// Re-asserts the sheet after the page controller has moved it.
+    ///
+    /// In the slide style the children live in a horizontally paging scroll
+    /// view that re-frames them on every turn; a layout pass is where that
+    /// becomes visible. Only the frame is re-asserted — the insets stay the
+    /// fixed band, so the first line cannot drift.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard bandInWindow != .zero else { return }
+        let window: UIView = view.window ?? view
+        let screen = window.bounds.size
+        guard page.bounds.size != screen else { return }
+        let origin = view.convert(CGPoint.zero, to: window)
+        let sheet = CGRect(x: -origin.x, y: -origin.y, width: screen.width, height: screen.height)
+        page.frame = sheet
+        paper.frame = sheet
+        page.applyPageInsets(UIEdgeInsets(
+            top: bandInWindow.minY,
+            left: bandInWindow.minX,
+            bottom: screen.height - bandInWindow.maxY,
+            right: screen.width - bandInWindow.maxX
         ))
     }
 }
@@ -105,6 +148,18 @@ final class PagedHostViewController: UIViewController,
             height: max(view.bounds.height - top - bottom, 1)
         )
     }
+    /// The same band in WINDOW coordinates.
+    ///
+    /// A page's own origin inside the page controller MOVES during a curl, and
+    /// insets derived from that moving origin made the first line drift from
+    /// page to page — the "首行忽高忽低" report. The window is the one frame
+    /// that never moves, so the band is converted to it once, here, and every
+    /// page lays its text out against the same rectangle.
+    var readingBandInWindow: CGRect {
+        guard let window = view.window else { return readingBand }
+        return view.convert(readingBand, to: window)
+    }
+
     /// The band insets the host was most recently given. A format that keeps
     /// its own margins (EPUB's column width) needs them back.
     var textInsetsForPages: UIEdgeInsets { textInsets }
@@ -123,6 +178,21 @@ final class PagedHostViewController: UIViewController,
     /// (EPUB measures a chapter and every later flat index shifts), and the
     /// cached pages are keyed by that old flat index.
     private var appliedLayoutGeneration = -1
+    /// True while a page turn is running, whether we started it (a side tap)
+    /// or the system did (a drag on the page controller). `UIPageViewController`
+    /// rejects a `setViewControllers` issued mid-transition — it throws
+    /// "Invalid parameter not satisfying: viewController" from
+    /// `_flushViewController` and the process aborts. A theme change or a
+    /// re-measure arriving during a turn is deflected here and replayed when
+    /// the turn finishes.
+    private var isTurningPage = false
+    /// The last `apply` request that arrived mid-turn, replayed once it settles.
+    /// Only the newest one matters: it is an absolute page index, not a delta.
+    private var deferredApply: (source: PagedPageSource?, textInsets: UIEdgeInsets, page: Int)?
+    /// The index to report once the running turn has landed. Bound to the
+    /// generation that queued it, so a turn cancelled by teardown or replaced
+    /// by a newer one can never report a stale page.
+    private var pendingReport: (generation: Int, index: Int)?
     /// Pages that have been built and handed to the controller, by index. The
     /// controller keeps the visible page and whichever neighbour it is
     /// transitioning from; without this cache every request built a new
@@ -276,18 +346,21 @@ final class PagedHostViewController: UIViewController,
         syncGeneration += 1
         let syncToken = syncGeneration
         firstPage = page
+        isTurningPage = true
+        // Report AFTER the turn lands. Reporting first let SwiftUI write the
+        // new index back while the controller was still animating, and the
+        // `apply` that followed re-seated the page the reader had just left —
+        // the "it bounces back one page" report.
+        pendingReport = (syncToken, target)
         controller?.setViewControllers([page], direction: direction, animated: true) { [weak self] _ in
-            guard let self, self.syncGeneration == syncToken else { return }
-            self.isSyncingIndex = false
+            self?.endTurn(generation: syncToken)
         }
         // UIKit does not guarantee the completion runs when a transition is
         // interrupted. Without a backstop a single interrupted turn would hold
         // `isSyncingIndex` forever and every later side tap would be dropped.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let self, self.syncGeneration == syncToken else { return }
-            self.isSyncingIndex = false
+            self?.endTurn(generation: syncToken)
         }
-        onPageChanged?(target)
     }
 
     /// A word is only ever selected by a long press: taps turn pages and
@@ -319,7 +392,7 @@ final class PagedHostViewController: UIViewController,
             live.view.frame = view.bounds
         }
         for page in controller?.viewControllers?.compactMap({ $0 as? PagedPageViewController }) ?? [] {
-            page.layoutSheet(in: readingBand)
+            page.layoutSheet(in: readingBandInWindow)
         }
         // A host that has not been laid out yet has no band. Reporting the 1x1
         // floor would make every paginator cut a whole chapter against a single
@@ -333,6 +406,14 @@ final class PagedHostViewController: UIViewController,
 
     /// SwiftUI is taking the reader down.
     func tearDown() {
+        // A torn-down host must not answer for a turn it queued: bumping the
+        // generation makes every pending completion and backstop a no-op, and
+        // the deferred payload goes with them.
+        syncGeneration += 1
+        deferredApply = nil
+        pendingReport = nil
+        isTurningPage = false
+        isSyncingIndex = false
         releaseControllerPages()
         controller?.dataSource = nil
         controller?.delegate = nil
@@ -344,6 +425,71 @@ final class PagedHostViewController: UIViewController,
     // MARK: - Apply
 
     func apply(
+        source: PagedPageSource?,
+        textInsets: UIEdgeInsets,
+        page: Int
+    ) {
+        // A turn is in flight: either we started an animated swap, or the
+        // reader is dragging the page controller's own scroll view. Touching
+        // the controller in either case aborts inside UIKit, so remember the
+        // request; `endTurn` replays it once the transition settles.
+        if isTurningPage || isDraggingPages {
+            deferredApply = (source, textInsets, page)
+            DiagLog.write("apply deferred: turn in flight page=\(page)")
+            scheduleDragSettleCheck()
+            return
+        }
+        applyNow(source: source, textInsets: textInsets, page: page)
+    }
+
+    /// Backstop for a drag-driven turn.
+    ///
+    /// `didFinishAnimating` is the normal exit, but UIKit is not obliged to
+    /// call it when the transition is cancelled or the controller is being
+    /// replaced. A deferred `apply` would then wait forever. This polls the
+    /// carrier it already knows how to find and replays once it is at rest.
+    private func scheduleDragSettleCheck(attempt: Int = 0) {
+        guard attempt < 20 else {
+            // ~2s and still moving-free: stop waiting and replay anyway.
+            DiagLog.write("apply replay forced after drag timeout")
+            isTurningPage = false
+            replayDeferredApply()
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, self.deferredApply != nil else { return }
+            if self.isDraggingPages || self.isTurningPage {
+                self.scheduleDragSettleCheck(attempt: attempt + 1)
+            } else {
+                self.replayDeferredApply()
+            }
+        }
+    }
+
+    /// True while the page controller's own scroll view is under the finger.
+    ///
+    /// `UIPageViewController` does not expose "a turn is running", but its
+    /// carrier is a paging `UIScrollView` inside the controller's view, and
+    /// that is exactly the state that makes `setViewControllers` abort. The
+    /// navigator's WebKit scroll views are excluded — they are content, not
+    /// pages.
+    private var isDraggingPages: Bool {
+        guard let root = controller?.view else { return false }
+        var stack: [UIView] = [root]
+        while let view = stack.popLast() {
+            if let scroll = view as? UIScrollView {
+                let name = NSStringFromClass(type(of: scroll))
+                if !name.contains("WK"), scroll.isPagingEnabled,
+                   scroll.isDragging || scroll.isDecelerating {
+                    return true
+                }
+            }
+            stack.append(contentsOf: view.subviews)
+        }
+        return false
+    }
+
+    private func applyNow(
         source: PagedPageSource?,
         textInsets: UIEdgeInsets,
         page: Int
@@ -360,7 +506,7 @@ final class PagedHostViewController: UIViewController,
         self.textInsets = textInsets
 
         for visible in controller?.viewControllers ?? [] {
-            (visible as? PagedPageViewController)?.layoutSheet(in: readingBand)
+            (visible as? PagedPageViewController)?.layoutSheet(in: readingBandInWindow)
         }
 
         let total = max(source?.pageCount ?? 1, 1)
@@ -370,6 +516,10 @@ final class PagedHostViewController: UIViewController,
             || clamped != currentIndex
         guard needsJump else { return }
 
+        DiagLog.write(
+            "apply jump: page=\(clamped) current=\(currentIndex) count=\(countChanged) "
+                + "src=\(sourceChanged) layout=\(layoutChanged) turn=\(isTurningPage) curl=\(isCurl)"
+        )
         guard let target = makePage(clamped) else { return }
         // Direction must be decided BEFORE the index moves.
         let direction: UIPageViewController.NavigationDirection = clamped >= currentIndex
@@ -383,13 +533,73 @@ final class PagedHostViewController: UIViewController,
         // non-animated swap, and an old backstop must not clear a newer sync.
         syncGeneration += 1
         let syncToken = syncGeneration
+        isTurningPage = true
         controller?.setViewControllers([target], direction: direction, animated: false) { [weak self] _ in
-            guard let self, self.syncGeneration == syncToken else { return }
-            self.isSyncingIndex = false
+            self?.endTurn(generation: syncToken)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let self, self.syncGeneration == syncToken else { return }
-            self.isSyncingIndex = false
+            self?.endTurn(generation: syncToken)
+        }
+    }
+
+    /// One exit from "a turn is running". Clears the flag once per generation
+    /// — a stale completion or a fired backstop must not release a newer turn —
+    /// then replays whatever `apply` was deflected meanwhile.
+    private func endTurn(generation: Int) {
+        guard syncGeneration == generation else { return }
+        isSyncingIndex = false
+        isTurningPage = false
+        if let report = pendingReport, report.generation == generation {
+            pendingReport = nil
+            onPageChanged?(report.index)
+        }
+        // A request captured mid-turn carries the page SwiftUI believed was
+        // current — the one the reader has just left. Replaying it would jump
+        // back, which is the "it bounces one page" report. Only the content /
+        // layout part of such a request still matters; the page index does not.
+        if var deferred = deferredApply, deferred.page != currentIndex {
+            DiagLog.write("apply dropped stale page=\(deferred.page) current=\(currentIndex)")
+            deferred.page = currentIndex
+            deferredApply = deferred
+        }
+        replayDeferredApply()
+    }
+
+    /// Runs the `apply` a live turn deflected. One main-queue hop: UIKit
+    /// finishes its own bookkeeping (flush, content insets) after the
+    /// transition completion returns, and that is when the controller is
+    /// safe to talk to again.
+    private func replayDeferredApply() {
+        guard let deferred = deferredApply else { return }
+        deferredApply = nil
+        DiagLog.write("apply replayed: page=\(deferred.page)")
+        let source = deferred.source
+        let insets = deferred.textInsets
+        let page = deferred.page
+        DispatchQueue.main.async { [weak self] in
+            self?.apply(source: source, textInsets: insets, page: page)
+        }
+    }
+
+    /// Mounts the content a container host shows behind every page (Readium's
+    /// navigator is one view for the whole book).
+    /// Idempotent: the representable can rebuild and call this again.
+    func setContent(_ content: UIView) {
+        guard content.superview !== view else { return }
+        // The page controller is built in `viewDidLoad`, and a caller that
+        // mounts content before the host has ever laid out would put it IN
+        // FRONT of the curl — a live column that never moves, over a page
+        // that folds away. Force the load first.
+        loadViewIfNeeded()
+        content.removeFromSuperview()
+        content.frame = view.bounds
+        content.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        if let controllerView = controller?.view, controllerView.superview === view {
+            // Under the page controller: the curl folds the page views, so the
+            // content they sit on has to be beneath them.
+            view.insertSubview(content, belowSubview: controllerView)
+        } else {
+            view.addSubview(content)
         }
     }
 
@@ -409,7 +619,7 @@ final class PagedHostViewController: UIViewController,
             // keeps the same source and font, so nothing else rebuilds it.
             cached.pageBackgroundColor = source.pageBackground
             cached.page.backgroundColor = source.pageBackground
-            cached.layoutSheet(in: readingBand)
+            cached.layoutSheet(in: readingBandInWindow)
             return cached
         }
         guard let page = source.pageView(at: clamped) else { return nil }
@@ -424,7 +634,7 @@ final class PagedHostViewController: UIViewController,
         // invisible until something forced a second pass.
         pageController.view.setNeedsLayout()
         pageController.view.layoutIfNeeded()
-        pageController.layoutSheet(in: readingBand)
+        pageController.layoutSheet(in: readingBandInWindow)
         pageCache[clamped] = pageController
         evictPages(keeping: clamped)
         return pageController
@@ -459,12 +669,27 @@ final class PagedHostViewController: UIViewController,
         pageCache.removeAll()
     }
 
-    /// PNG-style pages (EPUB) are frozen to a still before the system curls
-    /// them: a live `WKWebView` renders out of process and cannot supply a
+    /// Pages backed by an out-of-process renderer are frozen to a still before
+    /// the system curls them: a live `WKWebView` (or Readium's shared
+    /// navigator, which is one view for the whole book) cannot supply a
     /// texture on every frame of a curl. Text and PDF pages draw in-process,
     /// so they are left alone.
+    ///
+    /// A `RenderedPageView` is rendered to ITS page first: the shared renderer
+    /// is still showing whatever page was up before, and photographing it now
+    /// is what produced "the next page is a blurry picture of another page".
+    /// UIKit has already asked for the page and moves its own animation on
+    /// when this returns, so the render happens synchronously inside the
+    /// gesture callback and the still lands before the first curl frame.
     private func freezeForCurl(_ page: PagedPageViewController) {
         guard isCurl else { return }
+        if let rendered = page.page as? RenderedPageView {
+            // The page takes its own picture (the renderer lives outside its
+            // subtree) and keeps it as its content, so what the curl folds is
+            // the right spread.
+            _ = rendered.renderedSnapshot()
+            return
+        }
         (page.page as? NativeEPUBPageView)?.freezeForCurl()
     }
 
@@ -513,6 +738,10 @@ final class PagedHostViewController: UIViewController,
         previousViewControllers: [UIViewController],
         transitionCompleted completed: Bool
     ) {
+        // A drag-driven turn never passes through `turnPage`, so this is the
+        // only place it can release anything `apply` deferred behind it.
+        isTurningPage = false
+        replayDeferredApply()
         // A cancelled turn leaves the reader on the page they never left:
         // keeping its anchor would re-seat them there on the next re-measure.
         guard completed else {
@@ -520,6 +749,7 @@ final class PagedHostViewController: UIViewController,
             for visible in pageViewController.viewControllers ?? [] {
                 guard let page = (visible as? PagedPageViewController)?.page else { continue }
                 (page as? NativeEPUBPageView)?.unfreezeAfterCurl()
+                (page as? ReadiumPagedPageView)?.releaseSnapshot()
             }
             return
         }
@@ -530,8 +760,9 @@ final class PagedHostViewController: UIViewController,
             return
         }
         DiagLog.write("page turned: \(currentIndex) -> \(visible.index)")
-        // The turn is over: the new page shows its live column again.
+        // The turn is over: the new page shows its live content again.
         (visible.page as? NativeEPUBPageView)?.unfreezeAfterCurl()
+        (visible.page as? ReadiumPagedPageView)?.releaseSnapshot()
         currentIndex = visible.index
         firstPage = visible
         evictPages(keeping: visible.index)

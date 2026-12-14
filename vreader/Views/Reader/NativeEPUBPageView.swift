@@ -293,6 +293,12 @@ final class NativeEPUBPageView: UIView, PagedPageView {
         if isMounted {
             showColumn()
         } else {
+            // The curtain is only there to be curled. Left up after the turn,
+            // the page shows a bitmap of what it looked like BEFORE — stale
+            // after any live redraw, which is the "next page shows blurry
+            // text" report. Leaving the window is the moment it stops being
+            // the curled sheet.
+            unfreezeAfterCurl()
             // Hand the shared web view back the moment this page leaves the
             // screen. Two pages both holding it meant the second one tore it
             // out of the first, and a turn showed one blank page.

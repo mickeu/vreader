@@ -75,56 +75,89 @@ struct FontFamilyCard: View {
     var theme: ReaderThemeV2 = .paper
 
     var body: some View {
+        // A form, not a list: each control is a labelled card on the sheet's
+        // own glass. Flattening this into hairline rows (the Display panel's
+        // shape) turned the sheet into a tall empty page with a stretched
+        // segmented control — the controls are wide, and a row layout leaves
+        // them nothing to hold onto.
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("字体")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                SettingsRowSeparator(theme: theme)
-                GlassSegmentedPicker(
-                    options: [("系统", ReaderFontFamily.system), ("衬线", ReaderFontFamily.serif), ("等宽", ReaderFontFamily.monospace)],
-                    selection: $selection,
-                    theme: theme
-                )
-                settingsToggle("中日韩字符间距", isOn: $cjkSpacing)
-                helpText("为中日韩字符增加额外字距，提升可读性。")
-                SettingsRowSeparator(theme: theme)
-                GlassSegmentedPicker(
-                    options: [("无", ChineseConversionDirection.none), ("简→繁", ChineseConversionDirection.simpToTrad), ("繁→简", ChineseConversionDirection.tradToSimp)],
-                    selection: $chineseConversion,
-                    theme: theme,
-                    disabledHint: chineseConversionEnabled
-                        ? nil
-                        : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"),
-                    isEnabled: chineseConversionEnabled
-                )
-                .opacity(chineseConversionEnabled ? 1 : 0.4)
-                helpText(chineseConversionEnabled
-                         ? "在简体与繁体之间转换中文文本。"
-                         : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"))
-                settingsToggle("本书的自定义设置", isOn: $isPerBookEnabled)
-                helpText(isPerBookEnabled ? "字体、间距和主题改动只应用于本书。" : "所有书籍共用同一组设置。")
-                SettingsRowSeparator(theme: theme)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("预览").font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                // No title: the sheet's own header already says 「字体」, and a
+                // card repeating it read as a second, smaller sheet.
+                card {
+                    GlassSegmentedPicker(
+                        options: [("系统", ReaderFontFamily.system), ("衬线", ReaderFontFamily.serif), ("等宽", ReaderFontFamily.monospace)],
+                        selection: $selection,
+                        theme: theme
+                    )
+                    // No visible title here (the sheet's header already says
+                    // 「字体」), so the control carries the name itself.
+                    .accessibilityLabel("字体样式")
+                }
+                card("中日韩字符间距") {
+                    Toggle("", isOn: $cjkSpacing)
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        // The visible title lives outside the control, so
+                        // VoiceOver had nothing to name it with.
+                        .accessibilityLabel("中日韩字符间距")
+                    helpText("为中日韩字符增加额外字距，提升可读性。")
+                }
+                card("中文转换") {
+                    GlassSegmentedPicker(
+                        options: [("无", ChineseConversionDirection.none), ("简→繁", ChineseConversionDirection.simpToTrad), ("繁→简", ChineseConversionDirection.tradToSimp)],
+                        selection: $chineseConversion,
+                        theme: theme,
+                        disabledHint: chineseConversionEnabled
+                            ? nil
+                            : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"),
+                        isEnabled: chineseConversionEnabled
+                    )
+                    .opacity(chineseConversionEnabled ? 1 : 0.4)
+                    helpText(chineseConversionEnabled
+                             ? "在简体与繁体之间转换中文文本。"
+                             : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"))
+                }
+                card("本书的自定义设置") {
+                    Toggle("", isOn: $isPerBookEnabled)
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityLabel("本书的自定义设置")
+                    helpText(isPerBookEnabled ? "字体、间距和主题改动只应用于本书。" : "所有书籍共用同一组设置。")
+                }
+                card("预览") {
                     Text("敏捷的棕色狐狸跳过懒狗。\n排版对舒适阅读很重要。")
                         .foregroundStyle(previewText)
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(previewBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(previewBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
-            // Rows on the sheet's own glass with a hairline between them —
-            // the Display panel's shape, and the Contents / Notes lists'.
             .padding(.horizontal, 18)
             .padding(.vertical, 16)
         }
         .accessibilityIdentifier("fontFamilyCard")
     }
 
-    private func settingsToggle(_ title: String, isOn: Binding<Bool>) -> some View {
-        Toggle(title, isOn: isOn)
-            .padding(14)
+    /// One labelled block. The title sits above the control, the card wash is
+    /// the sheet family's (`cardWashColor`), and the radius matches the
+    /// Display panel's rows so the sheets still read as one app.
+    @ViewBuilder
+    private func card<Content: View>(
+        _ title: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let title {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(theme.inkColor))
+            }
+            content()
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.cardWashColor, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func helpText(_ text: String) -> some View {
@@ -152,8 +185,23 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
     /// The sheet theme — the raised segment follows it, not the app appearance.
     var theme: ReaderThemeV2 = .paper
 
+    /// The selected segment: an opaque platform colour on the track, so the
+    /// label stays readable in both themes. A translucent wash made the
+    /// selection invisible on the light sheet.
     private var segmentFill: Color {
-        theme.isDark ? Color.white.opacity(0.16) : Color.white
+        theme.isDark ? Color.white.opacity(0.18) : Color.white
+    }
+    /// The track the segments sit in — must be visibly darker than the card,
+    /// otherwise the control has no edge.
+    private var trackFill: Color {
+        // 28% black sank into the dark card and read as a trench; a lighter
+        // step plus a hairline keeps the control's edge visible.
+        theme.isDark ? Color.black.opacity(0.18) : Color.black.opacity(0.10)
+    }
+    /// The light-sheet selection needs a raised edge against both its white
+    /// fill and the card wash; the dark sheet retains its existing treatment.
+    private var segmentShadow: Color {
+        theme.isDark ? .clear : Color.black.opacity(0.18)
     }
     /// Spoken on every segment while the control is disabled: a greyed control
     /// with no reason is a dead end under VoiceOver.
@@ -161,23 +209,23 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
     var isEnabled = true
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: theme.isDark ? 2 : 3) {
             ForEach(options, id: \.0) { title, value in
                 hinted(
                     Button { selection = value } label: {
                         Text(title)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Color.primary)
+                            .font(.system(size: 14, weight: selection == value ? .semibold : .regular))
+                            .foregroundStyle(selection == value ? Color(theme.inkColor) : Color(theme.subColor))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 8)
+                            // A rounded rect, not a capsule: across a full-width
+                            // control a capsule reads as a pill floating in the
+                            // row, which is what made the sheet look broken.
                             .background {
                                 if selection == value {
-                                    // A raised segment, not an appearance
-                                    // colour: white on the light wash, a
-                                    // brighter white on the dark one — the same
-                                    // read as the Contents sheet's segmented
-                                    // control.
-                                    Capsule().fill(segmentFill)
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(segmentFill)
+                                        .shadow(color: segmentShadow, radius: theme.isDark ? 2 : 3, y: 1)
                                 }
                             }
                     }
@@ -186,9 +234,16 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
                 )
             }
         }
-        .padding(4)
+        .padding(3)
+        .background(trackFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(
+                    theme.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06),
+                    lineWidth: 0.5
+                )
+        }
         .disabled(!isEnabled)
-        .glassEffect(.clear.interactive(), in: Capsule())
     }
 
     /// Asks for the segment without a hint when there is none: an empty hint

@@ -37,8 +37,10 @@ struct ReaderThemePanel: View {
             textColorRow
         }
         .padding(.vertical, 6)
-        .background(Color(uiColor: UIColor.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // A glass card, not `secondarySystemBackground`: that opaque system
+        // colour IS the flat white slab on a light sheet. The glass keeps the
+        // sheet showing through, which is what the rest of the reader uses.
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .padding(.horizontal, 12)
         .padding(.top, 18)
         .presentationDetents([.height(310)])

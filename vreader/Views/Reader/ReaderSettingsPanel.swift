@@ -95,7 +95,9 @@ struct ReaderSettingsPanel: View {
                 onSelect: { activePopover = nil },
                 theme: popoverTheme
             )
-            .presentationDetents([.height(340)])
+            // Three rows plus the drag indicator; 340 left ~90pt of empty
+            // page under the last row.
+            .presentationDetents([.height(280)])
             .presentationDragIndicator(.visible)
         case .fontFamily:
             fontFamilySheet
@@ -113,7 +115,9 @@ struct ReaderSettingsPanel: View {
             previewText: Color(store.readerTextColor(for: colorScheme)),
             theme: popoverTheme
         )
-        .presentationDetents([.medium, .large])
+        // The font sheet is four labelled cards; a fixed medium left most of
+        // the page empty below the last one.
+        .presentationDetents([.fraction(0.82), .large])
         .presentationDragIndicator(.visible)
     }
 

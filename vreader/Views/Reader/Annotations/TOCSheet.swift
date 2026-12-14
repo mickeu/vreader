@@ -145,10 +145,7 @@ struct TOCSheet: View {
             }
         }
         .padding(3)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color.primary.opacity(theme.isDark ? 0.06 : 0.05))
-        )
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder
@@ -172,18 +169,19 @@ struct TOCSheet: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isSelected
-                          ? (theme.isDark
-                             ? Color(red: 0x3a / 255, green: 0x35 / 255, blue: 0x30 / 255)
-                             : Color.white)
-                          : Color.clear)
-                    .shadow(
-                        color: .black.opacity(isSelected ? 0.08 : 0),
-                        radius: 1, y: 1
-                    )
-            )
+            // A selected segment is a FILL, not a second pane of glass: the
+            // track above is the one glass in this block (the project's rule),
+            // and stacking another made both tabs look alike at rest.
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(theme.isDark ? Color.white.opacity(0.18) : Color.white)
+                        .shadow(
+                            color: .black.opacity(theme.isDark ? 0 : 0.12),
+                            radius: 2, y: 1
+                        )
+                }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(

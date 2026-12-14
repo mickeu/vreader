@@ -77,6 +77,9 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
     /// The reader's page-turn style. Readium animates its own slide; see the
     /// coordinator for why the host needs to know which one was chosen.
     var pageTurnAnimation: PageTurnAnimation = .slide
+    /// The paper behind the pages, so the paged host's sheet matches the
+    /// navigator's own background between two preference submits.
+    var paperBackground: UIColor = .systemBackground
 
     func makeCoordinator() -> ReadiumReaderCoordinator {
         ReadiumReaderCoordinator(
@@ -137,12 +140,21 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // routes side-taps to page-turns only in `.paged` mode.
             context.coordinator.currentLayout = resolvedLayout
             context.coordinator.pageTurnAnimation = pageTurnAnimation
+            context.coordinator.pageBackgroundColor = paperBackground
             context.coordinator.attach(navigator: navigator)
-            // 「仿真」 must govern the gesture too, not only notification-driven
-            // turns; see `ReadiumCurlPager`.
-            context.coordinator.applyCurlPager(
-                enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
-            )
+            // 「仿真」 on a paged EPUB goes through the shared paged host, so the
+            // page curls like a text page instead of sliding. The navigator is
+            // still the one renderer; the host moves it and curls its picture.
+            if pageTurnAnimation == .curl, resolvedLayout == .paged {
+                let container = ReadiumPagedContainer(navigator: navigator)
+                container.attach(coordinator: context.coordinator) { page in
+                    // Same report path a text page uses: the host owns the
+                    // index, the host's container persists it.
+                    DiagLog.write("readium page turned: \(page)")
+                }
+                context.coordinator.pagedContainer = container
+                return container.host
+            }
             // WI-8: bind the highlight adapter to the same navigator + the
             // publication's spine hrefs so stored decorations render on the live
             // spine. The spine hrefs let the adapter resolve a LEGACY stored href
@@ -194,9 +206,6 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
         // Feature #83: a layout change clears the continuous-scroll in-flight
         // guard (a scroll→paged→scroll switch must not carry a stale flag).
         context.coordinator.pageTurnAnimation = pageTurnAnimation
-        context.coordinator.applyCurlPager(
-            enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
-        )
         if context.coordinator.currentLayout != resolvedLayout {
             context.coordinator.continuousScrollAdvancing = false
         }
