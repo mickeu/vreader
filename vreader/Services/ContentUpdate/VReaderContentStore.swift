@@ -39,17 +39,37 @@ enum VReaderContentStore {
         var activeVersion: String
     }
 
-    /// Cached so every resource lookup does not hit the disk.
-    private static let activeLock = NSLock()
-    private static var cachedActive: (loaded: Bool, value: String?) = (false, nil)
+    /// Cached so every resource lookup does not hit the disk. A `static let` of
+    /// a locked box rather than a mutable static: Swift 6 rejects the latter as
+    /// nonisolated shared mutable state, and the reader asks for this from
+    /// whatever thread opens a book.
+    private final class ActiveCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var loaded = false
+        private var value: String?
+
+        func read(_ load: () -> String?) -> String? {
+            lock.lock()
+            defer { lock.unlock() }
+            if loaded { return value }
+            let loadedValue = load()
+            value = loadedValue
+            loaded = true
+            return loadedValue
+        }
+
+        func store(_ newValue: String?) {
+            lock.lock()
+            value = newValue
+            loaded = true
+            lock.unlock()
+        }
+    }
+
+    private static let activeCache = ActiveCache()
 
     static var activeVersion: String? {
-        activeLock.lock()
-        defer { activeLock.unlock() }
-        if cachedActive.loaded { return cachedActive.value }
-        let value = readState()?.activeVersion
-        cachedActive = (true, value)
-        return value
+        activeCache.read { VReaderContentStore.readState()?.activeVersion }
     }
 
     /// Points the reader at a version. Only call after the directory is complete
@@ -58,17 +78,13 @@ enum VReaderContentStore {
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(State(activeVersion: version))
         try data.write(to: stateURL, options: .atomic)
-        activeLock.lock()
-        cachedActive = (true, version)
-        activeLock.unlock()
+        activeCache.store(version)
     }
 
     /// Drops the override; the shipped bundle takes over on the next lookup.
     static func deactivate() {
         try? FileManager.default.removeItem(at: stateURL)
-        activeLock.lock()
-        cachedActive = (true, nil)
-        activeLock.unlock()
+        activeCache.store(nil)
     }
 
     private static func readState() -> State? {
