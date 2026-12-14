@@ -311,6 +311,20 @@ final class ReaderSettingsStore {
         )
     }
 
+    /// The reader's paper as a SOLID colour.
+    ///
+    /// `readerBackgroundColor` returns a `UIColor(patternImage:)` for the
+    /// textured papers, which UIKit can draw but cannot describe: `getRed`
+    /// fails, so anything that has to hand a colour value to a non-UIKit
+    /// consumer (Readium packs its background into an RGB int) would get nil
+    /// and silently fall back to the theme default. This is that colour's
+    /// closest solid form — the base swatch at the current brightness, which is
+    /// what the texture is painted on top of.
+    func readerSolidBackgroundColor(for scheme: ColorScheme) -> UIColor {
+        let base = ReaderThemeAppearance.baseColor(index: paperColorIndex, scheme: scheme)
+        return base.withAlphaComponent(CGFloat(brightness))
+    }
+
     func readerTextColor(for scheme: ColorScheme) -> UIColor {
         ReaderThemeAppearance.textColor(
             ReaderTextColorStyle(rawValue: textColorStyle) ?? .automatic,

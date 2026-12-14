@@ -62,6 +62,7 @@
 import Foundation
 import ReadiumShared
 import ReadiumNavigator
+import UIKit
 
 extension ReadiumEPUBReaderViewModel {
 
@@ -116,11 +117,20 @@ extension ReadiumEPUBReaderViewModel {
         layout: EPUBLayoutPreference,
         calibratedFontSizePt: CGFloat,
         transparentBackground: Bool = false,
-        isCJKContent: Bool = false
+        isCJKContent: Bool = false,
+        /// The paper the reader draws behind the text, resolved from the
+        /// theme AND the paper-color / texture / brightness controls. Readium's
+        /// own `theme.backgroundColor` is only the five theme defaults, so
+        /// without this the paper swatches did nothing in EPUB while they
+        /// worked everywhere else. Nil keeps the theme default.
+        paperColor: UIColor? = nil,
+        /// The ink, resolved the same way (`readerTextColor`). Nil derives it
+        /// from `paperColor` and, failing that, from the theme.
+        inkColor: UIColor? = nil
     ) -> EPUBPreferences {
         let bg: ReadiumNavigator.Color? = transparentBackground
             ? nil
-            : Color(uiColor: theme.backgroundColor)
+            : Color(uiColor: paperColor ?? theme.backgroundColor)
         // The natural theme→base collapse is kept even when transparent: the
         // OPAQUE `:root { background: --RS__backgroundColor !important }` that the
         // night/sepia appearances inject (and which occludes the composited
@@ -150,7 +160,14 @@ extension ReadiumEPUBReaderViewModel {
             // above still tidies. Headings are exempted separately via the
             // coordinator's heading-alignment user script (facet 2).
             textAlign: isCJKContent ? .justify : nil,
-            textColor: Color(uiColor: theme.inkColor),
+            // The ink follows the paper the same way `readerTextColor` does in
+            // TXT/MD: a paper swatch paired with a fixed theme ink is unreadable
+            // (dark ink on the dark swatches, light ink on the pale ones).
+            textColor: Color(
+                uiColor: inkColor
+                    ?? paperColor.map { ReaderThemeAppearance.textColor(.automatic, over: $0) }
+                    ?? theme.inkColor
+            ),
             theme: readiumTheme(for: theme)
         )
     }

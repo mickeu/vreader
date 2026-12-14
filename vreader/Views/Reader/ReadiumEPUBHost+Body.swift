@@ -57,23 +57,26 @@ extension ReadiumEPUBHost {
     /// yields the wrapper, not the commander, so unwrap it once here.
     var liveNavCommander: ReadiumNavCommander { navCommander }
 
-    /// The theme the navigator is built with, and the one line that says so.
+    /// The theme the navigator is built with.
+    var resolvedThemeForNavigator: ReaderThemeV2 {
+        settingsStore.effectiveTheme(for: colorScheme)
+    }
+
+    /// The preference snapshot the log records whenever it changes.
     ///
     /// A theme tap changes `paperColorIndex` / `textColorStyle` / `textureStyle`
-    /// but can leave `effectiveTheme` untouched (follow-system, or several paper
-    /// colors inside one family) — so the log carries those too. What it is for:
-    /// "theme does not apply to EPUB" is two bugs that look alike, one where the
-    /// preference never left the store and one where the navigator never
-    /// repainted. `settings: theme …` (panel) next to `readium prefs …` (here)
-    /// tells them apart from a single log dump.
-    var resolvedThemeForNavigator: ReaderThemeV2 {
+    /// but can leave `effectiveTheme` untouched (follow-system, or several
+    /// paper colors inside one family) — so the signature carries those too.
+    /// "Theme does not apply to EPUB" is two bugs that look alike: the
+    /// preference never left the store, or the navigator never repainted.
+    /// `settings: theme …` (panel) next to `readium prefs …` (here) tells them
+    /// apart from one log dump. Written from the `onChange` only, never from a
+    /// computed property read by `body`.
+    var navigatorThemeSignature: String {
         let theme = settingsStore.effectiveTheme(for: colorScheme)
-        let _ = DiagLog.write(
-            "readium prefs theme=\(theme.rawValue) paper=\(settingsStore.paperColorIndex) "
-                + "ink=\(settingsStore.textColorStyle) texture=\(settingsStore.textureStyle) "
-                + "layout=\(settingsStore.epubLayout) size=\(settingsStore.typography.fontSize)"
-        )
-        return theme
+        return "theme=\(theme.rawValue) paper=\(settingsStore.paperColorIndex) "
+            + "ink=\(settingsStore.textColorStyle) texture=\(settingsStore.textureStyle) "
+            + "layout=\(settingsStore.epubLayout) size=\(settingsStore.typography.fontSize)"
     }
 
     @ViewBuilder
@@ -138,6 +141,11 @@ extension ReadiumEPUBHost {
             // decoration's `point`/`rect` are already in this view's space.
             hostViewProvider: { [weak highlightAdapter] in highlightAdapter?.hostView }
         )
+        .onChange(of: navigatorThemeSignature) { _, signature in
+            // Pairs with `settings: theme …` from the panel: whether a theme tap
+            // reached the navigator at all is otherwise unanswerable from a log.
+            DiagLog.write("readium prefs \(signature)")
+        }
         .onDisappear { onHostDisappear() }
         // Bug #345 (Codex round-1 High): pause/resume the session with the
         // scene phase so backgrounded time never counts.
@@ -149,7 +157,8 @@ extension ReadiumEPUBHost {
     /// The Readium navigator view + its WI-9a nav observers for `.ready`. Extracted
     /// so `coreBody` stays compact and the WI-10b TTS-follow wrap reads as one line.
     @ViewBuilder
-    func readyNavigator(publication: ReadiumShared.Publication) -> some View {        // WI-7: read `theme` + `typography` + `epubLayout` directly here so
+    func readyNavigator(publication: ReadiumShared.Publication) -> some View {
+        // WI-7: read `theme` + `typography` + `epubLayout` directly here so
         // SwiftUI tracks all three as `@Observable` dependencies of this body — a
         // Display-settings change mutates one of them, re-runs the body, and
         // re-builds the representable with fresh preferences, which
@@ -172,6 +181,19 @@ extension ReadiumEPUBHost {
                 // Bug #336 reopen: flush-justify only for CJK publications.
                 isCJKContent: ReadiumEPUBReaderViewModel.isCJKLanguage(
                     publication.metadata.languages.first
+                ),
+                // Paper swatches / texture / brightness are the reader's own
+                // controls; Readium only knows the five theme defaults.
+                // Solid, not `readerBackgroundColor`: the textured paper is a
+                // pattern colour, which Readium cannot encode and would drop
+                // back to the theme default.
+                paperColor: settingsStore.readerSolidBackgroundColor(for: colorScheme),
+                // Ink is derived from the SOLID paper: `readerTextColor` walks
+                // `getWhite`, which fails on the textured pattern colour and
+                // would always pick the light-paper ink.
+                inkColor: ReaderThemeAppearance.textColor(
+                    ReaderTextColorStyle(rawValue: settingsStore.textColorStyle) ?? .automatic,
+                    over: settingsStore.readerSolidBackgroundColor(for: colorScheme)
                 )
             ),
             fingerprintKey: fingerprint.canonicalKey,

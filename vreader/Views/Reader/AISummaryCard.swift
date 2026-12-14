@@ -70,7 +70,7 @@ struct AISummaryCard: View {
             .padding(16)
             .background(
                 RoundedRectangle(cornerRadius: 14)
-                    .fill(Color(cardFillColor))
+                    .fill(cardFillColor)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
@@ -137,10 +137,14 @@ struct AISummaryCard: View {
 
     // MARK: - Palette
 
-    /// The card's faint accent-tinted fill — design `SummaryView`'s
-    /// `rgba(140,47,47,0.04)` (light) / `rgba(214,136,90,0.08)` (dark).
-    private var cardFillColor: UIColor {
-        theme.accentColor.withAlphaComponent(theme.isDark ? 0.08 : 0.04)
+    /// The card's faint fill — the shared reader-sheet card wash
+    /// (`ReaderThemeV2.cardWashColor`). It used to be an accent tint, which made
+    /// the AI sheet the only panel whose cards carried a colour cast; the
+    /// Contents / Notes rows carry no fill at all, and the Display panel's rows
+    /// keep to a hairline, so this is the one panel that raises a card and it
+    /// now does so in the sheet's own neutral wash.
+    private var cardFillColor: Color {
+        theme.cardWashColor
     }
 
     /// The chip's neutral wash — design `chipBtn`.

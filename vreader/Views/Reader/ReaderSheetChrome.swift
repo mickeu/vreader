@@ -211,4 +211,18 @@ extension ReaderThemeV2 {
             ? UIColor(white: 1, alpha: 0.04)
             : UIColor(red: 1, green: 1, blue: 1, alpha: 1)
     }
+
+    /// The neutral wash a designed card is filled with.
+    ///
+    /// Cards in the reader sheets had each picked their own surface — a Liquid
+    /// Glass plate here, an accent tint there — so four panels above the same
+    /// sheet glass looked like four different apps. Rows get a hairline
+    /// (`ruleColor`); a card that genuinely raises itself above the rows (the
+    /// AI summary's result block) fills with this. One token, so a panel added
+    /// later cannot invent a fifth surface.
+    var cardWashColor: Color {
+        isDark
+            ? Color.white.opacity(0.07)
+            : Color.black.opacity(0.05)
+    }
 }

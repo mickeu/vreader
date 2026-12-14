@@ -260,14 +260,17 @@ struct TXTReaderContainerView: View {
         bilingualNonce: String = "off",
         appearance: String = "light"
     ) -> String {
-        // Palette identity comes from the already-resolved SwiftUI appearance,
-        // not UIColor.hash (which is not a stable render identity). Every field
-        // the attributed string actually paints with is in the key: the two
-        // theme colors (accent / chapter heading) and the ink + paper pair.
-        // Leaving the colors out is why a theme change kept the old page until
-        // the book was reopened.
+        // Every color the attributed string ITSELF paints with is in the key.
+        // Leaving them out is why a theme change kept the old page until the
+        // book was reopened.
+        // Only the three colors the attributed string itself paints with.
+        // `backgroundColor` is deliberately absent: it is the view's paper, a
+        // texture is a `UIColor(patternImage:)` that resolves no RGBA, and a
+        // non-RGBA fallback in the key would make it flutter on every pass —
+        // the repagination loop `dynamicReaderColor` documents. The paper is
+        // re-applied by the views themselves (`CurlPagedTextView` compares the
+        // whole config, the bridge re-applies the background on config change).
         let palette = "\(Self.colorComponent(config.textColor))"
-            + "/\(Self.colorComponent(config.backgroundColor))"
             + "/\(Self.colorComponent(config.accentColor))"
             + "/\(Self.colorComponent(config.chapterHeadingColor))"
         return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.paragraphSpacing)-\(config.pageMargin)-\(config.letterSpacing)-\(config.firstLineIndentCharacters)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)-pl\(palette)"
@@ -275,14 +278,14 @@ struct TXTReaderContainerView: View {
 
     /// Stable `UIColor` → key-component conversion. `UIColor.hashValue` is not
     /// a render identity (two equal colors can hash apart across passes, and
-    /// the description embeds a pointer-ish identifier); the resolved RGBA in
-    /// 1/1000 steps is.
+    /// `description` embeds a pointer for pattern colors), so only the resolved
+    /// RGBA in 1/1000 steps is used. A color that resolves no RGBA collapses to
+    /// one constant: the key must NEVER contain a per-pass varying string, or
+    /// the `.task(id:)` rebuild fires forever.
     internal static func colorComponent(_ color: UIColor) -> String {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else {
-            // Pattern / catalog colors resolve no RGBA. `description` is stable
-            // for those (it names the catalog entry, not a pointer).
-            return "?" + color.description
+            return "pattern"
         }
         let f = { (v: CGFloat) in Int((v * 1000).rounded()) }
         return "\(f(r)).\(f(g)).\(f(b)).\(f(a))"

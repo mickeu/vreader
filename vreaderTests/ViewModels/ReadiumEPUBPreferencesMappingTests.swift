@@ -14,6 +14,7 @@
 
 import Testing
 import Foundation
+import UIKit
 import ReadiumShared
 import ReadiumNavigator
 @testable import vreader
@@ -101,6 +102,45 @@ struct ReadiumEPUBPreferencesMappingTests {
         #expect(p.textColor != nil)
         #expect(p.backgroundColor == Color(uiColor: vTheme.backgroundColor))
         #expect(p.textColor == Color(uiColor: vTheme.inkColor))
+    }
+
+    // MARK: - Paper colour override
+
+    /// The paper swatches / texture / brightness are axes of their own: they
+    /// change the sheet without changing `theme`. A mapping that only read
+    /// `theme.backgroundColor` left the EPUB body on the old paper while TXT
+    /// followed the swatch — the "theme does not apply to EPUB" report.
+    @Test func paperColorOverride_winsOverThemeDefault() {
+        let parchment = UIColor(red: 0.94, green: 0.88, blue: 0.75, alpha: 1)
+        let p = ReadiumEPUBReaderViewModel.epubPreferences(
+            theme: .paper, typography: TypographySettings(), layout: .paged,
+            calibratedFontSizePt: 18, paperColor: parchment)
+        #expect(p.backgroundColor == Color(uiColor: parchment))
+        #expect(p.backgroundColor != Color(uiColor: ReaderThemeV2.paper.backgroundColor))
+    }
+
+    /// The ink has to follow the paper, or a pale swatch keeps the dark theme
+    /// ink and a dark swatch keeps the light one.
+    @Test func paperColorOverride_adaptsInk() {
+        let dark = UIColor(white: 0.08, alpha: 1)
+        let light = UIColor(white: 0.98, alpha: 1)
+        let onDark = ReadiumEPUBReaderViewModel.epubPreferences(
+            theme: .paper, typography: TypographySettings(), layout: .paged,
+            calibratedFontSizePt: 18, paperColor: dark)
+        let onLight = ReadiumEPUBReaderViewModel.epubPreferences(
+            theme: .dark, typography: TypographySettings(), layout: .paged,
+            calibratedFontSizePt: 18, paperColor: light)
+        #expect(onDark.textColor != onLight.textColor)
+    }
+
+    /// Nil keeps the theme-derived colours — previews and callers without a
+    /// store must not start repainting.
+    @Test func paperColorNil_keepsThemeColors() {
+        let p = ReadiumEPUBReaderViewModel.epubPreferences(
+            theme: .sepia, typography: TypographySettings(), layout: .paged,
+            calibratedFontSizePt: 18, paperColor: nil)
+        #expect(p.backgroundColor == Color(uiColor: ReaderThemeV2.sepia.backgroundColor))
+        #expect(p.textColor == Color(uiColor: ReaderThemeV2.sepia.inkColor))
     }
 
     /// OLED pure-black is the case Readium's `.dark` (#000000) happens to match,

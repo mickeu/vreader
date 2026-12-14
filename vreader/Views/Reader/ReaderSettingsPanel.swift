@@ -19,6 +19,10 @@ struct ReaderSettingsPanel: View {
     /// that read as a user action and rewrite the override on every open.
     @State private var loadedPerBookValue = false
     @State private var activePopover: SettingsPopover?
+    /// Theme captured when the popover opens. A sheet is its own presentation
+    /// context — it does not inherit this panel's `colorScheme` — so the card
+    /// wash has to be handed in rather than resolved inside it.
+    @State private var popoverTheme: ReaderThemeV2 = .paper
 
     /// `Identifiable.ID` must be `Hashable`; `Self` is only usable as the id
     /// when the enum says so itself.
@@ -29,21 +33,21 @@ struct ReaderSettingsPanel: View {
     }
 
     private var sheetTheme: ReaderThemeV2 { store.effectiveTheme(for: colorScheme) }
-    private var foreground: UIColor { store.readerTextColor(for: colorScheme) }
 
     var sheetChromeTitleForTesting: String? { "设置" }
 
     var body: some View {
         ReaderSheetChrome(theme: sheetTheme, title: "设置", onClose: { dismiss() }) {
             ScrollView {
-                // Everything below the numeric grid — CJK tracking, the
+                // Everything below these rows — CJK tracking, the
                 // simplified/traditional switch, the per-book toggle and the
-                // preview — now lives in the font-family popover card.
-                VStack(spacing: 20) {
+                // preview — lives in the font-family popover. Rows run edge to
+                // edge like the Contents / Notes lists (each row carries its own
+                // 18pt inset); only the group is padded.
+                VStack(spacing: 0) {
                     controlGrid
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.vertical, 4)
             }
         }
         .onAppear {
@@ -70,7 +74,7 @@ struct ReaderSettingsPanel: View {
         .sheet(item: $activePopover) { popover in
             switch popover {
             case .pageTurn:
-                PageTurnStyleCard(selection: pageTurnBinding) { activePopover = nil }
+                PageTurnStyleCard(selection: pageTurnBinding, theme: popoverTheme) { activePopover = nil }
                     .presentationDetents([.height(340)])
                     .presentationDragIndicator(.visible)
             case .fontFamily:
@@ -81,7 +85,8 @@ struct ReaderSettingsPanel: View {
                     chineseConversionEnabled: Self.chineseConversionDisableReason(for: bookFormat) == nil,
                     isPerBookEnabled: $isPerBookEnabled,
                     previewBackground: Color(store.readerBackgroundColor(for: colorScheme)),
-                    previewText: Color(store.readerTextColor(for: colorScheme))
+                    previewText: Color(store.readerTextColor(for: colorScheme)),
+                    theme: popoverTheme
                 )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -91,116 +96,169 @@ struct ReaderSettingsPanel: View {
         .accessibilityIdentifier("readerSettingsPanel")
     }
 
+    // MARK: - Popovers
+
+    /// Captures the panel's theme before presenting: a sheet has its own trait
+    /// context, so the popover cannot resolve the reading palette itself.
+    private func openPopover(_ popover: SettingsPopover) {
+        popoverTheme = sheetTheme
+        activePopover = popover
+    }
+
     // MARK: - Typography controls
 
+    /// The hairline between rows — the same rule the Contents and Notes sheets
+    /// draw. Those panels are rows on the sheet's own glass with a 0.5pt
+    /// divider and NO card fill; a per-card `glassEffect` here made the Display
+    /// panel a grid of frosted tiles, which is the inconsistency that was
+    /// reported. Matching their divisor, rather than inventing a third style,
+    /// is what "same as Contents / Notes" means.
+    private var rowSeparator: some View {
+        Rectangle()
+            .fill(Color(sheetTheme.ruleColor))
+            .frame(height: 0.5)
+    }
+
     private var controlGrid: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                compactValueCard(
-                    value: store.typography.fontSize,
-                    format: { String(format: "%.0f", $0) },
-                    decrement: stepFontSize(-1),
-                    increment: stepFontSize(1)
-                ) {
-                    Image(systemName: "textformat.size")
-                        .font(.system(size: 13, weight: .medium))
-                }
-                compactValueCard(
-                    value: store.typography.lineSpacing,
-                    format: { String(format: "%.1f", $0) },
-                    decrement: stepLineSpacing(-1),
-                    increment: stepLineSpacing(1)
-                ) {
-                    Image(systemName: "line.3.horizontal")
-                }
+        // One row per setting, hairline between them, finger-sized targets —
+        // the layout the Contents and Notes sheets use, so the three panels
+        // read as one family.
+        VStack(spacing: 0) {
+            valueRow(
+                title: "字号",
+                key: "reader.setting.font.size",
+                value: store.typography.fontSize,
+                format: { String(format: "%.0f", $0) },
+                decrement: stepFontSize(-1),
+                increment: stepFontSize(1)
+            ) {
+                Image(systemName: "textformat.size")
             }
-            HStack(spacing: 12) {
-                compactValueCard(
-                    value: store.typography.paragraphSpacing,
-                    format: { String(format: "%.1f", $0) },
-                    decrement: stepParagraphSpacing(-1),
-                    increment: stepParagraphSpacing(1)
-                ) {
-                    // A pilcrow is a typesetting mark, not copy: rendered
-                    // verbatim so it is never mistaken for translatable text.
-                    Text(verbatim: "¶").font(.body)
-                }
-                compactValueCard(
-                    value: store.typography.pageMargin,
-                    format: { String(format: "%.0f", $0) },
-                    decrement: stepPageMargin(-1),
-                    increment: stepPageMargin(1)
-                ) {
-                    Image(systemName: "arrow.left.and.right")
-                }
+            rowSeparator
+            valueRow(
+                title: "行距",
+                key: "reader.setting.line.spacing",
+                value: store.typography.lineSpacing,
+                format: { String(format: "%.1f", $0) },
+                decrement: stepLineSpacing(-1),
+                increment: stepLineSpacing(1)
+            ) {
+                Image(systemName: "line.3.horizontal")
             }
-            HStack(spacing: 12) {
-                compactNavigationCard(value: fontFamilyName) {
-                    Image(systemName: "textformat")
-                        .font(.system(size: 13, weight: .medium))
-                } action: {
-                    activePopover = .fontFamily
-                }
-                compactNavigationCard(value: pageTurnStyleName) {
-                    Image(systemName: "rectangle.on.rectangle")
-                } action: {
-                    activePopover = .pageTurn
-                }
+            rowSeparator
+            valueRow(
+                title: "段距",
+                key: "reader.setting.paragraph.spacing",
+                value: store.typography.paragraphSpacing,
+                format: { String(format: "%.1f", $0) },
+                decrement: stepParagraphSpacing(-1),
+                increment: stepParagraphSpacing(1)
+            ) {
+                // A pilcrow is a typesetting mark, not copy: rendered verbatim
+                // so it is never mistaken for translatable text.
+                Text(verbatim: "¶")
+            }
+            rowSeparator
+            valueRow(
+                title: "页边距",
+                key: "reader.setting.page.margin",
+                value: store.typography.pageMargin,
+                format: { String(format: "%.0f", $0) },
+                decrement: stepPageMargin(-1),
+                increment: stepPageMargin(1)
+            ) {
+                Image(systemName: "arrow.left.and.right")
+            }
+            rowSeparator
+            navigationRow(title: "字体", value: fontFamilyName) {
+                Image(systemName: "textformat")
+            } action: {
+                openPopover(.fontFamily)
+            }
+            rowSeparator
+            navigationRow(title: "翻页", value: pageTurnStyleName) {
+                Image(systemName: "rectangle.on.rectangle")
+            } action: {
+                openPopover(.pageTurn)
             }
         }
     }
 
-    private func compactValueCard<Icon: View>(
+    private func valueRow<Icon: View>(
+        title: String,
+        key: String,
         value: CGFloat,
         format: @escaping (CGFloat) -> String,
         decrement: @escaping () -> Void,
         increment: @escaping () -> Void,
         @ViewBuilder icon: () -> Icon
     ) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 10) {
             icon()
                 .font(.body)
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
-            compactStepButton(label: "−", action: decrement)
+                .foregroundStyle(Color(sheetTheme.subColor))
+                .frame(width: 20)
+            Text(title)
+                .font(.body)
+                .foregroundStyle(Color(sheetTheme.inkColor))
+                .lineLimit(1)
+                // The label yields before the stepper does: a squeezed title is
+                // readable, a squeezed value is not.
+                .layoutPriority(1)
+            Spacer(minLength: 8)
+            compactStepButton(label: "−", key: key, settingName: title, isIncrement: false, action: decrement)
             Text(format(value))
-                .font(.headline.monospacedDigit())
-                .frame(maxWidth: .infinity)
-            compactStepButton(label: "+", action: increment)
+                .font(.body.monospacedDigit())
+                .foregroundStyle(Color(sheetTheme.inkColor))
+                .frame(width: 44, alignment: .center)
+            compactStepButton(label: "+", key: key, settingName: title, isIncrement: true, action: increment)
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity)
-        .frame(height: 56)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 18)
+        .frame(minHeight: 52)
     }
 
-    private func compactNavigationCard<Icon: View>(
+    private func navigationRow<Icon: View>(
+        title: String,
         value: String,
         @ViewBuilder icon: () -> Icon,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 icon()
                     .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24)
-                Text(value)
+                    .foregroundStyle(Color(sheetTheme.subColor))
+                    .frame(width: 20)
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(Color(sheetTheme.inkColor))
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(.body)
+                    .foregroundStyle(Color(sheetTheme.subColor))
+                    .lineLimit(1)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(sheetTheme.subColor))
             }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 18)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    private func compactStepButton(label: String, action: @escaping () -> Void) -> some View {
+    /// One stepper button. `key` gives it a stable identifier and a spoken
+    /// name: four rows each carrying a bare "−" left VoiceOver — and any UI
+    /// test — guessing which setting it belongs to.
+    private func compactStepButton(
+        label: String,
+        key: String,
+        settingName: String,
+        isIncrement: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Text(label)
                 .font(.title3.weight(.medium))
@@ -208,6 +266,8 @@ struct ReaderSettingsPanel: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("readerSetting.\(key).\(isIncrement ? "increment" : "decrement")")
+        .accessibilityLabel(Text("\(settingName) \(label)"))
     }
 
     // MARK: - Per-book override

@@ -838,8 +838,9 @@ struct ReaderContainerView: View {
                 bookFormat: resolvedFingerprintFormat
             )
                 // The panel is a few rows tall; a full-screen sheet left most
-                // of it empty. Height follows the content instead.
-                .presentationDetents([.height(360)])
+                // of it empty. Height follows the content instead: six 52pt
+                // rows with a hairline between them, plus the title bar.
+                .presentationDetents([.height(400), .large])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showThemePanel) {

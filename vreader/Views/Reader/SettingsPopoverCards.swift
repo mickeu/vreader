@@ -31,15 +31,18 @@ enum PageTurnStyle: Hashable {
 struct PageTurnStyleCard: View {
     @Binding var selection: PageTurnStyle
     let onSelect: () -> Void
+    var theme: ReaderThemeV2 = .paper
 
     var body: some View {
         ScrollView {
             SettingsChoiceCard {
-                ForEach([PageTurnStyle.curl, .slide, .scroll], id: \.self) { style in
+                ForEach(Array([PageTurnStyle.curl, .slide, .scroll].enumerated()), id: \.element) { index, style in
+                    if index > 0 { SettingsRowSeparator(theme: theme) }
                     SettingsChoiceRow(
                         title: L10n.text(style.localizationKey),
                         subtitle: L10n.text(style.descriptionKey),
-                        isSelected: selection == style
+                        isSelected: selection == style,
+                        theme: theme
                     ) {
                         DiagLog.write("settings: page turn row tapped \(style.localizationKey)")
                         selection = style
@@ -67,6 +70,8 @@ struct FontFamilyCard: View {
     @Binding var isPerBookEnabled: Bool
     let previewBackground: Color
     let previewText: Color
+    /// Sheet theme — the card wash follows dark/light like the panel body.
+    var theme: ReaderThemeV2 = .paper
 
     var body: some View {
         ScrollView {
@@ -74,15 +79,19 @@ struct FontFamilyCard: View {
                 Text("字体")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
+                SettingsRowSeparator(theme: theme)
                 GlassSegmentedPicker(
                     options: [("系统", ReaderFontFamily.system), ("衬线", ReaderFontFamily.serif), ("等宽", ReaderFontFamily.monospace)],
-                    selection: $selection
+                    selection: $selection,
+                    theme: theme
                 )
                 settingsToggle("中日韩字符间距", isOn: $cjkSpacing)
                 helpText("为中日韩字符增加额外字距，提升可读性。")
+                SettingsRowSeparator(theme: theme)
                 GlassSegmentedPicker(
                     options: [("无", ChineseConversionDirection.none), ("简→繁", ChineseConversionDirection.simpToTrad), ("繁→简", ChineseConversionDirection.tradToSimp)],
                     selection: $chineseConversion,
+                    theme: theme,
                     disabledHint: chineseConversionEnabled
                         ? nil
                         : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"),
@@ -94,6 +103,7 @@ struct FontFamilyCard: View {
                          : L10n.text("reader.disabled.chinese.conversion.is.not.yet.available"))
                 settingsToggle("本书的自定义设置", isOn: $isPerBookEnabled)
                 helpText(isPerBookEnabled ? "字体、间距和主题改动只应用于本书。" : "所有书籍共用同一组设置。")
+                SettingsRowSeparator(theme: theme)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("预览").font(.footnote).foregroundStyle(.secondary)
                     Text("敏捷的棕色狐狸跳过懒狗。\n排版对舒适阅读很重要。")
@@ -101,12 +111,12 @@ struct FontFamilyCard: View {
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(previewBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
             }
-            .padding(20)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .padding()
+            // Rows on the sheet's own glass with a hairline between them —
+            // the Display panel's shape, and the Contents / Notes lists'.
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
         }
         .accessibilityIdentifier("fontFamilyCard")
     }
@@ -114,7 +124,6 @@ struct FontFamilyCard: View {
     private func settingsToggle(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: isOn)
             .padding(14)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func helpText(_ text: String) -> some View {
@@ -123,9 +132,28 @@ struct FontFamilyCard: View {
     }
 }
 
+/// The hairline between setting rows — the same rule the Contents and Notes
+/// sheets draw. One definition so the Display panel and its popovers cannot
+/// drift apart again.
+private struct SettingsRowSeparator: View {
+    let theme: ReaderThemeV2
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(theme.ruleColor))
+            .frame(height: 0.5)
+    }
+}
+
 private struct GlassSegmentedPicker<Value: Hashable>: View {
     let options: [(String, Value)]
     @Binding var selection: Value
+    /// The sheet theme — the raised segment follows it, not the app appearance.
+    var theme: ReaderThemeV2 = .paper
+
+    private var segmentFill: Color {
+        theme.isDark ? Color.white.opacity(0.16) : Color.white
+    }
     /// Spoken on every segment while the control is disabled: a greyed control
     /// with no reason is a dead end under VoiceOver.
     var disabledHint: String? = nil
@@ -143,8 +171,12 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
                             .padding(.vertical, 9)
                             .background {
                                 if selection == value {
-                                    Color(uiColor: .tertiarySystemBackground)
-                                        .clipShape(Capsule())
+                                    // A raised segment, not an appearance
+                                    // colour: white on the light wash, a
+                                    // brighter white on the dark one — the same
+                                    // read as the Contents sheet's segmented
+                                    // control.
+                                    Capsule().fill(segmentFill)
                                 }
                             }
                     }
@@ -176,10 +208,9 @@ private struct SettingsChoiceCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(spacing: 6) { content }
-            .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .padding()
+        VStack(spacing: 0) { content }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
     }
 }
 
@@ -188,6 +219,8 @@ private struct SettingsChoiceRow: View {
     var subtitle: String? = nil
     let isSelected: Bool
     var isEnabled = true
+    /// The sheet theme, so the selected fill steps the same wash as its card.
+    var theme: ReaderThemeV2 = .paper
     let action: () -> Void
 
     var body: some View {
@@ -211,8 +244,11 @@ private struct SettingsChoiceRow: View {
             // both the extra layer and the thing that ate the taps.
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(uiColor: .tertiarySystemBackground))
+                    // A wash inside the row, not a card of its own: the
+                    // Contents sheet marks the current chapter the same way
+                    // (accent-tinted row) instead of raising a second pane.
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color(theme.accentColor).opacity(theme.isDark ? 0.12 : 0.06))
                 }
             }
             .contentShape(Rectangle())
