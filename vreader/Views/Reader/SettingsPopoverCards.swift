@@ -42,12 +42,13 @@ struct PageTurnStyleCard: View {
                         title: L10n.text(style.localizationKey),
                         subtitle: L10n.text(style.descriptionKey),
                         isSelected: selection == style,
-                        theme: theme
-                    ) {
-                        DiagLog.write("settings: page turn row tapped \(style.localizationKey)")
-                        selection = style
-                        onSelect()
-                    }
+                        theme: theme,
+                        action: {
+                            DiagLog.write("settings: page turn row tapped \(style.localizationKey)")
+                            selection = style
+                            onSelect()
+                        }
+                    )
                 }
             }
         }

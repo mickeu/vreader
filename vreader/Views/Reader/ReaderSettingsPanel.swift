@@ -90,9 +90,11 @@ struct ReaderSettingsPanel: View {
     private func popoverSheet(_ popover: SettingsPopover) -> some View {
         switch popover {
         case .pageTurn:
-            PageTurnStyleCard(selection: pageTurnBinding, theme: popoverTheme) {
-                activePopover = nil
-            }
+            PageTurnStyleCard(
+                selection: pageTurnBinding,
+                onSelect: { activePopover = nil },
+                theme: popoverTheme
+            )
             .presentationDetents([.height(340)])
             .presentationDragIndicator(.visible)
         case .fontFamily:
