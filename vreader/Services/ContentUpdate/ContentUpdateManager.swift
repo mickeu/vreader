@@ -73,16 +73,27 @@ final class ContentUpdateManager: ObservableObject {
         )
     }()
 
-    /// Update source. Kept in Info.plist so a deployment does not need a code
-    /// change; empty means "no source configured" and the sheet says so instead
-    /// of failing a request.
+    /// Content host. Set it here, rebuild once, and every later content change
+    /// is data-only.
+    ///
+    /// It cannot live in `SupportingFiles/Info.plist`: this target builds with
+    /// `GENERATE_INFOPLIST_FILE = YES`, so that file is not what ships and a key
+    /// added to it is silently dropped. An Info.plist key is still read first in
+    /// case the target ever switches back to a checked-in plist.
+    private static let configuredBaseURLString = ""
+
     var baseURL: URL? {
-        guard let raw = Bundle.main.object(forInfoDictionaryKey: "ContentUpdateBaseURL") as? String else {
-            return nil
+        let candidates: [String?] = [
+            Bundle.main.object(forInfoDictionaryKey: "ContentUpdateBaseURL") as? String,
+            Self.configuredBaseURLString,
+        ]
+        for candidate in candidates {
+            let trimmed = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty, let url = URL(string: trimmed), url.scheme == "https" {
+                return url
+            }
         }
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let url = URL(string: trimmed), url.scheme == "https" else { return nil }
-        return url
+        return nil
     }
 
     var activeVersion: String? { VReaderContentStore.activeVersion }
