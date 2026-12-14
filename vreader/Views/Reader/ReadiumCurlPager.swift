@@ -97,14 +97,18 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
     /// called.
     private func silencePagingPans(in root: UIView) {
         var stack: [UIView] = [root]
+        var seen: [String] = []
         while let view = stack.popLast() {
-            if let scroll = view as? UIScrollView, isPagingCarrier(scroll),
-               scroll.panGestureRecognizer.isEnabled {
-                scroll.panGestureRecognizer.isEnabled = false
-                silenced.append(scroll.panGestureRecognizer)
+            if let scroll = view as? UIScrollView {
+                seen.append("\(NSStringFromClass(type(of: scroll)))(paging=\(scroll.isPagingEnabled))")
+                if isPagingCarrier(scroll), scroll.panGestureRecognizer.isEnabled {
+                    scroll.panGestureRecognizer.isEnabled = false
+                    silenced.append(scroll.panGestureRecognizer)
+                }
             }
             stack.append(contentsOf: view.subviews)
         }
+        DiagLog.write("curl pager: scan silenced=\(silenced.count) scrolls=\(seen.prefix(6).joined(separator: ","))")
     }
 
     private func isPagingCarrier(_ scroll: UIScrollView) -> Bool {

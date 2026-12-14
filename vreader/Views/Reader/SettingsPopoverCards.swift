@@ -33,15 +33,18 @@ struct PageTurnStyleCard: View {
     let onSelect: () -> Void
 
     var body: some View {
-        SettingsChoiceCard {
-            ForEach([PageTurnStyle.curl, .slide, .scroll], id: \.self) { style in
-                SettingsChoiceRow(
-                    title: L10n.text(style.localizationKey),
-                    subtitle: L10n.text(style.descriptionKey),
-                    isSelected: selection == style
-                ) {
-                    selection = style
-                    onSelect()
+        ScrollView {
+            SettingsChoiceCard {
+                ForEach([PageTurnStyle.curl, .slide, .scroll], id: \.self) { style in
+                    SettingsChoiceRow(
+                        title: L10n.text(style.localizationKey),
+                        subtitle: L10n.text(style.descriptionKey),
+                        isSelected: selection == style
+                    ) {
+                        DiagLog.write("settings: page turn row tapped \(style.localizationKey)")
+                        selection = style
+                        onSelect()
+                    }
                 }
             }
         }
@@ -203,9 +206,22 @@ private struct SettingsChoiceRow: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(isSelected ? .clear.interactive() : .clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            // The tap must be tested against the BUTTON. The glass used to sit
+            // inside the label, so a tap could land on the glass view instead
+            // of the button — which is how choosing 仿真/平移/滚动 produced no
+            // store write at all.
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.clear)
+                .glassEffect(
+                    isSelected ? .clear.interactive() : .clear,
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                )
+        }
+        .contentShape(Rectangle())
         .disabled(!isEnabled)
     }
 }

@@ -71,7 +71,7 @@ struct ReaderSettingsPanel: View {
             switch popover {
             case .pageTurn:
                 PageTurnStyleCard(selection: pageTurnBinding) { activePopover = nil }
-                    .presentationDetents([.height(260)])
+                    .presentationDetents([.height(340)])
                     .presentationDragIndicator(.visible)
             case .fontFamily:
                 FontFamilyCard(
