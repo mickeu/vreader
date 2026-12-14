@@ -72,31 +72,48 @@ struct ReaderSettingsPanel: View {
             if enabled { savePerBookSnapshot() } else { deletePerBookOverride() }
         }
         .sheet(item: $activePopover) { popover in
-            switch popover {
-            case .pageTurn:
-                PageTurnStyleCard(selection: pageTurnBinding, theme: popoverTheme) { activePopover = nil }
-                    .presentationDetents([.height(340)])
-                    .presentationDragIndicator(.visible)
-            case .fontFamily:
-                FontFamilyCard(
-                    selection: $store.typography.fontFamily,
-                    cjkSpacing: $store.typography.cjkSpacing,
-                    chineseConversion: $store.chineseConversion,
-                    chineseConversionEnabled: Self.chineseConversionDisableReason(for: bookFormat) == nil,
-                    isPerBookEnabled: $isPerBookEnabled,
-                    previewBackground: Color(store.readerBackgroundColor(for: colorScheme)),
-                    previewText: Color(store.readerTextColor(for: colorScheme)),
-                    theme: popoverTheme
-                )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-            }
+            popoverSheet(popover)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerSettingsPanel")
     }
 
     // MARK: - Popovers
+
+    /// The two popovers, built outside `body`.
+    ///
+    /// `body`'s modifier chain is already long; inlining both cards blew the
+    /// type checker's budget ("unable to type-check this expression in
+    /// reasonable time"). One @ViewBuilder function per branch keeps each
+    /// expression small — the same split the reader containers use.
+    @ViewBuilder
+    private func popoverSheet(_ popover: SettingsPopover) -> some View {
+        switch popover {
+        case .pageTurn:
+            PageTurnStyleCard(selection: pageTurnBinding, theme: popoverTheme) {
+                activePopover = nil
+            }
+            .presentationDetents([.height(340)])
+            .presentationDragIndicator(.visible)
+        case .fontFamily:
+            fontFamilySheet
+        }
+    }
+
+    private var fontFamilySheet: some View {
+        FontFamilyCard(
+            selection: $store.typography.fontFamily,
+            cjkSpacing: $store.typography.cjkSpacing,
+            chineseConversion: $store.chineseConversion,
+            chineseConversionEnabled: Self.chineseConversionDisableReason(for: bookFormat) == nil,
+            isPerBookEnabled: $isPerBookEnabled,
+            previewBackground: Color(store.readerBackgroundColor(for: colorScheme)),
+            previewText: Color(store.readerTextColor(for: colorScheme)),
+            theme: popoverTheme
+        )
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
 
     /// Captures the panel's theme before presenting: a sheet has its own trait
     /// context, so the popover cannot resolve the reading palette itself.
@@ -119,10 +136,18 @@ struct ReaderSettingsPanel: View {
             .frame(height: 0.5)
     }
 
+    /// Six setting rows, split in two: one expression of six generic row
+    /// builders is more than the type checker will take (a long SwiftUI
+    /// expression costs superlinear inference time).
     private var controlGrid: some View {
-        // One row per setting, hairline between them, finger-sized targets —
-        // the layout the Contents and Notes sheets use, so the three panels
-        // read as one family.
+        VStack(spacing: 0) {
+            numericRows
+            rowSeparator
+            navigationRows
+        }
+    }
+
+    private var numericRows: some View {
         VStack(spacing: 0) {
             valueRow(
                 title: "字号",
@@ -169,7 +194,11 @@ struct ReaderSettingsPanel: View {
             ) {
                 Image(systemName: "arrow.left.and.right")
             }
-            rowSeparator
+        }
+    }
+
+    private var navigationRows: some View {
+        VStack(spacing: 0) {
             navigationRow(title: "字体", value: fontFamilyName) {
                 Image(systemName: "textformat")
             } action: {
