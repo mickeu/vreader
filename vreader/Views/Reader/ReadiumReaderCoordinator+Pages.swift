@@ -14,8 +14,11 @@
 #if canImport(UIKit)
 import UIKit
 import QuartzCore
-import ReadiumShared
-import ReadiumNavigator
+// `Publication` is not `Sendable`, so an `await` on its own async method is
+// flagged as sending it across actors under Swift 6. Readium's API is not
+// annotated for strict concurrency; the call itself is main-actor bound.
+@preconcurrency import ReadiumShared
+@preconcurrency import ReadiumNavigator
 
 extension ReadiumReaderCoordinator {
 
