@@ -36,6 +36,11 @@ final class TextPageSource: PagedPageSource {
 
     func pageView(at index: Int) -> PagedPageView? {
         guard let slice = navigator.attributedText(forPage: index, from: attributedText) else {
+            // A page the paginator counts but the text source cannot slice is
+            // the blank page: the count and the ranges disagree.
+            DiagLog.write(
+                "txt page: nil slice index=\(index) total=\(navigator.totalPages) len=\(attributedText.length)"
+            )
             return nil
         }
         // No insets on the view: the host already sized this view to the

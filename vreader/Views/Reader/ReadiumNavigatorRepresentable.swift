@@ -142,19 +142,6 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             context.coordinator.pageTurnAnimation = pageTurnAnimation
             context.coordinator.pageBackgroundColor = paperBackground
             context.coordinator.attach(navigator: navigator)
-            // 「仿真」 on a paged EPUB goes through the shared paged host, so the
-            // page curls like a text page instead of sliding. The navigator is
-            // still the one renderer; the host moves it and curls its picture.
-            if pageTurnAnimation == .curl, resolvedLayout == .paged {
-                let container = ReadiumPagedContainer(navigator: navigator)
-                container.attach(coordinator: context.coordinator) { page in
-                    // Same report path a text page uses: the host owns the
-                    // index, the host's container persists it.
-                    DiagLog.write("readium page turned: \(page)")
-                }
-                context.coordinator.pagedContainer = container
-                return container.host
-            }
             // WI-8: bind the highlight adapter to the same navigator + the
             // publication's spine hrefs so stored decorations render on the live
             // spine. The spine hrefs let the adapter resolve a LEGACY stored href
@@ -179,6 +166,23 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // Bug #348: no system scroll indicator on the reading surface —
             // walk the navigator's spine webviews (private wrapping).
             ReaderScrollIndicatorPolicy.hideIndicators(in: navigator.view)
+
+            // 「仿真」 on a paged EPUB goes through the shared paged host, so the
+            // page curls like a text page instead of sliding. The navigator is
+            // still the one renderer; the host moves it and curls its picture.
+            //
+            // AFTER every navigator binding above, on purpose: highlighting,
+            // transparency, selection tint and the scroll-indicator policy all
+            // attach to the navigator, and returning the host first skipped
+            // them — the page curled but lost its highlights.
+            if pageTurnAnimation == .curl, resolvedLayout == .paged {
+                let container = ReadiumPagedContainer(navigator: navigator)
+                container.attach(coordinator: context.coordinator) { page in
+                    DiagLog.write("readium page turned: \(page)")
+                }
+                context.coordinator.pagedContainer = container
+                return container.host
+            }
             return navigator
         } catch {
             context.coordinator.log.error(
@@ -210,7 +214,13 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             context.coordinator.continuousScrollAdvancing = false
         }
         context.coordinator.currentLayout = resolvedLayout
-        if let navigator = controller as? EPUBNavigatorViewController {
+        // `controller` is the navigator ONLY in scroll / slide. Under 「仿真」
+        // it is the paged host, so asking the controller for the navigator
+        // silently skipped every live update (theme, font, transparency,
+        // selection). The coordinator knows the live navigator either way.
+        let liveNavigator = (controller as? EPUBNavigatorViewController)
+            ?? context.coordinator.boundNavigator
+        if let navigator = liveNavigator {
             // Gate-4 audit High: drive the transparency state through the
             // coordinator so a LIVE disable removes the injected style from
             // already-loaded spreads (not just future ones). No-ops when the flag
@@ -241,6 +251,10 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // lazily as the reader paginates, and a Display-settings change can
             // rebuild this representable with a new `transparentBackground` value.
             Self.applyTransparency(transparentBackground, to: navigator)
+            // A preference change re-paginates: the paged host's position list
+            // is stale from that moment, and a stale list sends every turn to
+            // the wrong locator. Debounced inside the container.
+            context.coordinator.pagedContainer?.refreshPositionsAfterReflow()
         }
     }
 

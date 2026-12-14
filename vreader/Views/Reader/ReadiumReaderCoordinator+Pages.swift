@@ -13,6 +13,7 @@
 
 #if canImport(UIKit)
 import UIKit
+import QuartzCore
 import ReadiumShared
 import ReadiumNavigator
 
@@ -29,7 +30,7 @@ extension ReadiumReaderCoordinator {
         switch result {
         case .success(let groups):
             flat = groups.flatMap { $0 }
-        case .failure:
+        case .failure(_):
             flat = []
         }
         cachedPositions = flat

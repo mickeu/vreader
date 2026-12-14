@@ -180,8 +180,11 @@ final class ReadiumReaderCoordinator: NSObject {
     /// and drops the navigator delegate + ref so no stale delegate callback
     /// fires after the host leaves the hierarchy.
     func detach() {
-        // The paged host holds the navigator while 「仿真」 is on; releasing
-        // it here is what lets the navigator deallocate with its reader.
+        // The paged host holds the navigator while 「仿真」 is on. Tear it
+        // down explicitly before dropping the reference: the host still has the
+        // navigator's view mounted, and a detached container must not leave a
+        // live view inside a dead host (nor keep its position task running).
+        pagedContainer?.tearDown()
         pagedContainer = nil
         // Feature #83: clear the continuous-scroll in-flight guard on teardown
         // so a stale flag can't wedge a future navigator.
