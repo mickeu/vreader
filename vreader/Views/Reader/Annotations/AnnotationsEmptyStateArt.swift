@@ -9,14 +9,14 @@
 // replace the plain `ContentUnavailableView` the legacy list views
 // used.
 //
-// Each is a pure `View` taking a `ReaderThemeV2`; the JSX `art`
+// Each is a pure `View` taking a `ReaderPalette`; the JSX `art`
 // functions take `t` and draw with `t.rule` / `t.sub` / `t.accent` /
 // `t.isDark`. No data, no behavior — pure geometry. Coordinates are
 // transcribed 1:1 from the JSX `viewBox="0 0 96 96"` paths and laid out
 // inside a `GeometryReader`-free fixed 96×96 canvas (the design fixes
 // the size; `AnnotationsEmptyStateView` frames it).
 //
-// @coordinates-with: AnnotationsEmptyStateView.swift, ReaderThemeV2.swift,
+// @coordinates-with: AnnotationsEmptyStateView.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-annotations.jsx`
 
 import SwiftUI
@@ -29,7 +29,7 @@ private let artCanvas: CGFloat = 96
 /// Empty Contents tab — a dashed page outline with text lines and a
 /// single accent dot. JSX `EmptyTOCArt`.
 struct EmptyTOCArt: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         ZStack {
@@ -71,7 +71,7 @@ struct EmptyTOCArt: View {
 /// Empty Bookmarks tab — a paper card with faint text lines and an
 /// accent bookmark ribbon. JSX `EmptyBookmarkArt`.
 struct EmptyBookmarkArt: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         ZStack {
@@ -131,7 +131,7 @@ struct EmptyBookmarkArt: View {
 /// Empty Highlights/Notes surface — three bars (the top one accent-tinted)
 /// and an accent highlighter pen. JSX `EmptyHighlightsArt`.
 struct EmptyHighlightsArt: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         ZStack {

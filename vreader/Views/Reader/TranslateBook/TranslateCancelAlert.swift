@@ -6,7 +6,7 @@
 // (`TranslateCancelAlert`).
 //
 // @coordinates-with: BookTranslationViewModel.swift,
-//   BookTranslationProgress.swift, ReaderThemeV2.swift,
+//   BookTranslationProgress.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-translate-book.jsx`
 
 #if canImport(UIKit)
@@ -19,7 +19,7 @@ struct TranslateCancelAlert: View {
 
     /// Progress snapshot at cancel time — used for "{done} of {total}".
     let progress: BookTranslationProgress
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// "Keep translating" — VM dismisses the alert, job keeps running.
     let onKeep: () -> Void

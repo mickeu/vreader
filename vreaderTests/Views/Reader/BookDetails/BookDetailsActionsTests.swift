@@ -48,7 +48,7 @@ struct BookDetailsActionsTests {
     private func makeSheet(_ book: LibraryBookItem) -> BookDetailsSheet {
         BookDetailsSheet(
             book: book,
-            theme: .paper,
+            theme: .default,
             coverPickCoordinator: CoverPickCoordinator(),
             onExportAnnotations: {}
         )
@@ -147,7 +147,7 @@ struct BookDetailsActionsTests {
         let book = makeItem()
         let coordinator = CoverPickCoordinator()
         let sheet = BookDetailsSheet(
-            book: book, theme: .paper,
+            book: book, theme: .default,
             coverPickCoordinator: coordinator, onExportAnnotations: {})
         #expect(coordinator.bookForCover == nil)
         sheet.handleAction(.cover)
@@ -160,7 +160,7 @@ struct BookDetailsActionsTests {
     func exportActionInvokesHostRoute() {
         var exportRouteFired = false
         let sheet = BookDetailsSheet(
-            book: makeItem(), theme: .paper,
+            book: makeItem(), theme: .default,
             coverPickCoordinator: CoverPickCoordinator(),
             onExportAnnotations: { exportRouteFired = true })
         sheet.handleAction(.exportAnnotations)

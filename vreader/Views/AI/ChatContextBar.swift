@@ -10,7 +10,7 @@
 // permanently docked, so it can't shout).
 //
 // @coordinates-with: ChatScopeMenu.swift, AIChatView.swift, ChatContextScope.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/chat-context-artboards.jsx`
 
 #if canImport(UIKit)
@@ -20,7 +20,7 @@ import SwiftUI
 /// WI-3 + WI-4).
 struct ChatContextBar: View {
     let scope: ChatContextScope
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Whether the scope menu is currently open (drives the chip's accent wash).
     let isScopeMenuOpen: Bool
     /// Tapped the scope chip.

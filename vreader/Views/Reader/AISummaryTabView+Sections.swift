@@ -10,7 +10,7 @@
 // references these. This mirrors the `AISummaryTabView+Bilingual.swift` pattern.
 //
 // @coordinates-with: AISummaryTabView.swift, AISummaryCard.swift,
-//   ReaderThemeV2.swift, ReaderTypography.swift,
+//   ReaderPalette.swift, ReaderTypography.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)

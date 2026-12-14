@@ -4,7 +4,7 @@
 // coupling.
 //
 // @coordinates-with: PDFBilingualPanel.swift,
-//   PDFBilingualPanelState.swift, ReaderThemeV2.swift
+//   PDFBilingualPanelState.swift, ReaderPalette.swift
 
 #if canImport(UIKit)
 import SwiftUI
@@ -16,7 +16,7 @@ import SwiftUI
 /// between EPUB and PDF in bilingual mode sees the same rhythm.
 struct PDFBilingualTranslatedBody: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let segments: [String]
 
     var body: some View {
@@ -42,7 +42,7 @@ struct PDFBilingualTranslatedBody: View {
 /// destination.
 struct PDFBilingualLoadingBody: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     @State private var phase: CGFloat = -1
 
@@ -108,7 +108,7 @@ struct PDFBilingualLoadingBody: View {
 /// cache; says exactly what's missing and what unlocks it.
 struct PDFBilingualOfflineBody: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onRetry: () -> Void
     let onOpenAITab: () -> Void
 
@@ -181,7 +181,7 @@ struct PDFBilingualOfflineBody: View {
 /// translate.
 struct PDFBilingualEmptyBody: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {

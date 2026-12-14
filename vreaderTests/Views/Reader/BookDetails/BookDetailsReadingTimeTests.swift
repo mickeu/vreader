@@ -33,7 +33,7 @@ struct BookDetailsReadingTimeTests {
         stats: BookReadingTimeStats?, live: String?
     ) -> BookDetailsSheet {
         BookDetailsSheet(
-            book: makeItem(), theme: .paper,
+            book: makeItem(), theme: .default,
             coverPickCoordinator: CoverPickCoordinator(),
             onExportAnnotations: {},
             readingTimeStats: stats, liveSessionDisplay: live

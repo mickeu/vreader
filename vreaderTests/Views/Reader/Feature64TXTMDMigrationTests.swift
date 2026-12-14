@@ -53,7 +53,7 @@ struct Feature64TXTMDMigrationTests {
             modelContainer: nil,
             bookFingerprintKey: "epub:abc:1",
             mutating: MutatingStub(),
-            theme: .paper
+            theme: .default
         )
         let host = UIHostingController(rootView: view)
         host.loadViewIfNeeded()
@@ -72,7 +72,7 @@ struct Feature64TXTMDMigrationTests {
             modelContainer: container,
             bookFingerprintKey: "epub:abc:1",
             mutating: nil,
-            theme: .paper
+            theme: .default
         )
         let host = UIHostingController(rootView: view)
         host.loadViewIfNeeded()
@@ -88,7 +88,7 @@ struct Feature64TXTMDMigrationTests {
             modelContainer: container,
             bookFingerprintKey: "epub:abc:1",
             mutating: MutatingStub(),
-            theme: .paper
+            theme: .default
         )
         let host = UIHostingController(rootView: view)
         host.loadViewIfNeeded()

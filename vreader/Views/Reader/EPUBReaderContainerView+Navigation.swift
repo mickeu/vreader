@@ -33,7 +33,7 @@ extension EPUBReaderContainerView {
             // (paged) host does: `effectiveTheme` alone returns the stored
             // theme, so in a dark system with a light theme picked the card's
             // icons (ink) and labels (sub) rendered dark-on-dark and vanished.
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
             progress: $readingProgress,
             onSeek: { handleProgressSeek($0) },
             discreteSteps: epubDiscreteSteps,

@@ -65,7 +65,7 @@ final class ReadiumReaderCoordinator: NSObject {
 
     /// WI-7 photo/custom-background compositing: when true, `setupUserScripts`
     /// injects a transparent-`:root` style into each spine WebView so the
-    /// composited `ThemeBackgroundView` behind the navigator shows through (set by
+    /// composited `system background` behind the navigator shows through (set by
     /// the representable; mutate via `setTransparentBackground` for live toggles).
     /// Default `false` keeps the opaque theme-color path unchanged.
     var transparentBackground = false

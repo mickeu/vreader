@@ -7,7 +7,7 @@
 // The mini-action's tap is wired in WI-4 (fingerprint copy / location
 // reveal); WI-3 ships the rendered control with an inert handler.
 //
-// @coordinates-with: BookDetailsSheet.swift, ReaderThemeV2.swift,
+// @coordinates-with: BookDetailsSheet.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-book-details.jsx`
 
 #if canImport(UIKit)
@@ -56,7 +56,7 @@ struct BookDetailsMetadataRow: View {
     }
 
     let model: Model
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Invoked when the trailing mini-action is tapped. Wired in WI-4;
     /// WI-3 passes an inert handler.
     let onAccessory: () -> Void

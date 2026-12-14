@@ -9,7 +9,7 @@
 // Theming mirrors ChatSessionBar / ChatContextBar (Color(theme.inkColor) etc.).
 //
 // @coordinates-with: ConversationsSheet.swift, ChatSessionRecord.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/session-switcher-artboards.jsx`
 
 #if canImport(UIKit)
@@ -19,7 +19,7 @@ import SwiftUI
 struct SessionRow: View {
     let summary: ChatSessionSummary
     let isActive: Bool
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// The accent "on" green — matches `ChatSessionBar.accentGreen` (design `#3a6a5a`).
     static let accentGreen = UIColor(red: 0x3a / 255, green: 0x6a / 255, blue: 0x5a / 255, alpha: 1)
@@ -113,7 +113,7 @@ struct SessionRow: View {
 /// The first-chat empty state for the Conversations sheet (#88 WI-5 —
 /// `EmptyConversations`).
 struct ConversationsEmptyState: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         VStack(spacing: 0) {
@@ -153,7 +153,7 @@ struct ConversationsEmptyState: View {
 /// The in-place rename field for a session row (#88 WI-5 — `RenameRow`): an
 /// accent-bordered `TextField` pre-filled with the title + a "Done" button.
 struct RenameRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     @Binding var draft: String
     @FocusState.Binding var isFocused: Bool
     let onDone: () -> Void

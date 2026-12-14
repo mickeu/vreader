@@ -35,7 +35,7 @@ struct PDFReaderContainerView: View {
     var ttsService: TTSService?
     /// Bug #198: settings store threaded so the PDFView gutter background can
     /// flip to match the current reader theme (Feature #60 WI-11: the
-    /// 5-theme `ReaderThemeV2` — Paper / Sepia / Dark / OLED / Photo).
+    /// 5-theme `ReaderPalette` — Paper / Sepia / Dark / OLED / Photo).
     /// Optional to preserve source-compatibility for existing callers; nil
     /// means the bridge falls back to PDFKit's default gutter color.
     var settingsStore: ReaderSettingsStore?
@@ -128,7 +128,7 @@ struct PDFReaderContainerView: View {
                     pendingHighlightId: pendingHighlightId,
                     searchHighlightText: searchHighlightText,
                     highlightRenderer: highlightRenderer,
-                    theme: settingsStore?.effectiveTheme(for: colorScheme),
+                    theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
                     // Bug #239 — gate side-tap → page-turn dispatch in the
                     // bridge's tap recognizer on the current layout. PDF's
                     // singlePageContinuous display means scroll is the
@@ -181,7 +181,7 @@ struct PDFReaderContainerView: View {
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default
         )
         .task {
             viewModel.beginLoading()

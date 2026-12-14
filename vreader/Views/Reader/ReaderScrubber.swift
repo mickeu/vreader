@@ -6,14 +6,14 @@
 // Gate-4 r2).
 //
 // @coordinates-with: ReaderBottomChrome.swift, ReadingProgressBar.swift,
-//   ReaderThemeV2.swift
+//   ReaderPalette.swift
 
 import SwiftUI
 
 /// The bottom-chrome progress scrubber (Feature #60 WI-6b). Internal so
 /// only the reader chrome composes it.
 struct ReaderScrubber: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     @Binding var progress: Double
     let onSeek: (Double) -> Void
     let discreteSteps: Int?

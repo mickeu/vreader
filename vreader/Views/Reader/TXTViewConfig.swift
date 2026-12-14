@@ -28,13 +28,13 @@ struct TXTViewConfig: @unchecked Sendable {
     /// only by `TXTAttributedStringBuilder.buildChapterStart`. Defaults
     /// to a near-black matching the `textColor` default so non-chapter
     /// call sites (tests, previews) keep their existing render. The live
-    /// reader sets this to `ReaderThemeV2.accentColor` via the store.
+    /// reader sets this to `ReaderPalette.accentColor` via the store.
     var accentColor: UIColor = UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1.0)
 
     /// Feature #68: in-text chapter-heading color. Used only by
     /// `buildChapterStart`'s heading-restyle path (regex-detected
     /// chapters). Defaults to a mid-gray for back-compat. The live reader
-    /// sets this to `ReaderThemeV2.subColor` via the store.
+    /// sets this to `ReaderPalette.subColor` via the store.
     var chapterHeadingColor: UIColor = UIColor(white: 0.4, alpha: 1.0)
 
     /// Returns true if rendering-relevant fields match (excludes textInset).

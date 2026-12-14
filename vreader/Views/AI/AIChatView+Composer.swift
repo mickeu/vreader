@@ -5,7 +5,7 @@
 // bug-#94 focus/submit wiring, and the bug-#310 themed placeholder all move
 // verbatim.
 //
-// @coordinates-with: AIChatView.swift, AIChatViewModel.swift, ReaderThemeV2.swift,
+// @coordinates-with: AIChatView.swift, AIChatViewModel.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -153,7 +153,7 @@ extension AIChatView {
     /// cream-aware `sub` token — NOT the system appearance-aware `.secondary`,
     /// which resolves to ~1.07:1 over the cream AI sheet in Dark Mode. `static`
     /// so a contrast test can pin it without rendering the view.
-    static func secondaryContentColor(for theme: ReaderThemeV2) -> UIColor {
+    static func secondaryContentColor(for theme: ReaderPalette) -> UIColor {
         theme.subColor
     }
 

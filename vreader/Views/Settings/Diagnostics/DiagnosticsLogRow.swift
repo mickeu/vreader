@@ -36,7 +36,7 @@ extension DiagnosticsLevelTint {
 }
 
 struct DiagnosticsLogRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let entry: DiagnosticsLogEntry
     let isExpanded: Bool
     let onTap: () -> Void

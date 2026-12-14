@@ -13,7 +13,7 @@ struct BilingualCSSInjectionTests {
 
     @Test("theme.bilingualBlockCSSRule emits the .vreader-bilingual interlinear rule")
     func themeRule() {
-        let css = ReaderThemeV2.paper.bilingualBlockCSSRule()
+        let css = ReaderPalette.default.bilingualBlockCSSRule()
         #expect(css.contains(".vreader-bilingual"))
         #expect(css.contains("font-size: 0.88em"))
         #expect(css.contains("user-select: none"))
@@ -24,7 +24,7 @@ struct BilingualCSSInjectionTests {
 
     @Test("heading rows: centered, border-less, rem-sized, serif")
     func headingRule() {
-        let css = ReaderThemeV2.paper.bilingualBlockCSSRule()
+        let css = ReaderPalette.default.bilingualBlockCSSRule()
         #expect(css.contains(".vreader-bilingual--heading[data-vreader-decoration]"))
         #expect(css.contains("text-align: center !important"))
         #expect(css.contains("border-left: none !important"))
@@ -33,7 +33,7 @@ struct BilingualCSSInjectionTests {
 
     @Test("CJK tracking applies ONLY under the --cjk modifier")
     func cjkTrackingGated() {
-        let css = ReaderThemeV2.paper.bilingualBlockCSSRule()
+        let css = ReaderPalette.default.bilingualBlockCSSRule()
         #expect(css.contains(".vreader-bilingual--heading.vreader-bilingual--cjk[data-vreader-decoration]"))
         #expect(css.contains("letter-spacing: 0.32em !important"))
         // The tracking must not leak into the base heading rule: it appears
@@ -43,7 +43,7 @@ struct BilingualCSSInjectionTests {
 
     @Test("heading loading bar centers itself")
     func headingLoadingCentered() {
-        let css = ReaderThemeV2.paper.bilingualBlockCSSRule()
+        let css = ReaderPalette.default.bilingualBlockCSSRule()
         #expect(css.contains(".vreader-bilingual--heading.vreader-bilingual-loading[data-vreader-decoration] .vreader-shimmer-bar"))
         #expect(css.contains("margin-left: auto !important"))
         #expect(css.contains("margin-right: auto !important"))
@@ -51,7 +51,7 @@ struct BilingualCSSInjectionTests {
 
     @Test("bilingualStyleJS produces an idempotent <style> injection carrying the rule")
     func styleJS() {
-        let js = EPUBBilingualJS.bilingualStyleJS(css: ReaderThemeV2.paper.bilingualBlockCSSRule())
+        let js = EPUBBilingualJS.bilingualStyleJS(css: ReaderPalette.default.bilingualBlockCSSRule())
         #expect(js.contains("vreader-bilingual-style"))   // the <style> element id
         #expect(js.contains("getElementById"))            // idempotent lookup
         #expect(js.contains("createElement('style')"))    // create only on miss
@@ -65,10 +65,9 @@ struct BilingualCSSInjectionTests {
         #expect(js.contains("(function()"))
     }
 
-    @Test("Foliate themeCSS includes the bilingual rule for a paper-themed store")
+    @Test("Foliate themeCSS includes the bilingual rule")
     func foliateThemeCSSIncludesBilingual() {
         let store = ReaderSettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
-        store.theme = .paper
         let css = FoliateSpikeView.themeCSS(for: store)
         #expect(css?.contains(".vreader-bilingual") == true)
         // The base (font-size) CSS is still present.

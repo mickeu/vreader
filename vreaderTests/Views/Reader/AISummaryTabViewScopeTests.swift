@@ -87,7 +87,7 @@ struct AISummaryTabViewScopeTests {
             fullTextContent: fullTextContent,
             chapterBounds: chapterBounds,
             format: .txt,
-            theme: .paper,
+            theme: .default,
             onShare: { _ in }
         )
     }

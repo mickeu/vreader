@@ -7,7 +7,7 @@
 // `AISummaryCard` is a pure presentational view — its honest
 // unit-testable surface is composition, not closure plumbing. These
 // tests force SwiftUI to materialise `body` for representative summary
-// inputs (empty, long, CJK) across every `ReaderThemeV2` case so a
+// inputs (empty, long, CJK) across every `ReaderPalette` case so a
 // re-skin regression that breaks the layout under a particular theme
 // or input is caught without a render pass. The button-tap wiring
 // (Share / Regenerate) is exercised by the Gate-5 XCUITest — the
@@ -42,9 +42,9 @@ struct AISummaryCardTests {
 
     @Test(
         "The card body builds for every summary input across every theme",
-        arguments: ReaderThemeV2.allCases
+        arguments: [ReaderPalette.default]
     )
-    func cardBodyBuildsForEveryThemeAndInput(_ theme: ReaderThemeV2) {
+    func cardBodyBuildsForEveryThemeAndInput(_ theme: ReaderPalette) {
         // A re-skin regression that breaks the card under a specific
         // theme/input combination (e.g. a token that traps, a layout
         // that crashes on empty text) surfaces here. All five themes ×
@@ -68,7 +68,7 @@ struct AISummaryCardTests {
         // render around an empty body).
         let card = AISummaryCard(
             summaryText: "",
-            theme: .paper,
+            theme: .default,
             onRegenerate: {},
             onShare: {}
         )
@@ -84,7 +84,7 @@ struct AISummaryCardTests {
         )
         let card = AISummaryCard(
             summaryText: long,
-            theme: .dark,
+            theme: .default,
             onRegenerate: {},
             onShare: {}
         )
@@ -97,7 +97,7 @@ struct AISummaryCardTests {
         // not trap. Pin that the card composes under a dark theme too.
         let card = AISummaryCard(
             summaryText: "小说以一句关于财富与婚姻的著名宣言开篇。",
-            theme: .oled,
+            theme: .default,
             onRegenerate: {},
             onShare: {}
         )
@@ -116,7 +116,7 @@ struct AISummaryCardTests {
         // test pins that the card was not built with a Save hook.
         let card = AISummaryCard(
             summaryText: "x",
-            theme: .paper,
+            theme: .default,
             onRegenerate: {},
             onShare: {}
         )

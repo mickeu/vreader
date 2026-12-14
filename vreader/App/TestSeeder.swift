@@ -801,10 +801,7 @@ enum TestSeeder {
         "library.sortOrder",
         "library.viewMode",
         // Reader (mirrors BackupSettingsKeys.all + tap zones)
-        "readerTheme",
         "readerTypography",
-        "readerUseCustomBackground",
-        "reader.background.opacity",
         "readerEPUBLayout",
         "reader.auto.page.turn",
         "reader.auto.page.turn.interval",

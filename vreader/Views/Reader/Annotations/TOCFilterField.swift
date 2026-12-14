@@ -16,14 +16,14 @@
 // (the count line) per the design's accessibility spec.
 //
 // @coordinates-with: TOCSheet.swift, TOCSheet+Filter.swift,
-//   TOCTitleFilter.swift (TOCFilterCountLabel), ReaderThemeV2.swift
+//   TOCTitleFilter.swift (TOCFilterCountLabel), ReaderPalette.swift
 
 import SwiftUI
 
 /// The Contents-tab filter field + live count line. Themed via
-/// `ReaderThemeV2`; the query binds back to `TOCSheet`'s `filterQuery`.
+/// `ReaderPalette`; the query binds back to `TOCSheet`'s `filterQuery`.
 struct TOCFilterField: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     @Binding var query: String
     /// Survivor count for the current query (drives the count line).
     let visibleCount: Int

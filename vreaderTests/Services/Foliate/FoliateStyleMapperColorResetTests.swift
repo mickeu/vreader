@@ -6,7 +6,7 @@
 // The reset is emitted ONLY when `textColor` is non-nil, so the font-size-only
 // path (feature #70, `textColor: nil`) is unchanged.
 //
-// @coordinates-with: FoliateStyleMapper.swift, ReaderThemeV2+EPUBCSS.swift,
+// @coordinates-with: FoliateStyleMapper.swift, ReaderPalette+EPUBCSS.swift,
 //   dev-docs/plans/20260605-feature-93-azw3-theme-color-parity.md (WI-1)
 
 import Testing

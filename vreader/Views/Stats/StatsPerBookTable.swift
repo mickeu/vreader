@@ -33,7 +33,7 @@
 //   the render contract for unit tests.
 //
 // @coordinates-with: ReadingDashboardView.swift, ReadingStatsModels.swift,
-//   ReadingTimeFormatter.swift, ReaderThemeV2.swift,
+//   ReadingTimeFormatter.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-profile-stats.jsx`,
 //   `dev-docs/designs/vreader-fidelity-v1/project/stats-followups-artboards.jsx`
 
@@ -42,13 +42,13 @@ import SwiftUI
 /// The design's sortable per-book table.
 struct StatsPerBookTable: View {
 
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
     private let rows: [PerBookStatsRow]
     private let sort: ReadingDashboardSort
     private let onSort: (ReadingDashboardSort) -> Void
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         rows: [PerBookStatsRow],
         sort: ReadingDashboardSort,
         onSort: @escaping (ReadingDashboardSort) -> Void

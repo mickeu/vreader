@@ -410,7 +410,7 @@ struct AISummaryTabViewTests {
             fullTextContent: "Some text content for testing.",
             chapterBounds: nil,
             format: .txt,
-            theme: .paper,
+            theme: .default,
             onShare: { _ in }
         )
     }

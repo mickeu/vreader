@@ -24,7 +24,7 @@
 //   and a 2.6x ideograph reads wrong (plan Risk R4).
 //
 // @coordinates-with: TXTAttributedStringBuilder.swift (TXT drop-cap +
-//   heading restyle), MDChapterStartDecorator.swift (MD), ReaderThemeV2+
+//   heading restyle), MDChapterStartDecorator.swift (MD), ReaderPalette+
 //   EPUBCSS.swift (EPUB CSS), FoliateStyleMapper.swift (AZW3/MOBI CSS).
 
 import Foundation

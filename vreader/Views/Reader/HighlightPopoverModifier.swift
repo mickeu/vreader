@@ -55,7 +55,7 @@ protocol HighlightPopoverPresenting: AnyObject {
     /// supersedes the prior card.
     func presentCard(
         _ content: HighlightPopoverContent,
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         mode: HighlightPopoverMode,
         noteDraft: String,
         pressedColor: NamedHighlightColor?,

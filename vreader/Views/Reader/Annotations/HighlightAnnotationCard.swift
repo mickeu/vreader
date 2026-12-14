@@ -17,7 +17,7 @@
 //
 // @coordinates-with: HighlightsSheet.swift, StandaloneNoteCard.swift,
 //   HighlightsSheet+Delete.swift, AnnotationStreamItem.swift,
-//   ReaderThemeV2.swift, HighlightRecord.swift,
+//   ReaderPalette.swift, HighlightRecord.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-notes-unified.jsx`
 
 import SwiftUI
@@ -68,7 +68,7 @@ enum HighlightSwatch {
 /// to an empty view, so the resting layout is unchanged when no accessory is
 /// supplied.
 struct HighlightCardV3<MetaTrailing: View, BodyOverride: View>: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let highlight: HighlightRecord
     /// Meta sub-line — `chapter · p. N` — pre-composed by `HighlightsSheet`.
     let metaLabel: String
@@ -89,7 +89,7 @@ struct HighlightCardV3<MetaTrailing: View, BodyOverride: View>: View {
     let jumpEnabled: Bool
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         highlight: HighlightRecord,
         metaLabel: String = "",
         onJump: @escaping (Locator) -> Void,

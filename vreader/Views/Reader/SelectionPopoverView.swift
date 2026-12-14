@@ -17,7 +17,7 @@
 //
 // @coordinates-with: SelectionPopoverActionRow.swift,
 //   SelectionPopoverAction.swift, NamedHighlightColor.swift,
-//   ReaderThemeV2.swift
+//   ReaderPalette.swift
 
 #if canImport(UIKit)
 import SwiftUI
@@ -35,10 +35,9 @@ struct SelectionPopoverView: View {
     let selectionText: String
 
     /// The reader theme that drives ink / sub / rule / accent
-    /// colors. Pass the same `ReaderThemeV2` the rest of the reader
-    /// chrome is using — this view does not project across the
-    /// legacy `ReaderTheme.asV2` boundary itself; the caller does.
-    let theme: ReaderThemeV2
+    /// colors. Pass the same `ReaderPalette` the rest of the reader
+    /// chrome is using; the caller resolves it.
+    let theme: ReaderPalette
 
     /// Single funnel for every user tap. The callback receives a
     /// `SelectionPopoverAction` (WI-3 dispatch enum) describing

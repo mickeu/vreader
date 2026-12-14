@@ -22,7 +22,7 @@ struct ReaderSettingsPanel: View {
     /// Theme captured when the popover opens. A sheet is its own presentation
     /// context — it does not inherit this panel's `colorScheme` — so the card
     /// wash has to be handed in rather than resolved inside it.
-    @State private var popoverTheme: ReaderThemeV2 = .paper
+    @State private var popoverTheme: ReaderPalette = .default
 
     /// `Identifiable.ID` must be `Hashable`; `Self` is only usable as the id
     /// when the enum says so itself.
@@ -32,12 +32,12 @@ struct ReaderSettingsPanel: View {
         var id: Self { self }
     }
 
-    private var sheetTheme: ReaderThemeV2 { store.effectiveTheme(for: colorScheme) }
+    private var sheetTheme: ReaderPalette { store.effectiveTheme(for: colorScheme) }
 
-    var sheetChromeTitleForTesting: String? { "设置" }
+    var sheetChromeTitleForTesting: String? { ReaderSheetKind.display.designTitle }
 
     var body: some View {
-        ReaderSheetChrome(theme: sheetTheme, title: "设置", onClose: { dismiss() }) {
+        ReaderSheetChrome(theme: sheetTheme, title: ReaderSheetKind.display.designTitle, onClose: { dismiss() }) {
             ScrollView {
                 // Everything below these rows — CJK tracking, the
                 // simplified/traditional switch, the per-book toggle and the
@@ -115,9 +115,7 @@ struct ReaderSettingsPanel: View {
             previewText: Color(store.readerTextColor(for: colorScheme)),
             theme: popoverTheme
         )
-        // The font sheet is four labelled cards; a fixed medium left most of
-        // the page empty below the last one.
-        .presentationDetents([.fraction(0.82), .large])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
@@ -324,8 +322,7 @@ struct ReaderSettingsPanel: View {
             paragraphSpacing: store.typography.paragraphSpacing,
             pageMargin: store.typography.pageMargin,
             characterSpacing: store.typography.characterSpacing,
-            firstLineIndentCharacters: store.typography.firstLineIndentCharacters,
-            themeName: store.effectiveTheme(for: colorScheme).rawValue
+            firstLineIndentCharacters: store.typography.firstLineIndentCharacters
         )
         try? PerBookSettingsStore.save(override, for: key, baseURL: baseURL)
     }

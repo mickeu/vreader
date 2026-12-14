@@ -19,7 +19,7 @@
 // language is resolved (`shouldShowBilingualPill`).
 //
 // @coordinates-with: ReaderBottomChrome.swift, ReaderChromeButton.swift,
-//   ReaderThemeV2.swift, ReaderSafeAreaResolver.swift,
+//   ReaderPalette.swift, ReaderSafeAreaResolver.swift,
 //   ReaderMorePopover.swift, ReaderContainerView+Sheets.swift
 //   (composition site), BilingualPill.swift, BilingualLanguage.swift
 
@@ -30,7 +30,7 @@ import UIKit
 /// format-agnostic, in `ReaderContainerView`'s chrome overlay.
 struct ReaderTopChrome: View {
     /// Visual-identity-v2 theme tokens for the active book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Book title shown in the centered italic label.
     let title: String
     /// Whether the current reading position carries a bookmark — drives
@@ -66,7 +66,7 @@ struct ReaderTopChrome: View {
     /// edits. The full initialiser is preferred — synthesised default
     /// keeps that to one call site (`ReaderContainerView+Sheets`).
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         title: String,
         bookmarked: Bool,
         moreActive: Bool,
@@ -157,13 +157,7 @@ struct ReaderTopChrome: View {
     /// contrast; every other theme gets the plain material.
     @ViewBuilder
     private var chromeBackground: some View {
-        if theme.usesBackgroundImage {
-            Color.black.opacity(0.55) // semantic-contrast: allow photo image scrim
-        } else {
-            // Native Liquid Glass: the system samples what scrolls behind
-            // it, so the bar picks up the reader's own page colour.
-            Rectangle().fill(.clear).glassEffect(.regular, in: Rectangle())
-        }
+        Rectangle().fill(.clear).glassEffect(.regular, in: Rectangle())
     }
 
     // MARK: - Back button

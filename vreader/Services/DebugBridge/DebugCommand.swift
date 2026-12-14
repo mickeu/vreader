@@ -17,8 +17,9 @@ import Foundation
 ///   #49 WI ships a `DebugPositionResolver` for native-mode TXT/EPUB/PDF.
 ///   The legacy `?cfi=<value>` parameter is rejected — feature #49 WI-0
 ///   reconciled the grammar to use `position` consistently across all formats.
-/// - `theme?mode=<dark|light|paper|sepia|oled|photo>[&fontSize=<int>]` — set the
-///   reader appearance. `light` is a backward-compatible alias for `paper`.
+/// - `theme?mode=<any>[&fontSize=<int>]` — set the reader font size. The reader
+///   follows the device appearance now, so `mode` is accepted and ignored; it
+///   stays in the grammar so older verification scripts keep parsing.
 /// - `settle?token=<id>` — write `Caches/ready-<id>.json` after layout settles.
 /// - `snapshot?dest=<file>` — write semantic state JSON to the app container.
 /// - `txt-content?dest=<file>` — write the active TXT reader's currently-
@@ -289,12 +290,11 @@ enum DebugCommand: Equatable {
         case prev
     }
 
-    /// Reader theme selector for the `theme` command.
+    /// Accepted-but-ignored `mode` values for the `theme` command.
     ///
-    /// Feature #60 WI-11 migrated the reader to `ReaderThemeV2`'s
-    /// 5-theme palette (paper / sepia / dark / oled / photo). `light`
-    /// is retained as a backward-compatible alias for `paper` so older
-    /// `mode=light` callers and verification scripts keep working.
+    /// The reader follows the device appearance now, so the command only
+    /// applies `fontSize`; the enum stays so `mode=<old value>` from existing
+    /// verification scripts still parses instead of erroring out.
     enum ThemeMode: String, Equatable, CaseIterable {
         case dark
         case light

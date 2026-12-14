@@ -58,25 +58,12 @@ extension ReadiumEPUBHost {
     var liveNavCommander: ReadiumNavCommander { navCommander }
 
     /// The theme the navigator is built with.
-    var resolvedThemeForNavigator: ReaderThemeV2 {
+    var resolvedThemeForNavigator: ReaderPalette {
         settingsStore.effectiveTheme(for: colorScheme)
     }
 
-    /// The preference snapshot the log records whenever it changes.
-    ///
-    /// A theme tap changes `paperColorIndex` / `textColorStyle` / `textureStyle`
-    /// but can leave `effectiveTheme` untouched (follow-system, or several
-    /// paper colors inside one family) — so the signature carries those too.
-    /// "Theme does not apply to EPUB" is two bugs that look alike: the
-    /// preference never left the store, or the navigator never repainted.
-    /// `settings: theme …` (panel) next to `readium prefs …` (here) tells them
-    /// apart from one log dump. Written from the `onChange` only, never from a
-    /// computed property read by `body`.
     var navigatorThemeSignature: String {
-        let theme = settingsStore.effectiveTheme(for: colorScheme)
-        return "theme=\(theme.rawValue) paper=\(settingsStore.paperColorIndex) "
-            + "ink=\(settingsStore.textColorStyle) texture=\(settingsStore.textureStyle) "
-            + "layout=\(settingsStore.epubLayout) size=\(settingsStore.typography.fontSize)"
+        "layout=\(settingsStore.epubLayout) size=\(settingsStore.typography.fontSize)"
     }
 
     @ViewBuilder
@@ -176,25 +163,14 @@ extension ReadiumEPUBHost {
                     forUnified: settingsStore.typography.fontSize, target: .epub
                 ),
                 // WI-7: clear the HTML body background so the composited
-                // ThemeBackgroundView shows through (photo/custom-bg path).
-                transparentBackground: shouldRenderTransparentBackground,
+                // system background shows through (photo/custom-bg path).
+                transparentBackground: false,
                 // Bug #336 reopen: flush-justify only for CJK publications.
                 isCJKContent: ReadiumEPUBReaderViewModel.isCJKLanguage(
                     publication.metadata.languages.first
                 ),
-                // Paper swatches / texture / brightness are the reader's own
-                // controls; Readium only knows the five theme defaults.
-                // Solid, not `readerBackgroundColor`: the textured paper is a
-                // pattern colour, which Readium cannot encode and would drop
-                // back to the theme default.
-                paperColor: settingsStore.readerSolidBackgroundColor(for: colorScheme),
-                // Ink is derived from the SOLID paper: `readerTextColor` walks
-                // `getWhite`, which fails on the textured pattern colour and
-                // would always pick the light-paper ink.
-                inkColor: ReaderThemeAppearance.textColor(
-                    ReaderTextColorStyle(rawValue: settingsStore.textColorStyle) ?? .automatic,
-                    over: settingsStore.readerSolidBackgroundColor(for: colorScheme)
-                )
+                paperColor: nil,
+                inkColor: nil
             ),
             fingerprintKey: fingerprint.canonicalKey,
             readerToken: readerToken,
@@ -282,8 +258,8 @@ extension ReadiumEPUBHost {
             navCommander: navCommander,
             bilingualCommander: bilingualCommander,
             // WI-7: make the navigator view + spine WebViews transparent so the
-            // ThemeBackgroundView composited behind shows through.
-            transparentBackground: shouldRenderTransparentBackground,
+            // system background composited behind shows through.
+            transparentBackground: false,
             // Feature #54 Phase D-1: the enabled content-replacement rules for
             // this book — applied CFI-safely to each spine's text nodes.
             replacementRules: replacementRules,
@@ -292,8 +268,7 @@ extension ReadiumEPUBHost {
             selectionAccentCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.accent,
             selectionTextCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.text,
             selectionTintColor: settingsStore.effectiveTheme(for: colorScheme).accentColor,
-            pageTurnAnimation: settingsStore.pageTurnAnimation,
-            paperBackground: settingsStore.readerSolidBackgroundColor(for: colorScheme)
+            pageTurnAnimation: settingsStore.pageTurnAnimation
         )
         .ignoresSafeArea(edges: .bottom)
         // Paged layout only: the navigator is laid out edge to edge, so it pages

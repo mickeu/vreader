@@ -70,10 +70,10 @@ struct FoliateSpikeView: View {
         let unified = store?.typography.fontSize ?? defaultUnifiedFontSize
         let lineHeight = Double(store?.typography.lineSpacing ?? 1.4)
         let calibrator = store?.calibrator ?? FontSizeCalibrator()
-        // Feature #93: theme colors, EXCEPT Photo (alpha paper would bleed the
-        // publisher background image) and nil-store (previews/tests).
+        // Feature #93: a nil store (previews/tests) keeps the publisher's own
+        // colours — the reader has no opinion about a book it was not handed.
         let themeColors: (background: String, ink: String)? = {
-            guard let theme = store?.effectiveTheme(for: colorScheme), theme != .photo else { return nil }
+            guard let theme = store?.effectiveTheme(for: colorScheme) else { return nil }
             return (theme.paperColorCSS, theme.inkColorCSS)
         }()
         let base = FoliateStyleMapper.themeCSS(
@@ -96,11 +96,11 @@ struct FoliateSpikeView: View {
         // shimmer the bilingual JS injects renders (harmless when absent).
         let parts = [
             base,
-            store?.effectiveTheme(for: colorScheme).bilingualBlockCSSRule(),
-            store?.effectiveTheme(for: colorScheme).bilingualLoadingCSSRule(),
+            (store?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default).bilingualBlockCSSRule(),
+            (store?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default).bilingualLoadingCSSRule(),
             // Bug #340: themed selection wash inside the Foliate iframe —
             // parity with the legacy EPUB engine's ::selection rule.
-            store?.effectiveTheme(for: colorScheme).selectionCSSRule()
+            (store?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default).selectionCSSRule()
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
@@ -111,14 +111,14 @@ struct FoliateSpikeView: View {
     /// itself repaint (a top band around `<foliate-view>`) shows the theme
     /// frame instead of white. The iframe `setStyles` CSS (themeCSS) is the
     /// PRIMARY gutter fix — Foliate repaints its paginator background from the
-    /// section document; this is a belt-and-braces fallback. `nil` (no store /
-    /// Photo theme) → keep the WebView default (no host fill). Pure helper so
+    /// section document; this is a belt-and-braces fallback. `nil` (no store)
+    /// → keep the WebView default (no host fill). Pure helper so
     /// the color-selection seam is unit-testable without a live WebView.
     static func hostShellBackgroundColor(
         for store: ReaderSettingsStore?,
         colorScheme: ColorScheme
     ) -> UIColor? {
-        guard let theme = store?.effectiveTheme(for: colorScheme), theme != .photo else { return nil }
+        guard let theme = store?.effectiveTheme(for: colorScheme) else { return nil }
         return theme.backgroundColor
     }
 
@@ -191,7 +191,7 @@ struct FoliateSpikeView: View {
             modelContainer: modelContext.container,
             bookFingerprintKey: fingerprintKey ?? "",
             mutating: highlightMutator,
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default
         )
         .task {
             // Build the Foliate highlight-mutation boundary once. The

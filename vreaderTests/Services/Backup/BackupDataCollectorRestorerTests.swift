@@ -189,7 +189,7 @@ struct BackupCollectorRestorerSuite {
         let defaultsA = makeIsolatedDefaults(label: "settingsA")
         let defaultsB = makeIsolatedDefaults(label: "settingsB")
 
-        defaultsA.set("dark", forKey: "readerTheme")
+        defaultsA.set("paged", forKey: "readerEPUBLayout")
         defaultsA.set(true, forKey: "readerAutoPageTurn")
         defaultsA.set(7.5, forKey: "readerAutoPageTurnInterval")
         let typographyData = "{\"fontSize\":18}".data(using: .utf8)!
@@ -207,7 +207,7 @@ struct BackupCollectorRestorerSuite {
         )
         try await restorer.restoreSettings(from: data)
 
-        #expect(defaultsB.string(forKey: "readerTheme") == "dark")
+        #expect(defaultsB.string(forKey: "readerEPUBLayout") == "paged")
         #expect(defaultsB.bool(forKey: "readerAutoPageTurn") == true)
         #expect(defaultsB.double(forKey: "readerAutoPageTurnInterval") == 7.5)
         #expect(defaultsB.data(forKey: "readerTypography") == typographyData)
@@ -217,7 +217,7 @@ struct BackupCollectorRestorerSuite {
         let defaultsA = makeIsolatedDefaults(label: "settingsUnknownA")
         let defaultsB = makeIsolatedDefaults(label: "settingsUnknownB")
 
-        defaultsA.set("dark", forKey: "readerTheme")
+        defaultsA.set("paged", forKey: "readerEPUBLayout")
         defaultsA.set("malicious", forKey: "someUnrelatedAppKey")
 
         let persistence = try makePersistence()
@@ -232,7 +232,7 @@ struct BackupCollectorRestorerSuite {
         )
         try await restorer.restoreSettings(from: data)
 
-        #expect(defaultsB.string(forKey: "readerTheme") == "dark")
+        #expect(defaultsB.string(forKey: "readerEPUBLayout") == "paged")
         #expect(defaultsB.string(forKey: "someUnrelatedAppKey") == nil)
     }
 
@@ -267,7 +267,7 @@ struct BackupCollectorRestorerSuite {
         let oldEnvelope = BackupSettingsEnvelope(
             schemaVersion: 1,
             defaults: [
-                "readerTheme": .string("dark"),
+                "readerEPUBLayout": .string("paged"),
                 "readerReadingMode": .string("unified"),
             ]
         )
@@ -283,7 +283,7 @@ struct BackupCollectorRestorerSuite {
         )
         // Must not throw — restoreSettings replays every key the archive holds.
         try await restorer.restoreSettings(from: data)
-        #expect(defaultsB.string(forKey: "readerTheme") == "dark")
+        #expect(defaultsB.string(forKey: "readerEPUBLayout") == "paged")
         // The restorer does not drop the retired key — it writes through what
         // the old archive carried. `ReadingModeMigration` (run at next launch)
         // is the component that removes it; the restore step just tolerates it.
@@ -608,8 +608,7 @@ struct BackupCollectorRestorerSuite {
             fontSize: 22,
             fontName: "serif",
             lineSpacing: 1.8,
-            letterSpacing: nil,
-            themeName: "sepia"
+            letterSpacing: nil
         )
         try PerBookSettingsStore.save(override, for: key, baseURL: perBookDirA)
 
@@ -633,7 +632,6 @@ struct BackupCollectorRestorerSuite {
         #expect(restored?.fontSize == 22)
         #expect(restored?.fontName == "serif")
         #expect(restored?.lineSpacing == 1.8)
-        #expect(restored?.themeName == "sepia")
     }
 
     // MARK: - Replacement Rules

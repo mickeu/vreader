@@ -235,9 +235,6 @@ struct EPUBReaderHost: View {
                             )
                         }
                     )
-                    // Force the READER's appearance, not the system's: a
-                    // Paper book read in a dark system is paper, not dark.
-                    .preferredColorScheme(settingsStore.theme.preferredColorScheme)
                 } else {
                     EPUBReaderContainerView(
                         fileURL: fileURL,

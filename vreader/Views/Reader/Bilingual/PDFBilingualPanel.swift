@@ -30,7 +30,7 @@
 //   observes and routes to the AI sheet's `.translate` tab).
 //
 // @coordinates-with: PDFBilingualPanelState.swift,
-//   BilingualLanguage.swift, ReaderThemeV2.swift,
+//   BilingualLanguage.swift, ReaderPalette.swift,
 //   ReaderNotifications.swift, BilingualPill.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-pdf-translation.jsx`
 
@@ -47,7 +47,7 @@ struct PDFBilingualPanel: View {
     let state: PDFBilingualPanelState
 
     /// Visual-identity-v2 theme tokens for the host book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Persisted target-language key (one of `BilingualLanguage.all`).
     /// Stale / unknown keys degrade to the first registered language.

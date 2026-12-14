@@ -7,7 +7,7 @@
 // guideline.
 //
 // @coordinates-with: ReaderMorePopover.swift, ReaderMoreMenuRow.swift,
-//   ReaderThemeV2.swift, ReaderContainerView+Sheets.swift,
+//   ReaderPalette.swift, ReaderContainerView+Sheets.swift,
 //   ReaderNotifications.swift
 
 #if canImport(UIKit)
@@ -22,7 +22,7 @@ import SwiftUI
 /// `isOn` flows back in.
 struct ReaderMoreToggle: View {
     let isOn: Bool
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         Capsule()

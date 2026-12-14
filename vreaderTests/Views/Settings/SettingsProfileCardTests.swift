@@ -19,7 +19,7 @@ struct SettingsProfileCardTests {
     private func makeCard(
         bookCount: Int = 152,
         monthReadingSeconds: Int = 149_400,
-        theme: ReaderThemeV2 = .paper,
+        theme: ReaderPalette = .default,
         onOpenStats: @escaping () -> Void = {}
     ) -> SettingsProfileCard {
         SettingsProfileCard(
@@ -33,7 +33,7 @@ struct SettingsProfileCardTests {
     // MARK: - Builds
 
     @Test func buildsForEveryReaderTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let card = makeCard(theme: theme)
             _ = card.body
         }

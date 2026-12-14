@@ -10,7 +10,7 @@
 // - All values are sanitized via FoliateJSEscaper before interpolation.
 // - Numeric values are clamped to safe ranges.
 //
-// @coordinates-with: ReaderSettingsStore.swift, ReaderTheme.swift, FoliateViewBridge.swift,
+// @coordinates-with: ReaderSettingsStore.swift, FoliateViewBridge.swift,
 //   FoliateJSEscaper.swift
 
 import Foundation
@@ -71,7 +71,7 @@ enum FoliateStyleMapper {
         // `html` and `body` (not `body` alone) so a book's `rem`-based CSS
         // resolves against the calibrated size, not the 16px UA root default.
         // Mirrors the EPUB path's `html, body { font-size: <n>px }` base rule
-        // (`ReaderThemeV2+EPUBCSS.swift`).
+        // (`ReaderPalette+EPUBCSS.swift`).
         var baseRule = "html, body { font-size: \(clampedSize)px !important; line-height: \(formatLineHeight(clampedHeight)) !important;"
         if letterSpacingEm > 0 {
             baseRule += " letter-spacing: \(formatEm(letterSpacingEm)) !important;"
@@ -87,7 +87,7 @@ enum FoliateStyleMapper {
         // makes them resolve to the inherited body px instead of compounding,
         // so AZW3/MOBI body text renders at the same flat per-format size EPUB
         // already delivers (bug #57 / feature #70). The base list mirrors EPUB
-        // (`ReaderThemeV2+EPUBCSS.swift`); Kindle KFX/MOBI output additionally
+        // (`ReaderPalette+EPUBCSS.swift`); Kindle KFX/MOBI output additionally
         // wraps content in HTML5 semantic containers (`section`, `article`,
         // `figure`, etc.) that often carry their own `em` font-size, so those
         // are added here to widen compounding immunity beyond EPUB's list
@@ -224,7 +224,7 @@ enum FoliateStyleMapper {
 
     /// Feature #68: builds the chapter-start drop-cap rule for Foliate
     /// `setStyles`. Same selector + declarations as the EPUB path
-    /// (`ReaderThemeV2+EPUBCSS.dropCapCSSRule`); `accent` has already
+    /// (`ReaderPalette+EPUBCSS.dropCapCSSRule`); `accent` has already
     /// passed `FoliateJSEscaper.sanitizeCSSColor`. Every declaration
     /// carries `!important`, matching this file's stated convention.
     private static func dropCapRule(accent: String) -> String {

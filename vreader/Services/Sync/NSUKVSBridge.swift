@@ -53,7 +53,6 @@ final class NSUKVSBridge {
     static let syncedKeys: [String: String] = [
         "librarySortOrder": "library.sortOrder",
         "libraryViewMode": "library.viewMode",
-        "readerTheme": "reader.theme",
         "aiEnabled": "ai.enabled",
         "syncSchemaVersion": "schemaVersion",
     ]

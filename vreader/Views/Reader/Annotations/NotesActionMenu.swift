@@ -21,7 +21,7 @@
 //
 // @coordinates-with: HighlightAnnotationCard.swift, HighlightsSheet.swift,
 //   NotesDeleteConfirm.swift, NotesRowState.swift,
-//   HighlightPopoverDeleteConfirm.swift, ReaderThemeV2.swift,
+//   HighlightPopoverDeleteConfirm.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-notes-delete.jsx`
 
 #if canImport(UIKit)
@@ -42,14 +42,14 @@ enum NotesActionKind: Equatable, Sendable {
 /// `dangerColor`, so the review-sheet and in-reader-popover delete surfaces
 /// match exactly).
 enum NotesDeleteInk {
-    static func danger(_ theme: ReaderThemeV2) -> Color {
+    static func danger(_ theme: ReaderPalette) -> Color {
         Color(theme.isDark
             ? UIColor(red: 0.91, green: 0.56, blue: 0.56, alpha: 1)   // #e89090
             : UIColor(red: 0.66, green: 0.23, blue: 0.23, alpha: 1))  // #a83a3a
     }
 
     /// The swipe-drawer Edit cell's amber — the design's `ndAmber(t)`.
-    static func amber(_ theme: ReaderThemeV2) -> Color {
+    static func amber(_ theme: ReaderPalette) -> Color {
         Color(theme.isDark
             ? UIColor(red: 0.878, green: 0.659, blue: 0.353, alpha: 1) // #e0a85a
             : UIColor(red: 0.659, green: 0.455, blue: 0.165, alpha: 1)) // #a8742a
@@ -64,7 +64,7 @@ enum NotesDeleteInk {
 /// device; sized to a 44×44 hit target via `.contentShape` for the HIG /
 /// accessibility minimum while keeping the designed 16pt glyph.
 struct NotesMoreButton: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let isActive: Bool
     let accessibilityLabel: String
     let onTap: () -> Void
@@ -98,7 +98,7 @@ struct NotesMoreButton: View {
 /// with destructive ink and a divider above it (the design's
 /// `NotesActionMenu`). Labels switch on `kind`.
 struct NotesActionMenu: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let kind: NotesActionKind
     let onEdit: () -> Void
     let onCopy: () -> Void

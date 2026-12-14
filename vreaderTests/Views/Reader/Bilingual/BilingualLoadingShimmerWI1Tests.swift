@@ -1,7 +1,7 @@
 // Purpose: Feature #77 WI-1 — pin the foundational "loading shimmer" seams
 // shared by every bilingual renderer (Readium / legacy-EPUB / Foliate):
 //
-//   1. `ReaderThemeV2.bilingualLoadingCSSRule()` — the theme-aware shimmer CSS
+//   1. `ReaderPalette.bilingualLoadingCSSRule()` — the theme-aware shimmer CSS
 //      (the `@keyframes bShim` animation + `.vreader-shimmer-bar` styling), so
 //      an in-flight translation shows a shimmer placeholder rather than empty
 //      space or a downgraded body line.
@@ -24,7 +24,7 @@
 // existing `EPUBBilingualJSTests` use). Runtime WebView behavior is exercised
 // at slice-verification time over a fixture book.
 //
-// @coordinates-with: ReaderThemeV2+EPUBCSS.swift, EPUBBilingualJS.swift,
+// @coordinates-with: ReaderPalette+EPUBCSS.swift, EPUBBilingualJS.swift,
 //   EPUBBilingualOrchestrator.swift, BilingualReadingViewModel.swift,
 //   ReaderNotifications.swift,
 //   dev-docs/plans/20260603-feature-77-bilingual-loading.md (WI-1)
@@ -41,7 +41,7 @@ struct BilingualLoadingCSSRuleTests {
 
     @Test("light theme emits the shimmer keyframes + bar rule")
     func lightThemeRule() {
-        let css = ReaderThemeV2.paper.bilingualLoadingCSSRule()
+        let css = ReaderPalette.default.bilingualLoadingCSSRule()
         // Gate-4 Low: the @keyframes name is namespaced to avoid colliding with
         // an arbitrary book stylesheet's own animations.
         #expect(css.contains("@keyframes vreaderBilingualShim"))
@@ -56,8 +56,8 @@ struct BilingualLoadingCSSRuleTests {
 
     @Test("light vs dark use different shimmer gradients")
     func themeAwareGradient() {
-        let light = ReaderThemeV2.paper.bilingualLoadingCSSRule()
-        let dark = ReaderThemeV2.dark.bilingualLoadingCSSRule()
+        let light = ReaderPalette.default.bilingualLoadingCSSRule()
+        let dark = ReaderPalette.default.bilingualLoadingCSSRule()
         // Dark uses a white-on-dark gradient; light uses a dark-on-light one.
         #expect(light.contains("rgba(20,14,4"))
         #expect(dark.contains("rgba(255,255,255"))
@@ -66,7 +66,7 @@ struct BilingualLoadingCSSRuleTests {
 
     @Test("oled (dark) matches the dark gradient")
     func oledIsDarkGradient() {
-        let css = ReaderThemeV2.oled.bilingualLoadingCSSRule()
+        let css = ReaderPalette.default.bilingualLoadingCSSRule()
         #expect(css.contains("rgba(255,255,255"))
     }
 }

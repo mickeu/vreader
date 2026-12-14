@@ -88,7 +88,6 @@ struct EPUBReaderContainerView: View {
     /// custom-background changes — kept off the body hot path because it
     /// reads + base64-encodes a file. Nil for every theme but Photo (and
     /// for Photo with "Custom Background" off).
-    @State private var photoBackgroundDataURL: URL?
 
     /// Feature #54 Phase D-1: the book's enabled content-replacement rules,
     /// fetched on open and compiled into the injection JS passed to the bridge.
@@ -146,8 +145,7 @@ struct EPUBReaderContainerView: View {
             // transparent (so the sheet reaches under the chrome), which made
             // dark mode show the system's white root wherever the web content
             // did not paint. This is one opaque layer for the whole screen.
-            Color(settingsStore?.effectiveTheme(for: colorScheme).backgroundColor
-                  ?? ReaderThemeV2.paper.backgroundColor)
+            Color(uiColor: .systemBackground)
                 .ignoresSafeArea()
             // Bug #214 / GH #834: scope `epubReaderContainer` to the
             // content subtree so the container identifier does not
@@ -413,7 +411,7 @@ struct EPUBReaderContainerView: View {
         // consistent with TXT/MD losing the iOS-default Copy when
         // their empty `UIMenu` returned).
         .selectionPopoverPresenter(
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
             // WI-7c5b: drop the cached selection when the popover
             // closes without an action — keeps the single-entry
             // cache from holding a stale `ReaderSelectionEvent`
@@ -454,17 +452,8 @@ struct EPUBReaderContainerView: View {
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default
         )
-        // Feature #60 WI-12 (#795): keep the Photo background-image data
-        // URL fresh. Driven by theme + custom-background changes — never
-        // by scroll — so the file read + base64 encode stays off the
-        // body hot path.
-        .onAppear { refreshPhotoBackgroundImage() }
-        .onChange(of: settingsStore?.theme) { _, _ in refreshPhotoBackgroundImage() }
-        .onChange(of: settingsStore?.useCustomBackground) { _, _ in refreshPhotoBackgroundImage() }
-        .onChange(of: settingsStore?.customBackgroundRevision) { _, _ in refreshPhotoBackgroundImage() }
-        .onChange(of: settingsStore?.textureStyle) { _, _ in refreshPhotoBackgroundImage() }
         // Feature #71 WI-6b-i hard-block (Gate-4 round-2): live mode-switching is
         // not supported until WI-6b-iii (coordinator teardown + observer-script
         // swap + window rebuild). If the reader leaves `.scroll` after continuous
@@ -550,29 +539,6 @@ struct EPUBReaderContainerView: View {
         _ = try? await parser.contentForSpineItem(href: href)
     }
 
-    /// Feature #60 WI-12 (#795): recomputes `photoBackgroundDataURL`, the
-    /// data URL injected into the EPUB theme CSS for the Photo theme's
-    /// background image. Only the Photo theme with "Custom Background"
-    /// enabled carries an image; every other theme / toggle state resolves
-    /// to nil so the EPUB CSS emits no `background-image` rule. Called from
-    /// `.onAppear` and `.onChange` of theme + `useCustomBackground` so the
-    /// file read + base64 encode never runs on a scroll-triggered body
-    /// re-evaluation.
-    private func refreshPhotoBackgroundImage() {
-        guard let store = settingsStore,
-              store.effectiveTheme(for: colorScheme).usesBackgroundImage,
-              store.useCustomBackground,
-              // The photo is only painted under the image texture, so any other
-              // texture must drop it — otherwise EPUB keeps a photo the rest of
-              // the reader has already switched away from.
-              store.textureStyle == ReaderPaperTexture.image.rawValue else {
-            photoBackgroundDataURL = nil
-            return
-        }
-        photoBackgroundDataURL = ThemeBackgroundStore.backgroundImageDataURL(
-            for: store.effectiveTheme(for: colorScheme).rawValue
-        )
-    }
 
     @ViewBuilder
     /// Feature #71 WI-6b-i: build the continuous-scroll config once per open when
@@ -748,38 +714,29 @@ struct EPUBReaderContainerView: View {
             EPUBWebViewBridge(
                 contentURL: contentURL,
                 baseDirectory: accessRoot,
-                // Feature #60 WI-4/WI-11: route through ReaderThemeV2's
-                // 5-token surface. WI-11 migrated `ReaderSettingsStore.theme`
-                // to `ReaderThemeV2`, so `epubOverrideCSS` is read directly
-                // off the stored theme — Paper / Sepia / Dark / OLED / Photo.
-                // `effectiveTheme`, not `theme`: with "follow system
-                // appearance" on, the stored theme stays Paper while the system
-                // is dark. Using the stored one painted the scroll layout's
-                // page white in a dark session — the app looked like dark mode
-                // had been removed.
-                themeCSS: settingsStore.map {
-                    $0.effectiveTheme(for: colorScheme).epubOverrideCSS(
+                // Route the body CSS through the reader palette tokens.
+                themeCSS: settingsStore.map { store in
+                    ReaderPalette.default.epubOverrideCSS(
                         // Feature #70 WI-3: route the EPUB body font size
                         // through the calibrator's `.epub` target (see
                         // `calibratedEPUBFontSize(for:)`) so EPUB (CSS px in
                         // a WKWebView) renders at a size perceptually
                         // consistent with TXT (the anchor) at the same
                         // slider value. Clamped to the 12...64 text band.
-                        fontSize: Self.calibratedEPUBFontSize(for: $0),
-                        lineHeight: $0.typography.lineSpacing,
-                        letterSpacing: $0.typography.characterSpacing > 0
-                            ? $0.typography.characterSpacing / $0.typography.fontSize
-                            : ($0.typography.cjkSpacing ? 0.05 : 0),
-                        paragraphSpacing: $0.typography.paragraphSpacing,
-                        pageMargin: $0.typography.pageMargin,
-                        firstLineIndentCharacters: $0.typography.firstLineIndentCharacters,
-                        fontFamily: $0.typography.fontFamily,
-                        // Feature #60 WI-12 (#795): the Photo theme's
-                        // background image. Cached in `@State` (see
-                        // `refreshPhotoBackgroundImage`) — nil for every
-                        // other theme, so `epubOverrideCSS` emits no
-                        // background-image rule.
-                        backgroundImageURL: photoBackgroundDataURL
+                        fontSize: Self.calibratedEPUBFontSize(for: store),
+                        lineHeight: store.typography.lineSpacing,
+                        letterSpacing: store.typography.characterSpacing > 0
+                            ? store.typography.characterSpacing / store.typography.fontSize
+                            : (store.typography.cjkSpacing ? 0.05 : 0),
+                        paragraphSpacing: store.typography.paragraphSpacing,
+                        pageMargin: store.typography.pageMargin,
+                        firstLineIndentCharacters: store.typography.firstLineIndentCharacters,
+                        fontFamily: store.typography.fontFamily,
+                        // Injected CSS does not follow the system on its own, so
+                        // resolve the palette against the scheme on screen.
+                        in: UITraitCollection(
+                            userInterfaceStyle: colorScheme == .dark ? .dark : .light
+                        )
                     )
                 },
                 // Bug #336: thread the OPF `dc:language` so the bridge can set
@@ -789,10 +746,10 @@ struct EPUBReaderContainerView: View {
                 // Feature #54 Phase D-1: compile the book's replacement rules into
                 // the CFI-safe injection JS the bridge runs on each chapter load.
                 replacementJS: EPUBReplacementJS.injectionJS(rules: replacementRules),
-                themeBackgroundColor: settingsStore?.effectiveTheme(for: colorScheme).backgroundColor,
+                themeBackgroundColor: .systemBackground,
                 // Bug #340: accent selection handles/caret (the ::selection
                 // wash already ships inside themeCSS).
-                themeAccentColor: settingsStore?.effectiveTheme(for: colorScheme).accentColor,
+                themeAccentColor: .systemRed,
                 // The chrome is an overlay drawn on top of the page, so the
                 // status area alone is not enough: chapter content must start
                 // below the glass too, or the first line sits behind it.

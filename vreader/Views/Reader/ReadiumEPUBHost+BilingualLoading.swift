@@ -21,7 +21,7 @@
 //
 // @coordinates-with: ReadiumEPUBHost+BilingualDriver.swift,
 //   ReadiumEPUBHost+Bilingual.swift, ReadiumBilingualCommander.swift,
-//   BilingualReadingViewModel.swift, ReaderThemeV2+EPUBCSS.swift,
+//   BilingualReadingViewModel.swift, ReaderPalette+EPUBCSS.swift,
 //   dev-docs/plans/20260603-feature-77-bilingual-loading.md (WI-2)
 
 #if canImport(UIKit)
@@ -76,8 +76,8 @@ extension ReadiumEPUBHost {
     /// in-flight shimmer render on the Readium spine (which never threads
     /// `epubOverrideCSS`). Tracks the live theme; idempotent on the spine.
     func bilingualStyleCSS() -> String {
-        settingsStore.effectiveTheme.bilingualBlockCSSRule()
-            + " " + settingsStore.effectiveTheme.bilingualLoadingCSSRule()
+        ReaderPalette.default.bilingualBlockCSSRule()
+            + " " + ReaderPalette.default.bilingualLoadingCSSRule()
     }
 }
 #endif

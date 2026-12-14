@@ -23,12 +23,12 @@
 // - EPUB text extracted via EPUBParser + EPUBTextExtractor.stripHTML (not raw ZIP read).
 // - AI panel locator uses live reader position via .readerPositionDidChange notification.
 //
-// - ThemeBackgroundView shown behind reader content when useCustomBackground is ON.
+// - system background shown behind reader content when removedBackgroundImage is ON.
 //
 // @coordinates-with: ReaderTopChrome.swift, ReaderBottomChrome.swift, ReaderFormatHosts.swift,
 //   TOCSheet.swift, HighlightsSheet.swift, AnnotationsSheetRoute.swift,
 //   ReaderSettingsStore.swift, ReaderSettingsPanel.swift,
-//   DocumentFingerprint.swift, SearchView.swift, ThemeBackgroundView.swift,
+//   DocumentFingerprint.swift, SearchView.swift, system background.swift,
 //   ReaderAICoordinator.swift, ReaderSearchCoordinator.swift,
 //   ReaderUnifiedCoordinator.swift, ReaderTOCBuilder.swift
 
@@ -55,7 +55,6 @@ struct ReaderContainerView: View {
     @State var settingsStore = ReaderSettingsStore()
     @State var chrome = ReaderChromeState()
     @State var showSettings = false
-    @State var showThemePanel = false
     /// Feature #61 WI-3: whether the reader Book Details sheet is
     /// presented — driven by the More-menu's "Book details" row,
     /// replacing the feature-#60 WI-6c settings-panel interim.
@@ -272,11 +271,7 @@ struct ReaderContainerView: View {
 
     var body: some View {
         ZStack {
-            // The theme surface, full bleed, always. Anything the reader
-            // content is inset away from shows this rather than a system white
-            // strip (which is what made dark mode look broken).
-            ThemeBackgroundView(settingsStore: settingsStore)
-                .ignoresSafeArea()
+            Color(uiColor: .systemBackground).ignoresSafeArea()
 
             Group {
                 if let fingerprint = DocumentFingerprint(canonicalKey: book.fingerprintKey) {
@@ -321,10 +316,7 @@ struct ReaderContainerView: View {
             if ttsService.state != .idle {
                 VStack {
                     Spacer()
-                    TTSControlBar(
-                        ttsService: ttsService,
-                        settingsStore: settingsStore
-                    )
+                    TTSControlBar(ttsService: ttsService)
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -380,8 +372,7 @@ struct ReaderContainerView: View {
                     // user can enable AI + grant consent + add a provider in place.
                     showAIReadiness = true
                 }
-            },
-            onTheme: { showThemePanel = true }
+            }
         )
         // Feature #60 WI-6c: the More-menu popover posts the five
         // `.readerMore*` notifications; each maps 1:1 from a
@@ -402,7 +393,7 @@ struct ReaderContainerView: View {
         // dark-family themes (Dark / OLED / Photo) so the status-bar
         // text stays light-on-dark, and `.light` for Paper / Sepia so
         // it stays dark-on-light. WI-11 migrated `theme` to
-        // `ReaderThemeV2`, so the token is read directly.
+        // `ReaderPalette`, so the token is read directly.
         // Native: no preferredColorScheme override — the OS Light/Dark trait
         // drives everything (a nil override during a trait switch can re-enter
         // the layout loop and freeze the reader).
@@ -644,49 +635,6 @@ struct ReaderContainerView: View {
             onTrigger: { handleReTranslateChapterRequested() }
         ))
         #if DEBUG
-        // Bug #144: pull bridge-driven theme changes into the live store.
-        // `RealDebugBridgeContext.theme(_:_:)` writes UserDefaults via a
-        // short-lived `ReaderSettingsStore`; this observer mirrors the
-        // change into the @State-owned store so an open reader re-themes
-        // without an app relaunch.
-        //
-        // Bug #145: respect per-book override semantics. The bridge
-        // command writes the GLOBAL default. When the active book has
-        // a per-book override that explicitly sets a field
-        // (`themeName != nil` / `fontSize != nil`), per-book wins for
-        // that field — skip applying the bridge's value to keep
-        // session state consistent with what reopen would re-apply.
-        // Fields the per-book override leaves nil still inherit from
-        // global, so the bridge change does take effect there.
-        .onReceive(NotificationCenter.default.publisher(for: .debugBridgeThemeChanged)) { notification in
-            guard let userInfo = notification.userInfo else { return }
-            let perBook = PerBookSettingsStore.settings(
-                for: book.fingerprintKey,
-                baseURL: PerBookSettingsStore.baseURL
-            )
-            // Theme: skip when per-book themeName is explicitly set.
-            // Feature #60 WI-11: decode the bridge's `mode` string via
-            // `ReaderThemeV2(recognized:)` — it accepts both the new
-            // rawValues the bridge now posts (`paper` / `dark`) and a
-            // legacy `light` from any older notification, and yields
-            // nil for an unrecognized string (no clobber).
-            if perBook?.themeName == nil,
-               let modeRaw = userInfo["mode"] as? String,
-               let theme = ReaderThemeV2(recognized: modeRaw),
-               settingsStore.effectiveTheme(for: colorScheme) != theme {
-                settingsStore.theme = theme
-            }
-            // Font size: skip when per-book fontSize is explicitly set.
-            if perBook?.fontSize == nil,
-               let fontSize = userInfo["fontSize"] as? Int {
-                var typography = settingsStore.typography
-                let newSize = Double(fontSize)
-                if typography.fontSize != newSize {
-                    typography.fontSize = newSize
-                    settingsStore.typography = typography
-                }
-            }
-        }
         // Feature #45 WI-4c-b: drive TTS from outside the play-button tap.
         // XCUITest's gesture path cannot reliably activate AVSpeechSynthesizer's
         // audio session under iOS 26.5, so verification tests fire
@@ -842,9 +790,6 @@ struct ReaderContainerView: View {
                 // rows with a hairline between them, plus the title bar.
                 .presentationDetents([.height(400), .large])
                 .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showThemePanel) {
-            ReaderThemePanel(store: settingsStore)
         }
         // Feature #62: the annotations panel split — Contents/Bookmarks
         // present `TOCSheet`, the review filters present `HighlightsSheet`.

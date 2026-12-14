@@ -7,7 +7,7 @@
 // - Discrete steps snap to nearest (e.g., PDF pages, EPUB chapters).
 // - Continuous mode for TXT/MD passes raw slider value.
 // - Fade in/out animation when isVisible changes.
-// - Theme colors derived from optional ReaderSettingsStore with fallback defaults.
+// - Colours are system semantic tokens, so the bar follows the device scheme.
 //
 // @coordinates-with: ReaderBottomOverlay.swift, TXTReaderContainerView.swift,
 //   MDReaderContainerView.swift, PDFReaderContainerView.swift, EPUBReaderContainerView.swift
@@ -21,7 +21,6 @@ struct ReadingProgressBar: View {
     var discreteSteps: Int? = nil  // nil = continuous, e.g. 10 = snap to 10 positions
     var isVisible: Bool = true
     var label: String? = nil       // e.g. "Page 3 of 10"
-    var settingsStore: ReaderSettingsStore? = nil
 
     var body: some View {
         if isVisible {
@@ -57,26 +56,20 @@ struct ReadingProgressBar: View {
         }
     }
 
-    // MARK: - Theme Colors
+    // MARK: - Colours
 
     private var accentColor: Color {
         Color.accentColor
     }
 
+    /// Both tokens are system semantic colours now, so the bar follows the
+    /// device scheme with or without a settings store.
     private var secondaryColor: Color {
-        if let store = settingsStore {
-            // Feature #60 WI-11: `theme` is `ReaderThemeV2`; `subColor`
-            // is the V2 token equivalent of the legacy `secondaryTextColor`.
-            return Color(store.effectiveTheme.subColor)
-        }
-        return .secondary
+        Color(ReaderPalette.default.subColor)
     }
 
     private var backgroundColor: Color {
-        if let store = settingsStore {
-            return Color(store.effectiveTheme.backgroundColor).opacity(0.92)
-        }
-        return Color(.systemBackground).opacity(0.92)
+        Color(ReaderPalette.default.backgroundColor).opacity(0.92)
     }
 
     // MARK: - Static Logic (Testable)

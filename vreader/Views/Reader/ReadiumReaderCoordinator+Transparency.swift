@@ -2,7 +2,7 @@
 // navigator machinery for the Readium EPUB coordinator. Extracted from
 // `ReadiumReaderCoordinator.swift` for the 300-line budget. ReadiumCSS paints
 // `:root { background-color: var(--RS__backgroundColor) !important }` (white in
-// light / black in night) which occludes the composited `ThemeBackgroundView`
+// light / black in night) which occludes the composited `system background`
 // even when `body` + the spine WebView are already clear. This file injects a
 // SELF-GATING `<style>` that forces `:root`/html/body transparent.
 //

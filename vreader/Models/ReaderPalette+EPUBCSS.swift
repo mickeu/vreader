@@ -26,13 +26,7 @@
 //   - `hr, td, th { border: rule }` — hairline dividers, alpha-blended
 //     over ink so they render correctly across paper tints.
 //
-// Photo theme: when a `backgroundImageURL` is passed in, also emits
-// `html { background-image: url(...) }` plus cover/fixed sizing so the
-// photo fills the viewport and stays fixed across scroll. Without a
-// URL, falls back to the flat outer bg + alpha-blended paper overlay
-// so the theme is still legible.
-//
-// @coordinates-with: ReaderThemeV2.swift (token surface),
+// @coordinates-with: ReaderPalette.swift (token surface),
 //   ReaderTypography.swift (WI-1 font registry — single source for
 //   the CSS font-family stack), EPUBReaderContainerView.swift (the
 //   WI-4 call site that threads this CSS into the WKWebView).
@@ -41,7 +35,7 @@ import Foundation
 #if canImport(UIKit)
 import UIKit
 
-extension ReaderThemeV2 {
+extension ReaderPalette {
     /// Generates the `<style id="vreader-theme">` blob applied to
     /// EPUB content via `EPUBWebViewBridge`. The id deliberately
     /// matches the legacy injection path (see file header for why).
@@ -53,11 +47,6 @@ extension ReaderThemeV2 {
     ///   - fontFamily: drives the CSS font stack via
     ///     `ReaderTypography.cssFontStack(for:)` so the stack
     ///     definitions live in one place.
-    ///   - backgroundImageURL: Photo theme only. When non-nil and
-    ///     `usesBackgroundImage` is true, emits an additional
-    ///     `html { background-image: url(...) }` rule. For all other
-    ///     themes the URL is ignored; passing one does not change the
-    ///     output. Non-Photo themes never emit a background-image rule.
     func epubOverrideCSS(
         fontSize: CGFloat,
         lineHeight: CGFloat = 1.6,
@@ -66,14 +55,14 @@ extension ReaderThemeV2 {
         pageMargin: CGFloat = TypographySettings.defaultPageMargin,
         firstLineIndentCharacters: CGFloat = 0,
         fontFamily: ReaderFontFamily = .system,
-        backgroundImageURL: URL? = nil
+        in traits: UITraitCollection? = nil
     ) -> String {
-        let outerBG = Self.cssColor(self.backgroundColor)
-        let paperBG = Self.cssColor(self.paperColor)
-        let ink = Self.cssColor(self.inkColor)
-        let sub = Self.cssColor(self.subColor)
-        let rule = Self.cssColor(self.ruleColor)
-        let accent = Self.cssColor(self.accentColor)
+        let outerBG = Self.cssColor(self.backgroundColor, in: traits)
+        let paperBG = Self.cssColor(self.paperColor, in: traits)
+        let ink = Self.cssColor(self.inkColor, in: traits)
+        let sub = Self.cssColor(self.subColor, in: traits)
+        let rule = Self.cssColor(self.ruleColor, in: traits)
+        let accent = Self.cssColor(self.accentColor, in: traits)
 
         let size = String(format: "%.1f", fontSize)
         let lh = String(format: "%.2f", lineHeight)
@@ -85,10 +74,6 @@ extension ReaderThemeV2 {
         // Indent in em so it tracks the font size the way CJK typesetting expects.
         let indentEm = String(format: "%.2fem", firstLineIndentCharacters)
         let fontStack = ReaderTypography.cssFontStack(for: fontFamily)
-
-        let imageRule = Self.backgroundImageRule(
-            for: self, url: backgroundImageURL, outerBG: outerBG
-        )
 
         // Feature #68 (+ bug #331): chapter-start drop-cap.
         // `:is(body, .vreader-chapter-content) > p:first-of-type` (child
@@ -112,7 +97,6 @@ extension ReaderThemeV2 {
         html { \
           background-color: \(outerBG) !important; \
         }\
-        \(imageRule)\
         html, body { \
           color: \(ink) !important; \
           font-size: \(size)px !important; \
@@ -328,57 +312,6 @@ extension ReaderThemeV2 {
         """
     }
 
-    /// Photo-only: emits the `html { background-image: ... }` rule when
-    /// the caller supplied a URL. Returns an empty string for all other
-    /// theme/URL combinations so the parent CSS stays untouched.
-    ///
-    /// The URL is taken from `URL.absoluteString` (percent-encoded for
-    /// file:// URLs) and then run through `cssEscapeURL` to neutralise
-    /// the two characters that can still break out of the `url("…")`
-    /// context: `\` and `"`. `outerBG` is kept as a fallback so a
-    /// slow-loading or missing image still has a visible background.
-    ///
-    /// **Caller note**: `EPUBReaderContainerView` (feature #60 WI-12,
-    /// GH #795) supplies a base64 `data:` URL from
-    /// `ThemeBackgroundStore.backgroundImageDataURL`, not a `file://`
-    /// URL. A `data:` URL carries the image bytes inline, so it needs no
-    /// WKWebView `allowingReadAccessTo` grant — a `file://` URL into
-    /// `ThemeBackgroundStore` (Application Support) would sit outside the
-    /// EPUB extraction directory the bridge scopes access to, and
-    /// WKWebView would refuse it. This rule is URL-shape agnostic: any
-    /// non-nil URL on the Photo theme emits the background-image rule.
-    private static func backgroundImageRule(
-        for theme: ReaderThemeV2, url: URL?, outerBG: String
-    ) -> String {
-        guard theme.usesBackgroundImage, let url else { return "" }
-        let safeURL = cssEscapeURL(url.absoluteString)
-        return """
-        html { \
-          background-image: url("\(safeURL)") !important; \
-          background-color: \(outerBG) !important; \
-          background-size: cover !important; \
-          background-position: center !important; \
-          background-attachment: fixed !important; \
-          background-repeat: no-repeat !important; \
-        }
-        """
-    }
-
-    /// Escapes the two characters that can break out of CSS
-    /// `url("…")` quoting: backslash (`\`) and the double-quote (`"`).
-    /// Other unsafe characters are typically already percent-encoded
-    /// in `URL.absoluteString` for file:// URLs. Order matters:
-    /// escape the backslash first so a subsequently-inserted `\"` is
-    /// not itself escaped again.
-    ///
-    /// `internal` (not `private`) so unit tests in `vreaderTests` can
-    /// exercise the helper directly — a black-box test through the
-    /// CSS string is fooled by URL's own percent-encoding pass.
-    static func cssEscapeURL(_ raw: String) -> String {
-        raw.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-    }
-
     // MARK: - Feature #93: theme colors as CSS strings (Foliate AZW3/MOBI parity)
 
     /// The theme's text-container surface as a CSS color string (`rgb(...)`),
@@ -411,9 +344,15 @@ extension ReaderThemeV2 {
     /// `paperColor` / `subColor` / `ruleColor`. Opaque colors emit
     /// `rgb(...)` for parity with legacy `ReaderTheme.cssColor` so
     /// existing CSS-substring assertions in other tests don't break.
-    private static func cssColor(_ color: UIColor) -> String {
+    static func cssColor(_ color: UIColor, in traits: UITraitCollection? = nil) -> String {
+        // A dynamic system colour reports no components until it is resolved
+        // against a trait collection; reading it raw yields black for every
+        // token. Callers that know the scheme pass its traits — injected CSS
+        // does not follow the system on its own, so resolving against
+        // `current` there paints the wrong appearance for good.
+        let resolved = color.resolvedColor(with: traits ?? UITraitCollection.current)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        resolved.getRed(&r, green: &g, blue: &b, alpha: &a)
         let R = Int((r * 255).rounded())
         let G = Int((g * 255).rounded())
         let B = Int((b * 255).rounded())

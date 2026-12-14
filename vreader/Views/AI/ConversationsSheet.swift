@@ -10,7 +10,7 @@
 //
 // @coordinates-with: AIChatView.swift, AIChatViewModel.swift,
 //   AIChatViewModel+Sessions.swift, AIChatViewModel+SessionTransitions.swift,
-//   ConversationsSheetRows.swift, ReaderThemeV2.swift,
+//   ConversationsSheetRows.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/session-switcher-artboards.jsx`
 
 #if canImport(UIKit)
@@ -19,7 +19,7 @@ import SwiftUI
 /// The nested "Conversations" switcher sheet (Feature #88 WI-5).
 struct ConversationsSheet: View {
     let viewModel: AIChatViewModel
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Called to dismiss the sheet (tapping Close, New, or a row).
     let onDismiss: () -> Void
 
@@ -216,7 +216,7 @@ struct ConversationsSheet: View {
     }
 }
 
-private extension ReaderThemeV2 {
+private extension ReaderPalette {
     /// The dashed New-conversation border tint (design: white@16% dark / black@16%
     /// light — slightly stronger than `ruleColor` so the dash reads).
     var ruleColorForDashedBorder: UIColor {

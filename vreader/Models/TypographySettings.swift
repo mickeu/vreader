@@ -10,7 +10,7 @@
 // - CJK spacing flag adds inter-character spacing for CJK text.
 // - Stored properties use private backing with clamped public setters.
 //
-// @coordinates-with: ReaderTheme.swift, ReaderSettingsStore.swift
+// @coordinates-with: ReaderSettingsStore.swift
 
 import Foundation
 

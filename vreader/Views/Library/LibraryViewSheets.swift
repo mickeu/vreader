@@ -135,7 +135,7 @@ struct LibraryViewSheets: ViewModifier {
     /// `private`) so a presenter-level regression test can pin the choice: a
     /// host that lets this fall to a dark-family surface would re-hide the
     /// dark-`sub` empty-state in Dark Mode (Codex Gate-4 Low).
-    static var generalChatTheme: ReaderThemeV2 { .paper }
+    static var generalChatTheme: ReaderPalette { .default }
 
     private var opdsCatalogsSheet: some View {
         NavigationStack {

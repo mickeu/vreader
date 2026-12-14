@@ -7,7 +7,7 @@
 //
 // @coordinates-with: BookDetailsSheet.swift, BookDetailsMetadataRow.swift,
 //   BookDetailsActionRow.swift, TranslateBookActionRow.swift,
-//   ReaderThemeV2.swift
+//   ReaderPalette.swift
 
 #if canImport(UIKit)
 import SwiftUI

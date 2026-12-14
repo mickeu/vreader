@@ -23,7 +23,7 @@
 // `ReaderContainerView` observes them.
 //
 // @coordinates-with: ReaderMoreMenuRow.swift, ReaderMorePopoverParts.swift,
-//   ReaderTopChrome.swift, ReaderThemeV2.swift,
+//   ReaderTopChrome.swift, ReaderPalette.swift,
 //   ReaderContainerView+Sheets.swift, ReaderNotifications.swift,
 //   BilingualReadingViewModel.swift
 
@@ -37,7 +37,7 @@ import SwiftUI
 /// posted notification + the `onClose` callback.
 struct ReaderMorePopover: View {
     /// Visual-identity-v2 theme tokens for the active book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Whether read-aloud is currently speaking — drives the Read
     /// aloud row's active tint + sub-detail.
     let ttsPlaying: Bool
@@ -97,7 +97,7 @@ struct ReaderMorePopover: View {
     /// to its `.off` presentation (toggle off, "Translate inline"
     /// sub-detail, no re-translate row).
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         ttsPlaying: Bool,
         autoTurnOn: Bool,
         autoTurnInterval: Double,
@@ -245,7 +245,7 @@ struct ReaderMorePopover: View {
     /// so the popover stays legible over an arbitrary background
     /// image without depending on a backdrop blur.
     private var popoverBackground: Color {
-        if theme.usesBackgroundImage {
+        if false {
             // Photo theme — design-specified translucent surface.
             return Color(red: 20 / 255, green: 16 / 255, blue: 12 / 255)
                 .opacity(0.92)

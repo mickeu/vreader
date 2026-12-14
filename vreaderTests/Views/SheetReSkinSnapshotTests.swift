@@ -9,7 +9,7 @@
 // underlying view's wiring).
 //
 // @coordinates-with: SheetSectionContract.swift, ReaderSheetChrome.swift,
-//   ReaderThemeV2.swift, ReaderSettingsPanel.swift, TOCListView.swift,
+//   ReaderPalette.swift, ReaderSettingsPanel.swift, TOCListView.swift,
 //   HighlightListView.swift, AIReaderPanel.swift, SettingsView.swift
 
 import Testing
@@ -99,14 +99,14 @@ struct SheetReSkinSnapshotTests {
     @Test("Sheet chrome surface is dark for dark-family themes")
     func sheetSurfaceDarkForDarkThemes() {
         // Design `Sheet`: `t.isDark ? '#222020' : '#fcf8f0'`.
-        for theme in [ReaderThemeV2.dark, .oled, .photo] {
+        for theme in [ReaderPalette.default] {
             assertColor(theme.sheetSurfaceColor, rgb: (0x22, 0x20, 0x20))
         }
     }
 
     @Test("Sheet chrome surface is light for light-family themes")
     func sheetSurfaceLightForLightThemes() {
-        for theme in [ReaderThemeV2.paper, .sepia] {
+        for theme in [ReaderPalette.default] {
             assertColor(theme.sheetSurfaceColor, rgb: (0xfc, 0xf8, 0xf0))
         }
     }
@@ -121,7 +121,7 @@ struct SheetReSkinSnapshotTests {
         // App Settings rows don't fall through to the appearance-aware
         // system `secondarySystemGroupedBackground` (charcoal in Dark Mode)
         // while the sheet is pinned to the light `.paper` theme.
-        for theme in [ReaderThemeV2.paper, .sepia] {
+        for theme in [ReaderPalette.default] {
             assertColor(theme.sheetCardSurfaceColor, rgb: (0xff, 0xff, 0xff))
             var a: CGFloat = 0
             theme.sheetCardSurfaceColor.getRed(nil, green: nil, blue: nil, alpha: &a)
@@ -131,7 +131,7 @@ struct SheetReSkinSnapshotTests {
 
     @Test("Sheet card surface is faint white-over-dark for dark-family themes")
     func sheetCardSurfaceDarkForDarkThemes() {
-        for theme in [ReaderThemeV2.dark, .oled, .photo] {
+        for theme in [ReaderPalette.default] {
             assertColor(theme.sheetCardSurfaceColor, rgb: (0xff, 0xff, 0xff))
             var a: CGFloat = 0
             theme.sheetCardSurfaceColor.getRed(nil, green: nil, blue: nil, alpha: &a)
@@ -141,7 +141,7 @@ struct SheetReSkinSnapshotTests {
 
     @Test("Sheet chrome builds with a title bar")
     func sheetChromeBuildsWithTitle() {
-        let chrome = ReaderSheetChrome(theme: .paper, title: "Display") {
+        let chrome = ReaderSheetChrome(theme: .default, title: "Display") {
             Text("body")
         }
         _ = chrome.body
@@ -149,7 +149,7 @@ struct SheetReSkinSnapshotTests {
 
     @Test("Sheet chrome builds without a title bar (AI custom header)")
     func sheetChromeBuildsWithoutTitle() {
-        let chrome = ReaderSheetChrome(theme: .dark, title: nil) {
+        let chrome = ReaderSheetChrome(theme: .default, title: nil) {
             Text("body")
         }
         _ = chrome.body
@@ -158,7 +158,7 @@ struct SheetReSkinSnapshotTests {
     @Test("Sheet chrome builds with leading + trailing slots")
     func sheetChromeBuildsWithSlots() {
         let chrome = ReaderSheetChrome(
-            theme: .sepia,
+            theme: .default,
             title: "Annotations",
             leading: { Button("Edit") {} },
             trailing: { Button("Share") {} }
@@ -170,7 +170,7 @@ struct SheetReSkinSnapshotTests {
 
     @Test("Sheet chrome builds for every theme")
     func sheetChromeBuildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let chrome = ReaderSheetChrome(theme: theme, title: "T") {
                 Color.clear
             }
@@ -190,18 +190,12 @@ struct SheetReSkinSnapshotTests {
             == ReaderSheetKind.display.designTitle)
     }
 
-    @Test("Display sheet builds re-skinned for every reader theme")
+    @Test("Display sheet builds re-skinned for the reader theme")
     func displayPanelBuildsForEveryTheme() {
-        // The Display sheet's chrome surface follows the book theme;
-        // it must build for all 5 `ReaderThemeV2` themes (Feature #60
-        // WI-11 made `ReaderSettingsStore.theme` the 5-case enum and
-        // the picker offers all 5).
-        for theme in ReaderThemeV2.allCases {
-            let store = ReaderSettingsStore()
-            store.theme = theme
-            let panel = ReaderSettingsPanel(store: store)
-            _ = panel.body
-        }
+        // Reader surfaces follow the system colour scheme, so there is one
+        // theme token (`.default`) and nothing per-theme left to iterate.
+        let panel = ReaderSettingsPanel(store: ReaderSettingsStore())
+        _ = panel.body
     }
 
     @Test("TOCSheet still builds re-skinned with entries")
@@ -215,7 +209,7 @@ struct SheetReSkinSnapshotTests {
             modelContainer: Self.inMemoryContainer(),
             tocEntries: [TOCEntry(title: "Chapter 1", level: 0, locator: locator)],
             currentLocator: locator,
-            theme: .paper,
+            theme: .default,
             initialTab: .contents,
             onNavigate: { _ in },
             onOpenSearch: {},
@@ -231,7 +225,7 @@ struct SheetReSkinSnapshotTests {
         let sheet = HighlightsSheet(
             bookFingerprintKey: "epub:\(String(repeating: "a", count: 64)):1024",
             modelContainer: Self.inMemoryContainer(),
-            theme: .paper,
+            theme: .default,
             initialFilter: .all,
             onNavigate: { _ in },
             onDismiss: {}

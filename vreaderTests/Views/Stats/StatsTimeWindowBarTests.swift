@@ -22,7 +22,7 @@ struct StatsTimeWindowBarTests {
 
     private func makeBar(
         value: ReadingStatsWindow = .today,
-        theme: ReaderThemeV2 = .paper,
+        theme: ReaderPalette = .default,
         customRange: ReadingStatsCustomRange? = nil,
         onChange: @escaping (ReadingStatsWindow) -> Void = { _ in },
         onCustomTap: @escaping () -> Void = {}
@@ -51,7 +51,7 @@ struct StatsTimeWindowBarTests {
     // MARK: - Builds
 
     @Test func buildsForEveryReaderTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let bar = makeBar(theme: theme)
             _ = bar.body
         }

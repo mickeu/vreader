@@ -6,23 +6,12 @@ import UIKit
 @Observable
 @MainActor
 final class ReaderSettingsStore {
-    static let themeKey = "readerTheme"
     static let typographyKey = "readerTypography"
-    static let useCustomBackgroundKey = "readerUseCustomBackground"
-    static let backgroundOpacityKey = "reader.background.opacity"
     static let epubLayoutKey = "readerEPUBLayout"
     static let autoPageTurnKey = "reader.auto.page.turn"
     static let autoPageTurnIntervalKey = "reader.auto.page.turn.interval"
     static let pageTurnAnimationKey = "readerPageTurnAnimation"
     static let chineseConversionKey = "readerChineseConversion"
-    /// Feature: follow-system-appearance switch — when on, the reader theme
-    /// follows the device Light/Dark appearance (light→paper, dark→dark)
-    /// instead of the manually-picked theme.
-    static let followSystemAppearanceKey = "reader.follow.system.appearance"
-    static let paperColorIndexKey = "reader.theme.paper.color.index"
-    static let textureStyleKey = "reader.theme.texture.style"
-    static let textColorStyleKey = "reader.theme.text.color.style"
-    static let brightnessKey = "reader.theme.brightness"
 
     /// Canonical list of every UserDefaults key this store persists. Single
     /// source of truth so consumers that need to clear/enumerate reader settings
@@ -30,24 +19,10 @@ final class ReaderSettingsStore {
     /// settings are added. A drift test (`ReaderSettingsStoreKeysTests`) asserts
     /// this matches the individual `*Key` constants.
     static let allPersistedDefaultsKeys: [String] = [
-        themeKey, typographyKey, useCustomBackgroundKey, backgroundOpacityKey,
-        epubLayoutKey, autoPageTurnKey, autoPageTurnIntervalKey,
-        pageTurnAnimationKey, chineseConversionKey, followSystemAppearanceKey,
-        paperColorIndexKey, textureStyleKey, textColorStyleKey, brightnessKey,
+        typographyKey, epubLayoutKey, autoPageTurnKey, autoPageTurnIntervalKey,
+        pageTurnAnimationKey, chineseConversionKey,
     ]
 
-    /// The reader color theme. Feature #60 WI-11: migrated from the
-    /// legacy 3-case `ReaderTheme` to the 5-case `ReaderThemeV2`
-    /// (Paper / Sepia / Dark / OLED / Photo) so all 5 themes are
-    /// user-selectable. Persisted as the V2 rawValue; legacy values
-    /// (`light` / `sepia` / `dark`) still decode via
-    /// `ReaderThemeV2(legacyOrNew:)`.
-    var theme: ReaderThemeV2 { didSet { guard !suppressPersistence else { return }; defaults.set(theme.rawValue, forKey: Self.themeKey) } }
-    /// When true (default), `resolvedTheme(colorScheme:)` returns a theme that
-    /// follows the system Light/Dark appearance instead of `theme`.
-    var followSystemAppearance: Bool {
-        didSet { guard !suppressPersistence else { return }; defaults.set(followSystemAppearance, forKey: Self.followSystemAppearanceKey) }
-    }
     var epubLayout: EPUBLayoutPreference { didSet { guard !suppressPersistence else { return }; defaults.set(epubLayout.rawValue, forKey: Self.epubLayoutKey) } }
     /// Whether auto page turning is enabled (Issue 9).
     var autoPageTurn: Bool { didSet { guard !suppressPersistence else { return }; defaults.set(autoPageTurn, forKey: Self.autoPageTurnKey) } }
@@ -63,7 +38,7 @@ final class ReaderSettingsStore {
     /// (the macro rewrites the property into a computed accessor over a backing
     /// store, so the `didSet`'s self-assignment re-enters the synthesized
     /// setter) → stack overflow. The `get`/`set` form clamps in `set` with no
-    /// observer re-entry — same pattern as `backgroundOpacity` below.
+    /// observer re-entry.
     var autoPageTurnInterval: TimeInterval {
         get { _autoPageTurnInterval }
         set {
@@ -80,27 +55,6 @@ final class ReaderSettingsStore {
     var typography: TypographySettings {
         didSet { guard !suppressPersistence else { return }; if let data = try? JSONEncoder().encode(typography) { defaults.set(data, forKey: Self.typographyKey) } }
     }
-    var useCustomBackground: Bool { didSet { guard !suppressPersistence else { return }; defaults.set(useCustomBackground, forKey: Self.useCustomBackgroundKey) } }
-    var paperColorIndex: Int { didSet { guard !suppressPersistence else { return }; defaults.set(paperColorIndex, forKey: Self.paperColorIndexKey) } }
-    var textureStyle: String { didSet { guard !suppressPersistence else { return }; defaults.set(textureStyle, forKey: Self.textureStyleKey) } }
-    var textColorStyle: String { didSet { guard !suppressPersistence else { return }; defaults.set(textColorStyle, forKey: Self.textColorStyleKey) } }
-    var brightness: Double {
-        get { _brightness }
-        set { _brightness = min(max(newValue, 0.35), 1.0); if !suppressPersistence { defaults.set(_brightness, forKey: Self.brightnessKey) } }
-    }
-    private var _brightness: Double
-    var backgroundOpacity: Double {
-        get { _backgroundOpacity }
-        set { _backgroundOpacity = min(max(newValue, 0.0), 1.0); if !suppressPersistence { defaults.set(_backgroundOpacity, forKey: Self.backgroundOpacityKey) } }
-    }
-    private var _backgroundOpacity: Double
-    /// Feature #60 WI-12 (#795): bumped by `ReaderSettingsPanel` whenever
-    /// the custom background image is replaced on disk. Readers that cache
-    /// the image — `EPUBReaderContainerView`'s injected `data:` URL,
-    /// `ThemeBackgroundView`'s `UIImage` — observe this and re-read the
-    /// file when the bytes change but `theme` / `useCustomBackground` do
-    /// not. Session-scoped invalidation signal; never persisted.
-    var customBackgroundRevision: Int = 0
     /// When true, property mutations do NOT write to UserDefaults (bug #84 audit fix).
     /// Used by `applyResolvedSettings` to avoid leaking per-book overrides into global defaults.
     private var suppressPersistence = false
@@ -117,56 +71,19 @@ final class ReaderSettingsStore {
     let calibrator = FontSizeCalibrator()
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        self.theme = Self.loadTheme(defaults)
         self.typography = Self.loadTypography(defaults)
         self.epubLayout = Self.loadEPUBLayout(defaults)
         self.pageTurnAnimation = Self.loadPageTurnAnimation(defaults)
         self.chineseConversion = Self.loadChineseConversion(defaults)
-        self.followSystemAppearance = Self.loadFollowSystemAppearance(defaults)
         self.autoPageTurn = defaults.bool(forKey: Self.autoPageTurnKey)
-        // Bug #222: assign the backing store directly (mirrors `_backgroundOpacity`
-        // below). `loadAutoPageTurnInterval` already clamps to 1...60, and
+        // Bug #222: assign the backing store directly. `loadAutoPageTurnInterval` already clamps to 1...60, and
         // `autoPageTurnInterval` is now a computed property — assigning it here
         // would route through the clamping setter for no benefit.
         self._autoPageTurnInterval = Self.loadAutoPageTurnInterval(defaults)
-        self.useCustomBackground = defaults.bool(forKey: Self.useCustomBackgroundKey)
-        self.paperColorIndex = Self.loadPaperColorIndex(defaults)
-        self.textureStyle = Self.loadTextureStyle(defaults)
-        self.textColorStyle = Self.loadTextColorStyle(defaults)
-        self._brightness = Self.loadBrightness(defaults)
-        self._backgroundOpacity = Self.loadBackgroundOpacity(defaults)
     }
 
     // MARK: - Loaders (single source of truth for init + reconcile)
 
-    /// Feature #60 WI-11: decodes the persisted theme via
-    /// `ReaderThemeV2(legacyOrNew:)` so a `readerTheme` value written by
-    /// a pre-WI-11 build (legacy `ReaderTheme` rawValue) still resolves
-    /// — `light` → `.paper`, `sepia` / `dark` unchanged. A missing or
-    /// unknown value falls back to `.default` (`.paper`).
-    private static func loadTheme(_ defaults: UserDefaults) -> ReaderThemeV2 {
-        ReaderThemeV2(legacyOrNew: defaults.string(forKey: themeKey))
-    }
-    /// Defaults to true (follow the system) when the key has never been set.
-    private static func loadFollowSystemAppearance(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: followSystemAppearanceKey) == nil
-            ? true
-            : defaults.bool(forKey: followSystemAppearanceKey)
-    }
-
-    /// The theme the reader should actually render with. When
-    /// `followSystemAppearance` is on, Light → `.paper` and Dark → `.dark`;
-    /// otherwise the manually-picked `theme` wins.
-    func resolvedTheme(colorScheme: ColorScheme) -> ReaderThemeV2 {
-        guard followSystemAppearance else { return theme }
-        return colorScheme == .dark ? .dark : .paper
-    }
-
-    /// The theme readers render with. Resolution is delegated to
-    /// `resolvedTheme(for:)` so the caller passes the *SwiftUI* color scheme —
-    /// reading `UITraitCollection.current` here would be inert during a trait
-    /// switch (SwiftUI never re-evaluates it) and made Light/Dark feel frozen.
-    var effectiveTheme: ReaderThemeV2 { theme }
     private static func loadTypography(_ defaults: UserDefaults) -> TypographySettings {
         if let data = defaults.data(forKey: typographyKey),
            let parsed = try? JSONDecoder().decode(TypographySettings.self, from: data) {
@@ -187,25 +104,6 @@ final class ReaderSettingsStore {
         let stored = defaults.double(forKey: autoPageTurnIntervalKey)
         return stored > 0 ? max(1.0, min(60.0, stored)) : 5.0
     }
-    private static func loadBackgroundOpacity(_ defaults: UserDefaults) -> Double {
-        min(max((defaults.object(forKey: backgroundOpacityKey) as? Double) ?? 0.15, 0.0), 1.0)
-    }
-    private static func loadPaperColorIndex(_ defaults: UserDefaults) -> Int {
-        let value = defaults.object(forKey: paperColorIndexKey) as? Int ?? 1
-        return max(0, min(value, ReaderThemeAppearance.paperColors.count - 1))
-    }
-    private static func loadTextureStyle(_ defaults: UserDefaults) -> String {
-        let value = defaults.string(forKey: textureStyleKey) ?? ReaderPaperTexture.solid.rawValue
-        return ReaderPaperTexture(rawValue: value)?.rawValue ?? ReaderPaperTexture.solid.rawValue
-    }
-    private static func loadTextColorStyle(_ defaults: UserDefaults) -> String {
-        let value = defaults.string(forKey: textColorStyleKey) ?? ReaderTextColorStyle.automatic.rawValue
-        return ReaderTextColorStyle(rawValue: value)?.rawValue ?? ReaderTextColorStyle.automatic.rawValue
-    }
-    private static func loadBrightness(_ defaults: UserDefaults) -> Double {
-        let value = defaults.object(forKey: brightnessKey) as? Double ?? 1.0
-        return min(max(value, 0.35), 1.0)
-    }
     /// Bug #147: re-reads every key from UserDefaults and mirrors the
     /// values into this store. Used by `ReaderSettingsPanel` after
     /// disabling a per-book override — the override file is deleted but
@@ -218,8 +116,6 @@ final class ReaderSettingsStore {
     func reconcileFromDefaults() {
         suppressPersistence = true
         defer { suppressPersistence = false }
-        let newTheme = Self.loadTheme(defaults)
-        if theme != newTheme { theme = newTheme }
         // Codex audit fix: load typography unconditionally (with default
         // fallback when defaults has no entry) — same shape as init.
         // The previous version only assigned when defaults had a
@@ -237,18 +133,6 @@ final class ReaderSettingsStore {
         if autoPageTurn != newAutoPage { autoPageTurn = newAutoPage }
         let newInterval = Self.loadAutoPageTurnInterval(defaults)
         if autoPageTurnInterval != newInterval { autoPageTurnInterval = newInterval }
-        let newUseCustomBg = defaults.bool(forKey: Self.useCustomBackgroundKey)
-        if useCustomBackground != newUseCustomBg { useCustomBackground = newUseCustomBg }
-        let newPaperColorIndex = Self.loadPaperColorIndex(defaults)
-        if paperColorIndex != newPaperColorIndex { paperColorIndex = newPaperColorIndex }
-        let newTextureStyle = Self.loadTextureStyle(defaults)
-        if textureStyle != newTextureStyle { textureStyle = newTextureStyle }
-        let newTextColorStyle = Self.loadTextColorStyle(defaults)
-        if textColorStyle != newTextColorStyle { textColorStyle = newTextColorStyle }
-        let newBrightness = Self.loadBrightness(defaults)
-        if brightness != newBrightness { brightness = newBrightness }
-        let newOpacity = Self.loadBackgroundOpacity(defaults)
-        if backgroundOpacity != newOpacity { backgroundOpacity = newOpacity }
     }
 
     /// Applies resolved per-book settings onto this store instance (bug #84).
@@ -256,11 +140,6 @@ final class ReaderSettingsStore {
     func applyResolvedSettings(_ resolved: ResolvedSettings) {
         suppressPersistence = true
         defer { suppressPersistence = false }
-        // Feature #60 WI-11: decode the per-book `themeName` via the
-        // strict `ReaderThemeV2(recognized:)` so a legacy value
-        // (`light` → `.paper`) still applies, while an unknown / corrupt
-        // value leaves the live theme untouched (no silent reset).
-        if let t = ReaderThemeV2(recognized: resolved.themeName), t != theme { theme = t }
         if resolved.fontSize != typography.fontSize { typography.fontSize = resolved.fontSize }
         if resolved.lineSpacing != typography.lineSpacing { typography.lineSpacing = resolved.lineSpacing }
         if resolved.paragraphSpacing != typography.paragraphSpacing { typography.paragraphSpacing = resolved.paragraphSpacing }
@@ -283,62 +162,13 @@ final class ReaderSettingsStore {
     var uiFont: UIFont {
         ReaderTypography.body(for: typography.fontFamily, size: typography.fontSize)
     }
-    // Feature #60 WI-5/WI-11: TXT/MD reader colors come straight from
-    // `ReaderThemeV2`'s token surface. Reader content and its host background
-    // must share this palette; semantic UIKit colours would otherwise discard a
-    // manually selected Paper/Sepia/OLED/Photo theme.
-    /// Reader palette resolved for the current interface style. A dynamic
-    /// `UIColor` (not a snapshot) is essential: the text view keeps whatever
-    /// colour it was configured with, so a static value freezes the light
-    /// palette into a dark session.
-    private func dynamicReaderColor(_ key: @escaping (ReaderThemeV2) -> UIColor) -> UIColor {
-        guard followSystemAppearance else { return key(theme) }
-        // Resolved now rather than handed back as a dynamic provider: a provider
-        // produces a fresh UIColor on every access, which made the renderer's
-        // derived configuration look "changed" on every SwiftUI pass and sent
-        // the reader into a repagination loop (frozen scrolling).
-        let style = UITraitCollection.current.userInterfaceStyle
-        return key(style == .dark ? .dark : .paper)
-    }
+    var uiBackgroundColor: UIColor { .systemBackground }
+    var uiTextColor: UIColor { .label }
+    var uiSecondaryTextColor: UIColor { .secondaryLabel }
 
-    func readerBackgroundColor(for scheme: ColorScheme) -> UIColor {
-        let base = ReaderThemeAppearance.baseColor(index: paperColorIndex, scheme: scheme)
-        return ReaderPaperTextureRenderer.background(
-            base: base,
-            texture: ReaderPaperTexture(rawValue: textureStyle) ?? .solid,
-            brightness: brightness,
-            isDark: scheme == .dark
-        )
-    }
-
-    /// The reader's paper as a SOLID colour.
-    ///
-    /// `readerBackgroundColor` returns a `UIColor(patternImage:)` for the
-    /// textured papers, which UIKit can draw but cannot describe: `getRed`
-    /// fails, so anything that has to hand a colour value to a non-UIKit
-    /// consumer (Readium packs its background into an RGB int) would get nil
-    /// and silently fall back to the theme default. This is that colour's
-    /// closest solid form — the base swatch at the current brightness, which is
-    /// what the texture is painted on top of.
-    func readerSolidBackgroundColor(for scheme: ColorScheme) -> UIColor {
-        let base = ReaderThemeAppearance.baseColor(index: paperColorIndex, scheme: scheme)
-        return base.withAlphaComponent(CGFloat(brightness))
-    }
-
-    func readerTextColor(for scheme: ColorScheme) -> UIColor {
-        ReaderThemeAppearance.textColor(
-            ReaderTextColorStyle(rawValue: textColorStyle) ?? .automatic,
-            over: readerBackgroundColor(for: scheme)
-        )
-    }
-
-    var uiBackgroundColor: UIColor {
-        dynamicReaderColor { [self] _ in readerBackgroundColor(for: .light) }
-    }
-    var uiTextColor: UIColor {
-        dynamicReaderColor { [self] _ in readerTextColor(for: .light) }
-    }
-    var uiSecondaryTextColor: UIColor { dynamicReaderColor { $0.subColor } }
+    func readerBackgroundColor(for scheme: ColorScheme) -> UIColor { .systemBackground }
+    func readerSolidBackgroundColor(for scheme: ColorScheme) -> UIColor { .systemBackground }
+    func readerTextColor(for scheme: ColorScheme) -> UIColor { .label }
     /// Leading (point) for the *unified* font size — the anchor / preview
     /// metric. `ReaderSettingsPanel`'s live-preview `Text` reads this
     /// unchanged (feature #70 keeps the public signature stable). Renderer
@@ -392,8 +222,8 @@ final class ReaderSettingsStore {
             letterSpacing: calibratedCJKLetterSpacing(for: .md),
             textColor: uiTextColor,
             secondaryColor: uiSecondaryTextColor,
-            codeBackgroundColor: theme.paperColor,
-            accentColor: theme.accentColor,
+            codeBackgroundColor: .systemBackground,
+            accentColor: .systemRed,
             chapterHeadingColor: uiSecondaryTextColor
         )
     }
@@ -410,15 +240,15 @@ final class ReaderSettingsStore {
         txtViewConfig(theme: effectiveTheme(for: UITraitCollection.current.userInterfaceStyle))
     }
 
-    private func txtViewConfig(theme resolvedTheme: ReaderThemeV2) -> TXTViewConfig {
+    private func txtViewConfig(theme resolvedTheme: ReaderPalette) -> TXTViewConfig {
         var c = TXTViewConfig()
         c.fontSize = calibrator.calibratedSize(forUnified: typography.fontSize, target: .txt)
         c.lineSpacing = calibratedLineSpacingPoints(for: .txt)
         c.paragraphSpacing = typography.paragraphSpacing * c.fontSize
         c.pageMargin = typography.pageMargin
         c.textInset = UIEdgeInsets(top: 16, left: typography.pageMargin, bottom: 16, right: typography.pageMargin)
-        c.textColor = readerTextColor(for: theme.isDark ? .dark : .light)
-        c.backgroundColor = readerBackgroundColor(for: theme.isDark ? .dark : .light)
+        c.textColor = .label
+        c.backgroundColor = .systemBackground
         c.letterSpacing = calibratedCJKLetterSpacing(for: .txt)
         c.firstLineIndentCharacters = typography.firstLineIndentCharacters
         c.accentColor = resolvedTheme.accentColor

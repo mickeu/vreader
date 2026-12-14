@@ -24,7 +24,7 @@
 //
 // @coordinates-with: TOCSheetRows.swift, AnnotationsEmptyStateView.swift,
 //   AnnotationsEmptyStateArt.swift, AnnotationsSheetRoute.swift,
-//   ReaderSheetChrome.swift, BookmarkListViewModel.swift, ReaderThemeV2.swift,
+//   ReaderSheetChrome.swift, BookmarkListViewModel.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-annotations.jsx`
 
 import SwiftUI
@@ -46,7 +46,7 @@ struct TOCSheet: View {
     /// other formats) — lets the current-chapter match fall back to the
     /// nearest PRECEDING entry when the current spine item has no TOC entry.
     let spineHrefs: [String]
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Contents-empty CTA — opens the reader search sheet.
     let onOpenSearch: () -> Void
     let onNavigate: (Locator) -> Void
@@ -78,7 +78,7 @@ struct TOCSheet: View {
         tocDidLoad: Bool = true,
         currentLocator: Locator?,
         spineHrefs: [String] = [],
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         initialTab: TOCSheetTab = .contents,
         onNavigate: @escaping (Locator) -> Void,
         onOpenSearch: @escaping () -> Void,

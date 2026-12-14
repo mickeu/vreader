@@ -27,7 +27,7 @@ import ReadiumNavigator
 /// `highlightObservers` with closures over its `@State` (token cache / adapter /
 /// coordinator); this modifier only owns the SwiftUI wiring.
 struct ReadiumHighlightObservers: ViewModifier {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onDismiss: () -> Void
     let onHighlightRequested: (Notification) -> Void
     let onHighlightRemoved: (UUID) -> Void

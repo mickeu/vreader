@@ -25,7 +25,7 @@ struct BilingualPillTests {
 
     @Test("Pill resolves a known language to its glyph")
     func knownLanguageGlyph() {
-        let pill = BilingualPill(theme: .paper, language: "Chinese")
+        let pill = BilingualPill(theme: .default, language: "Chinese")
         #expect(pill.resolvedGlyph == "中")
         #expect(pill.resolvedLanguageKey == "Chinese")
     }
@@ -35,7 +35,7 @@ struct BilingualPillTests {
         // A per-book file from an older release could carry a deleted
         // language; the pill must still render — design's
         // `(BILINGUAL_LANGS.find(...) || BILINGUAL_LANGS[0]).glyph`.
-        let pill = BilingualPill(theme: .paper, language: "Klingon")
+        let pill = BilingualPill(theme: .default, language: "Klingon")
         #expect(pill.resolvedGlyph == "中")
         #expect(pill.resolvedLanguageKey == "Chinese")
     }

@@ -18,7 +18,7 @@
 // a SwiftUI render pass.
 //
 // @coordinates-with: AIReaderPanel.swift, AISummaryCard.swift,
-//   AIAssistantViewModel.swift, ReaderThemeV2.swift,
+//   AIAssistantViewModel.swift, ReaderPalette.swift,
 //   ReaderTypography.swift, SummaryScope.swift, ChapterBounds.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
@@ -49,7 +49,7 @@ struct AISummaryTabView: View {
     let format: BookFormat
 
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Runs when the summary card's Share chip is tapped — the parent
     /// presents `ShareActivityView` with the summary text.

@@ -16,7 +16,7 @@
 // @coordinates-with: HighlightActionCardSubviews.swift,
 //   HighlightPopoverContent.swift, HighlightPopoverMode.swift,
 //   HighlightPopoverAction.swift, HighlightPopoverModifier.swift,
-//   ReaderThemeV2.swift, ReaderTypography.swift
+//   ReaderPalette.swift, ReaderTypography.swift
 
 #if canImport(UIKit)
 import SwiftUI
@@ -25,7 +25,7 @@ import UIKit
 /// The unified highlight-action popover view.
 struct HighlightActionCardView: View {
     let content: HighlightPopoverContent
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// The card's interaction sub-state.
     let mode: HighlightPopoverMode
     /// `.card` (anchored, with notch) or `.sheet` (bottom) outer shell.
@@ -235,7 +235,7 @@ struct HighlightActionCardView: View {
 /// successful save never shows a stale draft (R1-6).
 struct HighlightNoteDraftEditor: View {
     let draft: String
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onDraftChange: (String) -> Void
 
     var body: some View {

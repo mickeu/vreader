@@ -23,7 +23,7 @@
 //   `SearchViewModel` interaction — behavior preserved.
 //
 // @coordinates-with: SearchView.swift, SearchResultGrouping.swift,
-//   SearchResultRow.swift, ReaderThemeV2.swift, ReaderTypography.swift,
+//   SearchResultRow.swift, ReaderPalette.swift, ReaderTypography.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-search.jsx`
 
 import SwiftUI
@@ -35,7 +35,7 @@ struct SearchResultsGroupedList<Footer: View>: View {
     /// The current query — forwarded to each row for match emphasis.
     let query: String
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Invoked with the tapped result (forwards to reader navigation).
     let onSelect: (SearchResult) -> Void
     /// Trailing slot for the pagination affordance (Load more / spinner).

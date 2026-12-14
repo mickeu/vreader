@@ -246,7 +246,7 @@ extension MDReaderContainerView {
     @ViewBuilder
     var bilingualSetupSheetView: some View {
         BilingualSetupSheetContainer(
-            theme: settingsStore?.effectiveTheme ?? .paper,
+            theme: ReaderPalette.default,
             state: $bilingualSetupState,
             engineDescriptor: BilingualEngineDescriptor(
                 configured: bilingualViewModel?.aiConfigured ?? false,

@@ -4,7 +4,7 @@
 // `· ahead` spoiler chip; everything else is a neutral chip (a note chip carries a
 // note glyph).
 //
-// @coordinates-with: ChatCitation.swift, AIChatMessageRow.swift, ReaderThemeV2.swift,
+// @coordinates-with: ChatCitation.swift, AIChatMessageRow.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/chat-context-artboards.jsx`
 
 #if canImport(UIKit)
@@ -12,7 +12,7 @@ import SwiftUI
 
 struct ChatCitationRow: View {
     let citations: [ChatCitation]
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     static let identifier = "chatCitationRow"
 

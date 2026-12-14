@@ -1,5 +1,5 @@
 // Purpose: Per-book reading settings override model and storage.
-// Allows users to customize font size, theme, etc. for individual books
+// Allows users to customize font size, typography, etc. for individual books
 // while falling back to global settings for unset fields.
 //
 // Key decisions:
@@ -9,7 +9,7 @@
 // - resolve() merges per-book overrides onto global ReaderSettingsStore values.
 // - File-based storage keeps per-book settings isolated from UserDefaults.
 //
-// @coordinates-with: ReaderSettingsStore.swift, ReaderTheme.swift,
+// @coordinates-with: ReaderSettingsStore.swift,
 //   TypographySettings.swift, ReaderContainerView.swift
 
 import Foundation
@@ -30,7 +30,6 @@ struct PerBookSettingsOverride: Codable, Sendable, Equatable {
     var pageMargin: CGFloat?
     var characterSpacing: CGFloat?
     var firstLineIndentCharacters: CGFloat?
-    var themeName: String?
 
     /// Feature #56 — whether bilingual reading mode is on for this book.
     /// `nil` (a pre-#56 file or a never-toggled book) means bilingual off.
@@ -57,7 +56,6 @@ struct PerBookSettingsOverride: Codable, Sendable, Equatable {
         pageMargin: CGFloat? = nil,
         characterSpacing: CGFloat? = nil,
         firstLineIndentCharacters: CGFloat? = nil,
-        themeName: String? = nil,
         bilingualEnabled: Bool? = nil,
         bilingualTargetLanguage: String? = nil,
         bilingualGranularity: String? = nil
@@ -70,7 +68,6 @@ struct PerBookSettingsOverride: Codable, Sendable, Equatable {
         self.pageMargin = pageMargin
         self.characterSpacing = characterSpacing
         self.firstLineIndentCharacters = firstLineIndentCharacters
-        self.themeName = themeName
         self.bilingualEnabled = bilingualEnabled
         self.bilingualTargetLanguage = bilingualTargetLanguage
         self.bilingualGranularity = bilingualGranularity
@@ -89,7 +86,6 @@ struct ResolvedSettings: Sendable, Equatable {
     let pageMargin: CGFloat
     let characterSpacing: CGFloat
     let firstLineIndentCharacters: CGFloat
-    let themeName: String
 }
 
 // MARK: - Store
@@ -166,7 +162,6 @@ enum PerBookSettingsStore {
                 pageMargin: global.typography.pageMargin,
                 characterSpacing: global.typography.characterSpacing,
                 firstLineIndentCharacters: global.typography.firstLineIndentCharacters,
-                themeName: global.theme.rawValue
             )
         }
 
@@ -179,7 +174,6 @@ enum PerBookSettingsStore {
             pageMargin: perBook.pageMargin ?? global.typography.pageMargin,
             characterSpacing: perBook.characterSpacing ?? global.typography.characterSpacing,
             firstLineIndentCharacters: perBook.firstLineIndentCharacters ?? global.typography.firstLineIndentCharacters,
-            themeName: perBook.themeName ?? global.theme.rawValue
         )
     }
 

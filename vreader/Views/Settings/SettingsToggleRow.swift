@@ -29,7 +29,7 @@
 //   precedent).
 //
 // @coordinates-with: SettingsRowStyle.swift, SettingsRowPalette.swift,
-//   PillSwitch.swift, AISettingsSection.swift, ReaderThemeV2.swift,
+//   PillSwitch.swift, AISettingsSection.swift, ReaderPalette.swift,
 //   SettingsIconRowTests.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-ai-toggles.jsx`
 
@@ -49,7 +49,7 @@ enum SettingsToggleRowMetrics {
 /// The design's colored-tile toggle row.
 struct SettingsToggleRow: View {
 
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
     private let icon: Image
     private let iconBackground: Color
     private let title: String
@@ -68,7 +68,7 @@ struct SettingsToggleRow: View {
     ///     underlying `Toggle` (the actionable control) so UI tests can
     ///     target the switch directly.
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         icon: Image,
         iconBackground: Color,
         title: String,

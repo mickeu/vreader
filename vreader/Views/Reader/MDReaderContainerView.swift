@@ -117,7 +117,7 @@ struct MDReaderContainerView: View {
         // currently absent in paged MD and the iOS system edit menu shows
         // instead. Tracked as the open paged-mode selection-popover facet
         // on Bug #215 — separate fix scope.
-        .selectionPopoverPresenter(theme: settingsStore?.effectiveTheme ?? .paper)
+        .selectionPopoverPresenter(theme: ReaderPalette.default)
         // Feature #64 WI-6: a tap on a highlight opens the unified
         // highlight-action popover — superseding feature #55's note preview
         // and feature #53's long-press delete `UIMenu`. MD's SCROLL mode
@@ -130,7 +130,7 @@ struct MDReaderContainerView: View {
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.effectiveTheme ?? .paper
+            theme: ReaderPalette.default
         )
         // Feature #56 WI-12: bilingual reading wiring lives in a
         // separate extension to keep this file under the file-size
@@ -465,7 +465,7 @@ struct MDReaderContainerView: View {
     private var bottomChromeOverlay: some View {
         if showsBottomChrome {
             ReaderBottomChrome(
-                theme: settingsStore?.effectiveTheme ?? .paper,
+                theme: ReaderPalette.default,
                 progress: $uiState.readingProgress,
                 onSeek: { seekValue in
                     let charOffset = ScrollProgressHelper.charOffsetFromProgress(

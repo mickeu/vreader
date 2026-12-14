@@ -10,7 +10,7 @@
 //              "Partial · ready" so it never claims full coverage.
 //
 // @coordinates-with: WholeBookRetrievalViewModel.swift, AIChatView.swift,
-//   ChatContextBar.swift, ReaderThemeV2.swift,
+//   ChatContextBar.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/chat-context-artboards.jsx`
 
 #if canImport(UIKit)
@@ -18,7 +18,7 @@ import SwiftUI
 
 struct ChatRetrievalCluster: View {
     let phase: WholeBookRetrievalViewModel.Phase
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let progressFraction: Double
     let unitProgressLabel: String
     /// Tap the "Whole book" chip (armed / ready / partial) → reopen the scope menu.

@@ -11,7 +11,7 @@
 // is the whole reason this exists.
 //
 // @coordinates-with: NativeEPUBPageSource.swift, EPUBReaderHost,
-//   ReaderThemeV2+EPUBCSS.swift, ReaderTextMetrics.swift
+//   ReaderPalette+EPUBCSS.swift, ReaderTextMetrics.swift
 
 #if canImport(UIKit)
 import SwiftUI
@@ -126,7 +126,6 @@ struct EPUBNativePagedReader: View {
             }
             onLeave?()
         }
-        .onChange(of: settingsStore.theme) { _, _ in rebuildCSS() }
         .onChange(of: settingsStore.typography) { _, _ in rebuildCSS() }
         // The paper colour is part of what the pages read; a scheme change
         // rebuilds the stylesheet, and the rebuilt `NativeEPUBPagedView` hands

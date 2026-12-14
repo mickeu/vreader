@@ -284,7 +284,10 @@ struct TXTReaderContainerView: View {
     /// the `.task(id:)` rebuild fires forever.
     internal static func colorComponent(_ color: UIColor) -> String {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else {
+        // Resolve first: an unresolved dynamic colour would key every scheme
+        // as "0.0.0.0" and the rebuild never fires when the scheme flips.
+        guard color.resolvedColor(with: UITraitCollection.current)
+            .getRed(&r, green: &g, blue: &b, alpha: &a) else {
             return "pattern"
         }
         let f = { (v: CGFloat) in Int((v * 1000).rounded()) }
@@ -506,14 +509,14 @@ struct TXTReaderContainerView: View {
         // Feature #60 WI-7c2: present `SelectionPopoverView` (WI-7a) when a
         // long-press selection finishes. Theme falls back to `.paper` when no
         // settings store is wired (preview / tests).
-        .selectionPopoverPresenter(theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper)
+        .selectionPopoverPresenter(theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default)
         // Feature #64 WI-6: a tap on a highlight opens the unified
         // highlight-action popover. `mutating` is the TXT `HighlightCoordinator`.
         .unifiedHighlightPopoverPresenterIfAvailable(
             modelContainer: modelContainer,
             bookFingerprintKey: viewModel.bookFingerprintKey,
             mutating: highlightCoordinator,
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default
         )
         // Feature #56 WI-12: bilingual reading surfaces (separate extension).
         .modifier(bilingualSurfacesModifier)
@@ -651,7 +654,7 @@ struct TXTReaderContainerView: View {
             && (ttsService?.state ?? .idle) == .idle {
             if hasChapterDisplay {
                 ReaderBottomChrome(
-                    theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
+                    theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
                     progress: $chapterScrollFraction,
                     onSeek: { seekValue in
                         guard let chapters = viewModel.chapterIndex?.chapters,
@@ -680,7 +683,7 @@ struct TXTReaderContainerView: View {
                 )
             } else {
                 ReaderBottomChrome(
-                    theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
+                    theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
                     progress: $chapterScrollFraction,
                     onSeek: { seekValue in
                         // Bug #312: a scrubber seek pins its landing line to the

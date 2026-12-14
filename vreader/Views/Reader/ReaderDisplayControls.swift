@@ -1,5 +1,5 @@
 // Purpose: Themed control primitives for the Reader Display panel that honor
-// the per-theme `ReaderThemeV2.controlTrack` token (Bug #298 / GH #1329). iOS
+// the per-theme `ReaderPalette.controlTrack` token (Bug #298 / GH #1329). iOS
 // gives no public API for a `UISwitch` OFF-track color or a `UISegmentedControl`
 // unselected-trough color, and SwiftUI's `.tint(accent)` only colors the
 // ON / selected state — so the inactive surface fell through to `.systemFill`
@@ -14,7 +14,7 @@
 //     stays an accessible element addressable by its title (the existing
 //     XCUITest segment taps keep working) — only the trough + pill colors change.
 //
-// @coordinates-with: ReaderSettingsPanel.swift, ReaderThemeV2.swift (controlTrack)
+// @coordinates-with: ReaderSettingsPanel.swift, ReaderPalette.swift (controlTrack)
 
 import SwiftUI
 import UIKit
@@ -27,7 +27,7 @@ import UIKit
 /// back to a real `Toggle` so the switch semantics (and XCUITest toggling)
 /// are unchanged.
 struct ControlTrackToggleStyle: ToggleStyle {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Honors `.disabled(...)` at the call site — a non-interactive toggle must
     /// not flip on tap.
@@ -78,7 +78,7 @@ struct ThemedSegmentedPicker<Value: Hashable>: UIViewRepresentable {
     /// Segment titles in render order, paired with the value each selects.
     let options: [(title: String, value: Value)]
     @Binding var selection: Value
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Optional container accessibility label (mirrors the SwiftUI
     /// `Picker`'s `.accessibilityLabel`).
     var accessibilityLabel: String?

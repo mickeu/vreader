@@ -15,7 +15,7 @@
 //
 // @coordinates-with: StatsCustomRangePickerState.swift,
 //   StatsCustomRangePicker+Subviews.swift, ReadingStatsCustomRange.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/stats-followups-artboards.jsx`
 
 import SwiftUI
@@ -26,7 +26,7 @@ struct StatsCustomRangePicker: View {
 
     // Internal to the +Subviews extension; nothing outside the type reads
     // these directly.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let today: Date
     let calendar: Calendar
     let onApply: (ReadingStatsCustomRange) -> Void
@@ -38,7 +38,7 @@ struct StatsCustomRangePicker: View {
     @State var viewYear: Int
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         existingRange: ReadingStatsCustomRange?,
         today: Date = Date(),
         calendar: Calendar = StatsCustomRangePicker.defaultCalendar(),

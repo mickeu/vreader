@@ -71,7 +71,7 @@ extension RealDebugBridgeContext {
             currentBookId: probe?.fingerprintKey,
             format: probe?.format,
             position: probe?.currentPositionString,
-            theme: themeName(from: store.theme),
+            theme: nil,
             fontSize: Int(store.typography.fontSize),
             selection: nil,
             highlightCount: highlightCount,
@@ -98,13 +98,6 @@ extension RealDebugBridgeContext {
             .appendingPathComponent("DebugBridge", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
-    }
-
-    /// The snapshot's `theme` string. Feature #60 WI-11: `theme` is a
-    /// `ReaderThemeV2`; its rawValue is the canonical name
-    /// (`paper` / `sepia` / `dark` / `oled` / `photo`).
-    fileprivate func themeName(from theme: ReaderThemeV2) -> String {
-        theme.rawValue
     }
 
     fileprivate func totalHighlightCount() async throws -> Int {

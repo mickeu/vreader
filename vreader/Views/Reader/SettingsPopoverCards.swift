@@ -31,7 +31,7 @@ enum PageTurnStyle: Hashable {
 struct PageTurnStyleCard: View {
     @Binding var selection: PageTurnStyle
     let onSelect: () -> Void
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
 
     var body: some View {
         ScrollView {
@@ -72,7 +72,7 @@ struct FontFamilyCard: View {
     let previewBackground: Color
     let previewText: Color
     /// Sheet theme — the card wash follows dark/light like the panel body.
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
 
     var body: some View {
         // A form, not a list: each control is a labelled card on the sheet's
@@ -170,7 +170,7 @@ struct FontFamilyCard: View {
 /// sheets draw. One definition so the Display panel and its popovers cannot
 /// drift apart again.
 private struct SettingsRowSeparator: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         Rectangle()
@@ -183,7 +183,7 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
     let options: [(String, Value)]
     @Binding var selection: Value
     /// The sheet theme — the raised segment follows it, not the app appearance.
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
 
     /// The selected segment: an opaque platform colour on the track, so the
     /// label stays readable in both themes. A translucent wash made the
@@ -276,7 +276,7 @@ private struct SettingsChoiceRow: View {
     let isSelected: Bool
     var isEnabled = true
     /// The sheet theme, so the selected fill steps the same wash as its card.
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
     let action: () -> Void
 
     var body: some View {

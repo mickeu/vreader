@@ -23,7 +23,7 @@
 //   omit the chips"). The FTS5-capability explanation copy is kept,
 //   trimmed to claims the query path actually satisfies.
 //
-// @coordinates-with: SearchView.swift, ReaderThemeV2.swift,
+// @coordinates-with: SearchView.swift, ReaderPalette.swift,
 //   ReaderTypography.swift, SearchTokenizer.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-search.jsx`
 
@@ -36,7 +36,7 @@ struct SearchNoResultsView: View {
     /// The query that produced no results — shown in the headline.
     let query: String
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         VStack(spacing: 8) {
@@ -81,7 +81,7 @@ struct SearchNoResultsView: View {
 /// block, no syntax-hint chips — see the file header).
 struct SearchPromptView: View {
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {

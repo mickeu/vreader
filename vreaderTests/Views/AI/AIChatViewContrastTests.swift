@@ -2,12 +2,12 @@
 // placeholder (Bug #310 / GH #1414). Both previously used the system
 // `.secondary` ShapeStyle, which over the cream AI sheet (`#fcf8f0`) resolves
 // to ~1.07:1 (near-white) in Dark Mode — barely visible. The fix routes them to
-// the designed `ReaderThemeV2.sub` token (cream-aware, fixed, not appearance-
+// the designed `ReaderPalette.sub` token (cream-aware, fixed, not appearance-
 // driven) via the testable `AIChatView.secondaryContentColor(for:)` seam — the
 // same restore-to-designed-token fix as the sibling Bug #285/#297/#300.
 //
 // @coordinates-with: vreader/Views/AI/AIChatView.swift,
-//   vreader/Views/Reader/ReaderSheetChrome.swift, vreader/Models/ReaderThemeV2.swift
+//   vreader/Views/Reader/ReaderSheetChrome.swift, vreader/Models/ReaderPalette.swift
 
 import Testing
 import Foundation
@@ -48,13 +48,13 @@ struct AIChatViewContrastTests {
             blue: fb * fa + bb * (1 - fa), alpha: 1)
     }
 
-    private static let lightThemes: [ReaderThemeV2] = [.paper, .sepia]
+    private static let lightThemes: [ReaderPalette] = [.default]
 
     /// The empty-state (icon + headline) and input placeholder resolve to the
     /// theme `sub` token — NOT the system appearance-aware `.secondary` that
     /// rendered near-invisible over cream in Dark Mode (the bug).
     @Test func secondaryContentResolvesSubToken_notSystemSecondary() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let color = AIChatView.secondaryContentColor(for: theme)
             #expect(color == theme.subColor, "\(theme) AI-chat secondary must be the theme sub token")
             #expect(color != UIColor.secondaryLabel,
@@ -83,7 +83,7 @@ struct AIChatViewContrastTests {
     /// fails here, not silently in Dark Mode.
     @Test func libraryGeneralChat_pinsLightFamilyCreamSurface() {
         let theme = LibraryViewSheets.generalChatTheme
-        #expect(theme == .paper, "general chat must pin the Paper identity")
+        #expect(theme == .default, "general chat must pin the reader theme")
         #expect(theme.isDark == false, "general chat surface must be light-family (cream), not system-dark")
         // and the empty-state/placeholder secondary content clears AA on it
         let surface = theme.sheetSurfaceColor

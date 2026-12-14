@@ -4,7 +4,7 @@
 // driven, no async dependencies.
 //
 // @coordinates-with: ReTranslatePickerSheet.swift,
-//   ChapterReTranslateViewModel.swift, ReaderThemeV2.swift,
+//   ChapterReTranslateViewModel.swift, ReaderPalette.swift,
 //   dev-docs/designs/vreader-fidelity-v1/project/vreader-retranslate.jsx,
 //   dev-docs/plans/20260519-feature-56-bilingual-reading.md (WI-15)
 
@@ -16,7 +16,7 @@ import SwiftUI
 /// component from `vreader-retranslate.jsx`. Kept private to this file
 /// because the picker is its only consumer.
 struct ReTranslateSectionLabel: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let text: String
 
     var body: some View {
@@ -34,7 +34,7 @@ struct ReTranslateSectionLabel: View {
 /// The "Provider" section — one button per configured `ProviderProfile`.
 /// Tapping a row updates the VM's selection.
 struct ReTranslateProviderList: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let profiles: [ProviderProfile]
     let selectedProfileID: UUID
     let onSelect: (ProviderProfile) -> Void
@@ -121,7 +121,7 @@ struct ReTranslateProviderList: View {
 /// color keyed by the provider's `kind` so the glyph is consistent across
 /// the picker without needing a registered icon per provider.
 struct ProviderGlyph: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let profile: ProviderProfile
     let active: Bool
 
@@ -152,7 +152,7 @@ struct ProviderGlyph: View {
 /// Pill chips for the "Model" picker. Only rendered when there's more than
 /// one model to choose from for the active provider.
 struct ReTranslateModelChips: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let models: [String]
     let selectedModel: String
     let onSelect: (String) -> Void
@@ -201,7 +201,7 @@ struct ReTranslateModelChips: View {
 /// Three-way segmented control for translation style. Matches the design's
 /// `STYLES` triad: Literal / Natural / Literary.
 struct ReTranslateStyleSegmented: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let selectedStyle: TranslationStyle
     let onSelect: (TranslationStyle) -> Void
 
@@ -265,7 +265,7 @@ struct ReTranslateStyleSegmented: View {
 /// no current effect, so the user choice persists across re-translation
 /// invocations when glossary support lands.
 struct ReTranslateGlossaryToggleRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let keepGlossary: Bool
     let onToggle: () -> Void
 

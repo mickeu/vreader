@@ -18,7 +18,7 @@
 // use `.onChange`.
 //
 // @coordinates-with: TranslationPanel.swift, AITranslationViewModel.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -39,7 +39,7 @@ struct TranslateLanguageRail: View {
     let selected: String
 
     /// Visual-identity-v2 theme tokens for the pill surfaces + ink.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Runs when a pill is tapped, with the tapped language. Fires on
     /// EVERY tap — including a re-tap of `selected`.

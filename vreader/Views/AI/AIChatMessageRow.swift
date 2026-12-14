@@ -15,7 +15,7 @@
 // forks or drops a role can be pinned without a SwiftUI render pass.
 //
 // @coordinates-with: AIChatView.swift, ChatMessage.swift,
-//   ReaderThemeV2.swift, ReaderTypography.swift,
+//   ReaderPalette.swift, ReaderTypography.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -30,7 +30,7 @@ struct AIChatMessageRow: View {
     let message: ChatMessage
 
     /// Visual-identity-v2 theme tokens for the bubble surface + ink.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     // MARK: - Bubble form
 

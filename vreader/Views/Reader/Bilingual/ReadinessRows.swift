@@ -16,7 +16,7 @@
 // (`ConsentDisclosureCard`, `ReadyBanner`) + `vreader-ai-toggles.jsx` (the ledger).
 //
 // @coordinates-with: ReaderAIReadinessView.swift, PillSwitch.swift,
-//   ReaderThemeV2.swift, AIConsentManager.swift
+//   ReaderPalette.swift, AIConsentManager.swift
 
 import SwiftUI
 
@@ -25,7 +25,7 @@ import SwiftUI
 /// card's toggle is the ONLY consent writer in the readiness flow.
 struct ConsentDisclosureCard: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     @Binding var consentOn: Bool
 
     /// `RDY_SHIELD` from the design — consent/privacy tile.
@@ -94,7 +94,7 @@ struct ConsentDisclosureCard: View {
 /// The all-gates-cleared payoff banner.
 struct ReadyBanner: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let providerName: String
 
     private var greenColor: Color { Color(red: 0.227, green: 0.416, blue: 0.353) }

@@ -20,7 +20,7 @@
 //
 //  2. Composition — SwiftUI is forced to materialise `body` for
 //     representative message inputs (empty, long, CJK, RTL) across every
-//     `ReaderThemeV2` case and both forms, so a re-skin regression that
+//     `ReaderPalette` case and both forms, so a re-skin regression that
 //     traps under a particular theme/role/input is caught without a
 //     render pass.
 //
@@ -111,9 +111,9 @@ struct AIChatMessageRowTests {
 
     @Test(
         "The row body builds for every role + input across every theme",
-        arguments: ReaderThemeV2.allCases
+        arguments: [ReaderPalette.default]
     )
-    func rowBodyBuildsForEveryThemeRoleAndInput(_ theme: ReaderThemeV2) {
+    func rowBodyBuildsForEveryThemeRoleAndInput(_ theme: ReaderPalette) {
         // A re-skin regression that traps the row under a specific
         // theme/role/input (a token that traps, a layout that crashes
         // on empty content, a CJK wrapping fault) surfaces here. All
@@ -137,7 +137,7 @@ struct AIChatMessageRowTests {
         // rather than trap.
         let row = AIChatMessageRow(
             message: Self.message(.user, ""),
-            theme: .paper
+            theme: .default
         )
         #expect(AIChatMessageRow.form(for: row.message.role) == .userBubble)
         _ = row.body
@@ -151,7 +151,7 @@ struct AIChatMessageRowTests {
         // body must compose around an empty string.
         let row = AIChatMessageRow(
             message: Self.message(.assistant, ""),
-            theme: .dark
+            theme: .default
         )
         #expect(AIChatMessageRow.form(for: row.message.role) == .assistantRow)
         _ = row.body
@@ -165,7 +165,7 @@ struct AIChatMessageRowTests {
         )
         let row = AIChatMessageRow(
             message: Self.message(.user, long),
-            theme: .sepia
+            theme: .default
         )
         _ = row.body
     }
@@ -176,7 +176,7 @@ struct AIChatMessageRowTests {
         // wrapping must not trap. Pin composition under an OLED theme.
         let row = AIChatMessageRow(
             message: Self.message(.assistant, "这一行是小说的主题陈述，带着刻意的反讽。"),
-            theme: .oled
+            theme: .default
         )
         _ = row.body
     }
@@ -185,7 +185,7 @@ struct AIChatMessageRowTests {
     func userBubbleBuildsForCJKContent() {
         let row = AIChatMessageRow(
             message: Self.message(.user, "你对这段话怎么看？"),
-            theme: .photo
+            theme: .default
         )
         _ = row.body
     }

@@ -24,22 +24,6 @@ extension Notification.Name {
     /// No userInfo.
     static let debugBridgeLibraryChanged = Notification.Name("vreader.debugBridge.libraryChanged")
 
-    /// Posted by RealDebugBridgeContext.theme after writing UserDefaults
-    /// so an active reader's `@State`-owned `ReaderSettingsStore` can
-    /// re-theme without an app relaunch (bug #144). The bridge command
-    /// updates the persistent default; this notification gives live
-    /// readers a chance to pick up the change too.
-    ///
-    /// userInfo:
-    /// - `"mode"`: String — always a canonical `ReaderThemeV2` rawValue
-    ///   (`paper`/`sepia`/`dark`/`oled`/`photo`). `RealDebugBridgeContext.theme`
-    ///   maps the URL's `ThemeMode` to `ReaderThemeV2` before posting, so
-    ///   the legacy `mode=light` alias arrives here already resolved to
-    ///   `"paper"` (bug #206; Feature #60 WI-11 migrated to `ReaderThemeV2`).
-    /// - `"fontSize"`: Int? — optional new font size, present only when
-    ///   the bridge command included a fontSize parameter.
-    static let debugBridgeThemeChanged = Notification.Name("vreader.debugBridge.themeChanged")
-
     /// Posted by RealDebugBridgeContext.tts to drive the active reader's
     /// `TTSService` from outside (Feature #45 WI-4c-b). XCUITest's gesture
     /// path cannot reliably activate `AVSpeechSynthesizer`'s audio session,

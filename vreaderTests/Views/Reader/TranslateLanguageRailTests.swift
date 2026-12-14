@@ -22,7 +22,7 @@
 //     pills and invoking it.
 //
 //  2. Composition — SwiftUI is forced to materialise `body` for
-//     representative language lists across every `ReaderThemeV2` case
+//     representative language lists across every `ReaderPalette` case
 //     so a re-skin regression that traps the rail under a particular
 //     theme/input is caught without a render pass.
 //
@@ -117,9 +117,9 @@ struct TranslateLanguageRailTests {
 
     @Test(
         "The rail body builds for the full language list across every theme",
-        arguments: ReaderThemeV2.allCases
+        arguments: [ReaderPalette.default]
     )
-    func railBodyBuildsForEveryTheme(_ theme: ReaderThemeV2) {
+    func railBodyBuildsForEveryTheme(_ theme: ReaderPalette) {
         // A re-skin regression that traps the rail under a specific
         // theme (a token that traps, a selected-pill highlight that
         // crashes) surfaces here. All five themes must materialise
@@ -149,7 +149,7 @@ struct TranslateLanguageRailTests {
         let rail = TranslateLanguageRail(
             languages: ["Chinese"],
             selected: "Chinese",
-            theme: .paper,
+            theme: .default,
             onSelect: { _ in }
         )
         _ = rail.body
@@ -162,7 +162,7 @@ struct TranslateLanguageRailTests {
         let rail = TranslateLanguageRail(
             languages: [],
             selected: "Chinese",
-            theme: .dark,
+            theme: .default,
             onSelect: { _ in }
         )
         _ = rail.body
@@ -175,7 +175,7 @@ struct TranslateLanguageRailTests {
         let rail = TranslateLanguageRail(
             languages: ["中文", "日本語", "한국어"],
             selected: "中文",
-            theme: .oled,
+            theme: .default,
             onSelect: { _ in }
         )
         _ = rail.body
@@ -188,7 +188,7 @@ struct TranslateLanguageRailTests {
         let rail = TranslateLanguageRail(
             languages: Self.languages,
             selected: "Klingon",
-            theme: .photo,
+            theme: .default,
             onSelect: { _ in }
         )
         _ = rail.body

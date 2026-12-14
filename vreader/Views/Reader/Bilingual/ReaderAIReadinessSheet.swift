@@ -21,10 +21,10 @@ import SwiftUI
 /// entry. `onReady` fires once all four gates clear (dismiss + open the panel).
 struct ReaderAIReadinessSheet: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     @State private var flow: ReaderAIProvidersFlow
 
-    init(theme: ReaderThemeV2, onReady: @escaping () -> Void) {
+    init(theme: ReaderPalette, onReady: @escaping () -> Void) {
         self.theme = theme
         // The flow's `onConfigured` fires on the in-session not-ready→ready
         // transition (the user arrived here BECAUSE AI was unconfigured, so

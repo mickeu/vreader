@@ -22,7 +22,7 @@ import SwiftUI
 /// step 3. Callbacks bubble to the `ReaderAIProvidersFlow` (ready-gated pop).
 struct ReadinessProviderBlock: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     @Bindable var viewModel: AISettingsViewModel
     /// AI off → the provider step is not yet actionable (dimmed, non-interactive).
     let locked: Bool

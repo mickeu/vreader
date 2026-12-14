@@ -11,7 +11,7 @@
 // Layout pinned to `dev-docs/designs/vreader-fidelity-v1/project/vreader-ai-readiness.jsx`
 // (`ReadinessTracker`).
 //
-// @coordinates-with: ReaderAIReadinessView.swift, ReaderThemeV2.swift,
+// @coordinates-with: ReaderAIReadinessView.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-ai-readiness.jsx`
 
 import SwiftUI
@@ -20,7 +20,7 @@ import SwiftUI
 /// (first not-done) / `todo`.
 struct ReadinessTracker: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Gate 1 — `aiAssistant` flag.
     let aiOn: Bool
     /// Gate 2 — AI consent granted.

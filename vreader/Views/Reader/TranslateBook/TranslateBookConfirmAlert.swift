@@ -7,7 +7,7 @@
 // (`TranslateBookConfirmAlert`).
 //
 // @coordinates-with: BookTranslationViewModel.swift,
-//   BookTranslationProgress.swift, ReaderThemeV2.swift,
+//   BookTranslationProgress.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-translate-book.jsx`
 
 #if canImport(UIKit)
@@ -29,7 +29,7 @@ struct TranslateBookConfirmAlert: View {
     let providerLabel: String
     /// Localized target language (e.g. "Chinese").
     let targetLanguageLabel: String
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// User tapped "Change…" — host pushes the provider picker.
     let onChangeProvider: () -> Void

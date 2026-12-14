@@ -20,7 +20,7 @@
 //   no source-language field), so the label ships as the honest
 //   "Original" — matching the predecessor `BilingualView`'s label.
 //
-// @coordinates-with: TranslationPanel.swift, ReaderThemeV2.swift,
+// @coordinates-with: TranslationPanel.swift, ReaderPalette.swift,
 //   ReaderTypography.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
@@ -44,7 +44,7 @@ struct TranslationResultCard: View {
     let targetLanguage: String
 
     /// Visual-identity-v2 theme tokens for the card surfaces + ink.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// The original card's section label. The committed design labels
     /// this card "English (Original)", but the translation contract

@@ -48,7 +48,7 @@ struct PDFViewBridge: UIViewRepresentable {
     /// inverting page colors in dark mode is a separate feature.
     /// The reader color theme — drives the PDF gutter background tint.
     /// Feature #60 WI-11: migrated from the legacy `ReaderTheme`.
-    var theme: ReaderThemeV2?
+    var theme: ReaderPalette?
 
     /// Bug #239 — current reader layout preference. When `.paged`, the tap
     /// recognizer's `handleTap` routes side-zone taps to `.readerNextPage` /
@@ -383,7 +383,7 @@ struct PDFViewBridge: UIViewRepresentable {
 
     // MARK: - Theme application (bug #198)
 
-    /// Sets `pdfView.backgroundColor` from the supplied `ReaderThemeV2`'s
+    /// Sets `pdfView.backgroundColor` from the supplied `ReaderPalette`'s
     /// `backgroundColor` token so the gutter area surrounding the rendered
     /// PDF page reflects the reader theme (Paper / Sepia / Dark / OLED /
     /// Photo) instead of staying on PDFKit's default light gray. Pure
@@ -392,7 +392,7 @@ struct PDFViewBridge: UIViewRepresentable {
     /// the source PDF's own colors (typically white pages with black
     /// text). Inverting the page interior in dark theme is a separate
     /// feature. (Feature #60 WI-11: migrated from the legacy `ReaderTheme`.)
-    static func applyThemeBackground(to pdfView: PDFView, theme: ReaderThemeV2) {
+    static func applyThemeBackground(to pdfView: PDFView, theme: ReaderPalette) {
         pdfView.backgroundColor = theme.backgroundColor
     }
 
@@ -405,9 +405,9 @@ struct PDFViewBridge: UIViewRepresentable {
     /// `pdfView.backgroundColor` directly.
     static func applyThemeIfChanged(
         pdfView: PDFView,
-        theme: ReaderThemeV2?,
-        lastAppliedTheme: ReaderThemeV2?
-    ) -> ReaderThemeV2? {
+        theme: ReaderPalette?,
+        lastAppliedTheme: ReaderPalette?
+    ) -> ReaderPalette? {
         guard let theme, lastAppliedTheme != theme else { return lastAppliedTheme }
         applyThemeBackground(to: pdfView, theme: theme)
         return theme
@@ -439,7 +439,7 @@ struct PDFViewBridge: UIViewRepresentable {
         /// Bug #198: tracks the last applied reader theme so updateUIView only
         /// re-applies `applyThemeBackground` when the user actually switched.
         /// Feature #60 WI-11: migrated from the legacy `ReaderTheme`.
-        var lastAppliedTheme: ReaderThemeV2?
+        var lastAppliedTheme: ReaderPalette?
         /// Feature #64 WI-7: weak reference to the renderer that owns the
         /// `[UUID: [PDFAnnotation]]` map. `handleTap` consults this to detect
         /// taps on highlight annotations and post `.readerHighlightTapped`

@@ -4,7 +4,7 @@
 //
 // These are COMPOSITION assertions, not pixel snapshots: every variant
 // builds, the destructive flag drives the title color, and the row
-// builds for every `ReaderThemeV2` theme.
+// builds for every `ReaderPalette` theme.
 
 import Testing
 import SwiftUI
@@ -19,7 +19,7 @@ struct SettingsIconRowTests {
 
     @Test func buildsWithTitleOnly() {
         let row = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "globe"),
             iconBackground: .blue,
             title: "Book Sources"
@@ -29,7 +29,7 @@ struct SettingsIconRowTests {
 
     @Test func buildsWithTitleAndDetail() {
         let row = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "externaldrive.badge.icloud"),
             iconBackground: .blue,
             title: "WebDAV Backup",
@@ -40,7 +40,7 @@ struct SettingsIconRowTests {
 
     @Test func buildsWithTitleAndTrailingValue() {
         let row = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "character.textbox"),
             iconBackground: .orange,
             title: "Replacement Rules",
@@ -51,7 +51,7 @@ struct SettingsIconRowTests {
 
     @Test func buildsWithDetailAndTrailingValueAndChevron() {
         let row = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "speaker.wave.2"),
             iconBackground: .indigo,
             title: "HTTP TTS",
@@ -63,7 +63,7 @@ struct SettingsIconRowTests {
 
     @Test func buildsWithChevronHidden() {
         let row = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "info.circle"),
             iconBackground: .gray,
             title: "Version",
@@ -79,13 +79,13 @@ struct SettingsIconRowTests {
         // The destructive row renders its title in the design's danger
         // color (`#c44`); a non-destructive row uses the theme ink.
         let plain = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "trash"),
             iconBackground: .gray,
             title: "Delete All Data"
         )
         let destructive = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "trash"),
             iconBackground: .gray,
             title: "Delete All Data",
@@ -97,12 +97,12 @@ struct SettingsIconRowTests {
 
     @Test func nonDestructiveTitleColorIsThemeInk() {
         let row = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "globe"),
             iconBackground: .blue,
             title: "Book Sources"
         )
-        #expect(row.resolvedTitleColorForTesting == Color(ReaderThemeV2.paper.inkColor))
+        #expect(row.resolvedTitleColorForTesting == Color(ReaderPalette.default.inkColor))
     }
 
     // MARK: - Trailing generic content
@@ -111,7 +111,7 @@ struct SettingsIconRowTests {
         // The generic `Trailing` slot accepts an arbitrary view (e.g. a
         // Toggle for the AI group's rows in WI-5).
         let row = SettingsIconRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "sparkles"),
             iconBackground: .red,
             title: "AI Assistant",
@@ -150,7 +150,7 @@ struct SettingsIconRowTests {
     @Test func buildsForEveryReaderTheme() {
         // The row is theme-input even though Settings only uses `.paper`
         // — future-proof, mirrors `ReaderSheetChrome`'s every-theme test.
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let row = SettingsIconRow(
                 theme: theme,
                 icon: Image(systemName: "gear"),
@@ -175,7 +175,7 @@ struct SettingsToggleRowTests {
 
     @Test func buildsWithDetailAndPillSwitch() {
         let row = SettingsToggleRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "sparkles"),
             iconBackground: SettingsRowPalette.aiAssistant.background.color,
             title: "Enable AI Assistant",
@@ -187,7 +187,7 @@ struct SettingsToggleRowTests {
 
     @Test func buildsWithoutDetail() {
         let row = SettingsToggleRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "checkmark.shield"),
             iconBackground: SettingsRowPalette.aiDataSharing.background.color,
             title: "Allow AI data sharing",
@@ -198,7 +198,7 @@ struct SettingsToggleRowTests {
 
     @Test func buildsOnAndOff() {
         _ = SettingsToggleRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "sparkles"),
             iconBackground: .red,
             title: "Enable AI Assistant",
@@ -206,7 +206,7 @@ struct SettingsToggleRowTests {
             isOn: .constant(true)
         ).body
         _ = SettingsToggleRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "sparkles"),
             iconBackground: .red,
             title: "Enable AI Assistant",
@@ -216,7 +216,7 @@ struct SettingsToggleRowTests {
     }
 
     @Test func buildsForEveryReaderTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let row = SettingsToggleRow(
                 theme: theme,
                 icon: Image(systemName: "checkmark.shield"),
@@ -253,7 +253,7 @@ struct SettingsToggleRowTests {
         var stored = false
         let binding = Binding<Bool>(get: { stored }, set: { stored = $0 })
         let row = SettingsToggleRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "sparkles"),
             iconBackground: .red,
             title: "Enable AI Assistant",
@@ -268,7 +268,7 @@ struct SettingsToggleRowTests {
     /// wiring-preservation fix).
     @Test func buildsWithToggleAccessibilityIdentifier() {
         let row = SettingsToggleRow(
-            theme: .paper,
+            theme: .default,
             icon: Image(systemName: "sparkles"),
             iconBackground: .red,
             title: "Enable AI Assistant",

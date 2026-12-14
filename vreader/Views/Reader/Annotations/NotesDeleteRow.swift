@@ -24,7 +24,7 @@ import SwiftUI
 /// Wraps one card with its delete affordance — the swipe drawer behind and
 /// the action menu (plus its dismiss scrim) overlaid.
 struct NotesDeleteRow<Content: View>: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let kind: NotesActionKind
     let phase: NotesRowPhase
     let onMore: () -> Void

@@ -8,7 +8,7 @@
 // — `ReTranslateProgress` JSX component.
 //
 // @coordinates-with: ChapterReTranslateViewModel.swift,
-//   ReTranslatePickerSheet.swift, ReaderThemeV2.swift,
+//   ReTranslatePickerSheet.swift, ReaderPalette.swift,
 //   dev-docs/designs/vreader-fidelity-v1/project/vreader-retranslate.jsx,
 //   dev-docs/plans/20260519-feature-56-bilingual-reading.md (WI-15)
 
@@ -19,7 +19,7 @@ import SwiftUI
 /// view model and a cancel callback.
 struct ReTranslateProgress: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Chapter title shown in the context strip. Provided by the host so
     /// the user sees what's being re-translated even after the picker is
     /// replaced by the progress view.

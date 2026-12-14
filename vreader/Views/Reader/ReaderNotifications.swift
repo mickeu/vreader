@@ -106,8 +106,6 @@ extension Notification.Name {
     static let readerOpenNotes = Notification.Name("vreader.readerOpenNotes")
     static let readerOpenDisplay = Notification.Name("vreader.readerOpenDisplay")
     static let readerOpenAI = Notification.Name("vreader.readerOpenAI")
-    /// The appearance card: paper, texture, text colour, brightness.
-    static let readerOpenTheme = Notification.Name("vreader.readerOpenTheme")
     /// Feature #60 WI-6c / Feature #56 WI-8: posted by the reader
     /// More-menu popover (`ReaderMorePopover`) when the user taps a row.
     /// `ReaderContainerView` observes these and runs the matching

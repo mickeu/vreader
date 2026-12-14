@@ -29,7 +29,7 @@
 // @coordinates-with: AIAssistantViewModel.swift, AITranslationViewModel.swift,
 //   AIChatViewModel.swift, AISummaryTabView.swift, ShareSheet.swift,
 //   ReaderContainerView.swift, ReaderSheetChrome.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -93,7 +93,7 @@ struct AIReaderPanel: View {
     /// Visual-identity-v2 theme tokens for the sheet chrome (feature
     /// #60 WI-10). Defaults to `.paper` so existing callers / previews
     /// that omit it keep working.
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
 
     /// Initial tab to show (e.g., .translate from readerTranslateRequested). (bug #95)
     var initialTab: AIReaderTab = .summarize

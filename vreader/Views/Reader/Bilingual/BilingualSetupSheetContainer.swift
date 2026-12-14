@@ -28,7 +28,7 @@ import SwiftUI
 /// Providers push.
 struct BilingualSetupSheetContainer: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     @Binding var state: BilingualSetupSheetState
     let engineDescriptor: BilingualEngineDescriptor
     let onConfirm: () -> Void
@@ -51,7 +51,7 @@ struct BilingualSetupSheetContainer: View {
     @State private var flow: ReaderAIProvidersFlow
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         state: Binding<BilingualSetupSheetState>,
         engineDescriptor: BilingualEngineDescriptor,
         onConfirm: @escaping () -> Void,

@@ -58,7 +58,7 @@ struct HighlightPopoverModifier: ViewModifier {
     /// if it still matches (single-flight supersession, audit High).
     @State private var latestEditToken: UUID?
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Optional chapter/location string for the meta row.
     let chapter: String?
     /// Resolves the reader's content `UIView` — the anchored card's
@@ -69,7 +69,7 @@ struct HighlightPopoverModifier: ViewModifier {
         viewModel: HighlightPopoverViewModel,
         router: HighlightPopoverActionRouter,
         cardPresenter: any HighlightPopoverPresenting,
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         chapter: String?,
         hostViewProvider: @escaping () -> UIView?
     ) {
@@ -297,7 +297,7 @@ extension View {
         viewModel: HighlightPopoverViewModel,
         router: HighlightPopoverActionRouter,
         cardPresenter: any HighlightPopoverPresenting = UIKitHighlightPopoverPresenter(),
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         chapter: String? = nil,
         hostViewProvider: @escaping () -> UIView?
     ) -> some View {
@@ -329,7 +329,7 @@ extension View {
         modelContainer: ModelContainer?,
         bookFingerprintKey: String,
         mutating: (any HighlightMutating)?,
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         chapter: String? = nil,
         hostViewProvider: @escaping () -> UIView? = { nil }
     ) -> some View {

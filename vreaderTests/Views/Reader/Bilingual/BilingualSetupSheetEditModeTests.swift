@@ -20,7 +20,7 @@ struct BilingualSetupSheetEditModeTests {
         currentGranularity: TranslationGranularity? = nil
     ) -> BilingualSetupSheet {
         BilingualSetupSheet(
-            theme: .paper,
+            theme: .default,
             state: .constant(state),
             engineDescriptor: BilingualEngineDescriptor(
                 configured: true, providerName: "Claude", subtitle: nil),

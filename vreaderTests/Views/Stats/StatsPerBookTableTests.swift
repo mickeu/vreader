@@ -46,7 +46,7 @@ struct StatsPerBookTableTests {
     private func makeTable(
         rows: [PerBookStatsRow]? = nil,
         sort: ReadingDashboardSort = .default,
-        theme: ReaderThemeV2 = .paper,
+        theme: ReaderPalette = .default,
         onSort: @escaping (ReadingDashboardSort) -> Void = { _ in }
     ) -> StatsPerBookTable {
         StatsPerBookTable(
@@ -60,7 +60,7 @@ struct StatsPerBookTableTests {
     // MARK: - Builds
 
     @Test func buildsForEveryReaderTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let table = makeTable(theme: theme)
             _ = table.body
         }

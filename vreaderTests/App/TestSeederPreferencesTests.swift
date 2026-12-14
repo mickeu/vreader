@@ -45,7 +45,7 @@ struct TestSeederPreferencesTests {
 
     @Test func clearsReaderSettings() {
         let defaults = makeSuite()
-        defaults.set("dark", forKey: "readerTheme")
+        defaults.set("paged", forKey: "readerEPUBLayout")
         defaults.set("paged", forKey: "readerEPUBLayout")
         defaults.set(true, forKey: "readerAutoPageTurn")
         defaults.set(0.42, forKey: "readerBackgroundOpacity")
@@ -53,7 +53,7 @@ struct TestSeederPreferencesTests {
 
         TestSeeder.clearKnownPreferences(in: defaults)
 
-        #expect(defaults.string(forKey: "readerTheme") == nil)
+        #expect(defaults.string(forKey: "readerEPUBLayout") == nil)
         #expect(defaults.string(forKey: "readerEPUBLayout") == nil)
         #expect(defaults.object(forKey: "readerAutoPageTurn") == nil)
         #expect(defaults.object(forKey: "readerBackgroundOpacity") == nil)
@@ -87,7 +87,7 @@ struct TestSeederPreferencesTests {
     @Test func leavesUnrelatedKeysUntouched() {
         let defaults = makeSuite()
         // Production keys (should be cleared)
-        defaults.set("dark", forKey: "readerTheme")
+        defaults.set("paged", forKey: "readerEPUBLayout")
         // Out-of-list keys (should survive — feature flags, sync change
         // tokens, anything not in the explicit list).
         defaults.set("preserve-me", forKey: "com.vreader.featureFlags.aiChat")
@@ -96,7 +96,7 @@ struct TestSeederPreferencesTests {
 
         TestSeeder.clearKnownPreferences(in: defaults)
 
-        #expect(defaults.string(forKey: "readerTheme") == nil)
+        #expect(defaults.string(forKey: "readerEPUBLayout") == nil)
         #expect(defaults.string(forKey: "com.vreader.featureFlags.aiChat") == "preserve-me")
         #expect(defaults.string(forKey: "ck_changeToken_books") == "preserve-me-too")
         #expect(defaults.string(forKey: "com.unrelated.app.setting") == "user-data")
@@ -104,12 +104,12 @@ struct TestSeederPreferencesTests {
 
     @Test func isIdempotent() {
         let defaults = makeSuite()
-        defaults.set("dark", forKey: "readerTheme")
+        defaults.set("paged", forKey: "readerEPUBLayout")
 
         TestSeeder.clearKnownPreferences(in: defaults)
         TestSeeder.clearKnownPreferences(in: defaults)  // second call should be a no-op
 
-        #expect(defaults.string(forKey: "readerTheme") == nil)
+        #expect(defaults.string(forKey: "readerEPUBLayout") == nil)
     }
 
     @Test func keysListCoversBackupSettingsKeys() {

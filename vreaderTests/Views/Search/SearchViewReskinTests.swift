@@ -220,7 +220,7 @@ struct SearchViewReskinTests {
         // leaving a black void below the prompt down to the keyboard. The
         // sibling states (`SearchNoResultsView`, `loadingView`) already fill the
         // height; the empty prompt must too.
-        let host = UIHostingController(rootView: SearchPromptView(theme: .paper))
+        let host = UIHostingController(rootView: SearchPromptView(theme: .default))
         let proposed = CGSize(width: 390, height: 800)
         let fitted = host.sizeThatFits(in: proposed)
         // With the fix (`maxHeight: .infinity`) the prompt expands to fill the

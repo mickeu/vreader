@@ -13,7 +13,7 @@
 //
 // @coordinates-with: HighlightAnnotationCard.swift, HighlightsSheet.swift,
 //   HighlightsSheet+Delete.swift, AnnotationStreamItem.swift,
-//   ReaderThemeV2.swift, AnnotationRecord.swift,
+//   ReaderPalette.swift, AnnotationRecord.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-notes-unified.jsx`
 
 import SwiftUI
@@ -29,7 +29,7 @@ import SwiftUI
 /// the date (the design's ⋯ button); defaults to empty so the resting layout
 /// is unchanged when no accessory is supplied.
 struct StandaloneNoteCard<MetaTrailing: View, BodyOverride: View>: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let note: AnnotationRecord
     /// Meta sub-line — `chapter · p. N` — pre-composed by `HighlightsSheet`.
     let metaLabel: String
@@ -47,7 +47,7 @@ struct StandaloneNoteCard<MetaTrailing: View, BodyOverride: View>: View {
     let jumpEnabled: Bool
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         note: AnnotationRecord,
         metaLabel: String = "",
         onJump: @escaping (Locator) -> Void,

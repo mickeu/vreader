@@ -17,7 +17,7 @@
 //
 // @coordinates-with: HighlightActionCardView.swift, HighlightPopoverContent.swift,
 //   HighlightPopoverMode.swift, HighlightPopoverAction.swift,
-//   NamedHighlightColor.swift, ReaderThemeV2.swift, ReaderTypography.swift
+//   NamedHighlightColor.swift, ReaderPalette.swift, ReaderTypography.swift
 
 #if canImport(UIKit)
 import SwiftUI
@@ -41,7 +41,7 @@ enum HighlightPopoverSwatch {
 /// Color swatch · "HIGHLIGHT" label · optional chapter/date · close ✕.
 struct HighlightPopoverMetaRow: View {
     let content: HighlightPopoverContent
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onDismiss: () -> Void
 
     private var metaText: String? {
@@ -103,7 +103,7 @@ struct HighlightPopoverMetaRow: View {
 /// The highlighted passage — italic serif, colored left bar, 2-line clamp.
 struct HighlightPopoverExcerpt: View {
     let content: HighlightPopoverContent
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         if !content.highlightedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -130,7 +130,7 @@ struct HighlightPopoverExcerpt: View {
 /// The 4-color palette + selected ring + transient press feedback.
 struct HighlightPopoverColorRow: View {
     let content: HighlightPopoverContent
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let pressedColor: NamedHighlightColor?
     let onAction: (HighlightPopoverAction) -> Void
 
@@ -192,7 +192,7 @@ struct HighlightPopoverColorRow: View {
 
 /// Copy · Share · Delete — destructive ink on Delete only.
 struct HighlightPopoverActionRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onAction: (HighlightPopoverAction) -> Void
 
     private var dangerColor: Color {

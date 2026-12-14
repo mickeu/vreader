@@ -30,7 +30,7 @@ import SwiftUI
 /// modifier passes through unchanged.
 struct TranslateBookOverlayModifier: ViewModifier {
     let bookTitle: String
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let sheet: BookDetailsSheet
 
     func body(content: Content) -> some View {
@@ -49,7 +49,7 @@ struct TranslateBookOverlayModifier: ViewModifier {
 /// does not allow `@Bindable` on an `Optional`.
 private struct TranslateBookBoundOverlay: ViewModifier {
     let bookTitle: String
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let sheet: BookDetailsSheet
     @Bindable var viewModel: BookTranslationViewModel
 

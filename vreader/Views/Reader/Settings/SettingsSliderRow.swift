@@ -18,11 +18,11 @@
 //   reader preview tracks the thumb exactly as the native `Slider` did
 //   (feature #66 plan risk 2).
 // - Theme-tinted: the track / fill / glyphs read the active
-//   `ReaderThemeV2` so contrast holds across all 5 sheet surfaces
+//   `ReaderPalette` so contrast holds across all 5 sheet surfaces
 //   (feature #66 plan risk 3).
 //
 // @coordinates-with: vreader/Views/Reader/ReaderSettingsPanel.swift,
-//   vreader/Models/TypographySettings.swift, vreader/Models/ReaderThemeV2.swift
+//   vreader/Models/TypographySettings.swift, vreader/Models/ReaderPalette.swift
 
 import SwiftUI
 
@@ -52,7 +52,7 @@ struct SettingsSliderRow: View {
     /// VoiceOver label for the slider (e.g. "Font size").
     let accessibilityLabel: String
     /// The active reader theme — drives track / fill / glyph contrast.
-    var theme: ReaderThemeV2 = .default
+    var theme: ReaderPalette = .default
 
     init(
         value: Binding<CGFloat>,
@@ -61,7 +61,7 @@ struct SettingsSliderRow: View {
         leading: Glyph,
         trailing: Glyph,
         accessibilityLabel: String,
-        theme: ReaderThemeV2 = .default
+        theme: ReaderPalette = .default
     ) {
         self._value = value
         self.range = range

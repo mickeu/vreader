@@ -50,7 +50,7 @@ struct FoliateStyleMapperChapterStartTests {
         #expect(block.contains("line-height: 0.85 !important"))
         #expect(block.contains("color: #8c2f2f !important"))
         // Serif stack + margins — parity with the EPUB WI-4 rule
-        // (ReaderThemeV2+EPUBCSS.dropCapCSSRule). A drift here would
+        // (ReaderPalette+EPUBCSS.dropCapCSSRule). A drift here would
         // silently desync the AZW3/MOBI drop-cap from the EPUB one.
         #expect(block.contains(
             "font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif !important"))

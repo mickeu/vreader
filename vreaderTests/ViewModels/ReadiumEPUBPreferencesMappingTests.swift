@@ -1,6 +1,6 @@
 // Purpose: Feature #42 Phase 1 WI-7 — unit tests for the FULL Readium
 // `EPUBPreferences` mapping that translates vreader's existing reader settings
-// (`ReaderThemeV2` + `TypographySettings` + `EPUBLayoutPreference`) into the
+// (`ReaderPalette` + `TypographySettings` + `EPUBLayoutPreference`) into the
 // preferences the Readium navigator applies live. Pure mapping — no render —
 // so it pins every translation branch (theme → Readium Theme base + explicit
 // colors, fontSize pt → multiplier, lineHeight, fontFamily, publisherStyles,
@@ -10,7 +10,7 @@
 // exercised by device verification, not here — this file pins the pure seam.
 //
 // @coordinates-with vreader/ViewModels/ReadiumEPUBReaderViewModel+Mapping.swift,
-//   vreader/Models/ReaderThemeV2.swift, vreader/Models/TypographySettings.swift
+//   vreader/Models/ReaderPalette.swift, vreader/Models/TypographySettings.swift
 
 import Testing
 import Foundation
@@ -29,7 +29,7 @@ struct ReadiumEPUBPreferencesMappingTests {
     /// asserted directly on the mapping; the host's `.epub`-calibration of that
     /// input is the host's concern (Gate-4 round-1 — verified at the call site).
     private func prefs(
-        theme: ReaderThemeV2 = .paper,
+        theme: ReaderPalette = .default,
         typography: TypographySettings = TypographySettings(),
         layout: EPUBLayoutPreference = .scroll
     ) -> EPUBPreferences {
@@ -43,15 +43,10 @@ struct ReadiumEPUBPreferencesMappingTests {
 
     // `ReadiumNavigator.Theme` is not `Sendable`, so it can't be a parameterized
     // test argument — assert each base via its Sendable `rawValue` String.
-    @Test(arguments: [
-        (ReaderThemeV2.paper, "light"),
-        (ReaderThemeV2.sepia, "sepia"),
-        (ReaderThemeV2.dark,  "dark"),
-        (ReaderThemeV2.oled,  "dark"),
-        (ReaderThemeV2.photo, "dark"),
-    ])
-    func theme_mapsToReadiumBase(_ vTheme: ReaderThemeV2, _ expectedRaw: String) {
-        #expect(prefs(theme: vTheme).theme?.rawValue == expectedRaw)
+    @Test func theme_mapsToReadiumLightBase() {
+        // Reader surfaces follow the system scheme, so Readium's base is pinned
+        // to `.light`; the explicit bg/ink colours carry the real appearance.
+        #expect(prefs(theme: .default).theme?.rawValue == "light")
     }
 
     // Bug #336 reopen: justify is CJK-gated. Latin/default → nil (the
@@ -62,7 +57,7 @@ struct ReadiumEPUBPreferencesMappingTests {
 
     @Test func textAlign_justifiesForCJKContent() {
         let p = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .paper, typography: TypographySettings(), layout: .paged,
+            theme: .default, typography: TypographySettings(), layout: .paged,
             calibratedFontSizePt: 18, isCJKContent: true)
         #expect(p.textAlign == .justify)
     }
@@ -91,10 +86,8 @@ struct ReadiumEPUBPreferencesMappingTests {
         #expect(prefs().hyphens == true)
     }
 
-    @Test(arguments: [
-        ReaderThemeV2.paper, .sepia, .dark, .oled, .photo,
-    ])
-    func theme_setsExplicitBackgroundAndTextColor(_ vTheme: ReaderThemeV2) {
+    @Test func theme_setsExplicitBackgroundAndTextColor() {
+        let vTheme = ReaderPalette.default
         let p = prefs(theme: vTheme)
         // Every theme carries vreader's exact bg/ink so Readium's 3 base
         // themes don't flatten oled/photo/paper into generic light/dark.
@@ -113,10 +106,10 @@ struct ReadiumEPUBPreferencesMappingTests {
     @Test func paperColorOverride_winsOverThemeDefault() {
         let parchment = UIColor(red: 0.94, green: 0.88, blue: 0.75, alpha: 1)
         let p = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .paper, typography: TypographySettings(), layout: .paged,
+            theme: .default, typography: TypographySettings(), layout: .paged,
             calibratedFontSizePt: 18, paperColor: parchment)
         #expect(p.backgroundColor == Color(uiColor: parchment))
-        #expect(p.backgroundColor != Color(uiColor: ReaderThemeV2.paper.backgroundColor))
+        #expect(p.backgroundColor != Color(uiColor: ReaderPalette.default.backgroundColor))
     }
 
     /// The ink has to follow the paper, or a pale swatch keeps the dark theme
@@ -125,10 +118,10 @@ struct ReadiumEPUBPreferencesMappingTests {
         let dark = UIColor(white: 0.08, alpha: 1)
         let light = UIColor(white: 0.98, alpha: 1)
         let onDark = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .paper, typography: TypographySettings(), layout: .paged,
+            theme: .default, typography: TypographySettings(), layout: .paged,
             calibratedFontSizePt: 18, paperColor: dark)
         let onLight = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .dark, typography: TypographySettings(), layout: .paged,
+            theme: .default, typography: TypographySettings(), layout: .paged,
             calibratedFontSizePt: 18, paperColor: light)
         #expect(onDark.textColor != onLight.textColor)
     }
@@ -137,25 +130,10 @@ struct ReadiumEPUBPreferencesMappingTests {
     /// store must not start repainting.
     @Test func paperColorNil_keepsThemeColors() {
         let p = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .sepia, typography: TypographySettings(), layout: .paged,
+            theme: .default, typography: TypographySettings(), layout: .paged,
             calibratedFontSizePt: 18, paperColor: nil)
-        #expect(p.backgroundColor == Color(uiColor: ReaderThemeV2.sepia.backgroundColor))
-        #expect(p.textColor == Color(uiColor: ReaderThemeV2.sepia.inkColor))
-    }
-
-    /// OLED pure-black is the case Readium's `.dark` (#000000) happens to match,
-    /// but paper's warm tint and photo's overlay do NOT — assert the explicit
-    /// color is the vreader shade, not the Readium base default.
-    @Test func theme_oledBackgroundIsPureBlack() {
-        let p = prefs(theme: .oled)
-        #expect(p.backgroundColor == Color(uiColor: ReaderThemeV2.oled.backgroundColor))
-    }
-
-    @Test func theme_paperBackgroundIsWarmTint_notReadiumWhite() {
-        let p = prefs(theme: .paper)
-        // Readium `.light` background is #FFFFFF; vreader paper is #f4eee0.
-        #expect(p.backgroundColor == Color(uiColor: ReaderThemeV2.paper.backgroundColor))
-        #expect(p.backgroundColor != Color(hex: "#FFFFFF"))
+        #expect(p.backgroundColor == Color(uiColor: ReaderPalette.default.backgroundColor))
+        #expect(p.textColor == Color(uiColor: ReaderPalette.default.inkColor))
     }
 
     // MARK: - fontSize pt → Readium multiplier (base 18pt = 1.0)
@@ -202,7 +180,7 @@ struct ReadiumEPUBPreferencesMappingTests {
     @Test func fontSize_usesCalibratedInput_notRawUnified() {
         let calibrated = FontSizeCalibrator().calibratedSize(forUnified: 18, target: .epub)
         let p = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .paper, typography: TypographySettings(fontSize: 18),
+            theme: .default, typography: TypographySettings(fontSize: 18),
             layout: .paged, calibratedFontSizePt: calibrated
         )
         let fs = try! #require(p.fontSize)
@@ -272,8 +250,8 @@ struct ReadiumEPUBPreferencesMappingTests {
 
     @Test func mapping_isDeterministic_sameInputsEqualOutput() {
         let typo = TypographySettings(fontSize: 24, lineSpacing: 1.6, fontFamily: .serif)
-        let a = ReadiumEPUBReaderViewModel.epubPreferences(theme: .sepia, typography: typo, layout: .paged, calibratedFontSizePt: 24)
-        let b = ReadiumEPUBReaderViewModel.epubPreferences(theme: .sepia, typography: typo, layout: .paged, calibratedFontSizePt: 24)
+        let a = ReadiumEPUBReaderViewModel.epubPreferences(theme: .default, typography: typo, layout: .paged, calibratedFontSizePt: 24)
+        let b = ReadiumEPUBReaderViewModel.epubPreferences(theme: .default, typography: typo, layout: .paged, calibratedFontSizePt: 24)
         #expect(a.theme == b.theme)
         #expect(a.backgroundColor == b.backgroundColor)
         #expect(a.textColor == b.textColor)
@@ -298,56 +276,31 @@ struct ReadiumEPUBPreferencesMappingTests {
     /// HTML body must NOT paint an opaque color — the mapping returns a NIL
     /// `backgroundColor`. Readium injects the `--USER__backgroundColor` body rule
     /// only when this is non-nil, so nil leaves the body transparent over the
-    /// already-`.clear` spine WebViews and the composited `ThemeBackgroundView`
+    /// already-`.clear` spine WebViews and the composited background layer
     /// behind shows through. The text color stays the legible theme ink.
     /// (Readium's `Color` is RGB-only with no alpha — nil is the only lever.)
     @Test func transparentBackground_clearsBackgroundColor_keepsTextColor() {
         let p = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .photo, typography: TypographySettings(), layout: .paged,
+            theme: .default, typography: TypographySettings(), layout: .paged,
             calibratedFontSizePt: 18, transparentBackground: true
         )
         #expect(p.backgroundColor == nil)
         // Text color must stay the theme ink for legibility over the image.
-        #expect(p.textColor == Color(uiColor: ReaderThemeV2.photo.inkColor))
-        // The natural theme→base collapse is preserved (`.photo → .dark`); the
+        #expect(p.textColor == Color(uiColor: ReaderPalette.default.inkColor))
+        // The Readium base stays `.light`; the opaque `:root` background the
         // opaque `:root` background the night appearance would inject is cleared
         // by the coordinator's `setupUserScripts` injection, not a base swap.
-        #expect(p.theme?.rawValue == "dark")
+        #expect(p.theme?.rawValue == "light")
     }
 
     /// Default (no transparency) is unchanged — the opaque theme color path that
     /// every existing test pins must keep rendering the solid theme background.
     @Test func transparentBackground_defaultsFalse_keepsOpaqueThemeColor() {
         let p = ReadiumEPUBReaderViewModel.epubPreferences(
-            theme: .photo, typography: TypographySettings(), layout: .paged,
+            theme: .default, typography: TypographySettings(), layout: .paged,
             calibratedFontSizePt: 18
         )
-        #expect(p.backgroundColor == Color(uiColor: ReaderThemeV2.photo.backgroundColor))
+        #expect(p.backgroundColor == Color(uiColor: ReaderPalette.default.backgroundColor))
     }
 
-    /// The pure decision: transparency is requested only when a custom background
-    /// is enabled AND an image actually exists for the theme. Either missing →
-    /// opaque (no regression for normal themes / enabled-but-no-image).
-    @Test(arguments: [
-        (true, true, true, true),
-        (true, false, true, false),
-        (false, true, true, false),
-        (false, false, true, false),
-        // The photo is drawn only under the image texture: any other texture
-        // must keep the navigator opaque, or the host's own background shows.
-        (true, true, false, false),
-        (true, false, false, false),
-    ])
-    func shouldRenderTransparent_requiresBothEnabledAndImageUnderImageTexture(
-        _ useCustomBackground: Bool, _ hasImage: Bool,
-        _ usesImageTexture: Bool, _ expected: Bool
-    ) {
-        #expect(
-            ReadiumEPUBReaderViewModel.shouldRenderTransparentBackground(
-                useCustomBackground: useCustomBackground,
-                hasBackgroundImage: hasImage,
-                usesImageTexture: usesImageTexture
-            ) == expected
-        )
-    }
 }

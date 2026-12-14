@@ -23,7 +23,7 @@
 //   sheet does NOT: the design's title bar and theme-tinted surface.
 //   Re-drawing a grabber would double it against the system one.
 // - **Theme is an input.** Reader sheets pass the book's
-//   `ReaderThemeV2`; the App Settings sheet (presented from the
+//   `ReaderPalette`; the App Settings sheet (presented from the
 //   non-theme-switchable Library) passes `.paper`, matching the
 //   design's `SettingsSheet` default (`theme || THEMES.paper`).
 // - **`titleBar` is optional** — the AI sheet draws its own custom
@@ -32,7 +32,7 @@
 //
 // @coordinates-with: ReaderSettingsPanel.swift, TOCSheet.swift,
 //   HighlightsSheet.swift, AIReaderPanel.swift, SettingsView.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 import SwiftUI
@@ -42,7 +42,7 @@ import SwiftUI
 /// 5 feature-#60 re-skinned sheets.
 struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     /// Visual-identity-v2 theme tokens for the sheet surface + ink.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Centred title — when nil, the title bar is omitted entirely
     /// (the AI sheet draws its own header).
     let title: String?
@@ -66,7 +66,7 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     @ViewBuilder let content: () -> Body
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         title: String?,
         onClose: (() -> Void)? = nil,
         closeAccessibilityIdentifier: String = "sheetCloseButton",
@@ -184,33 +184,14 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
 
 // MARK: - Sheet surface token
 
-extension ReaderThemeV2 {
-    /// Sheet surface fill — the design's `Sheet` uses a hardcoded
-    /// `#222020` for the dark-family themes and `#fcf8f0` for the
-    /// light-family themes (`vreader-panels.jsx`: `t.isDark ?
-    /// '#222020' : '#fcf8f0'`). Distinct from `paperColor` /
-    /// `chromeColor` because a sheet floats above everything and the
-    /// design gives it its own elevation tint.
-    var sheetSurfaceColor: UIColor {
-        isDark
-            ? UIColor(red: 0x22 / 255, green: 0x20 / 255, blue: 0x20 / 255, alpha: 1)
-            : UIColor(red: 0xfc / 255, green: 0xf8 / 255, blue: 0xf0 / 255, alpha: 1)
-    }
+extension ReaderPalette {
+    /// Sheet surface fill — the system grouped surface, so a sheet reads as
+    /// the same material as the Liquid Glass it floats on in either scheme.
+    var sheetSurfaceColor: UIColor { .systemGroupedBackground }
 
-    /// Grouped-section card fill — the surface the design's `SettingsSheet`
-    /// draws BEHIND each group of rows, elevated above `sheetSurfaceColor`
-    /// (`vreader-panels.jsx`: card `background: t.isDark ?
-    /// 'rgba(255,255,255,0.04)' : '#fff'`). App Settings pins the light
-    /// `.paper` theme, so without this the grouped `Section` rows fall
-    /// through to the appearance-aware system
-    /// `secondarySystemGroupedBackground` — charcoal in Dark Mode, which
-    /// renders the near-black `.paper` row labels nearly invisible
-    /// (Bug #297 / GH #1328). Set as each Section's `.listRowBackground`.
-    var sheetCardSurfaceColor: UIColor {
-        isDark
-            ? UIColor(white: 1, alpha: 0.04)
-            : UIColor(red: 1, green: 1, blue: 1, alpha: 1)
-    }
+    /// Grouped-section card fill — the row background the system uses for a
+    /// raised group, so cards lift off the sheet without a painted tint.
+    var sheetCardSurfaceColor: UIColor { .secondarySystemGroupedBackground }
 
     /// The neutral wash a designed card is filled with.
     ///

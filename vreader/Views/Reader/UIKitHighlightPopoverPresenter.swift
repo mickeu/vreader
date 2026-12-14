@@ -38,7 +38,7 @@ final class UIKitHighlightPopoverPresenter: NSObject, HighlightPopoverPresenting
     /// A present request — stashed while the pipeline is busy.
     private struct CardRequest {
         let content: HighlightPopoverContent
-        let theme: ReaderThemeV2
+        let theme: ReaderPalette
         let mode: HighlightPopoverMode
         let noteDraft: String
         let pressedColor: NamedHighlightColor?
@@ -64,7 +64,7 @@ final class UIKitHighlightPopoverPresenter: NSObject, HighlightPopoverPresenting
         onDraftChange: (String) -> Void,
         onDismiss: () -> Void
     )?
-    private var liveTheme: ReaderThemeV2?
+    private var liveTheme: ReaderPalette?
     private var popoverDelegate: HighlightPopoverDelegate?
     /// The LATEST present request stashed while the pipeline is busy.
     private var pendingRequest: CardRequest?
@@ -74,7 +74,7 @@ final class UIKitHighlightPopoverPresenter: NSObject, HighlightPopoverPresenting
 
     func presentCard(
         _ content: HighlightPopoverContent,
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         mode: HighlightPopoverMode,
         noteDraft: String,
         pressedColor: NamedHighlightColor?,

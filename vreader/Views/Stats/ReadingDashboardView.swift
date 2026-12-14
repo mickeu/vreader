@@ -46,12 +46,12 @@ struct ReadingDashboardView: View {
     static let sheetTitle = "ui.reading"
 
     @Bindable private var viewModel: ReadingDashboardViewModel
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
     private let onDismiss: () -> Void
 
     init(
         viewModel: ReadingDashboardViewModel,
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         onDismiss: @escaping () -> Void
     ) {
         self.viewModel = viewModel

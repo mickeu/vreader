@@ -4,7 +4,7 @@
 //
 // The Library is always presented in the warm-paper light palette in
 // the committed design bundle (it is not theme-switchable like the
-// reader). `ReaderThemeV2` covers the *reader* surfaces; its `.paper`
+// reader). `ReaderPalette` covers the *reader* surfaces; its `.paper`
 // stop (`#f4eee0` bg) differs from the Library shell (`#f7f4ee`), so
 // the Library carries its own small token surface here rather than
 // borrowing reader tokens that would render the wrong shade.
@@ -18,7 +18,7 @@
 //   card/row views and their contract tests both read these, so the
 //   design spec has one home.
 // - **Colors built from integer RGB triples** (mirrors
-//   `ReaderThemeV2.hex(_:_:_:)`) — keeps the design hex readable in
+//   `ReaderPalette.hex(_:_:_:)`) — keeps the design hex readable in
 //   source without a string-parsing dependency, and lets the type
 //   compile without importing the WI-7 `Color(hexString:)` helper.
 // - **`accent` reuses `AccentColor.light`'s oxblood** (`#8c2f2f`) so
@@ -33,7 +33,7 @@
 //   the same `vreader-library.jsx` constants across two PRs.
 //
 // @coordinates-with: BookCardView.swift, BookRowView.swift,
-//   AccentColor.swift, ReaderThemeV2.swift,
+//   AccentColor.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-library.jsx`
 
 import SwiftUI
@@ -94,17 +94,13 @@ enum LibraryCardTokens {
 
     // MARK: - Container shell palette (feature #60 WI-9)
 
-    /// Library shell background — the warm paper `#f7f4ee`. A different
-    /// shade from `ReaderThemeV2.paper` (`#f4eee0`); the Library is not
-    /// theme-switchable, so this is the one Library backdrop.
-    static let shellBackground = rgb(0xf7, 0xf4, 0xee)
-
     /// Selected filter-chip fill — the design near-black `#1d1a14`
     /// (identical to `ink`; aliased for call-site clarity).
     static let filterChipSelectedBackground = ink
 
-    /// Selected filter-chip text — the warm-paper shell colour `#f7f4ee`.
-    static let filterChipSelectedText = shellBackground
+    /// Selected filter-chip text — the warm light value that reads on the
+    /// near-black selected fill in either scheme.
+    static let filterChipSelectedText = rgb(0xf7, 0xf4, 0xee)
 
     /// Unselected filter-chip text — the design dark brown `#3a2913`.
     static let filterChipText = rgb(0x3a, 0x29, 0x13)
@@ -254,7 +250,7 @@ enum LibraryCardTokens {
     // MARK: - Color builders
 
     /// Builds a SwiftUI `Color` from 8-bit RGB integer triples plus
-    /// optional alpha — mirrors `ReaderThemeV2.hex(_:_:_:)` so the
+    /// optional alpha — mirrors `ReaderPalette.hex(_:_:_:)` so the
     /// design hex stays readable in source.
     private static func rgb(
         _ r: Int, _ g: Int, _ b: Int, alpha: Double = 1.0

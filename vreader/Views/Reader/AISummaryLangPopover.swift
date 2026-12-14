@@ -13,7 +13,7 @@
 // registry — Gate-2 M1), NOT Translate's in-memory string list.
 //
 // @coordinates-with: AISummaryLangRow.swift, AISummaryTabView.swift,
-//   BilingualLanguage.swift, ReaderThemeV2.swift,
+//   BilingualLanguage.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/bilingual-summarize-artboards.jsx`
 
 #if canImport(UIKit)
@@ -26,7 +26,7 @@ struct AISummaryLangPopover: View {
     let selectedLanguage: BilingualLanguage
 
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Invoked when a language cell is tapped — passes the chosen language.
     let onSelect: (BilingualLanguage) -> Void

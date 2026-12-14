@@ -4,7 +4,7 @@
 // sub-color tabular-nums value right. Dividers are drawn by the card.
 //
 // @coordinates-with: BookDetailsSheet.swift, BookReadingTimeModel.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-reading-time.jsx`
 
 #if canImport(UIKit)
@@ -27,7 +27,7 @@ struct BookReadingTimeRow: View {
     }
 
     let model: Model
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {

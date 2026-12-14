@@ -147,7 +147,7 @@ struct BilingualSetupSheetTests {
 
     @MainActor private func makeSheet(sentenceAvailable: Bool) -> BilingualSetupSheet {
         BilingualSetupSheet(
-            theme: .paper,
+            theme: .default,
             state: .constant(.defaultValue),
             engineDescriptor: BilingualEngineDescriptor(
                 configured: true, providerName: "Claude", subtitle: "configured"),

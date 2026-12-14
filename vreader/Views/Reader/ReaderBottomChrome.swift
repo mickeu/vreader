@@ -14,7 +14,7 @@
 // closure plumbing through the per-format host views.
 //
 // @coordinates-with: ReaderTopChrome.swift, ReaderChromeButton.swift,
-//   ReaderThemeV2.swift, ReadingProgressBar.swift (reused clamp/snap
+//   ReaderPalette.swift, ReadingProgressBar.swift (reused clamp/snap
 //   statics), ReaderNotifications.swift, ReaderContainerView.swift
 //   (observes the toolbar notifications)
 
@@ -50,7 +50,7 @@ struct ChapterLine: Equatable {
 
 struct ReaderBottomChrome: View {
     /// Visual-identity-v2 theme tokens for the active book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Reading progress, 0...1. Two-way so the scrubber thumb tracks
     /// programmatic position changes (page turns) as well as drags.
     /// Kept for the call sites that still pass it; the scrubber is gone.
@@ -114,12 +114,6 @@ struct ReaderBottomChrome: View {
             // Native Liquid Glass: the page shows through the chrome band
             // instead of a painted theme colour plus a drawn hairline. A
             // photo background still needs a dark scrim for contrast.
-            .background {
-                if theme.usesBackgroundImage {
-                    Color.black.opacity(0.55)
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                }
-            }
             .glassEffect(
                 .regular,
                 in: RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -331,7 +325,6 @@ struct ReaderBottomChrome: View {
         case .notes:    return .readerOpenNotes
         case .display:  return .readerOpenDisplay
         case .ai:       return .readerOpenAI
-        case .theme:    return .readerOpenTheme
         }
     }
 
@@ -341,7 +334,6 @@ struct ReaderBottomChrome: View {
         case .notes:    return "highlighter"
         case .display:  return "textformat.size"
         case .ai:       return "sparkles"
-        case .theme:    return "paintpalette"
         }
     }
 
@@ -351,7 +343,6 @@ struct ReaderBottomChrome: View {
         case .notes:    return L10n.text("stats.notes")
         case .display:  return L10n.text("reader.settings")
         case .ai:       return "AI"
-        case .theme:    return L10n.text("reader.theme")
         }
     }
 }
@@ -365,7 +356,7 @@ struct ReaderBottomChrome: View {
 /// `showsPressedFill` is false while the tap is inert (no time readout) so
 /// the pinned-pages state gives no pressed flash (Gate-4 r1 Medium).
 private struct MetricsReadoutButtonStyle: ButtonStyle {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let showsPressedFill: Bool
 
     func makeBody(configuration: Configuration) -> some View {

@@ -5,7 +5,7 @@
 // spoiler-aware: Whole book warns it can reference pages ahead.
 //
 // @coordinates-with: ChatContextBar.swift, ChatContextScope.swift,
-//   ChatContextScope+Menu.swift, ReaderThemeV2.swift,
+//   ChatContextScope+Menu.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/chat-context-artboards.jsx`
 
 #if canImport(UIKit)
@@ -14,7 +14,7 @@ import SwiftUI
 /// The Chat context-scope selection menu (popover).
 struct ChatScopeMenu: View {
     let selected: ChatContextScope
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Picked a scope row.
     let onSelect: (ChatContextScope) -> Void
 

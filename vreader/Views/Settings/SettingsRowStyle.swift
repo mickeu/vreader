@@ -29,7 +29,7 @@
 //   trail instead of value+chevron.
 //
 // @coordinates-with: SettingsRowPalette.swift, SettingsView.swift,
-//   AISettingsSection.swift, ReaderThemeV2.swift, SettingsToggleRow.swift,
+//   AISettingsSection.swift, ReaderPalette.swift, SettingsToggleRow.swift,
 //   SettingsIconRowTests.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
@@ -83,7 +83,7 @@ enum SettingsRowMetrics {
 /// The design's 30pt colored-icon settings row.
 struct SettingsIconRow<Trailing: View>: View {
 
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
     private let icon: Image
     private let iconBackground: Color
     private let title: String
@@ -106,7 +106,7 @@ struct SettingsIconRow<Trailing: View>: View {
     ///   - isDestructive: renders the title in the danger color.
     ///   - trailing: an arbitrary trailing view (e.g. a `Toggle`).
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         icon: Image,
         iconBackground: Color,
         title: String,
@@ -190,7 +190,7 @@ extension SettingsIconRow where Trailing == EmptyView {
     /// Convenience init for the common row — a value string + chevron,
     /// no custom trailing view.
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         icon: Image,
         iconBackground: Color,
         title: String,

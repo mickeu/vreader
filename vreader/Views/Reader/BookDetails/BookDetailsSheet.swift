@@ -25,7 +25,7 @@
 //
 // @coordinates-with: BookDetailsViewModel.swift, BookDetailsMetadataRow.swift,
 //   BookDetailsActionRow.swift, BookDetailsTagFlow.swift, ReaderSheetChrome.swift,
-//   ReaderThemeV2.swift, BookCoverArtView.swift, CustomCoverStore.swift,
+//   ReaderPalette.swift, BookCoverArtView.swift, CustomCoverStore.swift,
 //   CoverPickCoordinator.swift, ShareSheet.swift, ReaderTypography.swift
 
 #if canImport(UIKit)
@@ -35,7 +35,7 @@ import SwiftUI
 struct BookDetailsSheet: View {
     let book: LibraryBookItem
     /// Visual-identity-v2 theme tokens for the sheet surface.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Drives the cover-replace PhotosPicker flow (feature #61 WI-2).
     /// Owned by `ReaderContainerView` so the pick survives sheet
     /// dismiss / re-present, and its `coverVersion` refreshes the cover.

@@ -417,7 +417,10 @@ struct TXTTextViewBridge: UIViewRepresentable {
     /// luminance, so the glow alpha picks the right knob.
     static func bloomThemeFamily(for backgroundColor: UIColor) -> LandingBloomThemeFamily {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        backgroundColor.getRed(&r, green: &g, blue: &b, alpha: &a)
+        // Unresolved, a dynamic colour reads as black and every scheme would
+        // pick the dark bloom.
+        backgroundColor.resolvedColor(with: UITraitCollection.current)
+            .getRed(&r, green: &g, blue: &b, alpha: &a)
         let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
         return luminance < 0.5 ? .dark : .light
     }

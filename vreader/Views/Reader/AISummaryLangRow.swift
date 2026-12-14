@@ -23,7 +23,7 @@
 //
 // @coordinates-with: AISummaryTabView.swift, AISummaryLangPopover.swift,
 //   AIAssistantViewModel+BilingualSummary.swift, BilingualLanguage.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/bilingual-summarize-artboards.jsx`
 
 #if canImport(UIKit)
@@ -40,7 +40,7 @@ struct AISummaryLangRow: View {
     let mode: SummaryDisplayMode
 
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Whether the language popover is open (rotates the chevron + washes the
     /// pill, matching the artboard's `popoverOpen` state).

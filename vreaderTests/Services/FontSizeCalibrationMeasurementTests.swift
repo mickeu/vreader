@@ -13,7 +13,7 @@
 //     default content-size category the UIFontMetrics wrap is the identity.
 //     Cap-height = the scaled font's .capHeight.
 //   - EPUB: a live WKWebView loaded with the SAME body CSS
-//     ReaderThemeV2.epubOverrideCSS emits (font-size: <px>px; font-family:
+//     ReaderPalette.epubOverrideCSS emits (font-size: <px>px; font-family:
 //     -apple-system, system-ui, sans-serif). Cap-height read via Canvas
 //     measureText(...).actualBoundingBoxAscent on a capital glyph — the true
 //     rendered cap-height in CSS px, directly comparable to UIKit's .capHeight
@@ -32,7 +32,7 @@
 // they work in the unit-test host without a virtual-display rAF dependency.
 //
 // @coordinates-with: FontSizeCalibration.swift (the literals under test),
-//   FontSizeCalibrator.swift, ReaderThemeV2+EPUBCSS.swift, FoliateStyleMapper.swift
+//   FontSizeCalibrator.swift, ReaderPalette+EPUBCSS.swift, FoliateStyleMapper.swift
 
 #if canImport(UIKit)
 import Testing
@@ -124,7 +124,7 @@ struct FontSizeCalibrationMeasurementTests {
     ///   - txt: UIFont.systemFont(ofSize: unified) via UIFontMetrics wrap.
     ///   - epub: WKWebView body CSS `font-size: <unified>px; font-family:
     ///     -apple-system, system-ui, sans-serif` (the .system stack
-    ///     ReaderThemeV2.epubOverrideCSS injects).
+    ///     ReaderPalette.epubOverrideCSS injects).
     ///   - foliate: WKWebView body CSS `font-size: <unified>px;` with the
     ///     default UA font-family (FoliateStyleMapper emits no body font-family
     ///     for .system).

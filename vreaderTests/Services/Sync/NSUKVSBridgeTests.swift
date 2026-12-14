@@ -62,10 +62,9 @@ struct NSUKVSBridgeTests {
     @Test @MainActor func pushAllMirrorsAllSyncedKeysToCloud() {
         let (bridge, local, cloud) = makeBridge()
 
-        // Set all 5 synced local keys
+        // Set every synced local key
         local.set("title", forKey: "librarySortOrder")
         local.set("grid", forKey: "libraryViewMode")
-        local.set("sepia", forKey: "readerTheme")
         local.set("true", forKey: "aiEnabled")
         local.set("4", forKey: "syncSchemaVersion")
 
@@ -73,7 +72,6 @@ struct NSUKVSBridgeTests {
 
         #expect(cloud.string(forKey: "library.sortOrder") == "title")
         #expect(cloud.string(forKey: "library.viewMode") == "grid")
-        #expect(cloud.string(forKey: "reader.theme") == "sepia")
         #expect(cloud.string(forKey: "ai.enabled") == "true")
         #expect(cloud.string(forKey: "schemaVersion") == "4")
     }
@@ -92,7 +90,6 @@ struct NSUKVSBridgeTests {
         // Set cloud values
         cloud["library.sortOrder"] = "author"
         cloud["library.viewMode"] = "list"
-        cloud["reader.theme"] = "dark"
         cloud["ai.enabled"] = "false"
         cloud["schemaVersion"] = "5"
 
@@ -100,7 +97,6 @@ struct NSUKVSBridgeTests {
 
         #expect(local.string(forKey: "librarySortOrder") == "author")
         #expect(local.string(forKey: "libraryViewMode") == "list")
-        #expect(local.string(forKey: "readerTheme") == "dark")
         #expect(local.string(forKey: "aiEnabled") == "false")
         #expect(local.string(forKey: "syncSchemaVersion") == "5")
     }
@@ -150,12 +146,10 @@ struct NSUKVSBridgeTests {
 
         // Simulate cloud update
         cloud["library.sortOrder"] = "date"
-        cloud["reader.theme"] = "night"
 
-        bridge.handleExternalChange(changedKeys: ["library.sortOrder", "reader.theme"])
+        bridge.handleExternalChange(changedKeys: ["library.sortOrder"])
 
         #expect(local.string(forKey: "librarySortOrder") == "date")
-        #expect(local.string(forKey: "readerTheme") == "night")
     }
 
     @Test @MainActor func handleExternalChangeIgnoresNonSyncedCloudKeys() {
@@ -245,15 +239,14 @@ struct NSUKVSBridgeTests {
 
     // MARK: - Synced Keys Map Completeness
 
-    @Test func syncedKeysContainsFiveEntries() {
-        #expect(NSUKVSBridge.syncedKeys.count == 5)
+    @Test func syncedKeysContainsFourEntries() {
+        #expect(NSUKVSBridge.syncedKeys.count == 4)
     }
 
     @Test func syncedKeysContainsExpectedLocalKeys() {
         let expectedLocalKeys: Set<String> = [
             "librarySortOrder",
             "libraryViewMode",
-            "readerTheme",
             "aiEnabled",
             "syncSchemaVersion"
         ]
@@ -264,7 +257,6 @@ struct NSUKVSBridgeTests {
         let expectedCloudKeys: Set<String> = [
             "library.sortOrder",
             "library.viewMode",
-            "reader.theme",
             "ai.enabled",
             "schemaVersion"
         ]

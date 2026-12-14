@@ -16,7 +16,7 @@
 // SOURCE language is unknown (summarize carries no language param).
 //
 // @coordinates-with: AISummaryCard+Bilingual.swift, AISummaryCard.swift,
-//   BilingualLanguage.swift, ReaderThemeV2.swift,
+//   BilingualLanguage.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/bilingual-summarize-artboards.jsx`
 
 #if canImport(UIKit)
@@ -27,7 +27,7 @@ import SwiftUI
 /// interlinear case so the stacked layout does not jump when the target lands.
 struct AISummarySkeleton: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Whether to draw the interlinear (dual) second block.
     var dual: Bool
 
@@ -113,7 +113,7 @@ struct AISummarySkeleton: View {
 /// "Retry translation" / "Keep original".
 struct AISummaryErrorCard: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// The target language whose name is named in the heading.
     let targetLanguage: BilingualLanguage
     /// Re-runs ONLY the translation half (WI-1 `retrySummaryTranslation`).

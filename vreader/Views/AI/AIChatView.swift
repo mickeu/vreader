@@ -20,7 +20,7 @@
 //   non-breaking; `AIReaderPanel` passes the real theme it holds.
 //
 // @coordinates-with: AIChatViewModel.swift, ChatMessage.swift,
-//   AIChatMessageRow.swift, AIReaderPanel.swift, ReaderThemeV2.swift,
+//   AIChatMessageRow.swift, AIReaderPanel.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -37,7 +37,7 @@ struct AIChatView: View {
 
     /// Visual-identity-v2 theme tokens (feature #65 WI-2). Defaults to
     /// `.paper` so existing callers / previews that omit it keep working.
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
 
     /// Feature #86 WI-3/4: which context-bar menu is presented (or none).
     @State private var openMenu: ContextMenuKind?

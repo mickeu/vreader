@@ -204,12 +204,12 @@ struct FoliateReaderContainerView: View {
                     fontSize: Int(store.typography.fontSize),
                     lineHeight: Double(store.typography.lineSpacing),
                     fontFamily: nil,
-                    textColor: Self.cssColor(store.effectiveTheme(for: colorScheme).inkColor),
-                    backgroundColor: Self.cssColor(store.effectiveTheme(for: colorScheme).backgroundColor),
+                    textColor: Self.cssColor(store.effectiveTheme(for: colorScheme).inkColor, in: colorScheme),
+                    backgroundColor: Self.cssColor(store.effectiveTheme(for: colorScheme).paperColor, in: colorScheme),
                     // Feature #68: the chapter-start drop-cap accent for
                     // AZW3/MOBI — the theme's oxblood token. Re-injected
                     // on a live theme change with the rest of the blob.
-                    accentColor: Self.cssColor(store.effectiveTheme(for: colorScheme).accentColor),
+                    accentColor: Self.cssColor(store.effectiveTheme(for: colorScheme).accentColor, in: colorScheme),
                     // Paged layout keeps the same first-line rule as every other
                     // format; scrolling text runs under the glass instead.
                     topPaddingPoints: store.epubLayout == .paged
@@ -258,7 +258,7 @@ struct FoliateReaderContainerView: View {
     @ViewBuilder
     var bottomOverlay: some View {
         ReaderBottomChrome(
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
             progress: Binding(
                 get: { scrubPreview ?? viewModel.currentProgress },
                 set: { newValue in
@@ -331,9 +331,14 @@ struct FoliateReaderContainerView: View {
     // MARK: - Helpers
 
     /// Converts a UIColor to a CSS rgb() string for Foliate-js style injection.
-    private static func cssColor(_ color: UIColor) -> String {
+    private static func cssColor(_ color: UIColor, in scheme: ColorScheme) -> String {
+        // Dynamic system colours report no components until resolved against a
+        // trait collection; read raw they are black in every scheme. The CSS
+        // this feeds is injected once and does not follow the system by itself,
+        // so resolve against the scheme the sheet is actually rendering in.
+        let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        color.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
         return "rgb(\(Int(r * 255)),\(Int(g * 255)),\(Int(b * 255)))"
     }
 }

@@ -37,7 +37,7 @@ struct HighlightsSheetTests {
 
     private func makeSheet(
         modelContainer: ModelContainer? = nil,
-        theme: ReaderThemeV2 = .paper,
+        theme: ReaderPalette = .default,
         initialFilter: HighlightsSheetFilter = .all,
         onNavigate: @escaping (Locator) -> Void = { _ in },
         onDismiss: @escaping () -> Void = {}
@@ -83,7 +83,7 @@ struct HighlightsSheetTests {
 
     @Test("Builds for every theme")
     func buildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             _ = makeSheet(theme: theme).body
         }
     }
@@ -127,7 +127,7 @@ struct HighlightsSheetTests {
         let seed = try await seedMixed()
         let sheet = HighlightsSheet(
             bookFingerprintKey: seed.key, modelContainer: seed.container,
-            theme: .paper, initialFilter: .all,
+            theme: .default, initialFilter: .all,
             onNavigate: { _ in }, onDismiss: {}
         )
         let counts = await sheet.loadCountsForTesting()
@@ -154,7 +154,7 @@ struct HighlightsSheetTests {
         let seed = try await seedMixed()
         let sheet = HighlightsSheet(
             bookFingerprintKey: seed.key, modelContainer: seed.container,
-            theme: .paper, initialFilter: .all,
+            theme: .default, initialFilter: .all,
             onNavigate: { _ in }, onDismiss: {}
         )
         let stream = await sheet.loadStreamForTesting(filter: .all)
@@ -170,7 +170,7 @@ struct HighlightsSheetTests {
         let seed = try await seedMixed()
         let sheet = HighlightsSheet(
             bookFingerprintKey: seed.key, modelContainer: seed.container,
-            theme: .paper, initialFilter: .notes,
+            theme: .default, initialFilter: .notes,
             onNavigate: { _ in }, onDismiss: {}
         )
         let stream = await sheet.loadStreamForTesting(filter: .notes)
@@ -183,7 +183,7 @@ struct HighlightsSheetTests {
         let seed = try await seedMixed()
         let sheet = HighlightsSheet(
             bookFingerprintKey: seed.key, modelContainer: seed.container,
-            theme: .paper, initialFilter: .highlights,
+            theme: .default, initialFilter: .highlights,
             onNavigate: { _ in }, onDismiss: {}
         )
         let stream = await sheet.loadStreamForTesting(filter: .highlights)
@@ -234,7 +234,7 @@ struct HighlightsSheetTests {
         let sheet = HighlightsSheet(
             bookFingerprintKey: wi9EPUBFingerprint.canonicalKey,
             modelContainer: inMemoryContainer(),
-            tocEntries: entries, theme: .paper, initialFilter: .all,
+            tocEntries: entries, theme: .default, initialFilter: .all,
             onNavigate: { _ in }, onDismiss: {}
         )
         // A locator on page 12 is inside "Act Two"; display page 13.
@@ -271,7 +271,7 @@ struct HighlightsSheetTests {
         }
         let sheet = HighlightsSheet(
             bookFingerprintKey: key, modelContainer: container,
-            theme: .paper, initialFilter: .all,
+            theme: .default, initialFilter: .all,
             onNavigate: { _ in }, onDismiss: {}
         )
         let counts = await sheet.loadCountsForTesting()
@@ -323,7 +323,7 @@ struct HighlightsSheetTests {
 
         let sheet = HighlightsSheet(
             bookFingerprintKey: key, modelContainer: container,
-            theme: .paper, initialFilter: .all,
+            theme: .default, initialFilter: .all,
             onNavigate: { _ in }, onDismiss: {}
         )
         let status = await sheet.importForTesting(url: fixtureURL)
@@ -351,7 +351,7 @@ struct HighlightsSheetTests {
         )
         let sheet = HighlightsSheet(
             bookFingerprintKey: key, modelContainer: container,
-            theme: .dark, initialFilter: .all,
+            theme: .default, initialFilter: .all,
             onNavigate: { _ in }, onDismiss: {}
         )
         let counts = await sheet.loadCountsForTesting()

@@ -12,7 +12,7 @@
 // non-empty note; `StandaloneNoteCard` builds with CJK content; both
 // cards' `onJump` closure is invoked with the record locator on tap.
 //
-// @coordinates-with: HighlightAnnotationCard.swift, ReaderThemeV2.swift,
+// @coordinates-with: HighlightAnnotationCard.swift, ReaderPalette.swift,
 //   HighlightRecord.swift, AnnotationRecord.swift
 
 import Testing
@@ -27,7 +27,7 @@ struct HighlightAnnotationCardTests {
 
     @Test("HighlightCardV3 builds for every theme")
     func highlightCardBuildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let card = HighlightCardV3(
                 theme: theme,
                 highlight: makeHighlightRecord(selectedText: "a passage"),
@@ -40,7 +40,7 @@ struct HighlightAnnotationCardTests {
     @Test("HighlightCardV3 shows the note block when the note is non-empty")
     func highlightCardShowsNoteWhenPresent() {
         let withNote = HighlightCardV3(
-            theme: .paper,
+            theme: .default,
             highlight: makeHighlightRecord(note: "a real note"),
             onJump: { _ in }
         )
@@ -50,10 +50,10 @@ struct HighlightAnnotationCardTests {
     @Test("HighlightCardV3 hides the note block when the note is nil or empty")
     func highlightCardHidesNoteWhenAbsent() {
         let nilNote = HighlightCardV3(
-            theme: .paper, highlight: makeHighlightRecord(note: nil), onJump: { _ in }
+            theme: .default, highlight: makeHighlightRecord(note: nil), onJump: { _ in }
         )
         let emptyNote = HighlightCardV3(
-            theme: .paper, highlight: makeHighlightRecord(note: ""), onJump: { _ in }
+            theme: .default, highlight: makeHighlightRecord(note: ""), onJump: { _ in }
         )
         #expect(nilNote.showsNoteBlock == false)
         #expect(emptyNote.showsNoteBlock == false)
@@ -64,7 +64,7 @@ struct HighlightAnnotationCardTests {
         let record = makeHighlightRecord(selectedText: "jump target")
         var jumped: Locator?
         let card = HighlightCardV3(
-            theme: .paper, highlight: record,
+            theme: .default, highlight: record,
             onJump: { jumped = $0 }
         )
         card.invokeJumpForTesting()
@@ -74,7 +74,7 @@ struct HighlightAnnotationCardTests {
     @Test("HighlightCardV3 builds with a CJK passage and note")
     func highlightCardBuildsWithCJK() {
         let card = HighlightCardV3(
-            theme: .dark,
+            theme: .default,
             highlight: makeHighlightRecord(
                 selectedText: "这是一段被高亮的文字", note: "我的笔记内容"
             ),
@@ -87,7 +87,7 @@ struct HighlightAnnotationCardTests {
 
     @Test("StandaloneNoteCard builds for every theme")
     func standaloneCardBuildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let card = StandaloneNoteCard(
                 theme: theme,
                 note: makeAnnotationRecord(content: "a standalone note"),
@@ -100,7 +100,7 @@ struct HighlightAnnotationCardTests {
     @Test("StandaloneNoteCard builds with CJK content")
     func standaloneCardBuildsWithCJK() {
         let card = StandaloneNoteCard(
-            theme: .sepia,
+            theme: .default,
             note: makeAnnotationRecord(content: "独立笔记，不依附于任何段落。"),
             onJump: { _ in }
         )
@@ -112,7 +112,7 @@ struct HighlightAnnotationCardTests {
         let record = makeAnnotationRecord(content: "jump target")
         var jumped: Locator?
         let card = StandaloneNoteCard(
-            theme: .paper, note: record,
+            theme: .default, note: record,
             onJump: { jumped = $0 }
         )
         card.invokeJumpForTesting()

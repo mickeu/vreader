@@ -15,7 +15,7 @@
 // titles once a `TranslationUnitID -> title` resolver lands.
 //
 // @coordinates-with: BookTranslationViewModel.swift,
-//   BookTranslationProgress.swift, ReaderThemeV2.swift,
+//   BookTranslationProgress.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-translate-book.jsx`
 
 #if canImport(UIKit)
@@ -31,7 +31,7 @@ struct TranslateStatusSheet: View {
     let targetLanguageLabel: String
     /// Provider label rendered under the hero progress.
     let providerLabel: String
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// User tapped "Cancel translation" — VM shows the cancel alert.
     let onCancelAll: () -> Void
@@ -166,7 +166,7 @@ struct ChapterStatusRow: View {
     let chapterNumber: Int
     let state: State
     let last: Bool
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         HStack(spacing: 12) {

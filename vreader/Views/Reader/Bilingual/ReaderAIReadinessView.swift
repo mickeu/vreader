@@ -17,14 +17,14 @@
 //
 // @coordinates-with: ReaderAIProvidersFlow.swift, ReadinessTracker.swift,
 //   ReadinessRows.swift, ReadinessProviderBlock.swift, BilingualSetupSheetContainer.swift,
-//   AISettingsViewModel.swift, SettingsToggleRow.swift, ReaderThemeV2.swift
+//   AISettingsViewModel.swift, SettingsToggleRow.swift, ReaderPalette.swift
 
 import SwiftUI
 
 /// The readiness sheet body. Drives the 4-gate flow to "ready" + pop.
 struct ReaderAIReadinessView: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let flow: ReaderAIProvidersFlow
 
     static let accessibilityIdentifier = "readerAIReadinessView"

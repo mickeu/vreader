@@ -25,11 +25,11 @@
 //   arrive. `isSelected` simply returns false for every in-set pill in
 //   that case — no crash, no forced reset.
 // - Theme-tinted: the track / fill / ink read the active
-//   `ReaderThemeV2` so contrast holds across all 5 sheet surfaces
+//   `ReaderPalette` so contrast holds across all 5 sheet surfaces
 //   (feature #66 plan risk 3).
 //
 // @coordinates-with: vreader/Views/Reader/ReaderSettingsPanel.swift,
-//   vreader/Models/TypographySettings.swift, vreader/Models/ReaderThemeV2.swift
+//   vreader/Models/TypographySettings.swift, vreader/Models/ReaderPalette.swift
 
 import SwiftUI
 
@@ -68,12 +68,12 @@ struct TypefacePillToggle: View {
     /// VoiceOver label for the picker (e.g. "Font family").
     let accessibilityLabel: String
     /// The active reader theme — drives track / fill / ink contrast.
-    var theme: ReaderThemeV2 = .default
+    var theme: ReaderPalette = .default
 
     init(
         selection: Binding<ReaderFontFamily>,
         accessibilityLabel: String,
-        theme: ReaderThemeV2 = .default
+        theme: ReaderPalette = .default
     ) {
         self._selection = selection
         self.accessibilityLabel = accessibilityLabel

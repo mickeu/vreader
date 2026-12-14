@@ -1,6 +1,6 @@
 // Purpose: Bug #340 — themed `::selection` paint for the Readium (default)
 // EPUB engine. The themed rule has always existed for the LEGACY engine
-// (`ReaderThemeV2+EPUBCSS.swift`), but the Readium path never injected it,
+// (`ReaderPalette+EPUBCSS.swift`), but the Readium path never injected it,
 // so selection washed stock iOS blue. Mirrors the `+Transparency` state
 // model exactly: the spread's per-origin `localStorage` is the single source
 // of truth — Swift writes it AUTHORITATIVELY (on every `locationDidChange`
@@ -15,7 +15,7 @@
 //
 // @coordinates-with: ReadiumReaderCoordinator.swift,
 //   ReadiumReaderCoordinator+Transparency.swift,
-//   ReadiumNavigatorRepresentable.swift, ReaderThemeV2+EPUBCSS.swift
+//   ReadiumNavigatorRepresentable.swift, ReaderPalette+EPUBCSS.swift
 
 #if canImport(UIKit)
 import UIKit

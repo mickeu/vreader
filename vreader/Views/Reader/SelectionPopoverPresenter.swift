@@ -194,7 +194,7 @@ enum SelectionPopoverOutsideTapPolicy {
 /// drop its token-cache entry when a popover closes without an
 /// action (a tokenless TXT/MD attach simply omits the closure).
 private struct SelectionPopoverPresenterModifier: ViewModifier {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Called when the sheet closes by any means (close button,
     /// drag-down, tap-outside, or after a dispatched action). WI-7c5b:
     /// the EPUB container uses this to `clear()` its
@@ -364,7 +364,7 @@ extension View {
     /// chunked carry their selection identity in `TextSelectionInfo`
     /// itself and omit the closure.
     func selectionPopoverPresenter(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         onDismiss: (() -> Void)? = nil
     ) -> some View {
         modifier(SelectionPopoverPresenterModifier(theme: theme, onDismiss: onDismiss))

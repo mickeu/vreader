@@ -43,7 +43,7 @@ struct HighlightsSheet: View {
     /// Empty for books that ship no TOC; the card meta then degrades to
     /// the page (or nothing) per the design's graceful fallback.
     let tocEntries: [TOCEntry]
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onNavigate: (Locator) -> Void
     let onDismiss: () -> Void
 
@@ -66,7 +66,7 @@ struct HighlightsSheet: View {
         bookFingerprintKey: String,
         modelContainer: ModelContainer,
         tocEntries: [TOCEntry] = [],
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         initialFilter: HighlightsSheetFilter = .all,
         onNavigate: @escaping (Locator) -> Void,
         onDismiss: @escaping () -> Void

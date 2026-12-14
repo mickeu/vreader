@@ -254,7 +254,7 @@ struct AIReaderPanelDebugBridgeAIActionTests {
             chapterBounds: nil,
             format: .txt,
             onDismiss: {},
-            theme: .paper,
+            theme: .default,
             initialTab: .summarize
         )
         return PanelEnvironment(

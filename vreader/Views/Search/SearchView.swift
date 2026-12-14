@@ -26,7 +26,7 @@
 //
 // @coordinates-with SearchViewModel.swift, SearchResultsGroupedList.swift,
 //   SearchResultRow.swift, SearchBar.swift, SearchViewActions.swift,
-//   SearchStateViews.swift, ReaderThemeV2.swift, Locator.swift
+//   SearchStateViews.swift, ReaderPalette.swift, Locator.swift
 
 import SwiftUI
 
@@ -37,7 +37,7 @@ struct SearchView: View {
     /// (feature #63). Defaults to `.paper` so callers / previews that
     /// omit it keep working — a strictly additive presentation input,
     /// not a behavioral change.
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
     let onNavigate: (Locator) -> Void
     let onDismiss: () -> Void
 

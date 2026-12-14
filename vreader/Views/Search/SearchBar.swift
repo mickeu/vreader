@@ -16,14 +16,14 @@
 //   so the field is ready for input as soon as the sheet opens.
 // - The clear button mutates `viewModel.query`; the static `clear(_:)`
 //   helper makes that mutation testable without rendering.
-// - Geometry / palette from `ReaderThemeV2` tokens — design parity with
+// - Geometry / palette from `ReaderPalette` tokens — design parity with
 //   the rest of the feature #60 v2 chrome.
 // - The text field and "Cancel" button each carry a >=44 pt `minHeight`
 //   tappable frame + rectangular content shape (Bug #224): SwiftUI sizes
 //   neither element to the HIG 44 pt touch-target minimum on its own.
 //
 // @coordinates-with: SearchView.swift, SearchViewModel.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-search.jsx`
 
 import SwiftUI
@@ -33,7 +33,7 @@ struct SearchBar: View {
     /// The search view-model whose `query` the field is bound to.
     @Bindable var viewModel: SearchViewModel
     /// Visual-identity-v2 theme tokens for the bar surface + ink.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Placeholder copy — the design's `Search {book title}`.
     let placeholder: String
     /// Runs when the "Cancel" button is tapped (dismisses the sheet).

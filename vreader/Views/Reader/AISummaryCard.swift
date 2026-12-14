@@ -16,7 +16,7 @@
 //   label ships as a fixed "Summary" (the AI-generated chapter title
 //   is a separate capability).
 //
-// @coordinates-with: AISummaryTabView.swift, ReaderThemeV2.swift,
+// @coordinates-with: AISummaryTabView.swift, ReaderPalette.swift,
 //   ReaderTypography.swift, ShareSheet.swift (ShareActivityView),
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
@@ -31,7 +31,7 @@ struct AISummaryCard: View {
     /// The generated summary text rendered in the card body.
     let summaryText: String
     /// Visual-identity-v2 theme tokens for the card surface + ink.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Feature #90 WI-3: how the summary is presented (original-only /
     /// target-only / interlinear). Drives the bilingual body switch.
     var displayMode: SummaryDisplayMode = .originalOnly
@@ -138,7 +138,7 @@ struct AISummaryCard: View {
     // MARK: - Palette
 
     /// The card's faint fill — the shared reader-sheet card wash
-    /// (`ReaderThemeV2.cardWashColor`). It used to be an accent tint, which made
+    /// (`ReaderPalette.cardWashColor`). It used to be an accent tint, which made
     /// the AI sheet the only panel whose cards carried a colour cast; the
     /// Contents / Notes rows carry no fill at all, and the Display panel's rows
     /// keep to a hairline, so this is the one panel that raises a card and it

@@ -64,7 +64,7 @@ struct MDRenderConfig: @unchecked Sendable, Equatable {
     var textColor: UIColor = .label
 
     /// Text color for secondary content (blockquote bodies). Feature
-    /// #60 WI-5: this carries `ReaderThemeV2.subColor` so blockquotes
+    /// #60 WI-5: this carries `ReaderPalette.subColor` so blockquotes
     /// pick up the per-theme alpha-blended dimmer-than-ink tint
     /// instead of the platform-default `.secondaryLabel`.
     /// Defaults to `.secondaryLabel` for backward compat with the
@@ -72,7 +72,7 @@ struct MDRenderConfig: @unchecked Sendable, Equatable {
     var secondaryColor: UIColor = .secondaryLabel
 
     /// Surface color for code-block backgrounds. Feature #60 WI-5:
-    /// this carries `ReaderThemeV2.paperColor` so fenced code blocks
+    /// this carries `ReaderPalette.paperColor` so fenced code blocks
     /// pick up the per-theme paper-stack surface instead of the
     /// platform-default `.secondarySystemBackground`. The result is
     /// a subtle elevated-surface tint that follows the active theme.
@@ -82,13 +82,13 @@ struct MDRenderConfig: @unchecked Sendable, Equatable {
     /// Feature #68: drop-cap color for chapter-start typography. Used
     /// only by `MDChapterStartDecorator`. Defaults to `.label` for
     /// back-compat with non-decorated render paths (tests/previews).
-    /// The live reader sets this to `ReaderThemeV2.accentColor`.
+    /// The live reader sets this to `ReaderPalette.accentColor`.
     var accentColor: UIColor = .label
 
     /// Feature #68: chapter-heading color for chapter-start typography.
     /// Used only by `MDChapterStartDecorator`'s leading-heading restyle.
     /// Defaults to `.secondaryLabel`. The live reader sets this to
-    /// `ReaderThemeV2.subColor`.
+    /// `ReaderPalette.subColor`.
     var chapterHeadingColor: UIColor = .secondaryLabel
     #endif
 

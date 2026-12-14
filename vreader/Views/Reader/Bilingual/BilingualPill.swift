@@ -28,7 +28,7 @@
 //   instead of a blank box (`BilingualLanguage.findOrDefault(key:)`).
 //
 // @coordinates-with: BilingualLanguage.swift, ReaderTopChrome.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-bilingual.jsx`
 
 import SwiftUI
@@ -38,7 +38,7 @@ import SwiftUI
 struct BilingualPill: View {
 
     /// Visual-identity-v2 theme tokens for the host book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Persisted target-language key (one of `BilingualLanguage.all`).
     /// Stale / unknown keys degrade to the first registered language

@@ -8,7 +8,7 @@
 // surface).
 //
 // @coordinates-with: ReaderContainerView.swift, ReaderNotifications.swift,
-//   BilingualSettingsEditRouter.swift, ReaderThemeV2.swift,
+//   BilingualSettingsEditRouter.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-bilingual-suite.jsx`
 
 import SwiftUI
@@ -16,7 +16,7 @@ import SwiftUI
 /// The feature-#99 re-translate confirmation banner.
 struct BilingualRetranslateBanner: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// The NEW target language's display name.
     let language: String
     /// The previous language (its cache survives — the sub line says so).
@@ -71,7 +71,7 @@ struct BilingualRetranslateBanner: View {
 /// top chrome, and auto-dismisses after ~4s (a newer apply restarts
 /// the clock).
 struct BilingualRetranslateBannerHost: ViewModifier {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let bookFingerprintKey: String
 
     /// The active banner's languages (new, previous); nil = hidden.

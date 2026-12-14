@@ -54,8 +54,8 @@ struct AISettingsSection: View {
 
     /// Keep the custom rows' text and switch-track tokens aligned with the
     /// system appearance used by the native Liquid Glass Form.
-    private var theme: ReaderThemeV2 {
-        colorScheme == .dark ? .dark : .paper
+    private var theme: ReaderPalette {
+        ReaderPalette.default
     }
 
     var body: some View {
@@ -148,7 +148,7 @@ struct AISettingsSection: View {
 /// WI-5 composition test can assert on the `spec` identity without
 /// reaching into private state.
 struct AISettingsProviderRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let spec: SettingsRowSpec
     let title: String
     let trailingValue: String

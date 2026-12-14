@@ -17,7 +17,7 @@
 //
 //  2. Composition — SwiftUI is forced to materialise `body` for
 //     representative original / translated / target-language inputs
-//     (empty, long, CJK, RTL) across every `ReaderThemeV2` case so a
+//     (empty, long, CJK, RTL) across every `ReaderPalette` case so a
 //     re-skin regression that traps the card under a particular theme
 //     or input is caught without a render pass.
 //
@@ -65,9 +65,9 @@ struct TranslationResultCardTests {
 
     @Test(
         "The card body builds for representative inputs across every theme",
-        arguments: ReaderThemeV2.allCases
+        arguments: [ReaderPalette.default]
     )
-    func cardBodyBuildsForEveryThemeAndInput(_ theme: ReaderThemeV2) {
+    func cardBodyBuildsForEveryThemeAndInput(_ theme: ReaderPalette) {
         // A re-skin regression that traps the card under a specific
         // theme/input combination (a token that traps, a layout that
         // crashes on empty text, a CJK/RTL wrapping fault) surfaces
@@ -97,7 +97,7 @@ struct TranslationResultCardTests {
                 originalText: "Original sentence.",
                 translatedText: "Translated sentence.",
                 targetLanguage: language,
-                theme: .paper
+                theme: .default
             )
             _ = card.body
         }
@@ -113,7 +113,7 @@ struct TranslationResultCardTests {
             originalText: "Original text waiting for a translation.",
             translatedText: "",
             targetLanguage: "Japanese",
-            theme: .dark
+            theme: .default
         )
         _ = card.body
     }
@@ -126,7 +126,7 @@ struct TranslationResultCardTests {
             originalText: "",
             translatedText: "翻译后的文本。",
             targetLanguage: "Chinese",
-            theme: .sepia
+            theme: .default
         )
         _ = card.body
     }
@@ -143,7 +143,7 @@ struct TranslationResultCardTests {
             originalText: long,
             translatedText: long,
             targetLanguage: "French",
-            theme: .oled
+            theme: .default
         )
         _ = card.body
     }
@@ -158,7 +158,7 @@ struct TranslationResultCardTests {
             translatedText: "凡是有钱的单身汉，总想娶位太太，"
                 + "这已经成了一条举世公认的真理。",
             targetLanguage: "Chinese",
-            theme: .photo
+            theme: .default
         )
         _ = card.body
     }
@@ -170,7 +170,7 @@ struct TranslationResultCardTests {
             originalText: "It is a truth universally acknowledged.",
             translatedText: "إنها حقيقة معترف بها عالميًا.",
             targetLanguage: "Arabic",
-            theme: .paper
+            theme: .default
         )
         _ = card.body
     }
@@ -191,7 +191,7 @@ struct TranslationResultCardTests {
             originalText: "x",
             translatedText: "y",
             targetLanguage: "Chinese",
-            theme: .paper
+            theme: .default
         )
         _ = card.body
         // If a Speak/Notes parameter were added without a default the

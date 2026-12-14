@@ -49,10 +49,10 @@ struct ReaderBottomOverlay: View {
 
     // MARK: - Theme Colors
 
-    // Feature #60 WI-11: `theme` is `ReaderThemeV2`; `subColor` is the
-    // V2 token for secondary text. Fallback uses `ReaderThemeV2.default`.
+    // Feature #60 WI-11: `theme` is `ReaderPalette`; `subColor` is the
+    // V2 token for secondary text. Fallback uses `ReaderPalette.default`.
     private var secondaryColor: Color {
-        Color(settingsStore?.effectiveTheme(for: colorScheme).subColor ?? ReaderThemeV2.default.subColor)
+        Color(settingsStore?.effectiveTheme(for: colorScheme).subColor ?? ReaderPalette.default.subColor)
     }
 
     // MARK: - Formatting

@@ -56,7 +56,7 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
     let bilingualCommander: ReadiumBilingualCommander
     /// WI-7 photo/custom-background compositing: when true, the navigator
     /// container view is forced `.clear` (Readium's spine WebViews are already
-    /// clear) so the `ThemeBackgroundView` composited behind the navigator in the
+    /// clear) so the `system background` composited behind the navigator in the
     /// host shows through. Paired with a NIL `EPUBPreferences.backgroundColor`
     /// (no `--USER__backgroundColor` body rule injected). Default `false` keeps
     /// the opaque theme-color path unchanged.
@@ -156,7 +156,7 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
                 spineHrefs: publication.readingOrder.map(\.href)
             )
             // WI-7: make the navigator container transparent so a composited
-            // ThemeBackgroundView shows through. Internal spine WebViews are
+            // system background shows through. Internal spine WebViews are
             // created lazily as spine items load, so `updateUIViewController`
             // re-applies as they appear.
             Self.applyTransparency(transparentBackground, to: navigator)
@@ -263,7 +263,7 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
     /// painted `settings.effectiveBackgroundColor.uiColor` on every preference
     /// submit (`EPUBNavigatorViewController` `apply(settings:)`). When a nil
     /// `backgroundColor` pref is in play that swatch is the theme color, which
-    /// would occlude the composited `ThemeBackgroundView` behind. SYMMETRIC
+    /// would occlude the composited `system background` behind. SYMMETRIC
     /// (Gate-4 audit Medium): when transparent, force the container view `.clear`;
     /// when opaque, restore `effectiveBackgroundColor` (the value Readium just
     /// re-applied via `submitPreferences`) + `isOpaque = true`, so a live disable

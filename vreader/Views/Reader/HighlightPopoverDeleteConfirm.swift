@@ -10,7 +10,7 @@
 // vreader-highlight-popover.jsx` (`HPDeleteConfirm`).
 //
 // @coordinates-with: HighlightActionCardView.swift, HighlightActionCardSubviews.swift,
-//   HighlightPopoverAction.swift, ReaderThemeV2.swift
+//   HighlightPopoverAction.swift, ReaderPalette.swift
 
 #if canImport(UIKit)
 import SwiftUI
@@ -18,7 +18,7 @@ import UIKit
 
 /// Inline delete-confirmation — replaces the color + action rows.
 struct HighlightPopoverDeleteConfirm: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onAction: (HighlightPopoverAction) -> Void
 
     private var dangerColor: Color {

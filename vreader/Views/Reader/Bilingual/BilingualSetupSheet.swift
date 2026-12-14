@@ -19,7 +19,7 @@
 //   the sibling.
 //
 // @coordinates-with: BilingualLanguage.swift, ReaderSheetChrome.swift,
-//   ReaderThemeV2.swift, ChapterTranslationService.swift
+//   ReaderPalette.swift, ChapterTranslationService.swift
 //   (`TranslationGranularity`), BilingualReadingViewModel.swift,
 //   BilingualSetupSheet+Sections.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-bilingual.jsx`
@@ -44,7 +44,7 @@ enum BilingualSetupSheetMode: Equatable, Sendable {
 struct BilingualSetupSheet: View {
 
     /// Visual-identity-v2 theme tokens for the active book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Mutable state — written by user taps, observed by the host on
     /// confirm.

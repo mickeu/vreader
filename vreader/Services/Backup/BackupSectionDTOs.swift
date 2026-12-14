@@ -139,10 +139,7 @@ enum BackupDefaultsValue: Codable, Sendable, Equatable {
 /// and these constants need to be reachable from non-isolated contexts.
 enum BackupSettingsKeys {
     static let all: [String] = [
-        "readerTheme",
         "readerTypography",
-        "readerUseCustomBackground",
-        "reader.background.opacity",
         "readerEPUBLayout",
         "reader.auto.page.turn",
         "reader.auto.page.turn.interval",

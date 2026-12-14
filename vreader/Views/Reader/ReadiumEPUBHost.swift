@@ -10,7 +10,7 @@
 // theme/font mapping — the body reads `ReaderSettingsStore.theme` +
 // `.typography` + `.epubLayout`, recomputes `EPUBPreferences` on any change, and
 // the representable re-submits them to the navigator. WI-7 photo/custom-bg
-// compositing layers `ThemeBackgroundView` behind the navigator — wrapper +
+// compositing layers `system background` behind the navigator — wrapper +
 // reload observers in `ReadiumEPUBHost+Background`. WI-8 highlight restore +
 // create (selection → designed color popover → decoration) lives in
 // `ReadiumEPUBHost+Highlights`. Loading + error states reuse the existing
@@ -191,14 +191,6 @@ struct ReadiumEPUBHost: View {
     /// host tears down inside the settle window. See `cancelBilingualRestoreReassert`.
     @State var bilingualRestoreReassertTask: Task<Void, Never>?
 
-    /// WI-7 photo/custom-background compositing: tracks whether a decorative
-    /// background image is stored for the current theme. Reloaded on appear and
-    /// whenever the theme / custom-background toggle / revision changes (mirrors
-    /// `ThemeBackgroundView`'s own reload triggers). Drives both the
-    /// `ThemeBackgroundView` composition and the transparent-navigator decision.
-    /// Non-`private` so the `+Background` extension's reload helper can write it.
-    @State var hasBackgroundImage = false
-
     // MARK: - WI-10b TTS speaking-position follow (wiring in `+TTSFollow`)
 
     /// Per-spine offset table (offset→href+fraction); throttle cursor. See `+TTSFollow`.
@@ -219,8 +211,8 @@ struct ReadiumEPUBHost: View {
 
     var body: some View {
         // WI-7: compose the decorative background BEHIND the navigator, mirroring
-        // the legacy `ReaderContainerView` (`ZStack { if useCustomBackground {
-        // ThemeBackgroundView }; reader }`). When transparency is active the
+        // the legacy `ReaderContainerView` (`ZStack { if removedBackgroundImage {
+        // system background }; reader }`). When transparency is active the
         // navigator renders clear-bodied over this layer. The compositing
         // wrapper + reload observers live in `ReadiumEPUBHost+Background` for the
         // 300-line budget; bilingual body modifiers live in `bilingualSurfaces`.

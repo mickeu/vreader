@@ -19,30 +19,6 @@ import Foundation
 @MainActor
 struct LibraryShellTokensTests {
 
-    // MARK: - Shell background (design `#f7f4ee`)
-
-    @Test("Shell background is the design warm paper #f7f4ee")
-    func shellBackgroundMatchesDesign() {
-        assertColor(LibraryCardTokens.shellBackground,
-                    rgb: (0xf7, 0xf4, 0xee))
-    }
-
-    @Test("Shell background differs from the reader paper stop")
-    func shellBackgroundDistinctFromReaderPaper() {
-        // The file header documents the Library shell (#f7f4ee) is a
-        // different shade from `ReaderThemeV2.paper` (#f4eee0). Pin the
-        // distinction so a future refactor doesn't collapse them.
-        let shell = LibraryCardTokens.shellBackground
-            .resolve(in: EnvironmentValues())
-        let readerPaper = ReaderThemeV2.paper.backgroundColor
-        var rpR: CGFloat = 0, rpG: CGFloat = 0, rpB: CGFloat = 0, rpA: CGFloat = 0
-        readerPaper.getRed(&rpR, green: &rpG, blue: &rpB, alpha: &rpA)
-        let differs = abs(Double(shell.red) - Double(rpR)) > 0.001
-            || abs(Double(shell.green) - Double(rpG)) > 0.001
-            || abs(Double(shell.blue) - Double(rpB)) > 0.001
-        #expect(differs)
-    }
-
     // MARK: - Title typography (design 36pt Source Serif 4)
 
     @Test("Library title uses the design 36pt size")

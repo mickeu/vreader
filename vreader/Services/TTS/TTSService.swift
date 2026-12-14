@@ -38,7 +38,7 @@ final class TTSService: NSObject {
     /// macro rewrites the property into a computed accessor over a backing
     /// store, so the `didSet`'s self-assignment re-enters the synthesized
     /// setter) → stack overflow. The `get`/`set` form clamps in `set` with no
-    /// observer re-entry — same pattern as `ReaderSettingsStore.backgroundOpacity`
+    /// observer re-entry — the same get/set-without-didSet pattern.
     /// and the Bug #222 fix for `ReaderSettingsStore.autoPageTurnInterval`.
     var rate: Float {
         get { _rate }

@@ -79,35 +79,6 @@ struct EPUBWebViewBridgeScrollBackgroundTests {
                 "Without a themed color, the helper must preserve the prior `.clear` behaviour so non-themed callers don't regress")
     }
 
-    @Test("light theme background flows through to the resolved color")
-    func lightThemeFlowsThrough() {
-        let color = EPUBWebViewBridge.scrollViewBackgroundColor(for: ReaderTheme.light.backgroundColor)
-        #expect(color == ReaderTheme.light.backgroundColor)
-    }
-
-    @Test("sepia theme background flows through — no white bleed in overscroll")
-    func sepiaThemeFlowsThrough() {
-        let color = EPUBWebViewBridge.scrollViewBackgroundColor(for: ReaderTheme.sepia.backgroundColor)
-        #expect(color == ReaderTheme.sepia.backgroundColor,
-                "Sepia overscroll must match the sepia page so the rubber-band area doesn't flash white")
-    }
-
-    @Test("dark theme background flows through — no white bleed in overscroll")
-    func darkThemeFlowsThrough() {
-        let color = EPUBWebViewBridge.scrollViewBackgroundColor(for: ReaderTheme.dark.backgroundColor)
-        #expect(color == ReaderTheme.dark.backgroundColor,
-                "Dark overscroll must match the dark page so the rubber-band area doesn't flash white")
-    }
-
-    @Test("themed backgrounds never resolve to .clear (would re-introduce the bug)")
-    func themedBackgroundsAreNotClear() {
-        for theme in ReaderTheme.allCases {
-            let color = EPUBWebViewBridge.scrollViewBackgroundColor(for: theme.backgroundColor)
-            #expect(color != .clear,
-                    "\(theme.rawValue) must not resolve to .clear — that's exactly the bug")
-        }
-    }
-
     @Test("an explicit non-nil color passes through unchanged")
     func explicitColorPassesThrough() {
         let custom = UIColor(red: 0.4, green: 0.2, blue: 0.6, alpha: 1.0)
@@ -135,12 +106,14 @@ struct EPUBWebViewBridgeScrollBackgroundTests {
         let scrollView = UIScrollView()
         scrollView.backgroundColor = .red  // Pre-existing value to confirm overwrite.
 
-        EPUBWebViewBridge.applyScrollViewBackground(to: scrollView, color: ReaderTheme.dark.backgroundColor)
-        #expect(scrollView.backgroundColor == ReaderTheme.dark.backgroundColor)
+        let pageColor = UIColor.systemBackground
+        EPUBWebViewBridge.applyScrollViewBackground(to: scrollView, color: pageColor)
+        #expect(scrollView.backgroundColor == pageColor)
 
-        EPUBWebViewBridge.applyScrollViewBackground(to: scrollView, color: ReaderTheme.sepia.backgroundColor)
-        #expect(scrollView.backgroundColor == ReaderTheme.sepia.backgroundColor,
-                "Subsequent calls must overwrite the prior value — supports live theme switch")
+        let otherColor = UIColor.secondarySystemBackground
+        EPUBWebViewBridge.applyScrollViewBackground(to: scrollView, color: otherColor)
+        #expect(scrollView.backgroundColor == otherColor,
+                "Subsequent calls must overwrite the prior value — supports live background switch")
     }
 
     @MainActor
@@ -365,7 +338,7 @@ struct EPUBWebViewBridgeInitialContentOffsetTests {
 struct EPUBWebViewBridgeContinuousThemeReinjectTests {
 
     private func css(fontSizePx: Double) -> String {
-        // Minimal stand-in for `ReaderThemeV2.epubOverrideCSS` output: the part
+        // Minimal stand-in for `ReaderPalette.epubOverrideCSS` output: the part
         // that matters for the decision is the `#vreader-theme` style wrapper
         // carrying a `font-size` rule that the slider mutates.
         "<style id=\"vreader-theme\">html, body { font-size: \(fontSizePx)px !important; }</style>"

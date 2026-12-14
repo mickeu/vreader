@@ -22,7 +22,7 @@
 //
 // @coordinates-with: AITranslationViewModel.swift,
 //   TranslateLanguageRail.swift, TranslationResultCard.swift,
-//   ReaderThemeV2.swift, AIReaderPanel.swift,
+//   ReaderPalette.swift, AIReaderPanel.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -46,7 +46,7 @@ struct TranslationPanel: View {
     /// Visual-identity-v2 theme tokens for the panel surface + ink.
     /// Defaults to `.paper` so existing callers / previews that omit it
     /// keep working (the change is additive).
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
 
     var body: some View {
         VStack(spacing: 0) {

@@ -24,10 +24,10 @@ struct DiagnosticsLogView: View {
     /// what's on screen. `nil` until the first prepare completes.
     @State private var exportURL: URL?
 
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
 
     init(
-        theme: ReaderThemeV2 = .paper,
+        theme: ReaderPalette = .default,
         viewModel: DiagnosticsLogViewModel = DiagnosticsLogViewModel()
     ) {
         self.theme = theme
@@ -199,7 +199,7 @@ struct DiagnosticsLogView: View {
 
 /// The default + filtered empty states (design `DiagEmpty`).
 struct DiagnosticsEmptyState: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let filtered: Bool
     let onClearFilters: () -> Void
 

@@ -15,7 +15,7 @@
 // drives the same inject→render→style path a real translation block would.
 //
 // @coordinates-with vreader/Views/Reader/Bilingual/EPUBBilingualJS.swift,
-//   vreader/Models/ReaderThemeV2+EPUBCSS.swift
+//   vreader/Models/ReaderPalette+EPUBCSS.swift
 
 #if canImport(WebKit)
 import Testing
@@ -42,7 +42,7 @@ struct BilingualCSSRenderIntegrationTests {
 
     /// Loads `html`, injects the production bilingual style JS for `theme`, then
     /// reads back `readback` (a single JS expression) from the live document.
-    private func renderAndRead(theme: ReaderThemeV2, readback: String) async throws -> String? {
+    private func renderAndRead(theme: ReaderPalette, readback: String) async throws -> String? {
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let delegate = LoadWaiter()
         webView.navigationDelegate = delegate
@@ -57,7 +57,7 @@ struct BilingualCSSRenderIntegrationTests {
     @Test("the injected <style id=vreader-bilingual-style> is present after injection")
     func styleElementInjected() async throws {
         let count = try await renderAndRead(
-            theme: .paper,
+            theme: .default,
             readback: "document.querySelectorAll('#vreader-bilingual-style').length")
         #expect(count == "1", "the production JS must inject exactly one bilingual <style> element")
     }
@@ -68,7 +68,7 @@ struct BilingualCSSRenderIntegrationTests {
         // -webkit-text-size-adjust scaling both equally (the absolute px shifts, the
         // 0.88 ratio is preserved). The bug was "no smaller size"; the ratio proves it.
         let ratio = try await renderAndRead(
-            theme: .paper,
+            theme: .default,
             readback: "(parseFloat(getComputedStyle(document.getElementById('bi')).fontSize) / parseFloat(getComputedStyle(document.getElementById('plain')).fontSize)).toFixed(2)")
         #expect(ratio == "0.88",
                 "the .vreader-bilingual block must render at 0.88× the plain sibling (smaller), not plain body size")
@@ -77,21 +77,21 @@ struct BilingualCSSRenderIntegrationTests {
     @Test("the bilingual block has the 2px solid accent LEFT BORDER")
     func blockHasAccentLeftBorder() async throws {
         let width = try await renderAndRead(
-            theme: .paper, readback: "getComputedStyle(document.getElementById('bi')).borderLeftWidth")
+            theme: .default, readback: "getComputedStyle(document.getElementById('bi')).borderLeftWidth")
         #expect(width == "2px", "the accent left border must be 2px (was absent pre-fix)")
         let style = try await renderAndRead(
-            theme: .paper, readback: "getComputedStyle(document.getElementById('bi')).borderLeftStyle")
+            theme: .default, readback: "getComputedStyle(document.getElementById('bi')).borderLeftStyle")
         #expect(style == "solid", "the left border must be solid")
         // The plain sibling has no left border.
         let plainWidth = try await renderAndRead(
-            theme: .paper, readback: "getComputedStyle(document.getElementById('plain')).borderLeftWidth")
+            theme: .default, readback: "getComputedStyle(document.getElementById('plain')).borderLeftWidth")
         #expect(plainWidth == "0px", "the plain sibling has no left border — the affordance is unique to the translation")
     }
 
     @Test("the bilingual block is non-selectable (user-select: none)")
     func blockIsNonSelectable() async throws {
         let sel = try await renderAndRead(
-            theme: .paper,
+            theme: .default,
             readback: "(getComputedStyle(document.getElementById('bi')).webkitUserSelect || getComputedStyle(document.getElementById('bi')).userSelect)")
         #expect(sel == "none", "translation blocks must be non-selectable (design intent)")
     }
@@ -99,11 +99,11 @@ struct BilingualCSSRenderIntegrationTests {
     @Test("the style holds across themes (sepia accent differs but the structure is styled)")
     func stylesUnderSepiaToo() async throws {
         let ratio = try await renderAndRead(
-            theme: .sepia,
+            theme: .default,
             readback: "(parseFloat(getComputedStyle(document.getElementById('bi')).fontSize) / parseFloat(getComputedStyle(document.getElementById('plain')).fontSize)).toFixed(2)")
         #expect(ratio == "0.88")
         let width = try await renderAndRead(
-            theme: .sepia, readback: "getComputedStyle(document.getElementById('bi')).borderLeftWidth")
+            theme: .default, readback: "getComputedStyle(document.getElementById('bi')).borderLeftWidth")
         #expect(width == "2px")
     }
 }

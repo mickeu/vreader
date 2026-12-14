@@ -9,10 +9,10 @@
 // its own rows, transcribed from `vreader-annotations.jsx`'s
 // `TOCSheetV2`.
 //
-// Both are pure `View`s taking a `ReaderThemeV2`; tapping calls the
+// Both are pure `View`s taking a `ReaderPalette`; tapping calls the
 // supplied jump closure. Each keeps a stable `accessibilityIdentifier`.
 //
-// @coordinates-with: TOCSheet.swift, ReaderThemeV2.swift, TOCEntry.swift,
+// @coordinates-with: TOCSheet.swift, ReaderPalette.swift, TOCEntry.swift,
 //   BookmarkRecord.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-annotations.jsx`
 
@@ -25,7 +25,7 @@ import SwiftUI
 /// The current-chapter row gets an `accent`-tinted background. JSX
 /// `TOCSheetV2` contents button.
 struct TOCContentsRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// 1-based chapter ordinal shown right-aligned.
     let chapterOrdinal: Int
     let title: String
@@ -41,7 +41,7 @@ struct TOCContentsRow: View {
     let onTap: () -> Void
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         chapterOrdinal: Int,
         title: String,
         matchRanges: [Range<String.Index>] = [],
@@ -73,7 +73,7 @@ struct TOCContentsRow: View {
         /// Row background fill — an accent tint when current, else clear.
         let background: Color
 
-        static func make(theme: ReaderThemeV2, isCurrent: Bool) -> Style {
+        static func make(theme: ReaderPalette, isCurrent: Bool) -> Style {
             Style(
                 titleColor: isCurrent ? theme.accentColor : theme.inkColor,
                 titleWeight: isCurrent ? .semibold : .regular,
@@ -185,7 +185,7 @@ extension TOCContentsRow {
         let hasBackgroundTint: Bool
     }
 
-    static func styleForTesting(theme: ReaderThemeV2, isCurrent: Bool) -> StyleProbe {
+    static func styleForTesting(theme: ReaderPalette, isCurrent: Bool) -> StyleProbe {
         let style = Style.make(theme: theme, isCurrent: isCurrent)
         return StyleProbe(
             foregroundUIColor: style.titleColor,
@@ -202,7 +202,7 @@ extension TOCContentsRow {
 /// preview, a `chapter · p. N · date` sub-line, and a trailing chevron.
 /// A 0.5pt hairline separates rows. JSX `TOCSheetV2` bookmark card.
 struct TOCBookmarkRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// 1-line italic preview — the bookmark title, or a fallback.
     let preview: String
     /// `chapter · p. N · date` sub-line, pre-composed by `TOCSheet`.
@@ -252,7 +252,7 @@ struct TOCBookmarkRow: View {
 /// list when the active chapter has been filtered OUT, so the current location
 /// stays reachable (the design's `PinnedCurrentRow`). Tapping navigates to it.
 struct PinnedCurrentRow: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let title: String
     /// 1-based page, nil for formats without a page concept.
     let page: Int?

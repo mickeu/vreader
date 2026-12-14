@@ -4,7 +4,7 @@
 // count. When all three are off, none of the reader's marks leave the device.
 //
 // @coordinates-with: ChatContextBar.swift, ChatSourceSelection.swift,
-//   ChatAnnotationCache.swift, ReaderThemeV2.swift,
+//   ChatAnnotationCache.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/chat-context-artboards.jsx`
 
 #if canImport(UIKit)
@@ -15,7 +15,7 @@ struct ChatSourcesMenu: View {
     let selection: ChatSourceSelection
     /// Per-book counts (notes / highlights / bookmarks).
     let counts: (notes: Int, highlights: Int, bookmarks: Int)
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Toggled a kind — returns the new selection.
     let onToggle: (ChatSourceSelection) -> Void
 

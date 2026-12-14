@@ -31,7 +31,6 @@
 //   interface honest about the two rendering paths.
 //
 // @coordinates-with: TypographySettings.swift (ReaderFontFamily),
-//   ReaderTheme.swift (cssFontStack legacy site — WI-4 will migrate),
 //   future WI-5/WI-6 consumers.
 
 import Foundation
@@ -104,10 +103,6 @@ enum ReaderTypography {
     /// registered with WebKit. CJK glyphs naturally fall through to the
     /// system CJK font (PingFang SC / Hiragino) because Latin-only faces
     /// have no CJK coverage.
-    ///
-    /// NOTE: `ReaderTheme.cssFontStack(for:)` (the legacy site) covers
-    /// the 3 historical families only. This new entry point covers all
-    /// 5; WI-4 will switch ReaderTheme to delegate here.
     static func cssFontStack(for family: ReaderFontFamily) -> String {
         switch family {
         case .system:

@@ -25,7 +25,7 @@
 //
 // @coordinates-with: AISummaryCard.swift,
 //   AIAssistantViewModel+BilingualSummary.swift, BilingualLanguage.swift,
-//   ReaderThemeV2.swift, ReaderTypography.swift,
+//   ReaderPalette.swift, ReaderTypography.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/bilingual-summarize-artboards.jsx`
 
 #if canImport(UIKit)

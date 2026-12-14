@@ -15,7 +15,7 @@
 // and the view builds for every theme.
 //
 // @coordinates-with: AnnotationsEmptyStateView.swift,
-//   AnnotationsEmptyStateArt.swift, ReaderThemeV2.swift
+//   AnnotationsEmptyStateArt.swift, ReaderPalette.swift
 
 import Testing
 import SwiftUI
@@ -27,7 +27,7 @@ struct AnnotationsEmptyStateViewTests {
 
     @Test("Builds for every theme")
     func buildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let view = AnnotationsEmptyStateView(
                 theme: theme,
                 accessibilityIdentifier: "tocEmptyState",
@@ -42,9 +42,9 @@ struct AnnotationsEmptyStateViewTests {
     @Test("hasCTA is false when no CTA closure is supplied")
     func hasCTAFalseWithoutClosure() {
         let view = AnnotationsEmptyStateView(
-            theme: .paper,
+            theme: .default,
             accessibilityIdentifier: "bookmarkEmptyState",
-            art: AnyView(EmptyBookmarkArt(theme: .paper)),
+            art: AnyView(EmptyBookmarkArt(theme: .default)),
             title: "No bookmarks yet",
             body: "Tap the bookmark icon to save your place."
         )
@@ -54,9 +54,9 @@ struct AnnotationsEmptyStateViewTests {
     @Test("hasCTA is true when a CTA label + closure are supplied")
     func hasCTATrueWithClosure() {
         let view = AnnotationsEmptyStateView(
-            theme: .paper,
+            theme: .default,
             accessibilityIdentifier: "tocEmptyState",
-            art: AnyView(EmptyTOCArt(theme: .paper)),
+            art: AnyView(EmptyTOCArt(theme: .default)),
             title: "No table of contents",
             body: "Use Search to jump to a passage.",
             ctaLabel: "Open Search",
@@ -70,9 +70,9 @@ struct AnnotationsEmptyStateViewTests {
     func ctaClosureInvoked() {
         var fired = false
         let view = AnnotationsEmptyStateView(
-            theme: .paper,
+            theme: .default,
             accessibilityIdentifier: "tocEmptyState",
-            art: AnyView(EmptyTOCArt(theme: .paper)),
+            art: AnyView(EmptyTOCArt(theme: .default)),
             title: "No table of contents",
             body: "Use Search to jump to a passage.",
             ctaLabel: "Open Search",
@@ -85,7 +85,7 @@ struct AnnotationsEmptyStateViewTests {
 
     @Test("Builds with a CTA for every theme")
     func buildsWithCTAForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let view = AnnotationsEmptyStateView(
                 theme: theme,
                 accessibilityIdentifier: "tocEmptyState",
@@ -106,15 +106,15 @@ struct AnnotationsEmptyStateViewTests {
         // XCUITest identifiers onto this view — the identifier must be a
         // configurable input the test can read back.
         let toc = AnnotationsEmptyStateView(
-            theme: .paper,
+            theme: .default,
             accessibilityIdentifier: "tocEmptyState",
-            art: AnyView(EmptyTOCArt(theme: .paper)),
+            art: AnyView(EmptyTOCArt(theme: .default)),
             title: "t", body: "b"
         )
         let bm = AnnotationsEmptyStateView(
-            theme: .paper,
+            theme: .default,
             accessibilityIdentifier: "bookmarkEmptyState",
-            art: AnyView(EmptyBookmarkArt(theme: .paper)),
+            art: AnyView(EmptyBookmarkArt(theme: .default)),
             title: "t", body: "b"
         )
         #expect(toc.accessibilityIdentifier == "tocEmptyState")
@@ -124,9 +124,9 @@ struct AnnotationsEmptyStateViewTests {
     @Test("Builds with a CJK title and body")
     func buildsWithCJKText() {
         let view = AnnotationsEmptyStateView(
-            theme: .dark,
+            theme: .default,
             accessibilityIdentifier: "highlightsEmptyState",
-            art: AnyView(EmptyHighlightsArt(theme: .dark)),
+            art: AnyView(EmptyHighlightsArt(theme: .default)),
             title: "暂无高亮或笔记",
             body: "长按任意段落即可高亮或添加笔记。"
         )
@@ -139,9 +139,9 @@ struct AnnotationsEmptyStateViewTests {
         // pin that they are carried onto the view, not dropped or
         // swapped (a value-type View's testable contract).
         let view = AnnotationsEmptyStateView(
-            theme: .sepia,
+            theme: .default,
             accessibilityIdentifier: "tocEmptyState",
-            art: AnyView(EmptyTOCArt(theme: .sepia)),
+            art: AnyView(EmptyTOCArt(theme: .default)),
             title: "No table of contents",
             body: "This book doesn't ship a TOC."
         )
@@ -156,9 +156,9 @@ struct AnnotationsEmptyStateViewTests {
         // "tap the visible CTA").
         var fired = false
         let view = AnnotationsEmptyStateView(
-            theme: .paper,
+            theme: .default,
             accessibilityIdentifier: "tocEmptyState",
-            art: AnyView(EmptyTOCArt(theme: .paper)),
+            art: AnyView(EmptyTOCArt(theme: .default)),
             title: "t", body: "b",
             ctaLabel: nil,
             onCTA: { fired = true }

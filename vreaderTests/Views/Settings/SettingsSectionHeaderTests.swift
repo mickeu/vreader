@@ -54,8 +54,8 @@ struct SettingsSectionHeaderTests {
 
     @Test("header resolves the theme `sub` token, NOT the system secondaryLabel")
     func resolvesSubTokenNotSystemDefault() {
-        let color = SettingsSectionHeader.color(for: .paper)
-        #expect(color == ReaderThemeV2.paper.subColor)
+        let color = SettingsSectionHeader.color(for: .default)
+        #expect(color == ReaderPalette.default.subColor)
         #expect(color != UIColor.secondaryLabel)
     }
 
@@ -64,8 +64,8 @@ struct SettingsSectionHeaderTests {
         // Feature #84 bumped the light-family `sub` token to ink@68%, so the
         // header (which reads `paper.subColor`) now clears full AA, not just
         // the project's 3.0 secondary self-bar.
-        let surface = ReaderThemeV2.paper.sheetSurfaceColor
-        let composited = composite(SettingsSectionHeader.color(for: .paper), over: surface)
+        let surface = ReaderPalette.default.sheetSurfaceColor
+        let composited = composite(SettingsSectionHeader.color(for: .default), over: surface)
         let ratio = contrastRatio(composited, surface)
         #expect(ratio >= 4.5, "Settings header sub token \(ratio) must clear WCAG AA 4.5 over the sheet")
     }
@@ -75,7 +75,7 @@ struct SettingsSectionHeaderTests {
         // The pinned-cream sheet over which a Dark-Mode `secondaryLabel` (light
         // gray) renders ~1.07:1 — far below the bar. This documents WHY the plain
         // Section header was illegible, and that the sub token is a real fix.
-        let surface = ReaderThemeV2.paper.sheetSurfaceColor
+        let surface = ReaderPalette.default.sheetSurfaceColor
         let darkSecondary = UIColor.secondaryLabel.resolvedColor(
             with: UITraitCollection(userInterfaceStyle: .dark)
         )

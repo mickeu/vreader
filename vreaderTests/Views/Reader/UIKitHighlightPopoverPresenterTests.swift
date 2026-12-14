@@ -44,7 +44,7 @@ struct UIKitHighlightPopoverPresenterTests {
         )
     }
 
-    private func theme() -> ReaderThemeV2 { .paper }
+    private func theme() -> ReaderPalette { .default }
 
     /// Builds a key `UIWindow` with a root `UIViewController` whose view hosts
     /// `anchorView` — so `anchorView.nearestViewController` resolves and the

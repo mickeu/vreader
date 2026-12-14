@@ -317,47 +317,19 @@ final class RealDebugBridgeContext: DebugBridgeContext {
         log.info("open: posted navigate-to-locator seek for resolved position")
     }
 
-    /// Set reader theme + optional font size. Mutates a transient
-    /// ReaderSettingsStore whose `didSet` observers persist to
-    /// UserDefaults; the change takes effect when the next reader opens.
-    /// (A live reader's @State store won't see the update until
+    /// Set the reader font size. `mode` is accepted for grammar
+    /// compatibility and ignored: the reader follows the device appearance.
+    /// Mutates a transient ReaderSettingsStore whose `didSet` observers
+    /// persist to UserDefaults; the change takes effect when the next reader
+    /// opens. (A live reader's @State store won't see the update until
     /// reopen — out of scope for v0.)
     func theme(mode: DebugCommand.ThemeMode, fontSize: Int?) async throws {
         let store = ReaderSettingsStore(defaults: userDefaults)
-        // Feature #60 WI-11: `store.theme` is `ReaderThemeV2`'s 5-theme
-        // palette. `ThemeMode` maps 1:1 to `ReaderThemeV2`, with `.light`
-        // kept as a backward-compatible alias for `.paper` (bug #206).
-        let target: ReaderThemeV2
-        switch mode {
-        case .dark:  target = .dark
-        case .light: target = .paper
-        case .paper: target = .paper
-        case .sepia: target = .sepia
-        case .oled:  target = .oled
-        case .photo: target = .photo
-        }
-        if store.theme != target {
-            store.theme = target
-        }
         if let fontSize {
             var typography = store.typography
             typography.fontSize = Double(fontSize)
             store.typography = typography
         }
-        // Bug #144: this short-lived store wrote to UserDefaults but
-        // didn't propagate to the active reader's @State-owned settings
-        // store. Post a notification so live readers can re-apply the
-        // new theme without an app relaunch.
-        var userInfo: [AnyHashable: Any] = ["mode": target.rawValue]
-        if let fontSize {
-            userInfo["fontSize"] = fontSize
-        }
-        NotificationCenter.default.post(
-            name: .debugBridgeThemeChanged,
-            object: nil,
-            userInfo: userInfo
-        )
-        log.info("theme: mode=\(target.rawValue, privacy: .public) fontSize=\(fontSize.map(String.init) ?? "unchanged", privacy: .public)")
     }
 
     // settle/settleWithTimeout/settleTimeoutSeconds → +Settle.swift

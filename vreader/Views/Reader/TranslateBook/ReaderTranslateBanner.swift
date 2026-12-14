@@ -7,7 +7,7 @@
 // (`ReaderTranslateBanner`).
 //
 // @coordinates-with: BookTranslationViewModel.swift,
-//   BookTranslationProgress.swift, ReaderThemeV2.swift,
+//   BookTranslationProgress.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-translate-book.jsx`
 
 #if canImport(UIKit)
@@ -20,7 +20,7 @@ struct ReaderTranslateBanner: View {
     /// Latest progress snapshot for the open book.
     let progress: BookTranslationProgress
     let targetLanguageLabel: String
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Tap the banner body — host opens the status sheet.
     let onOpen: () -> Void

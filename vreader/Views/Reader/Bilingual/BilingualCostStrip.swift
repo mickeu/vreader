@@ -8,7 +8,7 @@
 // new-language sub keeps the behavioral copy only.
 //
 // @coordinates-with: BilingualSetupSheet+EditMode.swift,
-//   BilingualSettingsEditModel.swift, ReaderThemeV2.swift,
+//   BilingualSettingsEditModel.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-bilingual-suite.jsx`
 
 import SwiftUI
@@ -16,7 +16,7 @@ import SwiftUI
 /// The edit-frame cost strip. Copy is pinned by tests.
 struct BilingualCostStrip: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let kind: BilingualSettingsEditModel.StripKind
     /// The draft language's display name (used by the new-language head).
     let languageDisplay: String

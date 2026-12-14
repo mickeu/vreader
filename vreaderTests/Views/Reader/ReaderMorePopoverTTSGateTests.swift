@@ -135,7 +135,7 @@ struct ReaderMorePopoverTTSGateTests {
     @MainActor
     private func makePopover(capabilities: FormatCapabilities?) -> ReaderMorePopover {
         ReaderMorePopover(
-            theme: .paper,
+            theme: .default,
             ttsPlaying: false,
             autoTurnOn: false,
             autoTurnInterval: 5,

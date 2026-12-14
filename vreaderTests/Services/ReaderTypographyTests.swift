@@ -26,7 +26,7 @@
 //   - `.system`       → `.systemFont` (existing; preserved)
 //
 // @coordinates-with: TypographySettings.swift (ReaderFontFamily),
-//   ReaderTheme.swift (cssFontStack), project.yml (UIAppFonts).
+//   project.yml (UIAppFonts).
 
 #if canImport(UIKit)
 import Testing

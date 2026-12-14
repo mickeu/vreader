@@ -52,8 +52,8 @@ struct GlassSettingsSection<Content: View>: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private var theme: ReaderThemeV2 {
-        colorScheme == .dark ? .dark : .paper
+    private var theme: ReaderPalette {
+        ReaderPalette.default
     }
 }
 

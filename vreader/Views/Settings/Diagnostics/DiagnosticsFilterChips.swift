@@ -14,7 +14,7 @@ import SwiftUI
 /// One filter chip — a pill with an optional count. Active chips invert to the
 /// `tint` (or theme ink) fill; inactive chips are an outlined `sub` pill.
 struct DiagnosticsChip: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let label: String
     let count: Int?
     let isActive: Bool
@@ -64,7 +64,7 @@ struct DiagnosticsChip: View {
 /// The level + category chip rows.
 struct DiagnosticsFilterBar: View {
     @Bindable var viewModel: DiagnosticsLogViewModel
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     private var errorTint: Color {
         DiagnosticsLevelTint.error.color(isDark: theme.isDark, neutral: Color(theme.subColor))

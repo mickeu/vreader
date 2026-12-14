@@ -3,7 +3,7 @@
 // for the ~300-line file budget.
 //
 // @coordinates-with: ReaderTopChrome.swift, BilingualPill.swift,
-//   ReaderThemeV2.swift
+//   ReaderPalette.swift
 
 import SwiftUI
 
@@ -12,7 +12,7 @@ import SwiftUI
 /// a 2pt ring at hex-55 alpha (33%) while the finger is down; the
 /// pill's own hex-1a (10%) background shows through at rest.
 struct BilingualPillButtonStyle: ButtonStyle {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

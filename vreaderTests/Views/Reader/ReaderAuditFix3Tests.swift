@@ -4,11 +4,10 @@
 // Issue 7: PDF uses cancellable DispatchWorkItem for selection clear timer.
 // Issue 8: TXT programmatic scroll guard uses a counter, not a boolean.
 // Issue 9: EPUB bottom overlay VStack uses spacing: 0 (build-only, no unit test needed).
-// Issue 10: ReaderTheme epubOverrideCSS uses broad selector for font-size inheritance.
 //
 // @coordinates-with: EPUBHighlightBridge.swift, PDFViewBridge.swift,
 //   PDFReaderContainerView.swift, TXTTextViewBridge.swift,
-//   EPUBReaderContainerView.swift, ReaderTheme.swift
+//   EPUBReaderContainerView.swift
 
 #if canImport(UIKit)
 import Testing
@@ -164,45 +163,4 @@ struct TXTSearchHighlightGatingTests {
     }
 }
 
-// MARK: - Issue 10: ReaderTheme broad font-size override
-
-@Suite("AuditFix3 — Issue 10: ReaderTheme broad font-size CSS")
-struct ReaderThemeBroadFontSizeTests {
-
-    @Test("epubOverrideCSS covers headings via wildcard or explicit list")
-    func cssCoversHeadings() {
-        let css = ReaderTheme.light.epubOverrideCSS(fontSize: 18)
-        let coversAll = css.contains("body *")
-            || (css.contains("h1") && css.contains("h2") && css.contains("h3"))
-        #expect(coversAll, "CSS must cover all text elements (including headings) via broad selector")
-    }
-
-    @Test("epubOverrideCSS excludes headings from font-size: inherit")
-    func cssExcludesHeadingsFromInherit() {
-        let css = ReaderTheme.light.epubOverrideCSS(fontSize: 18)
-        let hasRevertRule = css.contains("h1") && css.contains("revert")
-        let headingsNotInInheritRule = !css.contains("h1,") || css.contains("h1 { font-size: revert")
-            || css.contains("h1,h2,h3,h4,h5,h6")
-        #expect(hasRevertRule || headingsNotInInheritRule,
-                "Headings must be excluded from font-size: inherit or have a revert rule")
-    }
-
-    @Test("epubOverrideCSS covers pre and code elements")
-    func cssCoversPreAndCode() {
-        let css = ReaderTheme.light.epubOverrideCSS(fontSize: 18)
-        let coversPre = css.contains("pre") || css.contains("body *")
-        let coversCode = css.contains("code") || css.contains("body *")
-        #expect(coversPre, "CSS must cover <pre> elements")
-        #expect(coversCode, "CSS must cover <code> elements")
-    }
-
-    @Test("epubOverrideCSS all themes have broad coverage")
-    func allThemesBroadCoverage() {
-        for theme in ReaderTheme.allCases {
-            let css = theme.epubOverrideCSS(fontSize: 18)
-            let hasBroad = css.contains("body *") || css.contains("pre") || css.contains("code")
-            #expect(hasBroad, "\(theme.rawValue) must have broad font-size coverage")
-        }
-    }
-}
 #endif

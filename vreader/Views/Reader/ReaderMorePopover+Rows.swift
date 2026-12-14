@@ -5,7 +5,7 @@
 // feature-99 cluster pushed it over.
 //
 // @coordinates-with: ReaderMorePopover.swift, ReaderMoreMenuRow.swift,
-//   ReaderMoreMenuBilingualContext.swift, ReaderThemeV2.swift
+//   ReaderMoreMenuBilingualContext.swift, ReaderPalette.swift
 
 #if canImport(UIKit)
 import SwiftUI

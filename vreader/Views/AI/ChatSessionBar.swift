@@ -8,7 +8,7 @@
 // layout priority so it never gets pushed off), an accent-green compose plus.
 // Mirrors ChatContextBar's theming idiom (Color(theme.ruleColor) etc.).
 //
-// @coordinates-with: AIChatView.swift, AIChatViewModel.swift, ReaderThemeV2.swift,
+// @coordinates-with: AIChatView.swift, AIChatViewModel.swift, ReaderPalette.swift,
 //   ChatContextBar.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/session-switcher-artboards.jsx`
 
@@ -23,7 +23,7 @@ struct ChatSessionBar: View {
     /// Whether the Conversations switcher is currently open (drives the title
     /// pill's wash + chevron rotation).
     let isOpen: Bool
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Tapped the title pill (opens the Conversations switcher — WI-5).
     let onTitleTap: () -> Void
     /// Tapped "New" (starts a fresh conversation).

@@ -8,7 +8,7 @@
 // and a close button.
 //
 // @coordinates-with: AIReaderPanel.swift, AIProviderPicker.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -17,7 +17,7 @@ import SwiftUI
 /// The AI sheet's design header row (feature #60 WI-10).
 struct AIReaderPanelHeader: View {
     /// Visual-identity-v2 theme tokens for the header.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// The feature-#50 in-reader provider picker's view model.
     @Bindable var providerPickerViewModel: AIProviderPickerViewModel
     /// Sheet-dismiss action.

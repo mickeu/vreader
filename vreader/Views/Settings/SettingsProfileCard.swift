@@ -36,7 +36,7 @@
 //   composition test asserts them without a render path.
 //
 // @coordinates-with: SettingsHeaderViewModel.swift, SettingsView.swift,
-//   ReadingTimeFormatter.swift, ReaderTypography.swift, ReaderThemeV2.swift,
+//   ReadingTimeFormatter.swift, ReaderTypography.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-profile-stats.jsx`
 
 import SwiftUI
@@ -48,7 +48,7 @@ struct SettingsProfileCard: View {
     /// A) never shows a user name.
     static var headerText: String { L10n.text("settings.your.library") }
 
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
     private let bookCount: Int
     private let monthReadingSeconds: Int
     private let onOpenStats: () -> Void
@@ -59,7 +59,7 @@ struct SettingsProfileCard: View {
     ///   - monthReadingSeconds: this calendar month's reading seconds.
     ///   - onOpenStats: invoked when the Stats pill is tapped.
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         bookCount: Int,
         monthReadingSeconds: Int,
         onOpenStats: @escaping () -> Void
@@ -186,7 +186,7 @@ enum SettingsProfileCardColors {
 /// vertical bars of staggered height, mirroring the `<svg>` in
 /// `ProfileCardLibrary`.
 private struct ThreeBookSpineGlyph: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     var body: some View {
         // The design SVG is 22×26 with three rects:

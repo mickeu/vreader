@@ -59,7 +59,7 @@ struct HighlightsSheetDeleteTests {
     private func makeSheet(key: String, container: ModelContainer) -> HighlightsSheet {
         HighlightsSheet(
             bookFingerprintKey: key, modelContainer: container,
-            theme: .paper, initialFilter: .all,
+            theme: .default, initialFilter: .all,
             onNavigate: { _ in }, onDismiss: {}
         )
     }
@@ -120,7 +120,7 @@ struct HighlightsSheetDeleteTests {
     func actionMenuBuildsBothKinds() {
         for kind in [NotesActionKind.highlight, .standalone] {
             let menu = NotesActionMenu(
-                theme: .paper, kind: kind,
+                theme: .default, kind: kind,
                 onEdit: {}, onCopy: {}, onDelete: {}
             )
             _ = menu.body
@@ -180,7 +180,7 @@ struct HighlightsSheetDeleteTests {
     @Test("The sheet body builds with the delete affordance for every theme")
     func bodyBuildsWithAffordanceEveryTheme() async throws {
         let s = try await seed()
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let sheet = HighlightsSheet(
                 bookFingerprintKey: s.key, modelContainer: s.container,
                 theme: theme, initialFilter: .all,
@@ -203,7 +203,7 @@ struct HighlightsSheetDeleteTests {
         let record = hVM.highlights.first { $0.highlightId == s.highlightIds[0] }!
         let sheet = HighlightsSheet(
             bookFingerprintKey: s.key, modelContainer: s.container,
-            theme: .paper, initialFilter: .all,
+            theme: .default, initialFilter: .all,
             onNavigate: { navigated = $0 }, onDismiss: { dismissed = true }
         )
         sheet.edit(.highlight(record))

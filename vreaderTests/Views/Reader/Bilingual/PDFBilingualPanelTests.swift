@@ -10,7 +10,7 @@
 //
 // @coordinates-with: PDFBilingualPanel.swift,
 //   PDFBilingualPanelState.swift, BilingualPill.swift,
-//   BilingualLanguage.swift, ReaderThemeV2.swift
+//   BilingualLanguage.swift, ReaderPalette.swift
 
 import Testing
 import Foundation

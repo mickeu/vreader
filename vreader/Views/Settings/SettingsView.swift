@@ -85,12 +85,12 @@ struct SettingsView: View {
     /// A semantic theme only for components that require a theme token. It
     /// follows the current system appearance, so its foreground tokens retain
     /// contrast on the native Form/Liquid Glass surface.
-    private var theme: ReaderThemeV2 {
-        colorScheme == .dark ? .dark : .paper
+    private var theme: ReaderPalette {
+        ReaderPalette.default
     }
 
     /// The resolved Settings theme exposed to the stats-sheet extension.
-    var paperTheme: ReaderThemeV2 { theme }
+    var paperTheme: ReaderPalette { theme }
 
     /// The section labels this view declares *directly*, in render
     /// order — exposed for the WI-10 composition test. The design

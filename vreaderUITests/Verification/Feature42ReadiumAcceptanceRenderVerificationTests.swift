@@ -210,31 +210,6 @@ final class Feature42ReadiumAcceptanceRenderVerificationTests: XCTestCase {
                        "reopened position should restore to the saved chapter 2 (VReaderLocator round-trip)")
     }
 
-    // MARK: - Criterion 8 — Photo background renders transparent
-
-    /// `.photo` theme: the spine `body` background is transparent so a photo can
-    /// composite through (criterion 8). NOTE (host-observed): with `theme=photo`
-    /// but NO stored custom-background image, the `html:root` element keeps the
-    /// photo theme's solid tone — the full `html:root,body{background:transparent}`
-    /// compositing only activates once `ThemeBackgroundStore` has an image (set
-    /// via the picker — a gesture/CU path, documented partial). The compositing
-    /// CSS + the `hasBackgroundImage` decision are unit-covered
-    /// (`ReadiumReaderCoordinator+Transparency`). This CU-free test asserts the
-    /// body-layer transparency, the part reachable without a stored image.
-    func test_c8_photoBackground_bodyTransparent() throws {
-        try XCTSkipUnless(bridgeReachable(), skipReason())
-        XCTAssertTrue(openCorpus(fixture: "mini-epub3", key: Corpus.epub3))
-        bridgeHelper.theme(mode: "photo")
-        XCTAssertTrue(bridgeHelper.settleApp(token: "theme-photo", timeout: 12))
-        let bg = evalEPUB("getComputedStyle(document.body).backgroundColor", tag: "photo-bg")
-        // A clear/transparent background renders as rgba(...,0) or "transparent".
-        let bgStr = (bg as? String)?.lowercased() ?? ""
-        XCTAssertTrue(
-            bgStr.contains("rgba(0, 0, 0, 0)") || bgStr == "transparent" || bgStr.hasSuffix(", 0)"),
-            "photo theme should leave the spine body background transparent (got \(bgStr))"
-        )
-    }
-
     // MARK: - Criterion 9 — Navigation (cross-spine via search-driven nav)
 
     /// Audit M2 fix: cross-spine navigation via the Readium-observed

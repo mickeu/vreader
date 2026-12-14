@@ -1,5 +1,5 @@
 // Purpose: Bug #261 regression pin — `FoliateStyleMapper.themeCSS` must emit a
-// cascade-flatten rule (mirroring EPUB's `ReaderThemeV2+EPUBCSS`) so a Kindle
+// cascade-flatten rule (mirroring EPUB's `ReaderPalette+EPUBCSS`) so a Kindle
 // book's own `em`/`%`-based font-size CSS cannot compound against the injected
 // `body` base. Before the fix, FoliateStyleMapper pinned ONLY `body` font-size,
 // leaving the book's `p{font-size:1.15em}` etc. to compound (device-measured
@@ -8,7 +8,7 @@
 // AZW3/MOBI body text renders at the same flat per-format size EPUB already
 // delivers via bug #57 / feature #70.
 //
-// @coordinates-with: FoliateStyleMapper.swift, ReaderThemeV2+EPUBCSS.swift
+// @coordinates-with: FoliateStyleMapper.swift, ReaderPalette+EPUBCSS.swift
 
 import Testing
 @testable import vreader
@@ -20,7 +20,7 @@ struct FoliateStyleMapperCascadeFlattenTests {
     /// `font-size: inherit !important`, so a book's `p{font-size:1.15em}`
     /// resolves to the inherited `body` px instead of compounding off it.
     /// This is the exact selector list EPUB uses
-    /// (`ReaderThemeV2+EPUBCSS.swift`), so AZW3/MOBI gains identical
+    /// (`ReaderPalette+EPUBCSS.swift`), so AZW3/MOBI gains identical
     /// compounding immunity.
     @Test func emitsTextContainerInheritRule() {
         let css = FoliateStyleMapper.themeCSS(

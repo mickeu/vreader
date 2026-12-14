@@ -37,7 +37,7 @@ import SwiftUI
 struct ReTranslatePickerSheet: View {
 
     /// Visual-identity-v2 theme tokens for the active book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// VM driving the picker. The view binds to `vm.selection` and
     /// `vm.sheetState`.
@@ -271,7 +271,7 @@ extension ReTranslateSheetState {
     }
 }
 
-private extension ReaderThemeV2 {
+private extension ReaderPalette {
     /// A subtle sub-surface fill matching the design's `rgba(0,0,0,0.03)` /
     /// `rgba(255,255,255,0.04)`. The reader theme's other surfaces use
     /// `surfaceColor` for the page background; the context strip wants a

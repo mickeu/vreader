@@ -58,6 +58,34 @@ final class CoreTextPageView: UIView, SelectablePageView {
         contentMode = .redraw
     }
 
+    /// The text carries system semantic colours, which resolve per trait at
+    /// draw time — so a scheme flip only reaches the page if it redraws.
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        guard previous?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        setNeedsDisplay()
+    }
+
+    /// Copies the page text with every dynamic colour resolved for this view's
+    /// traits. Core Text pins the colours it is handed into the frame it draws,
+    /// so a scheme flip only lands if draw() hands it current values — the
+    /// cached string still holds `.label` / `.systemBackground`.
+    private func resolvedForCurrentTrait(_ text: NSAttributedString) -> NSAttributedString {
+        let copy = NSMutableAttributedString(attributedString: text)
+        let traits = traitCollection
+        var resolved: [(NSRange, UIColor)] = []
+        text.enumerateAttribute(
+            .foregroundColor, in: NSRange(location: 0, length: text.length)
+        ) { value, range, _ in
+            guard let color = value as? UIColor else { return }
+            resolved.append((range, color.resolvedColor(with: traits)))
+        }
+        for (range, color) in resolved {
+            copy.addAttribute(.foregroundColor, value: color, range: range)
+        }
+        return copy
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
 
@@ -187,7 +215,7 @@ final class CoreTextPageView: UIView, SelectablePageView {
         )
 
         let framesetter = CTFramesetterCreateWithAttributedString(
-            attributedText as CFAttributedString
+            resolvedForCurrentTrait(attributedText) as CFAttributedString
         )
         let path = CGPath(rect: flippedRect, transform: nil)
         let frame = CTFramesetterCreateFrame(

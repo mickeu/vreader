@@ -14,7 +14,7 @@
 // onto this view when the legacy views are deleted.
 //
 // @coordinates-with: AnnotationsEmptyStateArt.swift, TOCSheet.swift,
-//   HighlightsSheet.swift, ReaderThemeV2.swift,
+//   HighlightsSheet.swift, ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-annotations.jsx`
 
 import SwiftUI
@@ -23,7 +23,7 @@ import SwiftUI
 /// optional accent CTA. Pure presentation; the CTA action is injected.
 struct AnnotationsEmptyStateView: View {
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Stable accessibility identifier for XCUITest lookup.
     let accessibilityIdentifier: String
     /// The empty-state illustration (one of the three `Empty*Art` views).
@@ -40,7 +40,7 @@ struct AnnotationsEmptyStateView: View {
     let onCTA: (() -> Void)?
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         accessibilityIdentifier: String,
         art: AnyView,
         title: String,

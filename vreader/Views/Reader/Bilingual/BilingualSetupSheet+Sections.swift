@@ -8,7 +8,7 @@
 //     `BilingualPreview` sample row (~157–193 in the JSX).
 //
 // @coordinates-with: BilingualSetupSheet.swift, BilingualLanguage.swift,
-//   ReaderThemeV2.swift
+//   ReaderPalette.swift
 
 import SwiftUI
 
@@ -112,7 +112,7 @@ extension BilingualSetupSheet {
 /// Small-caps section label drawn above each setup-sheet section,
 /// matching the design's `SectionLabel` in `vreader-bilingual.jsx`.
 struct BilingualSectionLabel: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let text: String
 
     var body: some View {
@@ -130,7 +130,7 @@ struct BilingualSectionLabel: View {
 /// sample so the SwiftUI preview matches the documented visual.
 struct BilingualSetupPreview: View {
 
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let languageKey: String
 
     /// English source — `vreader-bilingual.jsx` Pride-and-Prejudice

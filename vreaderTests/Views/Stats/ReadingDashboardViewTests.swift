@@ -90,14 +90,14 @@ struct ReadingDashboardViewTests {
     }
 
     private func makeView(viewModel: ReadingDashboardViewModel) -> ReadingDashboardView {
-        ReadingDashboardView(viewModel: viewModel, theme: .paper) {}
+        ReadingDashboardView(viewModel: viewModel, theme: .default) {}
     }
 
     // MARK: - Build
 
     @Test func buildsForEveryReaderTheme() {
         let (vm, _) = makeViewModel()
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let view = ReadingDashboardView(viewModel: vm, theme: theme) {}
             _ = view.body
         }

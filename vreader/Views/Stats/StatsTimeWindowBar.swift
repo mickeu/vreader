@@ -28,7 +28,7 @@
 //
 // @coordinates-with: ReadingDashboardView.swift, ReadingStatsModels.swift,
 //   ReadingStatsCustomRange.swift, StatsCustomRangePicker.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-profile-stats.jsx`,
 //   `dev-docs/designs/vreader-fidelity-v1/project/stats-followups-artboards.jsx`
 
@@ -39,7 +39,7 @@ import SwiftUI
 /// calls the matching handler.
 struct StatsTimeWindowBar: View {
 
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
     private let value: ReadingStatsWindow
     /// The applied custom range, or nil when no Custom range is active.
     private let customRange: ReadingStatsCustomRange?
@@ -47,7 +47,7 @@ struct StatsTimeWindowBar: View {
     private let onCustomTap: () -> Void
 
     init(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         value: ReadingStatsWindow,
         customRange: ReadingStatsCustomRange? = nil,
         onChange: @escaping (ReadingStatsWindow) -> Void,

@@ -18,17 +18,17 @@ struct PillSwitchTests {
     // MARK: - Builds
 
     @Test func buildsOn() {
-        let view = PillSwitch(isOn: .constant(true), theme: .paper)
+        let view = PillSwitch(isOn: .constant(true), theme: .default)
         _ = view.body
     }
 
     @Test func buildsOff() {
-        let view = PillSwitch(isOn: .constant(false), theme: .paper)
+        let view = PillSwitch(isOn: .constant(false), theme: .default)
         _ = view.body
     }
 
     @Test func buildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             _ = PillSwitch(isOn: .constant(true), theme: theme).body
             _ = PillSwitch(isOn: .constant(false), theme: theme).body
         }
@@ -38,13 +38,13 @@ struct PillSwitchTests {
 
     @Test func onTrackColorIsTheDesignGreen() {
         // Design: on → `#3a6a5a`.
-        let view = PillSwitch(isOn: .constant(true), theme: .paper)
+        let view = PillSwitch(isOn: .constant(true), theme: .default)
         assertColor(view.resolvedTrackColorForTesting, rgb: (0x3a, 0x6a, 0x5a))
     }
 
     @Test func offTrackColorIsTranslucentBlackOnLightThemes() {
         // Design: off, light theme → `rgba(0,0,0,0.12)`.
-        for theme in [ReaderThemeV2.paper, .sepia] {
+        for theme in [ReaderPalette.default] {
             let view = PillSwitch(isOn: .constant(false), theme: theme)
             assertColor(view.resolvedTrackColorForTesting,
                         rgb: (0, 0, 0), alpha: 0.12)
@@ -53,7 +53,7 @@ struct PillSwitchTests {
 
     @Test func offTrackColorIsTranslucentWhiteOnDarkThemes() {
         // Design: off, dark theme → `rgba(255,255,255,0.12)`.
-        for theme in [ReaderThemeV2.dark, .oled, .photo] {
+        for theme in [ReaderPalette.default] {
             let view = PillSwitch(isOn: .constant(false), theme: theme)
             assertColor(view.resolvedTrackColorForTesting,
                         rgb: (255, 255, 255), alpha: 0.12)
@@ -77,7 +77,7 @@ struct PillSwitchTests {
         // The switch is a control; toggling its action flips the binding.
         var stored = false
         let binding = Binding<Bool>(get: { stored }, set: { stored = $0 })
-        let view = PillSwitch(isOn: binding, theme: .paper)
+        let view = PillSwitch(isOn: binding, theme: .default)
         view.toggleForTesting()
         #expect(stored == true)
         view.toggleForTesting()

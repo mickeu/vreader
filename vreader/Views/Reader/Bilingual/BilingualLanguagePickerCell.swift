@@ -14,7 +14,7 @@
 //     themes), 0.5pt rule stroke, dimmed glyph chip.
 //
 // @coordinates-with: BilingualSetupSheet.swift, BilingualLanguage.swift,
-//   ReaderThemeV2.swift
+//   ReaderPalette.swift
 
 import SwiftUI
 
@@ -22,7 +22,7 @@ import SwiftUI
 struct BilingualLanguagePickerCell: View {
 
     /// Theme tokens for the active book.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// The language this cell offers.
     let language: BilingualLanguage

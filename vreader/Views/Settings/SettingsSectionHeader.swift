@@ -17,21 +17,21 @@
 // overridden — so this is a restore-to-designed recolor, not a typography
 // redesign (Rule 51 exempt).
 //
-// @coordinates-with: SettingsView.swift, AISettingsSection.swift, ReaderThemeV2.swift
+// @coordinates-with: SettingsView.swift, AISettingsSection.swift, ReaderPalette.swift
 
 import SwiftUI
 import UIKit
 
 /// A Settings `Form` section header painted with the designed `sub` token.
 struct SettingsSectionHeader: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let title: String
 
     /// Bug #300: the header color is the designed `sub` token, NOT the system
     /// `secondaryLabel` (which resolves faint in Dark Mode over the pinned cream
     /// sheet). Exposed as a static so the contrast/regression test can assert the
     /// header resolves a theme token, not a system default.
-    static func color(for theme: ReaderThemeV2) -> UIColor { theme.subColor }
+    static func color(for theme: ReaderPalette) -> UIColor { theme.subColor }
 
     var body: some View {
         Text(title)

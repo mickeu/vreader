@@ -13,7 +13,7 @@
 //
 // @coordinates-with: NotesActionMenu.swift, NotesDeleteRow.swift,
 //   HighlightsSheet+Delete.swift, HighlightPopoverDeleteConfirm.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-notes-delete.jsx`
 
 #if canImport(UIKit)
@@ -27,7 +27,7 @@ import UIKit
 /// (`HPDeleteConfirm`): names what's lost, paired Cancel / Delete buttons
 /// with destructive ink, a spinner on the Delete button while busy.
 struct NotesDeleteConfirm: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let kind: NotesActionKind
     let isBusy: Bool
     let onCancel: () -> Void
@@ -116,7 +116,7 @@ struct NotesDeleteConfirm: View {
 /// the design's `NotesRowError`. Retry re-invokes the delete; Undo restores
 /// the row to its pre-tap state (the persistence call did not commit).
 struct NotesRowError: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let message: String
     let onRetry: () -> Void
     let onUndo: () -> Void
@@ -183,7 +183,7 @@ struct NotesRowError: View {
 /// `NotesSwipeActions`. Edit is amber, Delete is destructive ink; each cell
 /// is 64pt wide, 128pt together.
 struct NotesSwipeActions: View {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     let onEdit: () -> Void
     let onDelete: () -> Void
 

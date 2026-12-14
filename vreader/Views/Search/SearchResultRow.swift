@@ -16,13 +16,13 @@
 //   it already strips `<b>…</b>` tags and handles CJK / multi-word
 //   matches and has existing tests. No new snippet renderer is
 //   introduced (plan §4, Gate-2 round-1 finding 3).
-// - Theme tokens (`ReaderThemeV2`) drive ink / accent / chevron color.
+// - Theme tokens (`ReaderPalette`) drive ink / accent / chevron color.
 // - Accessibility label combines the cleaned snippet + source context
 //   so VoiceOver still announces the location the visible header shows.
 //
 // @coordinates-with SearchResultsGroupedList.swift,
 //   SearchResult (SearchService.swift), HighlightedSnippet.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-search.jsx`
 
 import SwiftUI
@@ -34,7 +34,7 @@ struct SearchResultRow: View {
     var query: String = ""
     /// Visual-identity-v2 theme tokens. Defaults to `.paper` so
     /// previews / callers that omit it keep working.
-    var theme: ReaderThemeV2 = .paper
+    var theme: ReaderPalette = .default
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {

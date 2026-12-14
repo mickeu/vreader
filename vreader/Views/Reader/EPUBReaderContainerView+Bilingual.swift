@@ -568,7 +568,7 @@ extension EPUBReaderContainerView {
     @ViewBuilder
     var bilingualSetupSheetView: some View {
         BilingualSetupSheetContainer(
-            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? .paper,
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
             state: $bilingualSetupState,
             engineDescriptor: BilingualEngineDescriptor(
                 configured: bilingualViewModel?.aiConfigured ?? false,

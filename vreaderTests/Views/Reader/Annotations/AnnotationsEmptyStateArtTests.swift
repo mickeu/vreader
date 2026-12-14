@@ -4,12 +4,12 @@
 // `EmptyTOCArt` / `EmptyBookmarkArt` / `EmptyHighlightsArt` are the
 // design's empty-state illustrations (`vreader-annotations.jsx`)
 // reproduced as SwiftUI `Shape`/`Path` views. They are pure geometry —
-// no data, no behavior — but they read `ReaderThemeV2` tokens
+// no data, no behavior — but they read `ReaderPalette` tokens
 // (`accent` / `sub` / `rule` / `isDark`), so the #60 "a re-skin must
 // not drop wiring" regression lesson applies: each art view must build
 // for all five themes.
 //
-// @coordinates-with: AnnotationsEmptyStateArt.swift, ReaderThemeV2.swift
+// @coordinates-with: AnnotationsEmptyStateArt.swift, ReaderPalette.swift
 
 import Testing
 import SwiftUI
@@ -21,7 +21,7 @@ struct AnnotationsEmptyStateArtTests {
 
     @Test("EmptyTOCArt builds for every theme")
     func emptyTOCArtBuildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let art = EmptyTOCArt(theme: theme)
             _ = art.body
         }
@@ -29,7 +29,7 @@ struct AnnotationsEmptyStateArtTests {
 
     @Test("EmptyBookmarkArt builds for every theme")
     func emptyBookmarkArtBuildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let art = EmptyBookmarkArt(theme: theme)
             _ = art.body
         }
@@ -37,7 +37,7 @@ struct AnnotationsEmptyStateArtTests {
 
     @Test("EmptyHighlightsArt builds for every theme")
     func emptyHighlightsArtBuildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let art = EmptyHighlightsArt(theme: theme)
             _ = art.body
         }

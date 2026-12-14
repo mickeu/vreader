@@ -11,7 +11,7 @@
 // `theme.inkColor` text.
 //
 // @coordinates-with: AISummaryTabView.swift, SummaryScope.swift,
-//   ReaderThemeV2.swift,
+//   ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-panels.jsx`
 
 #if canImport(UIKit)
@@ -27,7 +27,7 @@ struct AISummaryScopeChipStrip: View {
     let activeScope: SummaryScope
 
     /// Visual-identity-v2 theme tokens.
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     /// Invoked when a chip is tapped — passes the tapped scope.
     let onSelect: (SummaryScope) -> Void

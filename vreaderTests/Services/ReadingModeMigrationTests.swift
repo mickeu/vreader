@@ -90,7 +90,7 @@ struct ReadingModeMigrationTests {
         let original: [String: Any] = [
             "fontSize": 18.0,
             "fontName": "Georgia",
-            "themeName": "sepia",
+            "bilingualTargetLanguage": "Chinese",
             "readingMode": "unified"
         ]
         let originalData = try JSONSerialization.data(withJSONObject: original)
@@ -104,7 +104,7 @@ struct ReadingModeMigrationTests {
         #expect(rewrittenObj["readingMode"] == nil)
         // All other keys/values semantically preserved (decoded-content equality).
         #expect(rewrittenObj["fontName"] as? String == "Georgia")
-        #expect(rewrittenObj["themeName"] as? String == "sepia")
+        #expect(rewrittenObj["bilingualTargetLanguage"] as? String == "Chinese")
         #expect((rewrittenObj["fontSize"] as? NSNumber)?.doubleValue == 18.0)
         #expect(rewrittenObj.count == 3)
     }
@@ -137,7 +137,7 @@ struct ReadingModeMigrationTests {
         defer { cleanUp(env) }
         try FileManager.default.createDirectory(at: env.baseURL, withIntermediateDirectories: true)
         let fileURL = env.baseURL.appendingPathComponent("book3.json")
-        let original: [String: Any] = ["fontSize": 16.0, "themeName": "dark"]
+        let original: [String: Any] = ["fontSize": 16.0, "bilingualTargetLanguage": "Japanese"]
         let originalData = try JSONSerialization.data(withJSONObject: original)
         try originalData.write(to: fileURL)
 

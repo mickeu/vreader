@@ -21,7 +21,7 @@
 //   `SettingsIconRow.resolvedTitleColorForTesting` precedent).
 //
 // @coordinates-with: SettingsRowStyle.swift, SettingsToggleRow.swift,
-//   AISettingsSection.swift, ReaderThemeV2.swift, PillSwitchTests.swift,
+//   AISettingsSection.swift, ReaderPalette.swift, PillSwitchTests.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-retranslate.jsx`
 
 import SwiftUI
@@ -56,14 +56,14 @@ enum PillSwitchColors {
     /// Off-track fill. The original 12% wash becomes indistinct against a
     /// native dark grouped Form, so use a semantic secondary fill there while
     /// retaining the designed light-mode wash.
-    static func offTrack(for theme: ReaderThemeV2) -> Color {
+    static func offTrack(for theme: ReaderPalette) -> Color {
         theme.isDark
             ? Color(uiColor: .tertiarySystemFill)
             : Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 0.12)
     }
 
     /// The resolved track color for an on/off state under a theme.
-    static func track(isOn: Bool, theme: ReaderThemeV2) -> Color {
+    static func track(isOn: Bool, theme: ReaderPalette) -> Color {
         isOn ? onTrack : offTrack(for: theme)
     }
 }
@@ -71,7 +71,7 @@ enum PillSwitchColors {
 /// The design's compact capsule toggle, expressed as a `ToggleStyle` so
 /// it carries native switch accessibility semantics.
 struct PillSwitchStyle: ToggleStyle {
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
 
     func makeBody(configuration: Configuration) -> some View {
         Button {
@@ -112,9 +112,9 @@ struct PillSwitchStyle: ToggleStyle {
 struct PillSwitch: View {
 
     @Binding private var isOn: Bool
-    private let theme: ReaderThemeV2
+    private let theme: ReaderPalette
 
-    init(isOn: Binding<Bool>, theme: ReaderThemeV2) {
+    init(isOn: Binding<Bool>, theme: ReaderPalette) {
         self._isOn = isOn
         self.theme = theme
     }

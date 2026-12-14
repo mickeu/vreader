@@ -62,7 +62,7 @@ struct BookDetailsRouteTests {
     private func makeSheet(_ book: LibraryBookItem) -> BookDetailsSheet {
         BookDetailsSheet(
             book: book,
-            theme: .paper,
+            theme: .default,
             coverPickCoordinator: CoverPickCoordinator(),
             onExportAnnotations: {}
         )

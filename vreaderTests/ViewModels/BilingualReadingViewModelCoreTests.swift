@@ -60,7 +60,7 @@ struct BilingualReadingViewModelCoreTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         // A pre-#56 file (typography only, no bilingual keys).
         try PerBookSettingsStore.save(
-            PerBookSettingsOverride(fontSize: 20, themeName: "dark"),
+            PerBookSettingsOverride(fontSize: 20),
             for: Self.bookKey, baseURL: dir)
         let vm = BilingualReadingViewModel(
             bookFingerprintKey: Self.bookKey, perBookBaseURL: dir)
@@ -102,7 +102,7 @@ struct BilingualReadingViewModelCoreTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         // Existing typography override.
         try PerBookSettingsStore.save(
-            PerBookSettingsOverride(fontSize: 23, themeName: "sepia"),
+            PerBookSettingsOverride(fontSize: 23),
             for: Self.bookKey, baseURL: dir)
         let vm = BilingualReadingViewModel(
             bookFingerprintKey: Self.bookKey, perBookBaseURL: dir)
@@ -111,7 +111,6 @@ struct BilingualReadingViewModelCoreTests {
         // The typography fields survive the bilingual toggle write.
         let persisted = PerBookSettingsStore.settings(for: Self.bookKey, baseURL: dir)
         #expect(persisted?.fontSize == 23)
-        #expect(persisted?.themeName == "sepia")
         #expect(persisted?.bilingualEnabled == true)
     }
 

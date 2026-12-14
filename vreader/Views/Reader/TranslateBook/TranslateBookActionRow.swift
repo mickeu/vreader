@@ -11,7 +11,7 @@
 //
 // @coordinates-with: BookTranslationViewModel.swift,
 //   BookTranslationProgress.swift, BookDetailsActionRow.swift (mirrors
-//   layout), ReaderThemeV2.swift,
+//   layout), ReaderPalette.swift,
 //   `dev-docs/designs/vreader-fidelity-v1/project/vreader-translate-book.jsx`
 
 #if canImport(UIKit)
@@ -27,7 +27,7 @@ struct TranslateBookActionRow: View {
     let progress: BookTranslationProgress
     /// The target language label shown in the sublabel ("Chinese").
     let targetLanguageLabel: String
-    let theme: ReaderThemeV2
+    let theme: ReaderPalette
     /// Invoked on tap. The host wires this to
     /// `BookTranslationViewModel.presentConfirm(...)`.
     let onTap: () -> Void

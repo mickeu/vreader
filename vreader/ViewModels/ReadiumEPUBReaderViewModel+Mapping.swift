@@ -15,12 +15,11 @@
 //   throws (the SwiftData-safe posture documented on `VReaderLocator`).
 //
 // WI-7 (preferences): adds the FULL `EPUBPreferences` mapping that translates
-// vreader's existing reader settings — `ReaderThemeV2` + `TypographySettings` +
+// vreader's existing reader settings — `ReaderPalette` + `TypographySettings` +
 // `EPUBLayoutPreference` — into the preferences the Readium navigator applies
 // live. Key decisions:
 // - Theme: vreader's 5 themes collapse onto Readium's 3 bases (`paper → .light`,
-//   `sepia → .sepia`, `dark`/`oled`/`photo → .dark`) AND each carries vreader's
-//   EXACT `backgroundColor`/`inkColor` as explicit `Color` overrides. Readium's
+//   system appearance, using semantic colors. Readium's
 //   `EPUBSettings.effectiveBackgroundColor` is `backgroundColor ?? theme.bg`, so
 //   the explicit color WINS over the base swatch — the base theme only seeds the
 //   CSS class (selection/link tinting, image filter) while vreader's warm paper /
@@ -43,21 +42,9 @@
 //   + the navigator's own safe-area insets keep content off the Dynamic Island /
 //   home indicator (#163), so a modest factor is sufficient.
 //
-// WI-7 photo/custom-background compositing (resolves the prior Phase-1
-// limitation that gated the WI-14 default-ON flip): the `.photo` theme +
-// `useCustomBackground` with a stored image now composites the decorative
-// background behind the rendered text, matching the legacy EPUB engine's
-// `ThemeBackgroundView`. `ReadiumEPUBHost` layers `ThemeBackgroundView` in a
-// `ZStack` behind the navigator, and when `shouldRenderTransparentBackground`
-// is true the host passes `transparentBackground: true` here (CLEAR HTML body
-// background) AND the representable sets the navigator view + its internal
-// spine `WKWebView`s transparent (`isOpaque = false` / `.clear`), so the
-// composited image/color shows through. The text color stays the theme ink for
-// legibility. Normal themes (no custom background, or enabled-but-no-image)
-// keep the unchanged opaque theme-color path — no regression.
 //
 // @coordinates-with ReadiumEPUBReaderViewModel.swift, VReaderLocator.swift,
-//   Locator.swift, ReaderThemeV2.swift, TypographySettings.swift
+//   Locator.swift, ReaderPalette.swift, TypographySettings.swift
 
 import Foundation
 import ReadiumShared
@@ -93,12 +80,12 @@ extension ReadiumEPUBReaderViewModel {
     /// `fontSizeBasePt`.
     ///
     /// `transparentBackground` (WI-7 refinement): when a custom decorative
-    /// background should show THROUGH the rendered text (the `.photo` / custom
+    /// background should show THROUGH the rendered text (the former custom
     /// path with an image stored for the theme), `backgroundColor` is set to NIL.
     /// Readium's `ReadiumCSS` injects the `--USER__backgroundColor` HTML body
     /// rule ONLY when `backgroundColor` is non-nil (see `ReadiumCSS.swift`), so a
     /// nil leaves the body transparent over the already-`.clear` spine WebViews —
-    /// the SwiftUI `ThemeBackgroundView` composed behind the navigator then shows
+    /// the SwiftUI `system background` composed behind the navigator then shows
     /// through. (Readium's `Color` is RGB-only with no alpha, so an explicit
     /// "clear" color is impossible — nil is the correct lever.) Paired with the
     /// representable forcing the navigator container view `.clear` (Readium
@@ -112,7 +99,7 @@ extension ReadiumEPUBReaderViewModel {
     /// the Western norm and the user's repeated ask. Derive via
     /// `isCJKLanguage(_:)` from the publication metadata.
     nonisolated static func epubPreferences(
-        theme: ReaderThemeV2,
+        theme: ReaderPalette,
         typography: TypographySettings,
         layout: EPUBLayoutPreference,
         calibratedFontSizePt: CGFloat,
@@ -130,11 +117,11 @@ extension ReadiumEPUBReaderViewModel {
     ) -> EPUBPreferences {
         let bg: ReadiumNavigator.Color? = transparentBackground
             ? nil
-            : Color(uiColor: paperColor ?? theme.backgroundColor)
+            : Color(uiColor: paperColor ?? theme.paperColor)
         // The natural theme→base collapse is kept even when transparent: the
         // OPAQUE `:root { background: --RS__backgroundColor !important }` that the
         // night/sepia appearances inject (and which occludes the composited
-        // `ThemeBackgroundView` even when `body` is clear — device-verified) is
+        // `system background` even when `body` is clear — device-verified) is
         // overridden by the coordinator's `setupUserScripts` transparent-`:root`
         // injection, not by swapping the base. This preserves the appearance's
         // selection/link tinting + image handling and the explicit theme ink.
@@ -163,11 +150,7 @@ extension ReadiumEPUBReaderViewModel {
             // The ink follows the paper the same way `readerTextColor` does in
             // TXT/MD: a paper swatch paired with a fixed theme ink is unreadable
             // (dark ink on the dark swatches, light ink on the pale ones).
-            textColor: Color(
-                uiColor: inkColor
-                    ?? paperColor.map { ReaderThemeAppearance.textColor(.automatic, over: $0) }
-                    ?? theme.inkColor
-            ),
+            textColor: Color(uiColor: inkColor ?? theme.inkColor),
             theme: readiumTheme(for: theme)
         )
     }
@@ -182,33 +165,12 @@ extension ReadiumEPUBReaderViewModel {
         return ["zh", "ja", "ko"].contains(primary)
     }
 
-    /// Pure decision: should the Readium navigator render with a transparent
-    /// background so the composed `ThemeBackgroundView` (decorative image + color)
-    /// shows through? True only when a custom background is enabled AND an image
-    /// actually exists for the theme — otherwise the opaque theme-color path is
-    /// unchanged (no regression for normal themes or enabled-but-no-image).
-    nonisolated static func shouldRenderTransparentBackground(
-        useCustomBackground: Bool,
-        hasBackgroundImage: Bool,
-        usesImageTexture: Bool = true
-    ) -> Bool {
-        // The photo only exists under the image texture: `ThemeBackgroundView`
-        // draws it for that texture alone, so a transparent navigator over any
-        // other texture would show the host's own background instead of the
-        // paper the user picked.
-        useCustomBackground && hasBackgroundImage && usesImageTexture
-    }
-
-    /// Collapses vreader's 5 themes onto Readium's 3 base themes. The base seeds
-    /// the CSS class; the explicit bg/ink colors (set alongside) carry the exact
-    /// vreader shade and win via `effectiveBackgroundColor`.
-    nonisolated static func readiumTheme(for theme: ReaderThemeV2) -> ReadiumNavigator.Theme {
-        switch theme {
-        case .paper: return .light
-        case .sepia: return .sepia
-        case .dark, .oled, .photo: return .dark
-        }
-    }
+    /// Readium's base theme, pinned to `.light`. The reader follows the device
+    /// appearance now, so the real surface is the explicit `backgroundColor` /
+    /// `textColor` this mapping passes alongside it — `EPUBSettings` resolves
+    /// `backgroundColor ?? theme.bg`, so the explicit colour always wins and the
+    /// base only seeds what we do not set.
+    nonisolated static func readiumTheme(for theme: ReaderPalette) -> ReadiumNavigator.Theme { .light }
 
     /// Maps vreader's `ReaderFontFamily` to a Readium `FontFamily`.
     ///

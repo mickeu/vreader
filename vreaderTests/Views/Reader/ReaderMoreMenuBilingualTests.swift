@@ -355,7 +355,7 @@ struct ReaderMorePopoverBilingualTests {
         bilingualState: BilingualRowState
     ) -> ReaderMorePopover {
         ReaderMorePopover(
-            theme: .paper,
+            theme: .default,
             ttsPlaying: false,
             autoTurnOn: false,
             autoTurnInterval: 5,

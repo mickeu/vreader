@@ -17,7 +17,6 @@ import SwiftUI
 struct TTSControlBar: View {
 
     @Bindable var ttsService: TTSService
-    let settingsStore: ReaderSettingsStore?
 
     var body: some View {
         HStack(spacing: 16) {
@@ -69,16 +68,14 @@ struct TTSControlBar: View {
         .accessibilityIdentifier("ttsControlBar")
     }
 
-    // MARK: - Theme Colors
-
-    // Feature #60 WI-11: `theme` is `ReaderThemeV2`; `subColor` is the
-    // V2 token for secondary text. Fallback uses `ReaderThemeV2.default`.
+    // Feature #60 WI-11: `theme` is `ReaderPalette`; `subColor` is the
+    // V2 token for secondary text. Fallback uses `ReaderPalette.default`.
     private var secondaryColor: Color {
-        Color(settingsStore?.effectiveTheme.subColor ?? ReaderThemeV2.default.subColor)
+        Color(ReaderPalette.default.subColor)
     }
 
     private var backgroundColor: Color {
-        Color(settingsStore?.effectiveTheme.backgroundColor ?? ReaderThemeV2.default.backgroundColor)
+        Color(ReaderPalette.default.backgroundColor)
             .opacity(0.95)
     }
 

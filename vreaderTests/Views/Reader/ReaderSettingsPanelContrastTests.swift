@@ -6,7 +6,7 @@
 // `secondaryLabel` colors, which wash out against cream and (worst case)
 // read as near-invisible in Sepia.
 //
-// The fix routes the native chrome through the panel's `ReaderThemeV2`
+// The fix routes the native chrome through the panel's `ReaderPalette`
 // tokens, exactly as the committed design `vreader-panels.jsx` colours
 // every label (`SectionLabel` → `t.sub`; primary control labels →
 // `t.ink`). These tests pin the resolved chrome colours via the testable
@@ -18,7 +18,7 @@
 //
 // @coordinates-with: vreader/Views/Reader/ReaderSettingsPanel.swift,
 //   vreader/Views/Reader/ReaderSheetChrome.swift,
-//   vreader/Models/ReaderThemeV2.swift
+//   vreader/Models/ReaderPalette.swift
 
 import Testing
 import Foundation
@@ -71,7 +71,7 @@ struct ReaderSettingsPanelContrastTests {
 
     /// Paper and Sepia are the `isDark == false` themes whose panel
     /// surface is the cream sheet — the only two affected by Bug #285.
-    private static let lightThemes: [ReaderThemeV2] = [.paper, .sepia]
+    private static let lightThemes: [ReaderPalette] = [.default]
 
     // MARK: - Primary chrome labels clear 4.5:1
 
@@ -104,24 +104,18 @@ struct ReaderSettingsPanelContrastTests {
         }
     }
 
-    // MARK: - The palette is theme-tinted, not system-default
+    // MARK: - The palette routes to the reader tokens
 
-    /// The regression that defined Bug #285: the native chrome was NOT
-    /// tinted — it used system `label` / `secondaryLabel`. The fix must
-    /// resolve the panel chrome to the theme's own ink / sub tokens, so
-    /// the resolved palette colours equal the theme tokens (and are NOT
-    /// the system label colours).
-    @Test func paletteResolvesThemeTokensNotSystemDefaults() {
+    /// The chrome labels must come from the reader palette tokens, not be
+    /// picked ad hoc at the call site. Both sides resolve to the same system
+    /// semantic colours now that the reader follows the device scheme.
+    @Test func paletteResolvesReaderTokens() {
         for theme in Self.lightThemes {
             let palette = ReaderSettingsPanel.ChromeLabelPalette(theme: theme)
             #expect(palette.primary == theme.inkColor,
-                    "\(theme) primary chrome must be the theme ink token")
+                    "\(theme) primary chrome must be the reader ink token")
             #expect(palette.secondary == theme.subColor,
-                    "\(theme) secondary chrome must be the theme sub token")
-            #expect(palette.primary != UIColor.label,
-                    "\(theme) primary chrome must not be the system label color")
-            #expect(palette.secondary != UIColor.secondaryLabel,
-                    "\(theme) secondary chrome must not be the system secondaryLabel color")
+                    "\(theme) secondary chrome must be the reader sub token")
         }
     }
 
@@ -133,7 +127,7 @@ struct ReaderSettingsPanelContrastTests {
     /// design's `#c44`) so the button stays visibly destructive — it
     /// must NOT equal the primary ink token.
     @Test func destructiveActionStaysDistinctFromPrimaryInk() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let palette = ReaderSettingsPanel.ChromeLabelPalette(theme: theme)
             #expect(palette.destructive != palette.primary,
                     "\(theme) destructive colour must differ from the primary ink token")
@@ -146,7 +140,7 @@ struct ReaderSettingsPanelContrastTests {
     /// across themes).
     @Test func destructiveColorMatchesDesignDangerToken() {
         let expected = UIColor(red: 0xcc / 255, green: 0x44 / 255, blue: 0x44 / 255, alpha: 1)
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let palette = ReaderSettingsPanel.ChromeLabelPalette(theme: theme)
             #expect(palette.destructive == expected,
                     "\(theme) destructive colour must be the design's #c44 danger token")
@@ -171,7 +165,7 @@ struct ReaderSettingsPanelContrastTests {
     /// contrast) — the palette must still resolve their ink / sub tokens
     /// so the same routing applies uniformly without regressing them.
     @Test func darkFamilyPaletteStillResolvesTokens() {
-        for theme in [ReaderThemeV2.dark, .oled, .photo] {
+        for theme in [ReaderPalette.default] {
             let palette = ReaderSettingsPanel.ChromeLabelPalette(theme: theme)
             #expect(palette.primary == theme.inkColor)
             #expect(palette.secondary == theme.subColor)
@@ -196,13 +190,10 @@ struct ReaderSettingsPanelContrastTests {
         }
     }
 
-    /// Light family = each theme's own `ink` at 22% (design); dark family keeps
-    /// its 12% weight. Pins the design-specified token derivation.
+    /// Pins the design-specified token derivation: the rail is the theme ink
+    /// lifted to `.separator`.
     @Test func sliderTrackMatchesDesignDerivation() {
-        #expect(ReaderThemeV2.paper.sliderTrack == ReaderThemeV2.paper.inkColor.withAlphaComponent(0.22))
-        #expect(ReaderThemeV2.sepia.sliderTrack == ReaderThemeV2.sepia.inkColor.withAlphaComponent(0.22))
-        #expect(ReaderThemeV2.dark.sliderTrack == ReaderThemeV2.dark.inkColor.withAlphaComponent(0.12))
-        #expect(ReaderThemeV2.oled.sliderTrack == ReaderThemeV2.oled.inkColor.withAlphaComponent(0.12))
+        #expect(ReaderPalette.default.sliderTrack == UIColor.separator)
     }
 
     // MARK: - Control-track token (Bug #298 / GH #1329)
@@ -213,11 +204,7 @@ struct ReaderSettingsPanelContrastTests {
     /// sheet is dark; `isDark == true`). One ink-derived rule for the light
     /// family, mirroring `sliderTrack` (22%) and `sub` (55%).
     @Test func controlTrackMatchesDesignDerivation() {
-        #expect(ReaderThemeV2.paper.controlTrack == ReaderThemeV2.paper.inkColor.withAlphaComponent(0.30))
-        #expect(ReaderThemeV2.sepia.controlTrack == ReaderThemeV2.sepia.inkColor.withAlphaComponent(0.30))
-        #expect(ReaderThemeV2.dark.controlTrack == UIColor(white: 1, alpha: 0.16))
-        #expect(ReaderThemeV2.oled.controlTrack == UIColor(white: 1, alpha: 0.16))
-        #expect(ReaderThemeV2.photo.controlTrack == UIColor(white: 1, alpha: 0.16))
+        #expect(ReaderPalette.default.controlTrack == UIColor.separator)
     }
 
     /// The OFF toggle / segmented trough (`controlTrack`) over the cream panel

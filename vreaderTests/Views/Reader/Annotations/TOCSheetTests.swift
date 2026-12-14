@@ -51,7 +51,7 @@ struct TOCSheetTests {
         tocDidLoad: Bool = true,
         currentLocator: Locator? = nil,
         spineHrefs: [String] = [],
-        theme: ReaderThemeV2 = .paper,
+        theme: ReaderPalette = .default,
         initialTab: TOCSheetTab = .contents,
         onNavigate: @escaping (Locator) -> Void = { _ in },
         onOpenSearch: @escaping () -> Void = {},
@@ -77,7 +77,7 @@ struct TOCSheetTests {
 
     @Test("Builds for every theme")
     func buildsForEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let sheet = makeSheet(tocEntries: makeTOCEntries(3), theme: theme)
             _ = sheet.body
         }
@@ -123,7 +123,7 @@ struct TOCSheetTests {
         let sheet = TOCSheet(
             bookTitle: "Book", bookFingerprintKey: key,
             modelContainer: container, tocEntries: makeTOCEntries(3),
-            currentLocator: nil, theme: .paper, initialTab: .contents,
+            currentLocator: nil, theme: .default, initialTab: .contents,
             onNavigate: { _ in }, onOpenSearch: {}, onDismiss: {}
         )
         // Run the exact bookmark-load the sheet's .task runs — the loaded
@@ -425,7 +425,7 @@ struct TOCSheetTests {
 
     @Test("Current-chapter row styles accent + bold; others ink + regular (Bug #248)")
     func currentChapterRowStyling() {
-        let theme = ReaderThemeV2.paper
+        let theme = ReaderPalette.default
         // The current row: accent foreground, semibold weight, tinted background.
         let current = TOCContentsRow.styleForTesting(theme: theme, isCurrent: true)
         #expect(current.foregroundUIColor == theme.accentColor)
@@ -440,7 +440,7 @@ struct TOCSheetTests {
 
     @Test("Current-chapter row styling holds across every theme (Bug #248)")
     func currentChapterRowStylingEveryTheme() {
-        for theme in ReaderThemeV2.allCases {
+        for theme in [ReaderPalette.default] {
             let current = TOCContentsRow.styleForTesting(theme: theme, isCurrent: true)
             #expect(current.foregroundUIColor == theme.accentColor)
             #expect(current.isBold)
