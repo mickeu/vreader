@@ -144,15 +144,10 @@ final class PagedPageViewController: UIViewController {
     }
 
     /// A page built before it was mounted had no window to measure against, so
-    /// its insets were never written. Mounting is the first moment it can be
+    /// its insets were never written. Appearing is the first moment it can be
     /// laid out correctly — and `applyBandInsets` skips a turn in flight.
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        // `UIViewController` has no `window` of its own — it is the view's.
-        guard view.window != nil else { return }
-        refreshBandInsets()
-    }
-
+    /// (`UIViewController` has no `viewDidMoveToWindow`; that is a `UIView`
+    /// method, so `viewDidAppear` is the hook here.)
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         refreshBandInsets()
