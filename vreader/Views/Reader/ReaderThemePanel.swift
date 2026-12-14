@@ -10,6 +10,22 @@ struct ReaderThemePanel: View {
     private var background: UIColor { store.readerBackgroundColor(for: colorScheme) }
     private var foreground: UIColor { store.readerTextColor(for: colorScheme) }
 
+    /// One line per change that must reach the page. A theme tap that lands in
+    /// the store but never repaints the reader is otherwise indistinguishable
+    /// from a tap that never landed — `settings: theme` lines in `diag.log`
+    /// settle which half is broken.
+    private func logTheme(_ what: String) {
+        let f = { (color: UIColor) in
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else { return "?" }
+            return String(format: "%.2f/%.2f/%.2f", r, g, b)
+        }
+        DiagLog.write(
+            "settings: theme \(what) paper=\(store.paperColorIndex) texture=\(store.textureStyle) "
+                + "ink=\(store.textColorStyle) bg=\(f(background)) fg=\(f(foreground))"
+        )
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             brightnessRow
@@ -50,6 +66,7 @@ struct ReaderThemePanel: View {
                     ForEach(Array(ReaderThemeAppearance.paperColors.enumerated()), id: \.offset) { index, color in
                         Button {
                             store.paperColorIndex = index
+                            logTheme("paper=\(index)")
                         } label: {
                             Circle()
                                 .fill(Color(uiColor: color))
@@ -83,6 +100,7 @@ struct ReaderThemePanel: View {
                             // pick would switch on a background that has no
                             // image yet, or switch off one the theme still owns.
                             store.textureStyle = style.rawValue
+                            logTheme("texture=\(style.rawValue)")
                         } label: {
                             Text(L10n.text(style.localizationKey))
                                 .font(.footnote)
@@ -110,6 +128,7 @@ struct ReaderThemePanel: View {
                 ForEach(ReaderTextColorStyle.allCases) { style in
                     Button {
                         store.textColorStyle = style.rawValue
+                        logTheme("ink=\(style.rawValue)")
                     } label: {
                         Group {
                             if style == .automatic {

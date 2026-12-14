@@ -135,7 +135,7 @@ struct TranslationResultCard: View {
     /// design's "Speak" button is omitted (plan §2.2).
     private var translationCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionLabel(targetLanguage, color: Color(theme.accentColor))
+            sectionLabel(TargetLanguageDisplay.name(for: targetLanguage), color: Color(theme.accentColor))
             Text(translatedText)
                 .font(Font(ReaderTypography.body(for: Self.translationFontFamily(for: targetLanguage), size: 16)))
                 .lineSpacing(5)

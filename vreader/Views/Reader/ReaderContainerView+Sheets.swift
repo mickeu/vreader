@@ -404,7 +404,7 @@ extension ReaderContainerView {
         let granularity = TranslationGranularity(
             rawValue: bilingualGranularity ?? "") ?? .paragraph
         return ReaderMoreMenuBilingualContext(
-            languageDisplay: BilingualLanguage.findOrDefault(key: languageKey).key,
+            languageDisplay: TargetLanguageDisplay.name(for: BilingualLanguage.findOrDefault(key: languageKey).key),
             granularityDisplay: granularity.label,
             providerDisplay: providerDisplayName
         )

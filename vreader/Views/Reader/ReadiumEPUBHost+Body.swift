@@ -57,6 +57,25 @@ extension ReadiumEPUBHost {
     /// yields the wrapper, not the commander, so unwrap it once here.
     var liveNavCommander: ReadiumNavCommander { navCommander }
 
+    /// The theme the navigator is built with, and the one line that says so.
+    ///
+    /// A theme tap changes `paperColorIndex` / `textColorStyle` / `textureStyle`
+    /// but can leave `effectiveTheme` untouched (follow-system, or several paper
+    /// colors inside one family) — so the log carries those too. What it is for:
+    /// "theme does not apply to EPUB" is two bugs that look alike, one where the
+    /// preference never left the store and one where the navigator never
+    /// repainted. `settings: theme …` (panel) next to `readium prefs …` (here)
+    /// tells them apart from a single log dump.
+    var resolvedThemeForNavigator: ReaderThemeV2 {
+        let theme = settingsStore.effectiveTheme(for: colorScheme)
+        let _ = DiagLog.write(
+            "readium prefs theme=\(theme.rawValue) paper=\(settingsStore.paperColorIndex) "
+                + "ink=\(settingsStore.textColorStyle) texture=\(settingsStore.textureStyle) "
+                + "layout=\(settingsStore.epubLayout) size=\(settingsStore.typography.fontSize)"
+        )
+        return theme
+    }
+
     @ViewBuilder
     var coreBody: some View {
         Group {
@@ -130,8 +149,7 @@ extension ReadiumEPUBHost {
     /// The Readium navigator view + its WI-9a nav observers for `.ready`. Extracted
     /// so `coreBody` stays compact and the WI-10b TTS-follow wrap reads as one line.
     @ViewBuilder
-    func readyNavigator(publication: ReadiumShared.Publication) -> some View {
-        // WI-7: read `theme` + `typography` + `epubLayout` directly here so
+    func readyNavigator(publication: ReadiumShared.Publication) -> some View {        // WI-7: read `theme` + `typography` + `epubLayout` directly here so
         // SwiftUI tracks all three as `@Observable` dependencies of this body — a
         // Display-settings change mutates one of them, re-runs the body, and
         // re-builds the representable with fresh preferences, which
@@ -139,7 +157,7 @@ extension ReadiumEPUBHost {
         ReadiumNavigatorRepresentable(
             publication: publication,
             preferences: ReadiumEPUBReaderViewModel.epubPreferences(
-                theme: settingsStore.effectiveTheme(for: colorScheme),
+                theme: resolvedThemeForNavigator,
                 typography: settingsStore.typography,
                 layout: settingsStore.epubLayout,
                 // Gate-4 round-1: feed the per-format-calibrated `.epub` size (the

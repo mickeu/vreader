@@ -103,7 +103,7 @@ struct TranslateLanguageRail: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(isStop ? "translateStopPill" : "translateLanguagePill-\(language)")
-        .accessibilityLabel(isStop ? L10n.text("reader.stop") : language)
+        .accessibilityLabel(isStop ? L10n.text("reader.stop") : TargetLanguageDisplay.name(for: language))
         .accessibilityAddTraits(isSelected && !isStop ? .isSelected : [])
     }
 
@@ -128,7 +128,8 @@ struct TranslateLanguageRail: View {
                     .foregroundStyle(Color.white)
             }
         } else {
-            Text(language)
+            // The key is the wire/persisted form; the pill shows the label.
+            Text(TargetLanguageDisplay.name(for: language))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isSelected ? Color.white : Color(theme.inkColor))
                 .lineLimit(1)

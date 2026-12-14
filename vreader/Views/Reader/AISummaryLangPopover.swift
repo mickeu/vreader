@@ -113,7 +113,7 @@ struct AISummaryLangPopover: View {
                         : Color(neutralGlyphFill),
                     foreground: isActive ? .white : Color(theme.inkColor)
                 )
-                Text(language.key)
+                Text(TargetLanguageDisplay.name(for: language.key))
                     .font(.system(size: 12.5, weight: isActive ? .semibold : .medium))
                     .foregroundStyle(Color(theme.inkColor))
                     .lineLimit(1)

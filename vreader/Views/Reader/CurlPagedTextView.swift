@@ -90,18 +90,17 @@ struct CurlPagedTextView: UIViewControllerRepresentable {
     /// SwiftUI refresh made `PagedHostViewController` see a "changed source",
     /// tear down the page controller and re-lay-out the page — the flicker that
     /// paged TXT showed whenever any surrounding state changed.
+    ///
+    /// The reuse test compares the WHOLE render config, not four fields: a
+    /// theme-only change (paper / ink / accent) leaves the line breaks alone but
+    /// changes what the page paints, and the source carries the paper colour.
+    /// The old four-field test kept a source painted in the previous theme.
     private func makeSource(context: Context) -> TextPageSource? {
         guard let navigator, let attributedText = fullAttributedText else { return nil }
         if let existing = context.coordinator.source,
            existing.navigator === navigator,
            existing.attributedText.isEqual(to: attributedText),
-           // Type settings change where every line breaks, so the slices the
-           // old source hands out are wrong for the new one.
-           existing.config.fontSize == config.fontSize,
-           existing.config.fontName == config.fontName,
-           existing.config.lineSpacing == config.lineSpacing,
-           existing.config.paragraphSpacing == config.paragraphSpacing,
-           existing.config.pageMargin == config.pageMargin {
+           existing.config.renderingEquals(config) {
             return existing
         }
         let source = TextPageSource(

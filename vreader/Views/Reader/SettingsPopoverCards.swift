@@ -206,21 +206,18 @@ private struct SettingsChoiceRow: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The tap must be tested against the BUTTON. The glass used to sit
-            // inside the label, so a tap could land on the glass view instead
-            // of the button — which is how choosing 仿真/平移/滚动 produced no
-            // store write at all.
+            // Selection is a filled shape, not a second sheet of glass: the card
+            // already is the glass, and stacking another pane on every row was
+            // both the extra layer and the thing that ate the taps.
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color(uiColor: .tertiarySystemBackground))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.clear)
-                .glassEffect(
-                    isSelected ? .clear.interactive() : .clear,
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                )
-        }
         .contentShape(Rectangle())
         .disabled(!isEnabled)
     }

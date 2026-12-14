@@ -261,8 +261,31 @@ struct TXTReaderContainerView: View {
         appearance: String = "light"
     ) -> String {
         // Palette identity comes from the already-resolved SwiftUI appearance,
-        // not UIColor.hash (which is not a stable render identity).
-        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.paragraphSpacing)-\(config.pageMargin)-\(config.letterSpacing)-\(config.firstLineIndentCharacters)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)"
+        // not UIColor.hash (which is not a stable render identity). Every field
+        // the attributed string actually paints with is in the key: the two
+        // theme colors (accent / chapter heading) and the ink + paper pair.
+        // Leaving the colors out is why a theme change kept the old page until
+        // the book was reopened.
+        let palette = "\(Self.colorComponent(config.textColor))"
+            + "/\(Self.colorComponent(config.backgroundColor))"
+            + "/\(Self.colorComponent(config.accentColor))"
+            + "/\(Self.colorComponent(config.chapterHeadingColor))"
+        return "\(hasText)-\(textLen)-\(wordCount)-ch\(chIdx)/\(chCount)-\(config.fontSize)-\(config.fontName ?? "sys")-\(config.lineSpacing)-\(config.paragraphSpacing)-\(config.pageMargin)-\(config.letterSpacing)-\(config.firstLineIndentCharacters)-hl\(headingLineLength)-\(chineseConversion.rawValue)-bi\(bilingualNonce)-app\(appearance)-pl\(palette)"
+    }
+
+    /// Stable `UIColor` → key-component conversion. `UIColor.hashValue` is not
+    /// a render identity (two equal colors can hash apart across passes, and
+    /// the description embeds a pointer-ish identifier); the resolved RGBA in
+    /// 1/1000 steps is.
+    internal static func colorComponent(_ color: UIColor) -> String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else {
+            // Pattern / catalog colors resolve no RGBA. `description` is stable
+            // for those (it names the catalog entry, not a pointer).
+            return "?" + color.description
+        }
+        let f = { (v: CGFloat) in Int((v * 1000).rounded()) }
+        return "\(f(r)).\(f(g)).\(f(b)).\(f(a))"
     }
 
     var body: some View {

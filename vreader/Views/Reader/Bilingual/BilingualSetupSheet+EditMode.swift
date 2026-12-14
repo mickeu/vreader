@@ -98,7 +98,7 @@ extension BilingualSetupSheet {
 
     /// The draft language's display name (registry-resolved).
     var draftLanguageDisplay: String {
-        BilingualLanguage.findOrDefault(key: state.languageKey).key
+        TargetLanguageDisplay.name(for: BilingualLanguage.findOrDefault(key: state.languageKey).key)
     }
 
     // MARK: - Edit-frame views

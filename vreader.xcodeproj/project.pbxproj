@@ -1527,6 +1527,7 @@
 		E0C10040191ABF803B889B49 /* SearchCurrentBookToolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4612140BE197E8A0EA480CC /* SearchCurrentBookToolTests.swift */; };
 		E0C8C2C6FACA13D36DDA8290 /* DiagnosticsLogViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 279BCF1EA8AF943DDC252C5D /* DiagnosticsLogViewModel.swift */; };
 		E11C399EFF99AF41282FF9C2 /* TranslateLanguageRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8D91D1FCEAE96F78872388 /* TranslateLanguageRail.swift */; };
+		5AD58EFEE4A5E1211253EAE9 /* TargetLanguageDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB12187884DDFAF160DAAD7 /* TargetLanguageDisplay.swift */; };
 		E13CF08250AAA017BEAB29DD /* ReadingDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5DF3877E8FD8A626E3A1DD6 /* ReadingDashboardView.swift */; };
 		E153024C836519993C468665 /* ZIPReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB65B98019C814421DDB0668 /* ZIPReaderTests.swift */; };
 		E1646FDF9A47255E94758A54 /* PersistenceActor+ReadingPosition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59ECD5BE8EE959A2EF3E208E /* PersistenceActor+ReadingPosition.swift */; };
@@ -3316,6 +3317,7 @@
 		EC1A9810CAC74CD2F1ADBC6D /* BilingualSettingsEditModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BilingualSettingsEditModelTests.swift; sourceTree = "<group>"; };
 		EC85DD3A8FBE53E3D436502E /* ReadiumReaderCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadiumReaderCoordinator.swift; sourceTree = "<group>"; };
 		EC8D91D1FCEAE96F78872388 /* TranslateLanguageRail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslateLanguageRail.swift; sourceTree = "<group>"; };
+		4BB12187884DDFAF160DAAD7 /* TargetLanguageDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetLanguageDisplay.swift; sourceTree = "<group>"; };
 		ECD12F6574178C9287A93CA6 /* Book.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Book.swift; sourceTree = "<group>"; };
 		ED150D276C082FEC194F2F31 /* BackupProviderContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupProviderContractTests.swift; sourceTree = "<group>"; };
 		ED2E8F30ADEE5E8738095918 /* MDReaderContainerViewPagedLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MDReaderContainerViewPagedLayoutTests.swift; sourceTree = "<group>"; };
@@ -4909,6 +4911,7 @@
 				4E25002586402AAE67B29CE6 /* TextReaderUIState.swift */,
 				3753D7CD01EA589932DF780C /* ThemeBackgroundView.swift */,
 				EC8D91D1FCEAE96F78872388 /* TranslateLanguageRail.swift */,
+				4BB12187884DDFAF160DAAD7 /* TargetLanguageDisplay.swift */,
 				21B3F47E988913B477EACF93 /* TranslationPanel.swift */,
 				CA1C7D7314D51D56E6478D8B /* TranslationResultCard.swift */,
 				54F63868C11B04D324F09751 /* TTSControlBar.swift */,
@@ -7968,6 +7971,7 @@
 				356E175C9A90FEEE9909908D /* TranslateBookConfirmAlert.swift in Sources */,
 				D9580C78825E4B6CCF28EF83 /* TranslateCancelAlert.swift in Sources */,
 				E11C399EFF99AF41282FF9C2 /* TranslateLanguageRail.swift in Sources */,
+				5AD58EFEE4A5E1211253EAE9 /* TargetLanguageDisplay.swift in Sources */,
 				E5CCF1857B5B93C085BF11EC /* TranslateStatusSheet.swift in Sources */,
 				3DED10DB4A0FA7B18DE2E431 /* TranslationChunkContract.swift in Sources */,
 				3DF1A5D2E40DE8AAF521BB8C /* TranslationPanel.swift in Sources */,

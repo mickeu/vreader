@@ -42,7 +42,7 @@ struct BilingualLanguagePickerCell: View {
         Button(action: onTap) {
             HStack(spacing: 8) {
                 glyphChip
-                Text(language.key)
+                Text(TargetLanguageDisplay.name(for: language.key))
                     .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(Color(theme.inkColor))
                     .lineLimit(1)

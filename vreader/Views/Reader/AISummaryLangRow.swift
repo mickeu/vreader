@@ -125,7 +125,7 @@ struct AISummaryLangRow: View {
                     background: Color(theme.accentColor),
                     foreground: .white
                 )
-                Text(language.key)
+                Text(TargetLanguageDisplay.name(for: language.key))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color(theme.inkColor))
                     .lineLimit(1)
@@ -148,7 +148,7 @@ struct AISummaryLangRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("summaryLangPill")
-        .accessibilityLabel(Text(String(format: L10n.text("reader.summary.language.language.key", comment: ""), language.key)))
+        .accessibilityLabel(Text(String(format: L10n.text("reader.summary.language.language.key", comment: ""), TargetLanguageDisplay.name(for: language.key))))
     }
 
     // MARK: - Segmented toggle
