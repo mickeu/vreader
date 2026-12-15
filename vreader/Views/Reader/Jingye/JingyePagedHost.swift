@@ -334,8 +334,17 @@ final class JingyePagedHost: UIViewController,
     /// this resource. Reported upward so a chapter can be loaded; the page
     /// list cannot do that itself.
     func reportBoundary(_ delta: Int) {
+        // UIKit asks for a neighbour more than once per drag, and a chapter
+        // load per ask would fire a stack of jumps. One report per edge until
+        // the page list changes.
+        guard boundaryReportedFor != delta else { return }
+        boundaryReportedFor = delta
+        DispatchQueue.main.async { [weak self] in self?.boundaryReportedFor = nil }
         onBoundary?(delta)
     }
+
+    /// The edge already reported, cleared on the next runloop turn.
+    private var boundaryReportedFor: Int?
 
     private func requestTurn(by delta: Int) {
         guard let source, source.pageCount > 0, delta != 0, !isTapLocked else { return }
@@ -478,7 +487,15 @@ final class JingyePagedHost: UIViewController,
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        guard let index = index(of: viewController), index > 0 else { return nil }
+        guard let index = index(of: viewController) else { return nil }
+        guard index > 0 else {
+            // UIKit asks for "the page before this one" and gets nothing: the
+            // reader dragged past the start of the chapter. Answering nil is
+            // where a swipe at a chapter edge is noticed at all — the tap path
+            // never runs for a system-driven curl.
+            reportBoundary(-1)
+            return nil
+        }
         if let prepared = preparedFronts[index - 1] { return prepared }
         return source?.makePage(at: index - 1)
     }
@@ -487,8 +504,11 @@ final class JingyePagedHost: UIViewController,
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        guard let index = index(of: viewController), let source,
-              index + 1 < source.pageCount else { return nil }
+        guard let index = index(of: viewController), let source else { return nil }
+        guard index + 1 < source.pageCount else {
+            reportBoundary(1)
+            return nil
+        }
         if let prepared = preparedBacks[index + 1] { return prepared }
         return source.makePage(at: index + 1)
     }
