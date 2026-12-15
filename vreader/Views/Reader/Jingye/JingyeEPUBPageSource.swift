@@ -71,7 +71,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         // measured: without them every chapter collapses to one page for the
         // moment it takes to re-measure, and the anchor's page index no longer
         // exists, which lands the reader back at the first page of the book.
-        var carried = Array(repeating: nil, count: chapterURLs.count)
+        var carried: [Int?] = Array(repeating: nil, count: chapterURLs.count)
         for (index, count) in carriedPageCounts.enumerated() where index < carried.count {
             carried[index] = count
         }

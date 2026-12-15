@@ -198,9 +198,14 @@ final class JingyePagedHost: UIViewController,
         let point = gesture.location(in: view)
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
+        // This host always drives the system curl pager: UIKit answers a side
+        // tap itself, so only the centre region is ours to claim. Answering a
+        // side tap as well would advance two pages.
         let region = readerTapRegion(at: point, in: bounds)
-        // In curl the system answers side taps; only the centre is ours.
-        if isCurl, region != .toggleChrome { return }
+        guard region == .toggleChrome else {
+            postReaderTapRegion(at: point, in: bounds)
+            return
+        }
         switch region {
         case .previous: turn(by: -1)
         case .next: turn(by: 1)
@@ -349,7 +354,8 @@ final class JingyePagedHost: UIViewController,
             self.lastTurnID = self.nextTurnID
             self.nextTurnID += 1
             self.transitionID += 1
-            self.pager.setViewControllers([page], direction: direction, animated: false)
+            let nav: UIPageViewController.NavigationDirection = direction == .forward ? .forward : .reverse
+            self.pager.setViewControllers([page], direction: nav, animated: false)
             self.pending = false
             self.commitTurn(index: target, direction: direction)
         }
