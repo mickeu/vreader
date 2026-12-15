@@ -186,15 +186,24 @@ final class JingyeEPUBReaderController: UIViewController {
         // measured at zero insets caches the wrong column count.
         source.insets = currentInsets
         // A second configure replaces the list wholesale; the one it displaces
-        // still owns live web views and nobody else can reach them.
+        // still owns live web views and nobody else can reach them — but it may
+        // still be the list the pager is showing, so it is stopped only after
+        // the new pages are on screen.
         let displaced = self.source
         self.source = source
-        if let displaced, displaced !== source {
-            Task { @MainActor [displaced] in displaced.evictAll() }
+        guard view.window != nil || view.bounds.width > 1 else {
+            if let displaced, displaced !== source {
+                Task { @MainActor [displaced] in displaced.evictAll() }
+            }
+            return
         }
-        guard view.window != nil || view.bounds.width > 1 else { return }
         host.bind(source: source, index: source.index(of: source.anchor))
         report(source.index(of: source.anchor))
+        if let displaced, displaced !== source {
+            // Next turn: `bind` installs the new controller synchronously, and
+            // stopping a page UIKit still holds would blank it.
+            Task { @MainActor [displaced] in displaced.evictAll() }
+        }
     }
 
     func apply(
