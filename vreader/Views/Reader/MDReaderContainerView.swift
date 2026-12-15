@@ -117,7 +117,7 @@ struct MDReaderContainerView: View {
         // currently absent in paged MD and the iOS system edit menu shows
         // instead. Tracked as the open paged-mode selection-popover facet
         // on Bug #215 — separate fix scope.
-        .selectionPopoverPresenter(theme: ReaderPalette.default)
+        .selectionPopoverPresenter(theme: .default)
         // Feature #64 WI-6: a tap on a highlight opens the unified
         // highlight-action popover — superseding feature #55's note preview
         // and feature #53's long-press delete `UIMenu`. MD's SCROLL mode
@@ -126,12 +126,7 @@ struct MDReaderContainerView: View {
         // wiring) routes its page-controller tap through `postReaderTapRegion`
         // (page-turn / chrome-toggle, no highlight hit-test yet — same Bug
         // #218 facet as the selection-popover producer above).
-        .unifiedHighlightPopoverPresenterIfAvailable(
-            modelContainer: modelContainer,
-            bookFingerprintKey: viewModel.bookFingerprintKey,
-            mutating: highlightCoordinator,
-            theme: ReaderPalette.default
-        )
+        .highlightPopoverPresentation(highlightPopoverContext)
         // Feature #56 WI-12: bilingual reading wiring lives in a
         // separate extension to keep this file under the file-size
         // budget (rule 50 §9).
@@ -465,7 +460,7 @@ struct MDReaderContainerView: View {
     private var bottomChromeOverlay: some View {
         if showsBottomChrome {
             ReaderBottomChrome(
-                theme: ReaderPalette.default,
+                theme: .default,
                 progress: $uiState.readingProgress,
                 onSeek: { seekValue in
                     let charOffset = ScrollProgressHelper.charOffsetFromProgress(
@@ -636,3 +631,39 @@ struct MDReaderContainerView: View {
 
 }
 #endif
+
+// MARK: - Type-check budget
+
+/// `MDReaderContainerView.body` chained too many labelled modifiers for the
+/// type checker. The highlight popover keeps its own small presenter so each
+/// expression stays cheap to solve.
+@MainActor
+private struct HighlightPopoverContext {
+    let modelContainer: ModelContainer?
+    let bookFingerprintKey: String
+    let mutating: (any HighlightMutating)?
+}
+
+@MainActor
+private extension MDReaderContainerView {
+    var highlightPopoverContext: HighlightPopoverContext {
+        HighlightPopoverContext(
+            modelContainer: modelContainer,
+            bookFingerprintKey: viewModel.bookFingerprintKey,
+            mutating: highlightCoordinator
+        )
+    }
+}
+
+@MainActor
+private extension View {
+    @ViewBuilder
+    func highlightPopoverPresentation(_ context: HighlightPopoverContext) -> some View {
+        unifiedHighlightPopoverPresenterIfAvailable(
+            modelContainer: context.modelContainer,
+            bookFingerprintKey: context.bookFingerprintKey,
+            mutating: context.mutating,
+            theme: .default
+        )
+    }
+}

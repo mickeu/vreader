@@ -2,7 +2,8 @@ import Foundation
 #if canImport(UIKit)
 import UIKit
 
-enum ReaderPalette: Sendable {
+struct ReaderPalette: Sendable, Equatable {
+    init() {}
     static let `default` = ReaderPalette()
     var backgroundColor: UIColor { .systemBackground }
     var paperColor: UIColor { .systemBackground }
