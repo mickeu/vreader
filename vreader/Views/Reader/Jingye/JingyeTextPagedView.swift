@@ -224,7 +224,9 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
             width: max(size.width - sideInset * 2, 1),
             height: max(size.height - topInset - bottomInset, 1)
         )
-        guard text.width > 1, text.height > 1, text != textSize else { return }
+        let skipped = !(text.width > 1 && text.height > 1 && text != textSize)
+        DiagLog.write("jingye cut text=\(Int(text.width))x\(Int(text.height)) was=\(Int(textSize.width))x\(Int(textSize.height)) skip=\(skipped)")
+        guard !skipped else { return }
         textSize = text
         pageCache.removeAll()
         paginator.paginate(attributed: attributed, textSize: text)

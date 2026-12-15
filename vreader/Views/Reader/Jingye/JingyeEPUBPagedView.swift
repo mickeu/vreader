@@ -326,8 +326,28 @@ final class JingyeEPUBReaderController: UIViewController {
     private func seatScrollPager(at index: Int) {
         guard let source, source.pageCount > 0,
               let page = source.makePage(at: index) else { return }
+        // A second swap before UIKit finishes flushing the first trips
+        // `_flushViewController`. One per runloop turn, latest wins.
+        guard !scrollFlushing else {
+            pendingScrollSeat = index
+            return
+        }
+        scrollFlushing = true
         scrollPager?.setViewControllers([page], direction: .forward, animated: false)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.scrollFlushing = false
+            if let queued = self.pendingScrollSeat {
+                self.pendingScrollSeat = nil
+                self.seatScrollPager(at: queued)
+            }
+        }
     }
+
+    /// True while the slide pager may still be flushing a controller swap.
+    private var scrollFlushing = false
+    /// The seat waiting for the next turn, if any.
+    private var pendingScrollSeat: Int?
 
     private func rebind() {
         guard let source, view.bounds.width > 1 else { return }

@@ -181,13 +181,21 @@ final class JingyePagedReaderController: UIViewController {
         let signature = reflowSignature(of: config, page: page)
         let textChanged = !textIsCurrent(attributed)
         let sourceChanged = signature != reflowSignature || textChanged
+        DiagLog.write(
+            "jingye apply sig=(\(signature)) old=(\(reflowSignature)) text=(\(textChanged)) "
+                + "src=(\(sourceChanged)) page=(\(page)) band=\(Int(view.bounds.width))x\(Int(view.bounds.height))"
+        )
         if sourceChanged {
             reflowSignature = signature
+            // A page number does not survive a re-cut: a larger typeface makes
+            // fewer, longer pages, so page 40 could land on the chapter's last
+            // line or run past its end. The character offset does survive.
+            let anchor = textChanged ? nil : currentDocumentOffset()
             // A new chapter is a new string: reusing the cached page source
             // would keep the OLD text cut into pages and only move the index,
             // so the reader saw the previous chapter's paper.
             if textChanged { pageSource = nil }
-            relayout(band: view.bounds.size, inputsChanged: true)
+            relayout(band: view.bounds.size, inputsChanged: true, anchor: anchor)
             return
         }
         // The reader turned a page: move the pager there. Binding again would
@@ -220,7 +228,7 @@ final class JingyePagedReaderController: UIViewController {
 
     // MARK: - Layout
 
-    private func relayout(band: CGSize, inputsChanged: Bool = false) {
+    private func relayout(band: CGSize, inputsChanged: Bool = false, anchor: Int? = nil) {
         guard let attributed, let config, band.width > 1, band.height > 1 else { return }
         let source = pageSource ?? JingyeTextPagedView(attributed: attributed, config: config)
         pageSource = source
@@ -239,7 +247,12 @@ final class JingyePagedReaderController: UIViewController {
         }
         source.frame = CGRect(origin: .zero, size: band)
         source.relayout(size: band)
+        DiagLog.write("jingye relayout band=\(Int(band.width))x\(Int(band.height)) pages=\(source.pageCount) inputs=(\(inputsChanged))")
         onPageCount?(source.pageCount)
+        // Land on the page that now holds the character the reader was on.
+        if let anchor {
+            pendingPage = source.pageIndex(forDocumentOffset: anchor)
+        }
         if let offset = pendingJumpOffset, let token = pendingJumpToken {
             jump(toDocumentOffset: offset, token: token)
         }
@@ -406,8 +419,29 @@ final class JingyePagedReaderController: UIViewController {
         guard let source = pageSource, source.pageCount > 0 else { return }
         let clamped = min(max(page, 0), source.pageCount - 1)
         guard let target = source.makePage(at: clamped) else { return }
+        // Same assertion as the curl pager: a second swap before UIKit has
+        // finished flushing the first one trips `_flushViewController`. One
+        // swap per runloop turn, latest request wins.
+        guard !scrollFlushing else {
+            pendingScrollSeat = clamped
+            return
+        }
+        scrollFlushing = true
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.scrollFlushing = false
+            if let queued = self.pendingScrollSeat {
+                self.pendingScrollSeat = nil
+                self.seatScrollPager(at: queued)
+            }
+        }
     }
+
+    /// True while the slide pager may still be flushing a controller swap.
+    private var scrollFlushing = false
+    /// The seat waiting for the next turn, if any.
+    private var pendingScrollSeat: Int?
 
     func tearDown() {
         curlHost.tearDown()

@@ -335,16 +335,17 @@ final class JingyePagedHost: UIViewController,
     /// list cannot do that itself.
     func reportBoundary(_ delta: Int) {
         // UIKit asks for a neighbour more than once per drag, and a chapter
-        // load per ask would fire a stack of jumps. One report per edge until
-        // the page list changes.
-        guard boundaryReportedFor != delta else { return }
-        boundaryReportedFor = delta
-        DispatchQueue.main.async { [weak self] in self?.boundaryReportedFor = nil }
+        // load per ask would fire a stack of jumps. At most one report per
+        // runloop turn covers both edges: the pager never legitimately crosses
+        // two chapter edges in one turn.
+        guard !boundaryReported else { return }
+        boundaryReported = true
+        DispatchQueue.main.async { [weak self] in self?.boundaryReported = false }
         onBoundary?(delta)
     }
 
-    /// The edge already reported, cleared on the next runloop turn.
-    private var boundaryReportedFor: Int?
+    /// True while this runloop turn has already asked for a chapter change.
+    private var boundaryReported = false
 
     private func requestTurn(by delta: Int) {
         guard let source, source.pageCount > 0, delta != 0, !isTapLocked else { return }
