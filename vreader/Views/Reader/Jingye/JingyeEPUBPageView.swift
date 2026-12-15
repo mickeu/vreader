@@ -80,6 +80,10 @@ final class JingyeEPUBPageView: UIView {
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.navigationDelegate = self
         addSubview(web)
+        // The page is paged by the CSS columns and by `scrollTo`, never by the
+        // web view's own scroll: leaving its pan enabled let the web view take
+        // every swipe, so the curl had nothing to follow.
+        webViewGestureShouldYield()
         load()
     }
 
@@ -268,3 +272,19 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
 }
 
 #endif
+
+// MARK: - Gesture ownership
+
+extension JingyeEPUBPageView: UIGestureRecognizerDelegate {
+    /// WKWebView installs its own scroll and tap recognisers, and a nested one
+    /// wins by default — the page-curl pan never began, so a swipe did nothing.
+    /// The web view is not scrollable here (paging is CSS columns plus a
+    /// scripted scroll), so its recognisers only ever steal gestures.
+    func webViewGestureShouldYield() {
+        web.scrollView.panGestureRecognizer.isEnabled = false
+        web.scrollView.isScrollEnabled = false
+        for recognizer in web.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
+            recognizer.isEnabled = false
+        }
+    }
+}

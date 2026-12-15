@@ -109,6 +109,17 @@ struct EPUBNativePagedReader: View {
         // TOC entry title → href → chapter, then that chapter's flat page.
         // The native surface has no navigator to jump, so it moves its own
         // page index; the source maps the chapter back to a page.
+        // The paged surface reports a turn past its last page with the same
+        // notification a text reader uses. Nothing else can move the spine,
+        // so it is answered here.
+        .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
+            guard settingsStore.epubLayout == .paged else { return }
+            turnChapter(by: 1)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .readerPreviousPage)) { _ in
+            guard settingsStore.epubLayout == .paged else { return }
+            turnChapter(by: -1)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .readerNavigateToLocator)) { notification in
             guard let locator = notification.object as? Locator,
                   let href = locator.href,
@@ -164,6 +175,16 @@ struct EPUBNativePagedReader: View {
     private func jumpToChapter(_ chapter: Int, progression: Double) {
         guard chapter >= 0, chapter < chapterURLs.count else { return }
         jumpRequest = (chapter, progression)
+    }
+
+    /// A page turn past the last page of this chapter. The curl reports it as
+    /// the same `.readerNextPage` a text reader posts, so it is answered here:
+    /// the next spine item, at its first page.
+    private func turnChapter(by delta: Int) {
+        guard let current = onScreen?.spine else { return }
+        let target = current + delta
+        guard target >= 0, target < chapterURLs.count else { return }
+        jumpToChapter(target, progression: delta > 0 ? 0 : 1)
     }
 
     private func rebuildCSS() {

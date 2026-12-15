@@ -122,6 +122,13 @@ final class JingyePagedReaderController: UIViewController {
                 self.onOffsetChanged?(offset)
             }
         }
+        // A turn past the end of this chapter is the reader asking for the
+        // next one. Posted as the same notification the container already
+        // answers for side taps and auto-turn, so chapter loading has one path.
+        curlHost.onBoundary = { delta in
+            let name: Notification.Name = delta > 0 ? .readerNextPage : .readerPreviousPage
+            NotificationCenter.default.post(name: name, object: nil)
+        }
         curlHost.onSelectWord = { word, offset, text in
             // Same notification the scrolling surface posts, so paged and
             // scrolling show one card for one gesture.

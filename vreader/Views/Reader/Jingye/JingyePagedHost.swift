@@ -254,6 +254,7 @@ final class JingyePagedHost: UIViewController,
         guard let page = source.makePage(at: clamped) else { return }
         displayed = clamped
         pager.view.backgroundColor = source.pageBackground
+        markFlushing()
         pager.setViewControllers([page], direction: .forward, animated: false)
         scheduleFrontPreparation(around: clamped)
     }
@@ -270,6 +271,7 @@ final class JingyePagedHost: UIViewController,
             guard let self, self.inputGeneration == generation,
                   let page = source.makePage(at: clamped) else { return }
             self.displayed = clamped
+            self.markFlushing()
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
@@ -298,6 +300,7 @@ final class JingyePagedHost: UIViewController,
             guard let page = source.makePage(at: clamped) else { return }
             self.displayed = clamped
             self.pager.view.backgroundColor = source.pageBackground
+            self.markFlushing()
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
@@ -315,6 +318,7 @@ final class JingyePagedHost: UIViewController,
             guard let self, self.inputGeneration == generation,
                   let page = source.makePage(at: clamped) else { return }
             self.displayed = clamped
+            self.markFlushing()
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
@@ -355,6 +359,7 @@ final class JingyePagedHost: UIViewController,
             self.nextTurnID += 1
             self.transitionID += 1
             let nav: UIPageViewController.NavigationDirection = direction == .forward ? .forward : .reverse
+            self.markFlushing()
             self.pager.setViewControllers([page], direction: nav, animated: false)
             self.pending = false
             self.commitTurn(index: target, direction: direction)
@@ -396,11 +401,31 @@ final class JingyePagedHost: UIViewController,
     }
 
     private func request(direction: JingyeTurnDirection, _ work: @escaping () -> Void) {
-        guard !transitioning else {
+        // `setViewControllers` flushes synchronously inside UIKit's queuing
+        // scroll view, and a second call before that flush returns trips
+        // `_flushViewController`'s assertion — the crash the old host died of.
+        // A turn therefore waits for the next runloop, which is also when a
+        // SwiftUI-driven update can no longer land inside the flush.
+        guard !transitioning, !flushing else {
             enqueue(direction, work)
             return
         }
         work()
+    }
+
+    /// True from the moment a controller swap is issued until the next
+    /// runloop turn, i.e. while UIKit may still be flushing that swap.
+    private var flushing = false
+
+    /// Wraps every controller swap: the pager is off limits until the flush
+    /// it triggers has returned, and a queued turn is replayed after it.
+    private func markFlushing() {
+        flushing = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.flushing = false
+            self.drainQueue()
+        }
     }
 
     private func enqueue(_ direction: JingyeTurnDirection, _ work: @escaping () -> Void) {
