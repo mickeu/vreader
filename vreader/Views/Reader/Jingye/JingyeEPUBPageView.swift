@@ -104,6 +104,10 @@ final class JingyeEPUBPageView: UIView {
         if bounds.height > 1 { next.pageHeight = max(bounds.height, 1) }
         guard next != geometry else { return }
         geometry = next
+        // The CSS carries the insets as padding, so a change here re-cuts the
+        // columns even though the view's own bounds did not move — the
+        // bottom bar coming up is exactly that case.
+        refreshColumns()
         setNeedsLayout()
     }
 
@@ -134,7 +138,7 @@ final class JingyeEPUBPageView: UIView {
         sized.pageHeight = max(bounds.height, 1)
         if sized != geometry {
             geometry = sized
-            setNeedsColumnUpdate()
+            refreshColumns()
         }
         // WebKit keeps adding and re-enabling its own recognisers as the page
         // enters the window, finishes loading and recovers its process. One
@@ -213,15 +217,34 @@ final class JingyeEPUBPageView: UIView {
         }
     }
 
-    /// Re-cuts the columns after the band settled, then parks on this page.
-    private func setNeedsColumnUpdate() {
-        guard geometry.isMeasurable else { return }
+    /// Re-cuts the columns for the current geometry, parks on this page, and
+    /// measures the chapter. All three belong together: a stylesheet applied
+    /// without a measurement leaves the pager believing the old page count,
+    /// and a measurement taken before the stylesheet counts the wrong box.
+    ///
+    /// Called whenever the box changes (size, insets) and when the document
+    /// finishes loading — the doc may finish before the first layout, so this
+    /// is also the place that catches up once `geometry` becomes usable.
+    private func refreshColumns() {
+        guard geometry.isMeasurable, loadedDocument else { return }
         web.evaluateJavaScript(columnScript, completionHandler: nil)
         // Same number the stylesheet reported: column + gap. Using the page
         // width instead walked one side-margin too far on every page, so the
         // drift grew with the page index.
         let step = max(geometry.pageWidth - geometry.sideInset, 1)
         web.evaluateJavaScript("scrollTo(\(pageIndex) * \(step), 0)")
+        measure()
+    }
+
+    /// The chapter's page count, reported only when it changes.
+    private func measure() {
+        web.evaluateJavaScript(measureScript) { [weak self] value, _ in
+            guard let self, let pages = value as? NSNumber else { return }
+            let count = max(pages.intValue, 1)
+            guard count != self.reportedPages else { return }
+            self.reportedPages = count
+            self.onPageCount?(count)
+        }
     }
 
     /// Injects the multi-column stylesheet for the CURRENT band, the reference's
@@ -368,15 +391,9 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             // are not the set that ends up competing with the curl. Re-run the
             // hand-over once the page has actually loaded.
             self.webHandoverVerified = false
+            self.loadedDocument = true
             self.webViewGestureShouldYield()
-            self.setNeedsColumnUpdate()
-            self.web.evaluateJavaScript(self.measureScript) { [weak self] value, _ in
-                guard let self, let pages = value as? NSNumber else { return }
-                let count = max(pages.intValue, 1)
-                guard count != self.reportedPages else { return }
-                self.reportedPages = count
-                self.onPageCount?(count)
-            }
+            self.refreshColumns()
         }
     }
 }
@@ -393,6 +410,8 @@ extension JingyeEPUBPageView: UIGestureRecognizerDelegate {
     /// True once the layout pass has handed gestures over. Re-checked
     /// whenever a navigation finishes, which is when WebKit rebuilds them.
     private var webHandoverVerified = false
+    /// The document is in the web view. Columns cannot be re-cut before it is.
+    private var loadedDocument = false
 
     func webViewGestureShouldYield() {
         web.scrollView.panGestureRecognizer.isEnabled = false
