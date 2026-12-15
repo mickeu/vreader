@@ -145,11 +145,14 @@ final class JingyeEPUBPageView: UIView {
             webHandoverVerified = true
         }
         guard bounds.width > 1, bounds.height > 1 else { return }
-        web.frame = bounds
-        // A column is exactly the band. The web view is not wider than one
-        // column here: the page IS one column, and scrolling inside it is what
-        // selects the column — the same shape as `scrollTo(page * pageWidth)`.
-        setNeedsColumnUpdate()
+        // A column is exactly the page. The web view is not wider than one
+        // column here: the page IS one column, and scrolling inside it selects
+        // the column — the same shape as `scrollTo(page * pageWidth)`.
+        //
+        // The column update itself belongs to the size-change branch above:
+        // re-injecting the stylesheet and re-scrolling on every layout pass
+        // made the page fight its own layout.
+        if web.frame != bounds { web.frame = bounds }
     }
 
     // MARK: - Loading
@@ -334,10 +337,13 @@ final class JingyeEPUBPageView: UIView {
               include(media[i].getBoundingClientRect());
             }
           }
-          // `contentRight` is already a document coordinate: it carries the
-          // body's left padding. The step is also counted from the document
-          // origin, so the two agree and nothing is added back.
-          var count = Math.max(1, Math.ceil((contentRight - 1) / pageWidth));
+          // `contentRight` is ink, not the column box: it stops at the last
+          // glyph, which leaves the column's right-hand padding (and the gap
+          // after it) uncounted. Measuring from the document origin, column n
+          // ends at side + n*step + column, so the ink's right edge has to be
+          // rounded OUT to the next column boundary before dividing.
+          var side = \(geometry.sideInset);
+          var count = Math.max(1, Math.ceil((contentRight + side - 1) / pageWidth));
           var stale = document.getElementById('jingye-epub-extent');
           if (stale) stale.remove();
           var extent = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
