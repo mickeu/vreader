@@ -425,10 +425,16 @@ final class JingyeEPUBReaderController: UIViewController {
             onChapterChanged?(ref.chapter, ref.page, ref.pageCount)
         }
         // The page on screen is the only place a reflow can read its own
-        // position from; ask it while it is still mounted.
+        // position from; ask it while it is still mounted. The answer arrives
+        // a tick later, so it is only kept if this same page is still the one
+        // on screen — otherwise a quick turn would file an old page's
+        // position as the reader's.
         if let view = source.pageView(at: index) {
             view.chapterOffset { [weak self] progress in
-                self?.textProgress = progress
+                guard let self, self.source === source,
+                      source.chapterRef(at: index) != nil,
+                      source.anchor == source.chapterRef(at: index) else { return }
+                self.textProgress = progress
             }
         } else {
             textProgress = nil

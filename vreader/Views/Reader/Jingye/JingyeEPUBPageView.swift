@@ -159,36 +159,49 @@ final class JingyeEPUBPageView: UIView {
         web.loadFileURL(chapterURL, allowingReadAccessTo: readRoot)
     }
 
-    /// The chapter-relative character offset the first column of this page
-    /// starts at. Everything else anchors on page INDEX, which shifts whenever
-    /// a reflow changes how many columns the chapter has; this survives it.
+    /// How far into the chapter this page's first column starts, as a 0…1
+    /// character fraction. Page numbers are useless as an anchor: re-cutting
+    /// the columns changes how many a chapter has, so "page 1 of 2" lands
+    /// mid-chapter once the same chapter is 3 pages. This survives a reflow.
+    ///
+    /// Walks the text with a `Range`, so a node that spans a column boundary
+    /// is measured character by character rather than being counted whole.
     func chapterOffset(_ completion: @escaping (Double) -> Void) {
+        guard geometry.isMeasurable else { completion(0); return }
         let probe = """
         (function () {
-          var el = document.body;
-          var total = el ? (el.textContent || '').length : 0;
+          var root = document.body;
+          if (!root) { return 0; }
+          var total = (root.textContent || '').length;
           if (!total) { return 0; }
-          var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
-          var seen = 0;
-          var limit = \(pageIndex) * \(geometry.pageWidth);
-          var node;
+          var edge = \(pageIndex) * \(geometry.pageWidth);
+          var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+          var seen = 0, node;
           while ((node = walker.nextNode())) {
-            var len = node.nodeValue ? node.nodeValue.length : 0;
-            if (seen + len > 0) {
+            var text = node.nodeValue || '';
+            if (!text.length) { continue; }
+            var range = document.createRange();
+            range.selectNodeContents(node);
+            var rect = range.getBoundingClientRect();
+            // Whole node ends before the column starts: skip it in one step.
+            if (rect.right + window.scrollX <= edge) { seen += text.length; continue; }
+            // Whole node starts after it: the column began inside the gap.
+            if (rect.left + window.scrollX >= edge) { return seen / total; }
+            // Spans the edge: find the first character past it.
+            var lo = 0, hi = text.length;
+            while (lo < hi) {
+              var mid = (lo + hi) >> 1;
               var r = document.createRange();
-              r.selectNodeContents(node);
-              var rect = r.getBoundingClientRect();
-              if (rect.left + window.scrollX + rect.width > limit) {
-                var filled = seen / total;
-                return filled;
-              }
+              r.setStart(node, mid);
+              r.setEnd(node, mid + 1);
+              var b = r.getBoundingClientRect();
+              if (b.right + window.scrollX <= edge) { lo = mid + 1; } else { hi = mid; }
             }
-            seen += len;
+            return (seen + lo) / total;
           }
           return 1;
         })();
         """
-        guard geometry.isMeasurable else { completion(0); return }
         web.evaluateJavaScript(probe) { value, _ in
             completion((value as? NSNumber)?.doubleValue ?? 0)
         }
