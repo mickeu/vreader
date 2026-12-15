@@ -142,16 +142,25 @@ final class JingyeEPUBReaderController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        let band = readingBand
+        let bandChanged = band.width > 1 && band.height > 1 && band != lastBand
         // A configure that arrived before the view was on screen deferred its
         // bind; the band here is the first real one, so this is where it lands.
+        // The bind has just installed pages for this band — asking for a
+        // rebind in the same pass would swap them again while UIKit is still
+        // flushing the first swap.
         if needsInitialBind, view.window != nil, let source, view.bounds.width > 1 {
             needsInitialBind = false
             let index = source.index(of: source.anchor)
             host.bind(source: source, index: index)
             report(index)
+            if bandChanged {
+                lastBand = band
+                onReadingBand?(band)
+            }
+            return
         }
-        let band = readingBand
-        guard band.width > 1, band.height > 1, band != lastBand else { return }
+        guard bandChanged else { return }
         lastBand = band
         onReadingBand?(band)
         rebind()
