@@ -175,15 +175,14 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // transparency, selection tint and the scroll-indicator policy all
             // attach to the navigator, and returning the host first skipped
             // them — the page curled but lost its highlights.
+            // The surface owns the navigator and can attach/detach the curl
+            // host later, so the Display sheet's 「仿真」/「平移」 choice takes
+            // effect live instead of at the next open.
+            let surface = ReadiumNavigatorSurface(navigator: navigator)
             if pageTurnAnimation == .curl, resolvedLayout == .paged {
-                let container = ReadiumPagedContainer(navigator: navigator)
-                container.attach(coordinator: context.coordinator) { page in
-                    DiagLog.write("readium page turned: \(page)")
-                }
-                context.coordinator.pagedContainer = container
-                return container.host
+                surface.setCurl(true, coordinator: context.coordinator)
             }
-            return navigator
+            return surface
         } catch {
             context.coordinator.log.error(
                 "ReadiumEPUB navigator init failed: \(String(describing: error), privacy: .public)"
@@ -214,10 +213,18 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             context.coordinator.continuousScrollAdvancing = false
         }
         context.coordinator.currentLayout = resolvedLayout
-        // `controller` is the navigator ONLY in scroll / slide. Under 「仿真」
-        // it is the paged host, so asking the controller for the navigator
-        // silently skipped every live update (theme, font, transparency,
-        // selection). The coordinator knows the live navigator either way.
+        // 「仿真」 on a paged EPUB goes through the shared curl host; 「平移」/
+        // 「滚动」 stays on Readium's own surface. Apply that on every update
+        // so the choice made in the Display sheet lands without a reopen.
+        if let surface = controller as? ReadiumNavigatorSurface {
+            let wantsCurl = pageTurnAnimation == .curl && resolvedLayout == .paged
+            surface.setCurl(wantsCurl, coordinator: context.coordinator)
+        }
+        // `controller` is the `ReadiumNavigatorSurface` wrapper in every
+        // layout (it hosts either the navigator or the curl host), so asking
+        // the controller for the navigator silently skipped every live update
+        // (theme, font, transparency, selection). The coordinator knows the
+        // live navigator either way.
         let liveNavigator = (controller as? EPUBNavigatorViewController)
             ?? context.coordinator.boundNavigator
         if let navigator = liveNavigator {

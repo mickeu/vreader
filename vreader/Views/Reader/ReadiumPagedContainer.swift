@@ -99,8 +99,18 @@ final class ReadiumPagedContainer {
                 return
             }
             didLoadPositions = true
+            // The first `attach` usually runs before Readium has built its paging
+            // UIScrollView ("no paging scroll found"), and that scroll then eats
+            // every horizontal drag the curl should receive. Silence it again
+            // now that the navigator is laid out — idempotent when already off.
+            silenceNavigatorPaging()
             let source = ReadiumPagedPageSource(coordinator: coordinator, positions: positions)
             self.source = source
+            // Land on the page the navigator is already showing: applying page 0
+            // first photographs the first page before the correction jumps back.
+            if let locator = navigator.currentLocation, let index = source.index(of: locator) {
+                currentIndex = index
+            }
             host.apply(source: source, textInsets: .zero, page: currentIndex)
             alignToCurrentLocation()
             DiagLog.write("readium pages: positions=\(positions.count)")
@@ -145,6 +155,7 @@ final class ReadiumPagedContainer {
         host.onPageChanged = nil
         host.tearDown()
         navigator.view.removeFromSuperview()
+        restoreNavigatorPaging()
         source = nil
         coordinator = nil
     }
@@ -153,19 +164,105 @@ final class ReadiumPagedContainer {
     /// Readium's paged surface slides the next spread in. 「仿真」 replaces that
     /// with the host's curl, so the slide has to go — only the paging carrier,
     /// never a chapter's own scroll view (text selection lives there).
+    /// Gives Readium's own paging scroll its drag back, so a live switch from
+    /// 「仿真」 out to 「平移」 still slides on the navigator's surface.
+    /// The paging scroll we turned off, so `restoreNavigatorPaging` turns the
+    /// SAME object back on instead of hunting by `isPagingEnabled` (Readium may
+    /// flip that flag itself while reflowing, and then nothing matches).
+    private weak var silencedPaging: UIScrollView?
+    /// The value the paging scroll had before we turned it off — restored
+    /// verbatim: Readium may itself have disabled paging, and forcing `true`
+    /// would override that.
+    private var silencedPagingWasEnabled = true
+
+    private func restoreNavigatorPaging() {
+        // Only the object we actually silenced is restored, with the value it
+        // had before: a tree scan here would switch on a scroll Readium itself
+        // disabled, and an empty weak ref means we never turned one off.
+        guard let silenced = silencedPaging else { return }
+        silenced.isScrollEnabled = silencedPagingWasEnabled
+        silencedPaging = nil
+    }
+
     private func silenceNavigatorPaging() {
         var stack: [UIView] = [navigator.view]
         while let view = stack.popLast() {
             if let scroll = view as? UIScrollView,
                !NSStringFromClass(type(of: scroll)).contains("WK"),
                scroll.isPagingEnabled {
+                silencedPagingWasEnabled = scroll.isScrollEnabled
                 scroll.isScrollEnabled = false
+                silencedPaging = scroll
                 DiagLog.write("readium pages: silenced \(NSStringFromClass(type(of: scroll)))")
                 return
             }
             stack.append(contentsOf: view.subviews)
         }
         DiagLog.write("readium pages: no paging scroll found")
+    }
+}
+
+/// The controller the representable actually returns: it owns the live
+/// navigator and can swap the paged host in and out while the reader is open.
+/// `UIPageViewController` needs a curl host built up front, so without this
+/// the choice of 「平移」/「仿真」 was only picked up at the next open.
+@MainActor
+final class ReadiumNavigatorSurface: UIViewController {
+
+    let navigator: EPUBNavigatorViewController
+    private(set) var container: ReadiumPagedContainer?
+
+    init(navigator: EPUBNavigatorViewController) {
+        self.navigator = navigator
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        addChild(navigator)
+        navigator.view.frame = view.bounds
+        navigator.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(navigator.view)
+        navigator.didMove(toParent: self)
+    }
+
+    /// Attaches / detaches the curl host against the same navigator, so a
+    /// live switch between 「平移」 and 「仿真」 takes effect without reopening.
+    func setCurl(_ on: Bool, coordinator: ReadiumReaderCoordinator) {
+        guard on != (container != nil) else { return }
+        if on {
+            let container = ReadiumPagedContainer(navigator: navigator)
+            self.container = container
+            coordinator.pagedContainer = container
+            addChild(container.host)
+            container.host.view.frame = view.bounds
+            container.host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(container.host.view)
+            container.host.didMove(toParent: self)
+            // `attach` moves the navigator view inside the host and reads the
+            // position list; its first ask is usually empty, so the retry
+            // chain there covers the window before the first spread settles.
+            container.attach(coordinator: coordinator) { page in
+                DiagLog.write("readium page turned: \(page)")
+            }
+        } else {
+            guard let container else { return }
+            // `tearDown` removes the navigator view from the host; then the
+            // surface puts the live navigator back as the only child.
+            container.tearDown()
+            container.host.willMove(toParent: nil)
+            container.host.view.removeFromSuperview()
+            container.host.removeFromParent()
+            self.container = nil
+            coordinator.pagedContainer = nil
+            navigator.view.frame = view.bounds
+            navigator.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(navigator.view)
+        }
     }
 }
 

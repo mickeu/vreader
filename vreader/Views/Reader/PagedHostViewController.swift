@@ -387,6 +387,7 @@ final class PagedHostViewController: UIViewController,
         }
         firstPage = target
         currentIndex = visible
+        preRenderForCurl(target)
         controller?.setViewControllers([target], direction: .forward, animated: false)
         target.view.setNeedsLayout()
         target.view.layoutIfNeeded()
@@ -442,6 +443,7 @@ final class PagedHostViewController: UIViewController,
         let total = max(source.pageCount, 1)
         let target = min(max(currentIndex + delta, 0), total - 1)
         guard target != currentIndex, let page = makePage(target) else { return }
+        preRenderForCurl(page)
         let direction: UIPageViewController.NavigationDirection = delta > 0 ? .forward : .reverse
         currentIndex = target
         isSyncingIndex = true
@@ -556,7 +558,9 @@ final class PagedHostViewController: UIViewController,
     ) -> UIViewController? {
         guard let current = viewController as? PagedPageViewController else { return nil }
         freezeForCurl(current)
-        return makePage(current.index - 1)
+        let previous = makePage(current.index - 1)
+        preRenderForCurl(previous)
+        return previous
     }
 
     func pageViewController(
@@ -565,7 +569,9 @@ final class PagedHostViewController: UIViewController,
     ) -> UIViewController? {
         guard let current = viewController as? PagedPageViewController else { return nil }
         freezeForCurl(current)
-        return makePage(current.index + 1)
+        let next = makePage(current.index + 1)
+        preRenderForCurl(next)
+        return next
     }
 
     /// A drag has started.
@@ -618,7 +624,13 @@ final class PagedHostViewController: UIViewController,
             // reader back to the page they had just left.
             DiagLog.write("page turned: \(currentIndex) -> \(visible.index)")
             (visible.page as? NativeEPUBPageView)?.unfreezeAfterCurl()
-            (visible.page as? ReadiumPagedPageView)?.releaseSnapshot()
+            // The drag prefetched a neighbour, which moved the shared
+            // navigator onto that neighbour. Put it on the page the reader
+            // actually landed on BEFORE anything reads the navigator's
+            // location or the page is evicted from the cache.
+            if let rendered = visible.page as? RenderedPageView {
+                _ = rendered.renderedSnapshot()
+            }
             currentIndex = visible.index
             firstPage = visible
             evictPages(keeping: visible.index)
@@ -628,7 +640,12 @@ final class PagedHostViewController: UIViewController,
             for page in pageViewController.viewControllers ?? [] {
                 guard let content = (page as? PagedPageViewController)?.page else { continue }
                 (content as? NativeEPUBPageView)?.unfreezeAfterCurl()
-                (content as? ReadiumPagedPageView)?.releaseSnapshot()
+            }
+            // Photographing the neighbour moved the shared navigator onto it;
+            // the drag was cancelled, so pull it back to the page that stayed.
+            if let stayed = pageViewController.viewControllers?.first as? PagedPageViewController,
+               let rendered = stayed.page as? RenderedPageView {
+                _ = rendered.renderedSnapshot()
             }
         }
         turnToken += 1
@@ -679,6 +696,7 @@ final class PagedHostViewController: UIViewController,
                 + "src=\(sourceChanged) layout=\(layoutChanged) turn=\(isTurningPage) curl=\(isCurl)"
         )
         guard let target = makePage(clamped) else { return }
+        preRenderForCurl(target)
         // Direction must be decided BEFORE the index moves.
         let direction: UIPageViewController.NavigationDirection = clamped >= currentIndex
             ? .forward
@@ -852,6 +870,15 @@ final class PagedHostViewController: UIViewController,
             releaseChapter(of: cached)
         }
         pageCache.removeAll()
+    }
+
+    /// Gives a page a picture BEFORE the host shows it. Readium's page views
+    /// carry no content of their own — only the snapshot taken here — so a page
+    /// shown without one is blank until UIKit happens to ask the data source
+    /// for it (that was the ~0.6s white page after every curl turn).
+    private func preRenderForCurl(_ page: PagedPageViewController?) {
+        guard isCurl, let rendered = page?.page as? RenderedPageView else { return }
+        _ = rendered.renderedSnapshot()
     }
 
     /// Pages backed by an out-of-process renderer are frozen to a still before

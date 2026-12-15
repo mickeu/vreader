@@ -56,12 +56,6 @@ final class ReadiumPagedPageView: UIView, RenderedPageView {
         return picture
     }
 
-    /// Drops the frozen picture so the live navigator shows through again.
-    func releaseSnapshot() {
-        still?.removeFromSuperview()
-        still = nil
-    }
-
     private weak var still: UIView?
 
     @available(*, unavailable)
