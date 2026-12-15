@@ -48,9 +48,18 @@ final class ReadiumPagedPageView: UIView, RenderedPageView {
         if let picture {
             still?.removeFromSuperview()
             DiagLog.write("readium snap page bounds=\(Int(bounds.width))x\(Int(bounds.height))")
-            picture.frame = bounds
-            picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            // The navigator is the whole screen (852) while a page is only the
+            // reading band below the chrome (799). Setting the 852 picture's
+            // frame to 799 SCALES it — the page visibly shrank on every turn.
+            // Keep its own size and line it up with the page's bottom edge;
+            // the surplus top is clipped.
+            let shot = picture.bounds.size
+            picture.frame = CGRect(
+                x: 0, y: bounds.height - shot.height, width: shot.width, height: shot.height
+            )
+            picture.autoresizingMask = []
             picture.isUserInteractionEnabled = false
+            clipsToBounds = true
             addSubview(picture)
             still = picture
         }
