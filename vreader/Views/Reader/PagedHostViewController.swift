@@ -624,13 +624,9 @@ final class PagedHostViewController: UIViewController,
             // reader back to the page they had just left.
             DiagLog.write("page turned: \(currentIndex) -> \(visible.index)")
             (visible.page as? NativeEPUBPageView)?.unfreezeAfterCurl()
-            // The drag prefetched a neighbour, which moved the shared
-            // navigator onto that neighbour. Put it on the page the reader
-            // actually landed on BEFORE anything reads the navigator's
-            // location or the page is evicted from the cache.
-            if let rendered = visible.page as? RenderedPageView {
-                _ = rendered.renderedSnapshot()
-            }
+            // No re-snapshot here: the landed page already carries the picture
+            // taken for the turn, and photographing the shared navigator again
+            // on every turn is the flash + size jump the reader sees.
             currentIndex = visible.index
             firstPage = visible
             evictPages(keeping: visible.index)

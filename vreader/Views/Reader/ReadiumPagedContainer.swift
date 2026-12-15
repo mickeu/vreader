@@ -66,7 +66,12 @@ final class ReadiumPagedContainer {
         // view sits inside the host, UIKit's appearance-callback hierarchy
         // check raises and aborts the app (the slide→curl crash).
         if navigator.parent !== host {
+            // Take the navigator's view out of its current superview (the
+            // surface's) BEFORE adopting it: UIKit refuses to add a child whose
+            // view still sits in another controller's hierarchy — that is the
+            // live 平移→仿真 abort.
             navigator.willMove(toParent: nil)
+            navigator.view.removeFromSuperview()
             navigator.removeFromParent()
             host.addChild(navigator)
             host.setContent(navigator.view)

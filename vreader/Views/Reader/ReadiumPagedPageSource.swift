@@ -64,7 +64,11 @@ final class ReadiumPagedPageView: UIView, RenderedPageView {
     /// UIPageViewController gives the page its bounds.
     override func layoutSubviews() {
         super.layoutSubviews()
-        still?.frame = bounds
+        // Only give a not-yet-sized picture its first frame. Re-framing on
+        // every layout squashed it while UIKit scaled the page during a curl
+        // (the page visibly shrank mid-turn).
+        guard let still, still.frame.isEmpty else { return }
+        still.frame = bounds
     }
 
     @available(*, unavailable)
