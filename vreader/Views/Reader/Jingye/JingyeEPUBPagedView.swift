@@ -432,8 +432,7 @@ final class JingyeEPUBReaderController: UIViewController {
         if let view = source.pageView(at: index) {
             view.chapterOffset { [weak self] progress in
                 guard let self, self.source === source,
-                      source.chapterRef(at: index) != nil,
-                      source.anchor == source.chapterRef(at: index) else { return }
+                      source.isAnchor(index) else { return }
                 self.textProgress = progress
             }
         } else {

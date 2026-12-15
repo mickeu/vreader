@@ -156,6 +156,13 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         anchor = cells[index]
     }
 
+    /// True when the page at `index` is still the one the reader is on. Used to
+    /// discard a position query that came back after the reader turned away.
+    func isAnchor(_ index: Int) -> Bool {
+        guard index >= 0, index < cells.count else { return false }
+        return cells[index] == anchor
+    }
+
     /// Flat index of a chapter/page pair in the CURRENT list.
     func index(of ref: JingyeEPUBPageRef) -> Int {
         cells.firstIndex(of: ref) ?? 0
