@@ -127,12 +127,13 @@ final class JingyeEPUBReaderController: UIViewController {
         host.didMove(toParent: self)
     }
 
-    /// The box the text may occupy: the sheet minus the reading band's insets.
+    /// The sheet itself. The insets are NOT taken out here: the page's own
+    /// stylesheet applies them once, and doing it in both places narrowed the
+    /// text column by a second side margin and pushed the first line down by a
+    /// second top inset — the paged EPUB body was visibly narrower and lower
+    /// than the same book in scroll mode.
     private var readingBand: CGSize {
-        CGSize(
-            width: max(view.bounds.width - pageMargin * 2, 1),
-            height: max(view.bounds.height - topInset - bottomInset, 1)
-        )
+        CGSize(width: max(view.bounds.width, 1), height: max(view.bounds.height, 1))
     }
 
     override func viewDidLayoutSubviews() {
@@ -324,8 +325,11 @@ final class JingyeEPUBReaderController: UIViewController {
             )
             return
         }
+        // `seatScrollPager` reports once the page is actually on screen; a
+        // report here would claim the target while a queued seat can still be
+        // overridden by the next tap, leaving progress and the visible page
+        // out of step.
         seatScrollPager(at: target)
-        report(target)
     }
 
     private func installScrollPagerIfNeeded() {
@@ -364,6 +368,10 @@ final class JingyeEPUBReaderController: UIViewController {
         }
         scrollFlushing = true
         scrollPager?.setViewControllers([page], direction: .forward, animated: false)
+        // UIKit has taken it; this is the only place the slide pager's real
+        // position is known. Everything that reads or persists progress hangs
+        // off it, so it is reported here rather than at the tap site.
+        report(index)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.scrollFlushing = false
@@ -486,13 +494,17 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
     private func reportScrollBoundary(_ delta: Int) {
         guard !scrollBoundaryReported else { return }
         scrollBoundaryReported = true
+        // Posted on the NEXT run loop, not here: this runs inside the pager's
+        // own data-source callback, and a receiver that re-binds the pager
+        // synchronously would modify view controllers while UIKit is still
+        // asking for one.
         DispatchQueue.main.async { [weak self] in
-            self?.scrollBoundaryReported = false
-        }
-        if delta < 0 {
-            NotificationCenter.default.post(name: .readerPreviousPage, object: nil)
-        } else {
-            NotificationCenter.default.post(name: .readerNextPage, object: nil)
+            guard let self else { return }
+            self.scrollBoundaryReported = false
+            NotificationCenter.default.post(
+                name: delta < 0 ? .readerPreviousPage : .readerNextPage,
+                object: nil
+            )
         }
     }
 

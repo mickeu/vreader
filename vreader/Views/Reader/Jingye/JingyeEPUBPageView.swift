@@ -178,7 +178,9 @@ final class JingyeEPUBPageView: UIView {
           if (!root) { return 0; }
           var total = (root.textContent || '').length;
           if (!total) { return 0; }
-          var edge = \(pageIndex) * \(geometry.pageWidth);
+          // Same step as the scroll arithmetic: column + gap, never the page
+          // width, or every column past the first is measured at the wrong x.
+          var edge = \(pageIndex) * (Math.max(\(geometry.pageWidth) - \(geometry.sideInset), 1));
           var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
           var seen = 0, node;
           while ((node = walker.nextNode())) {
@@ -215,9 +217,11 @@ final class JingyeEPUBPageView: UIView {
     private func setNeedsColumnUpdate() {
         guard geometry.isMeasurable else { return }
         web.evaluateJavaScript(columnScript, completionHandler: nil)
-        // One column is the page width: the CSS insets live inside that
-        // width, so the step is the same number the stylesheet was given.
-        web.evaluateJavaScript("scrollTo(\(pageIndex) * \(geometry.pageWidth), 0)")
+        // Same number the stylesheet reported: column + gap. Using the page
+        // width instead walked one side-margin too far on every page, so the
+        // drift grew with the page index.
+        let step = max(geometry.pageWidth - geometry.sideInset, 1)
+        web.evaluateJavaScript("scrollTo(\(pageIndex) * \(step), 0)")
     }
 
     /// Injects the multi-column stylesheet for the CURRENT band, the reference's
@@ -255,9 +259,11 @@ final class JingyeEPUBPageView: UIView {
             document.head.appendChild(theme);
           }
           theme.textContent = \(Self.jsString(css));
-          // The step between columns, not the page width: the scroll
-          // arithmetic and the measurement must agree on this number.
-          window.jingyeEPUBPageWidth = column + 2 * side;
+          // The step between column STARTS, not the page width: the scroll
+          // arithmetic and the measurement must agree on this number. A
+          // column's content box is `column` wide and the gap after it is
+          // `side`, so consecutive columns begin `column + side` apart.
+          window.jingyeEPUBPageWidth = column + side;
           return true;
         })();
         """
