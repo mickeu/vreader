@@ -175,9 +175,6 @@ final class ReadiumReaderCoordinator: NSObject {
     /// and drops the navigator delegate + ref so no stale delegate callback
     /// fires after the host leaves the hierarchy.
     func detach() {
-        // The pager holds a gesture on the navigator's view; dealloc is not a
-        // lifecycle, so the takeover is dropped here or it outlives its page.
-        curlPager.disable()
         // Feature #83: clear the continuous-scroll in-flight guard on teardown
         // so a stale flag can't wedge a future navigator.
         continuousScrollAdvancing = false
