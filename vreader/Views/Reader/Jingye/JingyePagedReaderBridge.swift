@@ -215,6 +215,10 @@ final class JingyePagedReaderController: UIViewController {
     private func reflowSignature(of config: TXTViewConfig, page: Int) -> String {
         "\(config.fontSize)|\(config.lineSpacing)|\(config.fontName ?? "system")"
             + "|\(config.pageMargin)|\(Int(view.bounds.width))x\(Int(view.bounds.height))"
+            // Paragraph spacing, letter spacing and the first-line indent all
+            // change where Core Text breaks lines. Left out, changing them
+            // re-painted nothing: the signature said "unchanged".
+            + "|\(config.paragraphSpacing)|\(config.letterSpacing)|\(config.firstLineIndentCharacters)"
     }
 
     /// True when the page source already holds exactly this text. Chapter text
@@ -253,6 +257,10 @@ final class JingyePagedReaderController: UIViewController {
         if let anchor {
             pendingPage = source.pageIndex(forDocumentOffset: anchor)
         }
+        // The container gates chapter turns on this count. Publishing it here
+        // as well as from `relayout` means a re-cut that skipped (same box,
+        // new chapter) cannot leave the reader stuck at "0 pages".
+        onPageCount?(source.pageCount)
         if let offset = pendingJumpOffset, let token = pendingJumpToken {
             jump(toDocumentOffset: offset, token: token)
         }

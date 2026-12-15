@@ -92,17 +92,43 @@ enum TXTAttributedStringBuilder {
             // the string, which indented the continuation of a paragraph
             // instead of its start.
             let paragraph = text.paragraphRange(for: NSRange(location: location, length: 0))
-            let body = text.substring(with: paragraph)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let raw = text.substring(with: paragraph)
+            let body = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             if !body.isEmpty {
+                // Books carry their own indent as leading full-width or ASCII
+                // spaces. Adding `firstLineHeadIndent` on top of those made a
+                // four-character indent, so the text's own leading run is
+                // measured and only the shortfall is added.
+                let existing = Self.leadingIndentWidth(of: raw, font: font)
+                let remaining = max(indent - existing, 0)
                 let style = (string.attribute(.paragraphStyle, at: paragraph.location, effectiveRange: nil)
                     as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
                     ?? NSMutableParagraphStyle()
-                style.firstLineHeadIndent = indent
+                style.firstLineHeadIndent = remaining
                 string.addAttribute(.paragraphStyle, value: style, range: paragraph)
             }
             location = paragraph.location + max(paragraph.length, 1)
         }
+    }
+
+    /// Width of the whitespace a paragraph already starts with, in points.
+    /// A full-width space is one em, an ASCII space roughly a quarter of it —
+    /// enough to stop the two indents from stacking.
+    private static func leadingIndentWidth(of paragraph: String, font: UIFont) -> CGFloat {
+        var width: CGFloat = 0
+        for scalar in paragraph.unicodeScalars {
+            switch scalar {
+            case "\u{3000}":
+                width += font.pointSize
+            case " ":
+                width += font.pointSize * 0.25
+            case "\u{0009}":
+                width += font.pointSize
+            default:
+                return width
+            }
+        }
+        return width
     }
 
     // MARK: - Chapter-start typography (feature #68 WI-2)

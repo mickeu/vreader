@@ -134,6 +134,14 @@ final class JingyeEPUBPageView: UIView {
             geometry = sized
             setNeedsColumnUpdate()
         }
+        // WebKit keeps adding and re-enabling its own recognisers as the page
+        // enters the window, finishes loading and recovers its process. One
+        // pass at init and one at didFinish is not enough: the swipe lost the
+        // curl again whenever a later one appeared.
+        if !webHandoverVerified {
+            webViewGestureShouldYield()
+            webHandoverVerified = true
+        }
         let band = bounds.inset(by: insets)
         guard band.width > 1, band.height > 1 else { return }
         web.frame = band
@@ -282,6 +290,7 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             // WebKit assembles its recognisers lazily: the ones present at init
             // are not the set that ends up competing with the curl. Re-run the
             // hand-over once the page has actually loaded.
+            self.webHandoverVerified = false
             self.webViewGestureShouldYield()
             self.setNeedsColumnUpdate()
             self.web.evaluateJavaScript(self.measureScript) { [weak self] value, _ in
@@ -304,6 +313,10 @@ extension JingyeEPUBPageView: UIGestureRecognizerDelegate {
     /// wins by default — the page-curl pan never began, so a swipe did nothing.
     /// The web view is not scrollable here (paging is CSS columns plus a
     /// scripted scroll), so its recognisers only ever steal gestures.
+    /// True once the layout pass has handed gestures over. Re-checked
+    /// whenever a navigation finishes, which is when WebKit rebuilds them.
+    private var webHandoverVerified = false
+
     func webViewGestureShouldYield() {
         web.scrollView.panGestureRecognizer.isEnabled = false
         web.scrollView.isScrollEnabled = false
