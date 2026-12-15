@@ -76,15 +76,17 @@ final class JingyeEPUBPageSource: JingyePageProviding {
             carried[index] = count
         }
         pageCounts = carried
-        rebuildCells()
         // An empty spine (a publication with no reading order, or a caller
-        // that raced an async load) must not index into an empty array.
+        // that raced an async load) must not index into an empty array. The
+        // anchor is resolved before any method call: `rebuildCells` reads it,
+        // and a class may not touch self until every stored property is set.
         let chapter = pageCounts.isEmpty
             ? 0
             : min(max(startChapter, 0), chapterURLs.count - 1)
-        let pages = pageCounts.isEmpty ? 1 : max(pageCounts[chapter] ?? 1, 1)
-        let page = min(max(Int(startProgression * Double(pages)), 0), pages - 1)
+        let pageCount = pageCounts.isEmpty ? 1 : max(pageCounts[chapter] ?? 1, 1)
+        let page = min(max(Int(startProgression * Double(pageCount)), 0), pageCount - 1)
         anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
+        rebuildCells()
     }
 
     // MARK: - JingyePageProviding
