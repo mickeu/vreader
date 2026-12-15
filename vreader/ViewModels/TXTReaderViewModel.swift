@@ -834,7 +834,7 @@ final class TXTReaderViewModel {
         // the same URL again, and by then the picker's implicit grant is long
         // gone — releasing here would fail the fallback with a permission
         // error and report the book as unopenable.
-        var scopeHeld = scoped
+        let scopeHeld = scoped
         defer { if scopeHeld { url.stopAccessingSecurityScopedResource() } }
         do {
             window = try await Task.detached(priority: .userInitiated) {

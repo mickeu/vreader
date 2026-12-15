@@ -97,16 +97,27 @@ final class JingyeEPUBPageView: UIView {
         next.topInset = insets.top
         next.bottomInset = insets.bottom
         next.sideInset = insets.left
+        // The column is the band: without a real page size the CSS columns
+        // were cut at zero width and the measurement reported nonsense.
+        if bounds.width > 1 {
+            next.pageWidth = max(bounds.width - insets.left - insets.right, 1)
+        }
+        if bounds.height > 1 {
+            next.pageHeight = max(bounds.height - insets.top - insets.bottom, 1)
+        }
         guard next != geometry else { return }
         geometry = next
         setNeedsLayout()
     }
 
     /// The reading band this page lays its web view into, in the page's own
-    /// coordinates. The host installs the insets via `applyPageInsets`.
+    /// coordinates. Setting it also re-derives the column geometry: the CSS
+    /// column width comes from `geometry`, so an inset that only moved the web
+    /// view frame would leave the columns cut for the wrong box.
     var insets: UIEdgeInsets = .zero {
         didSet {
             guard insets != oldValue else { return }
+            applyPageInsets(insets)
             setNeedsLayout()
         }
     }
@@ -114,6 +125,15 @@ final class JingyeEPUBPageView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 1, bounds.height > 1 else { return }
+        // The page's size is only known here (it is laid out after init), so
+        // the column geometry is derived on every pass rather than once.
+        var sized = geometry
+        sized.pageWidth = max(bounds.width - insets.left - insets.right, 1)
+        sized.pageHeight = max(bounds.height - insets.top - insets.bottom, 1)
+        if sized != geometry {
+            geometry = sized
+            setNeedsColumnUpdate()
+        }
         let band = bounds.inset(by: insets)
         guard band.width > 1, band.height > 1 else { return }
         web.frame = band
