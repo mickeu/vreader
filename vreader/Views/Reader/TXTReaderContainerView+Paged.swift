@@ -136,15 +136,6 @@ extension TXTReaderContainerView {
                     config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
                     currentPage: uiState.pagedCurrentPage,
                     isCurl: settingsStore?.pageTurnAnimation == .curl,
-                    // Same temporary highlight the scrolling surface paints, so
-                    // a search hit looks the same in both layouts.
-                    highlightRange: uiState.highlightRange,
-                    jumpOffset: viewModel.pendingPagedJumpOffset,
-                    jumpToken: viewModel.pendingPagedJumpToken,
-                    onPageCount: { pages in
-                        uiState.visiblePageCount = pages
-                        publishPagePosition(pages: pages)
-                    },
                     onPageChanged: { newPage in
                         // The navigator's cursor only feeds persistence and the
                         // readout; the pages on screen are cut by the surface.
@@ -152,6 +143,10 @@ extension TXTReaderContainerView {
                         // surface reports, never by copying a page NUMBER
                         // across two different paginators.
                         uiState.pagedCurrentPage = newPage
+                    },
+                    onPageCount: { pages in
+                        uiState.visiblePageCount = pages
+                        publishPagePosition(pages: pages)
                     },
                     onOffsetChanged: { offset in
                         // The surface reports where it actually landed; the
@@ -162,6 +157,11 @@ extension TXTReaderContainerView {
                         viewModel.updateScrollPosition(charOffsetUTF16: offset)
                         nav.jumpToOffset(utf16Offset: offset)
                     },
+                    // Same temporary highlight the scrolling surface paints, so
+                    // a search hit looks the same in both layouts.
+                    highlightRange: uiState.highlightRange,
+                    jumpOffset: viewModel.pendingPagedJumpOffset,
+                    jumpToken: viewModel.pendingPagedJumpToken,
                     onReadingBand: onReadingBand
                 )
                 // No `.id(...)`: the host swaps its own page controller, so a

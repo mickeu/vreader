@@ -383,9 +383,6 @@ struct MDReaderContainerView: View {
                 config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 currentPage: uiState.pagedCurrentPage,
                 isCurl: settingsStore?.pageTurnAnimation == .curl,
-                // Same temporary highlight the scrolling surface paints, so a
-                // search hit looks the same in both layouts.
-                highlightRange: uiState.highlightRange,
                 onPageChanged: { newPage in
                     navigator.jumpToPage(newPage)
                     uiState.pagedCurrentPage = newPage
@@ -395,6 +392,9 @@ struct MDReaderContainerView: View {
                         viewModel.updateScrollPosition(charOffsetUTF16: offset)
                     }
                 },
+                // Same temporary highlight the scrolling surface paints, so a
+                // search hit looks the same in both layouts.
+                highlightRange: uiState.highlightRange,
                 onReadingBand: { size in
                     lastBandSize = size
                     updatePaginationIfNeeded(viewportSize: size)

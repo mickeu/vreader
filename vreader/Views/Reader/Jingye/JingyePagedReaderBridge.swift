@@ -24,13 +24,13 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
     let config: TXTViewConfig
     let currentPage: Int
     let isCurl: Bool
-    /// Temporary search/navigation highlight, in whole-document UTF-16 offsets.
-    var highlightRange: NSRange? = nil
     let onPageChanged: (Int) -> Void
     /// How many pages the surface cut the chapter into.
     var onPageCount: ((Int) -> Void)? = nil
     /// First UTF-16 offset of the page now on screen, in document coordinates.
     var onOffsetChanged: ((Int) -> Void)? = nil
+    /// Temporary search/navigation highlight, in whole-document UTF-16 offsets.
+    var highlightRange: NSRange? = nil
     /// A document offset the pager must land on (chapter landing, TOC, search),
     /// and the token that request carries. The request is consumed only when
     /// the pager actually lands, so an ordinary page turn reporting its own
