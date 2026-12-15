@@ -433,6 +433,9 @@ final class JingyePagedHost: UIViewController,
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.flushing = false
+            // The swap brought a new page controller, and with it a new pan:
+            // re-establish the long-press dependency or selection is lost.
+            self.makePagePanWaitForLongPress()
             self.drainQueue()
         }
     }

@@ -181,7 +181,10 @@ struct EPUBNativePagedReader: View {
     /// the same `.readerNextPage` a text reader posts, so it is answered here:
     /// the next spine item, at its first page.
     private func turnChapter(by delta: Int) {
-        guard let current = onScreen?.spine else { return }
+        // `onScreen` is written by the surface on every turn; before the first
+        // report the reader is still on the chapter they opened at, which is
+        // the only value that can be right there.
+        let current = onScreen?.spine ?? startChapter
         let target = current + delta
         guard target >= 0, target < chapterURLs.count else { return }
         jumpToChapter(target, progression: delta > 0 ? 0 : 1)

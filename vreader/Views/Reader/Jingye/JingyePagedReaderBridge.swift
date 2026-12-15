@@ -122,7 +122,7 @@ final class JingyePagedReaderController: UIViewController {
                 self.onOffsetChanged?(offset)
             }
         }
-        // A turn past the end of this chapter is the reader asking for the
+        // A turn past the last page of a chapter is the reader asking for the
         // next one. Posted as the same notification the container already
         // answers for side taps and auto-turn, so chapter loading has one path.
         curlHost.onBoundary = { delta in
@@ -143,15 +143,6 @@ final class JingyePagedReaderController: UIViewController {
                 selectedText: nsText.substring(with: clamped),
                 sourceRange: NSRange(location: offset + clamped.location, length: clamped.length)
             )
-        }
-        // A turn past the last page of a chapter is the reader asking for the
-        // next one. The container already owns that path: it listens for these
-        // two notifications and loads the neighbouring chapter through the
-        // index, so the boundary is reported with the same names a side tap
-        // uses rather than inventing a second route.
-        curlHost.onBoundary = { delta in
-            let name: Notification.Name = delta > 0 ? .readerNextPage : .readerPreviousPage
-            NotificationCenter.default.post(name: name, object: nil)
         }
         addChild(curlHost)
         curlHost.view.frame = view.bounds
@@ -196,7 +187,7 @@ final class JingyePagedReaderController: UIViewController {
             // would keep the OLD text cut into pages and only move the index,
             // so the reader saw the previous chapter's paper.
             if textChanged { pageSource = nil }
-            relayout(band: view.bounds.size)
+            relayout(band: view.bounds.size, inputsChanged: true)
             return
         }
         // The reader turned a page: move the pager there. Binding again would
@@ -229,10 +220,16 @@ final class JingyePagedReaderController: UIViewController {
 
     // MARK: - Layout
 
-    private func relayout(band: CGSize) {
+    private func relayout(band: CGSize, inputsChanged: Bool = false) {
         guard let attributed, let config, band.width > 1, band.height > 1 else { return }
         let source = pageSource ?? JingyeTextPagedView(attributed: attributed, config: config)
         pageSource = source
+        // Typeface, size, spacing and margins live INSIDE the page source; the
+        // signature only says "something changed", so the new inputs have to be
+        // handed over or the pages keep being cut with the old ones.
+        if inputsChanged {
+            source.apply(text: attributed, config: config)
+        }
         if source.superview == nil {
             source.frame = CGRect(origin: .zero, size: band)
             // The page controllers draw the paper themselves; the source is a

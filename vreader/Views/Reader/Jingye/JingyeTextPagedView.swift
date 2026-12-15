@@ -97,8 +97,10 @@ final class JingyeTextPaginator {
 @MainActor
 final class JingyeTextPagedView: UIView, JingyePageProviding {
 
-    private let attributed: NSAttributedString
-    private let config: TXTViewConfig
+    /// Replaced when the reader changes typeface, size, spacing or margins:
+    /// the cut pages are a function of both, so a new input forces a re-cut.
+    private(set) var attributed: NSAttributedString
+    private(set) var config: TXTViewConfig
     private let paginator = JingyeTextPaginator()
     private var textSize: CGSize = .zero
     private var pageCache: [Int: JingyeTextPageController] = [:]
@@ -203,6 +205,17 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
 
     /// Re-cuts the pages for a new sheet size. Called from the host's layout
     /// pass; the page list is replaced in place so the current page survives.
+    /// Installs new inputs. Cached pages are cut with the old ones, so they go.
+    func apply(text: NSAttributedString, config: TXTViewConfig) {
+        attributed = text
+        self.config = config
+        pageCache.removeAll()
+        // `relayout` only re-cuts when the box changed; a new typeface at the
+        // same size would otherwise keep the old page breaks forever.
+        textSize = .zero
+        for page in pageCache.values { page.view.removeFromSuperview() }
+    }
+
     func relayout(size: CGSize) {
         let text = CGSize(
             width: max(size.width - sideInset * 2, 1),
