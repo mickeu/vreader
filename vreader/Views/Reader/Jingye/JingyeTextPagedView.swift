@@ -209,11 +209,14 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
     func apply(text: NSAttributedString, config: TXTViewConfig) {
         attributed = text
         self.config = config
+        // Detach before dropping the map: the pager may still be showing one
+        // of these pages, and a page whose view was released under it paints
+        // nothing.
+        for page in pageCache.values { page.view.removeFromSuperview() }
         pageCache.removeAll()
         // `relayout` only re-cuts when the box changed; a new typeface at the
         // same size would otherwise keep the old page breaks forever.
         textSize = .zero
-        for page in pageCache.values { page.view.removeFromSuperview() }
     }
 
     func relayout(size: CGSize) {
