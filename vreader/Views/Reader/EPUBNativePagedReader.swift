@@ -34,6 +34,9 @@ struct EPUBNativePagedReader: View {
     /// The spine index of the page now on screen. The position store records a
     /// chapter, not a flat page, so this is what persistence consumes.
     var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)? = nil
+    /// Book identity for per-book settings. Without it the bottom bar's
+    /// readout (pages vs. time left) cannot be remembered per book.
+    var fingerprintKey: String? = nil
 
     /// The page now on screen, as (spine, page in chapter, pages in chapter).
     /// The container keeps it so leaving can persist the real position even
@@ -42,7 +45,7 @@ struct EPUBNativePagedReader: View {
     @State private var onScreen: (spine: Int, pageInChapter: Int, pageCount: Int)?
     /// Whether the bottom bar is showing. Toggled by a centre tap, like every
     /// other reader surface.
-    @State private var chromeVisible = true
+    @Environment(ReaderChromeState.self) private var chrome
     /// Scrubber binding for the chrome; paged EPUB is driven by pages, so the
     /// bar only reflects position until a seek arrives.
     @State private var chromeProgress: Double = 0
@@ -77,7 +80,9 @@ struct EPUBNativePagedReader: View {
             onSeek: { _ in },
             leadingLabel: chapterPositionLabel,
             trailingLabel: chapterPageLabel,
-            chapterLine: chapterLine
+            chapterLine: chapterLine,
+            bookFingerprintKey: fingerprintKey,
+            perBookBaseURL: PerBookSettingsStore.baseURL
         )
     }
 
@@ -155,7 +160,11 @@ struct EPUBNativePagedReader: View {
                     startProgression: startProgression,
                     isCurl: settingsStore.pageTurnAnimation == .curl,
                     topInset: ReaderTextMetrics.firstLineTop,
-                    bottomInset: ReaderBottomChrome.textBottomReserve,
+                    // The chrome floats over the page, so when it is up the
+                    // text has to clear it: a fixed 12pt reserve put the last
+                    // lines of every page underneath the bar.
+                    bottomInset: ReaderBottomChrome.textBottomReserve
+                        + (chrome.bottomBarVisible ? ReaderBottomChrome.contentHeight + 24 : 0),
                     pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
                     onPageChanged: { newPage in
@@ -176,7 +185,7 @@ struct EPUBNativePagedReader: View {
                 // scroll engine has its own; without this the reader lost
                 // progress and chapter navigation entirely when they switched
                 // to paged.
-                if chromeVisible {
+                if chrome.bottomBarVisible {
                     bottomChrome
                 }
                 }
