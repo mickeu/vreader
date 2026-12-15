@@ -226,7 +226,7 @@ final class JingyeEPUBPageView: UIView {
     /// finishes loading — the doc may finish before the first layout, so this
     /// is also the place that catches up once `geometry` becomes usable.
     private func refreshColumns() {
-        guard geometry.isMeasurable, loadedDocument else { return }
+        guard !stopped, geometry.isMeasurable, loadedDocument else { return }
         // One script, not three: separate `evaluateJavaScript` calls are queued
         // but NOT ordered against each other's reflow, so the measurement
         // could run before the stylesheet had been applied and count the old
@@ -241,7 +241,7 @@ final class JingyeEPUBPageView: UIView {
         // scroll sits between them, after the stylesheet exists.
         let script = columnScript + "\n" + "scrollTo(\(pageIndex) * \(step), 0);\n" + measureScript
         web.evaluateJavaScript(script) { [weak self] value, _ in
-            guard let self, self.layoutToken == token,
+            guard let self, !self.stopped, self.layoutToken == token,
                   let pages = value as? NSNumber else { return }
             let count = max(pages.intValue, 1)
             guard count != self.reportedPages else { return }
@@ -317,10 +317,22 @@ final class JingyeEPUBPageView: UIView {
     /// Stops the page and gives its WebContent process back. Only call this
     /// when the page is out of the pager: a stopped page shows nothing.
     func stop() {
+        // Everything that could still report is disarmed first: the empty
+        // document below finishes loading too, and its `didFinish` would
+        // otherwise re-arm the page and measure a blank box.
+        stopped = true
+        layoutToken &+= 1
+        onPageCount = nil
+        loadedDocument = false
+        loaded = false
         web.stopLoading()
+        web.navigationDelegate = nil
         web.loadHTMLString("", baseURL: nil)
         web.removeFromSuperview()
     }
+
+    /// True once the page has been taken out of the pager for good.
+    private var stopped = false
 
     private static func jsString(_ value: String) -> String {
         guard let data = try? JSONEncoder().encode(value),
@@ -397,6 +409,7 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             // WebKit assembles its recognisers lazily: the ones present at init
             // are not the set that ends up competing with the curl. Re-run the
             // hand-over once the page has actually loaded.
+            guard !self.stopped else { return }
             self.webHandoverVerified = false
             self.loadedDocument = true
             self.webViewGestureShouldYield()

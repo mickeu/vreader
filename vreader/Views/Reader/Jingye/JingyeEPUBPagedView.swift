@@ -26,6 +26,10 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
     var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
     /// Fires once the host knows its real reading band.
     var onReadingBand: ((CGSize) -> Void)?
+    /// Bumped every time a page list replaces another. A list that has been
+    /// swapped out can still have a page finishing its measurement; its
+    /// report describes a list the reader is no longer looking at.
+    private var sourceID = 0
 
     func makeUIViewController(context: Context) -> JingyeEPUBReaderController {
         let controller = JingyeEPUBReaderController()
@@ -163,6 +167,8 @@ final class JingyeEPUBReaderController: UIViewController {
         self.css = css
         self.pageBackground = pageBackground
         self.pageMargin = pageMargin
+        sourceID &+= 1
+        let id = sourceID
         let source = JingyeEPUBPageSource(
             chapterURLs: chapterURLs,
             readRoot: readRoot,
@@ -171,7 +177,10 @@ final class JingyeEPUBReaderController: UIViewController {
             startChapter: startChapter,
             startProgression: startProgression,
             pageMargin: pageMargin,
-            onRelayout: { [weak self] in self?.rebind() }
+            onRelayout: { [weak self] in
+                guard let self, self.sourceID == id else { return }
+                self.rebind()
+            }
         )
         // The band has to be in place BEFORE the first page is built: a page
         // measured at zero insets caches the wrong column count.
@@ -218,6 +227,8 @@ final class JingyeEPUBReaderController: UIViewController {
         // the same chapter is 3 pages. Carry the chapter-relative text
         // progress instead, taken before the old pages go away.
         let previousProgress = textProgress
+        sourceID &+= 1
+        let id = sourceID
         let replacement = JingyeEPUBPageSource(
             chapterURLs: old.chapters,
             readRoot: old.readRoot,
@@ -228,7 +239,10 @@ final class JingyeEPUBReaderController: UIViewController {
                 ?? (Double(anchor.page) / Double(max(old.pageCountInChapter(anchor.chapter), 1))),
             pageMargin: pageMargin,
             carriedPageCounts: old.measuredPageCounts,
-            onRelayout: { [weak self] in self?.rebind() }
+            onRelayout: { [weak self] in
+                guard let self, self.sourceID == id else { return }
+                self.rebind()
+            }
         )
         replacement.insets = currentInsets
         source = replacement
