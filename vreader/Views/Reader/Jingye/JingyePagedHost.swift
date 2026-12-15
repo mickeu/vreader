@@ -246,17 +246,24 @@ final class JingyePagedHost: UIViewController,
         preparedBacks.removeAll()
         // A fresh list invalidates anything queued against the old one; a
         // replay built from a stale page number must not survive the swap.
-        _ = bumpGeneration()
+        let generation = bumpGeneration()
         waitingReplay = nil
         waitingTurn = nil
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
-        guard let page = source.makePage(at: clamped) else { return }
-        displayed = clamped
-        pager.view.backgroundColor = source.pageBackground
-        markFlushing()
-        pager.setViewControllers([page], direction: .forward, animated: false)
-        scheduleFrontPreparation(around: clamped)
+        // A relayout that fires twice in one runloop (rotation + a type
+        // change, say) would otherwise issue a second swap while UIKit is
+        // still flushing the first — `_flushViewController` aborts on that.
+        request(direction: .forward) { [weak self] in
+            guard let self, self.inputGeneration == generation,
+                  let page = source.makePage(at: clamped) else { return }
+            self.displayed = clamped
+            self.pager.view.backgroundColor = source.pageBackground
+            self.markFlushing()
+            self.pager.setViewControllers([page], direction: .forward, animated: false)
+            self.scheduleFrontPreparation(around: clamped)
+            self.commitSettle()
+        }
     }
 
     /// Moves to `index` without rebuilding the pager. Used when the reader
