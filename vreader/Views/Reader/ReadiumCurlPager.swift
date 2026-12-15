@@ -86,8 +86,24 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
             ownPan = nil
         }
         for pan in silenced { pan.isEnabled = true }
+        // Readium can rebuild its paging carrier while we hold it: a recognizer
+        // that appeared after our scan is not in `silenced`, so restore by
+        // scanning the live tree too — otherwise the rebuilt carrier stays off
+        // in 「平移」 and the swipe does nothing.
+        if let surface { restorePagingPans(in: surface) }
         silenced.removeAll()
         surface = nil
+    }
+
+    private func restorePagingPans(in root: UIView) {
+        var stack: [UIView] = [root]
+        while let view = stack.popLast() {
+            if let scroll = view as? UIScrollView, isPagingCarrier(scroll),
+               !scroll.panGestureRecognizer.isEnabled {
+                scroll.panGestureRecognizer.isEnabled = true
+            }
+            stack.append(contentsOf: view.subviews)
+        }
     }
 
     /// Walks the tree for the page controller's own scroll view. Class names are
