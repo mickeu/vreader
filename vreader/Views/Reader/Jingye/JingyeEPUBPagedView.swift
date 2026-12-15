@@ -185,7 +185,13 @@ final class JingyeEPUBReaderController: UIViewController {
         // The band has to be in place BEFORE the first page is built: a page
         // measured at zero insets caches the wrong column count.
         source.insets = currentInsets
+        // A second configure replaces the list wholesale; the one it displaces
+        // still owns live web views and nobody else can reach them.
+        let displaced = self.source
         self.source = source
+        if let displaced, displaced !== source {
+            Task { @MainActor [displaced] in displaced.evictAll() }
+        }
         guard view.window != nil || view.bounds.width > 1 else { return }
         host.bind(source: source, index: source.index(of: source.anchor))
         report(source.index(of: source.anchor))
