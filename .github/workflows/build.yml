@@ -17,6 +17,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Reuse the previous run's DerivedData + SPM checkouts. The key hashes
+      # the project spec and the resolved package pins; a rolling restore key
+      # still hands back a warm cache when either changes.
+      - name: Cache build products
+        uses: actions/cache@v4
+        with:
+          path: |
+            build
+            ~/Library/Caches/org.swift.swiftpm
+          key: vreader-build-${{ runner.os }}-${{ hashFiles('project.yml', 'vreader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            vreader-build-${{ runner.os }}-
+
       - name: Toolchain
         run: |
           xcodebuild -version
@@ -53,6 +66,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -configuration Release \
             -derivedDataPath build \
+            SWIFT_COMPILATION_MODE=incremental \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
