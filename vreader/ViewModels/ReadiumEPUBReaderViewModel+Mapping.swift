@@ -38,10 +38,9 @@
 //   `CSSFontFamilyDeclaration`) is a documented Phase-1 follow-up.
 // - publisherStyles = false so vreader's font/theme overrides actually apply over
 //   the book's own CSS (Readium ignores most overrides when publisherStyles on).
-// - pageMargins = 1.0 (publisher default factor); the host's `.ignoresSafeArea()`
-//   + the navigator's own safe-area insets keep content off the Dynamic Island /
-//   home indicator (#163), so a modest factor is sufficient.
-//
+// - pageMargins = 0 (the host owns the column width): the reader's own margins
+//   and the navigator's safe-area insets keep content off the Dynamic Island /
+//   home indicator (#163).
 //
 // @coordinates-with ReadiumEPUBReaderViewModel.swift, VReaderLocator.swift,
 //   Locator.swift, ReaderPalette.swift, TypographySettings.swift
@@ -62,9 +61,14 @@ extension ReadiumEPUBReaderViewModel {
     /// `.epub` size, not the raw unified pt — see `epubPreferences`.)
     nonisolated static var fontSizeBasePt: CGFloat { 18.0 }
 
-    /// Default horizontal page-margin factor (Readium publisher default). The
-    /// host's `.ignoresSafeArea()` + navigator safe-area insets handle #163.
-    nonisolated static var defaultPageMargins: Double { 1.0 }
+    /// Horizontal page-margin factor handed to Readium.
+    ///
+    /// Zero, not the publisher default: the reading column is sized by the
+    /// host, and any horizontal margin Readium adds is subtracted from the
+    /// column width on top of the app's own margin — the two never agreed, so
+    /// the column was narrower than the page and the last line of every page
+    /// wrapped differently from the first (the "the page shrinks" report).
+    nonisolated static var defaultPageMargins: Double { 0 }
 
     /// Translates vreader's reader settings into a full Readium `EPUBPreferences`
     /// the navigator applies live. Pure + `nonisolated static` so the mapping is

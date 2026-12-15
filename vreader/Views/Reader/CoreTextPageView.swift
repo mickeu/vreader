@@ -97,7 +97,7 @@ final class CoreTextPageView: UIView, SelectablePageView {
     func characterIndex(at point: CGPoint) -> Int? {
         guard let attributedText, attributedText.length > 0 else { return nil }
 
-        let textRect = bounds.inset(by: textInsets)
+        let textRect = textDrawingRect()
         guard textRect.contains(point) else { return nil }
 
         let framesetter = CTFramesetterCreateWithAttributedString(
@@ -195,7 +195,7 @@ final class CoreTextPageView: UIView, SelectablePageView {
               attributedText.length > 0
         else { return }
 
-        let textRect = bounds.inset(by: textInsets)
+        let textRect = textDrawingRect()
         guard textRect.width > 1, textRect.height > 1 else { return }
 
         context.saveGState()
@@ -235,9 +235,31 @@ final class CoreTextPageView: UIView, SelectablePageView {
 // MARK: - PagedPageView
 
 extension CoreTextPageView {
-    /// The page's own text insets ARE its layout: the host only decides the
-    /// frame, because the frame is in screen coordinates and the text must
-    /// remain tied to the reading band the paginator measured.
+    /// The rectangle the text is drawn in — the ONE rectangle the paginator
+    /// cut with.
+    ///
+    /// The host's band already excludes the page margins on all four sides, and
+    /// the page is laid out to that band, so subtracting `textInsets` again
+    /// inside the page cut the column from 361pt to 329pt: pages were paginated
+    /// for one width and drawn for a narrower one, which is a blank strip on
+    /// the right and one missing line at the bottom of every page. Only the top
+    /// inset (a distance from the screen edge the page itself does not
+    /// originate at) still has to be taken off here.
+    func textDrawingRect() -> CGRect {
+        let rect = bounds
+        guard rect.width > 1, rect.height > 1 else { return rect }
+        // The page's frame starts at the top of the band and ends at its
+        // bottom, so only the distance from the SCREEN top (what the band's
+        // `minY` carries) needs taking off here.
+        let top = max(0, textInsets.top - rect.minY)
+        return CGRect(
+            x: rect.minX,
+            y: rect.minY + top,
+            width: rect.width,
+            height: max(rect.height - top, 1)
+        )
+    }
+
     func applyPageInsets(_ insets: UIEdgeInsets) {
         // No equality guard: the frame may have changed while the insets did
         // not, and Core Text lays out against the frame it sees at draw time.

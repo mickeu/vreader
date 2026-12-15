@@ -240,9 +240,12 @@ struct ReadiumEPUBPreferencesMappingTests {
         #expect(prefs(layout: .paged).scroll == false)
     }
 
-    @Test func pageMargins_isFinitePositive() {
+    @Test func pageMargins_isZero() {
+        // The host sizes the column itself; any margin Readium adds is
+        // subtracted from that column on top of the app's own, so the page is
+        // paginated for one width and drawn for a narrower one.
         let m = try! #require(prefs().pageMargins)
-        #expect(m > 0)
+        #expect(m == 0)
         #expect(m.isFinite)
     }
 

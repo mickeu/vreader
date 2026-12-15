@@ -105,7 +105,8 @@ extension ReadiumReaderCoordinator {
             // reader chose "curl" would move the page twice — natively, then
             // again in the host's overlay.
             let animated = self.pageTurnAnimation == .slide
-            _ = await navigator.goForward(options: NavigatorGoOptions(animated: animated))
+            let moved = await navigator.goForward(options: NavigatorGoOptions(animated: animated))
+            await self.finishTurnIfNeeded(moved, forward: true)
         }
     }
 
@@ -114,8 +115,80 @@ extension ReadiumReaderCoordinator {
         Task { [weak self] in
             guard let self, let navigator = self.boundNavigator else { return }
             let animated = self.pageTurnAnimation == .slide
-            _ = await navigator.goBackward(options: NavigatorGoOptions(animated: animated))
+            let moved = await navigator.goBackward(options: NavigatorGoOptions(animated: animated))
+            await self.finishTurnIfNeeded(moved, forward: false)
         }
+    }
+
+    /// Carries a turn over a spine boundary.
+    ///
+    /// Readium's `goForward` stops at the end of the resource it is showing and
+    /// reports that it did not move; nothing in the reader turned that into
+    /// "the next chapter", so the last page of every chapter was a wall — the
+    /// reader said "翻不下去了" and stayed there. A turn that did not move is
+    /// therefore continued at the reading-order neighbour's own start (forward)
+    /// or end (backward), which is exactly where the next/previous page of the
+    /// book is.
+    private func finishTurnIfNeeded(_ moved: Bool, forward: Bool) async {
+        guard !moved else { return }
+        guard let navigator = boundNavigator else { return }
+        guard let target = chapterTurnTarget(forward: forward) else {
+            // The book's first/last page: nothing to turn to, and that silence
+            // is correct.
+            return
+        }
+        _ = await navigator.go(to: target, options: NavigatorGoOptions(animated: false))
+    }
+
+    /// Resolves a reading-order href the same way the rest of the reader does
+    /// (publication-relative), so it addresses the resource `go(to:)` expects.
+    private func publicationURL(for href: String) -> AnyURL? {
+        RelativeURL(path: href)?.anyURL
+    }
+
+    /// The locator one chapter over from the current position, or nil at the
+    /// end of the book.
+    private func chapterTurnTarget(forward: Bool) -> ReadiumShared.Locator? {
+        guard let navigator = boundNavigator else { return nil }
+        let order = navigator.publication.readingOrder
+        guard order.count > 1 else { return nil }
+        guard let current = navigator.currentLocation else { return nil }
+        // `Link.href` is the publication-relative path, `Locator.href` the
+        // resolved absolute one, so they are compared as URLs rather than as
+        // strings (and relativized the way the locator was resolved).
+        let currentPath = current.href.url.path
+        guard let index = order.firstIndex(where: {
+            guard let resolved = publicationURL(for: $0.href) else { return false }
+            let resolvedPath = resolved.url.path
+            guard !resolvedPath.isEmpty, !currentPath.isEmpty else {
+                // An empty path on either side would match every entry, and the
+                // wrong chapter is worse than no turn at all.
+                return false
+            }
+            // The locator's href carries the archive/container prefix while the
+            // reading-order href is publication-relative, so one is a suffix of
+            // the other rather than equal to it.
+            return resolvedPath == currentPath
+                || resolvedPath.hasSuffix("/" + currentPath)
+                || currentPath.hasSuffix("/" + resolvedPath)
+        }) else {
+            return nil
+        }
+        let targetIndex = forward ? index + 1 : index - 1
+        guard targetIndex >= 0, targetIndex < order.count else { return nil }
+        let link = order[targetIndex]
+        guard let mediaType = link.mediaType else { return nil }
+        guard let href = RelativeURL(path: link.href) else { return nil }
+        // A backward turn has to land on the END of the previous chapter,
+        // otherwise the reader arrives at the top of it and has to page all the
+        // way down again. `progression` is Readium's own position field, so 0
+        // and 1 are the two ends of the resource.
+        return ReadiumShared.Locator(
+            href: href,
+            mediaType: mediaType,
+            title: link.title,
+            locations: ReadiumShared.Locator.Locations(progression: forward ? 0 : 1)
+        )
     }
 
     /// Jumps to a Readium locator (TOC / bookmark / search result) via `go(to:)`.

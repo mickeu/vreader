@@ -32,12 +32,11 @@ extension ReadiumEPUBHost {
         guard !scrollLayout else { return EdgeInsets() }
         // Absolute target, less what the page already sits below.
         //
-        // Measured on a 1179×2556 screenshot: with this padding at 110 the first
-        // line landed at 177.3pt, and the glass's lower edge at 107. The 110 was
-        // added ON TOP of the 59pt top safe area (and ~8pt of Readium page
-        // margin), so the padding has to make up only the difference from the
-        // target — otherwise every value is over-applied by the safe area.
-        let alreadyBelow = ReaderSafeAreaResolver.windowSafeAreaTop + Self.readiumPageMargin
+        // Readium's own page margin is now zero (`defaultPageMargins`), so the
+        // only offset the page starts with is the window's top safe area. The
+        // padding has to make up exactly the rest, or the first line does not
+        // land on 120 no matter what value is written here.
+        let alreadyBelow = ReaderSafeAreaResolver.windowSafeAreaTop
         let padding = max(ReaderTextMetrics.firstLineTop - alreadyBelow, 0)
         return EdgeInsets(
             top: padding,
@@ -48,10 +47,6 @@ extension ReadiumEPUBHost {
             trailing: 0
         )
     }
-
-    /// Readium's default publisher-margin factor (0.8 pt at 1.0) plus its own
-    /// line box. Comes from the same screenshot as the target itself.
-    private static let readiumPageMargin: CGFloat = 8
 
     /// Reading `@State` through its projected value inside a `ViewBuilder`
     /// yields the wrapper, not the commander, so unwrap it once here.

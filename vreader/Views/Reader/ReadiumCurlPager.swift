@@ -43,19 +43,17 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
     }
     private var silenced: [SilencedScroll] = []
 
-    /// Idempotent: the representable calls this from build and from every
-    /// settings update.
+    /// Deliberately NOT re-scanning on every call.
+    ///
+    /// The representable calls this from build and from every settings update,
+    /// and a scan per call kept taking fresh scroll views off the page
+    /// controller — the silenced count climbed without bound and a carrier
+    /// that UIKit had only just created was switched off before it could lay
+    /// itself out, which is when a page came up blank. One scan at install, and
+    /// only a surface change installs again.
     func apply(to surface: UIView, enabled: Bool) {
         guard enabled else { uninstall(); return }
-        guard ownPan == nil || self.surface !== surface else {
-            // The page controller creates its scroll carrier lazily: a surface
-            // that was already installed can grow one after the first pass, and
-            // an un-silenced carrier would slide while we also post a turn.
-            // Re-scanning only picks up pans still enabled, so it never doubles
-            // an entry.
-            silencePagingPans(in: surface)
-            return
-        }
+        if ownPan != nil, self.surface === surface { return }
         uninstall()
         install(on: surface)
     }
@@ -106,21 +104,18 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
     /// called.
     private func silencePagingPans(in root: UIView) {
         var stack: [UIView] = [root]
-        var seen: [String] = []
         while let view = stack.popLast() {
-            if let scroll = view as? UIScrollView {
-                seen.append("\(NSStringFromClass(type(of: scroll)))(paging=\(scroll.isPagingEnabled))")
-                if isPagingCarrier(scroll), scroll.isScrollEnabled,
-                   !silenced.contains(where: { $0.scroll === scroll }) {
-                    silenced.append(SilencedScroll(
-                        scroll: scroll, wasScrollEnabled: scroll.isScrollEnabled
-                    ))
-                    scroll.isScrollEnabled = false
-                }
+            if let scroll = view as? UIScrollView,
+               isPagingCarrier(scroll), scroll.isScrollEnabled,
+               !silenced.contains(where: { $0.scroll === scroll }) {
+                silenced.append(SilencedScroll(
+                    scroll: scroll, wasScrollEnabled: scroll.isScrollEnabled
+                ))
+                scroll.isScrollEnabled = false
             }
             stack.append(contentsOf: view.subviews)
         }
-        DiagLog.write("curl pager: scan silenced=\(silenced.count) scrolls=\(seen.prefix(6).joined(separator: ","))")
+        DiagLog.write("curl pager: scan silenced=\(silenced.count)")
     }
 
     private func isPagingCarrier(_ scroll: UIScrollView) -> Bool {

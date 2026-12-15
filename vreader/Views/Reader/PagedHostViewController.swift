@@ -37,7 +37,6 @@ final class PagedPageViewController: UIViewController {
     private let paper = UIView()
     /// The reading band in WINDOW coordinates, kept so a later layout pass can
     /// re-derive the text insets against the page's REAL position.
-    private var bandInWindow: CGRect = .zero
     /// Set by the host while a page turn is running. Re-framing or re-insetting
     /// a page mid-curl competes with UIKit's own snapshot of it, which is how a
     /// page came back blank after a few turns.
@@ -46,7 +45,17 @@ final class PagedPageViewController: UIViewController {
     /// turn UIKit moves the page on every frame, and re-applying insets there
     /// repaints Core Text under the curl — which is how the page being peeled
     /// away ended up showing the NEXT page's text.
-    private var lastAppliedInsets: (size: CGSize, band: CGRect, insets: UIEdgeInsets)?
+    private var lastAppliedInsets: (size: CGSize, insets: UIEdgeInsets)?
+    /// The band every page lays its text against, in WINDOW coordinates, taken
+    /// once while the reader is at rest and then held.
+    ///
+    /// Recomputing it per page is what made the text shrink and jump: the page
+    /// controller moves a page's origin on every frame of a curl, and
+    /// `convert(_:from:)` faithfully turned that moving origin into different
+    /// insets — so each page re-laid its Core Text mid-turn and drew it at a
+    /// slightly different place. The screen does not move, so the screen's
+    /// rectangle is the answer, and it is frozen here.
+    private var anchoredBandInWindow: CGRect?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -70,20 +79,19 @@ final class PagedPageViewController: UIViewController {
         set { paper.backgroundColor = newValue }
     }
 
-    /// Lays the text out against a band given in WINDOW coordinates.
+    /// Lays this page's text out against the host's frozen band.
     ///
-    /// The sheet (this controller's view) is the screen and the page fills it,
-    /// so the only correction needed is the sheet's own vertical offset — the
-    /// page controller can move it, and the text has to stay at 120pt on the
-    /// SCREEN regardless. Horizontally nothing is corrected on purpose: that
-    /// offset IS the slide animation.
-    func layoutSheet(in band: CGRect) {
-        bandInWindow = band
+    /// The page is always the whole sheet, so the band in use is the only input
+    /// that matters. No band is passed in on purpose: the caller's rectangle is
+    /// the host's, which is the same screen rectangle the frozen copy already
+    /// holds — taking it per page is what re-derived the insets while the page
+    /// controller was moving the page.
+    func layoutSheet() {
         applyBandInsets()
     }
 
     private func applyBandInsets(force: Bool = false) {
-        guard bandInWindow != .zero else { return }
+        guard let anchored = anchoredBandInWindow else { return }
         // Mid-turn the page's geometry belongs to UIKit; re-insetting repaints
         // Core Text under the curl. The turn's end re-runs this at rest.
         guard !isTurnInFlight else { return }
@@ -93,22 +101,21 @@ final class PagedPageViewController: UIViewController {
         // it were the page's own would poison the cache with a value that is
         // never recomputed (the page would be laid out for a position it never
         // had). A page that is not mounted gets its insets when it is.
-        guard let window = page.window else { return }
-        if !force, let last = lastAppliedInsets,
-           last.size == size, last.band == bandInWindow {
+        guard page.window != nil else { return }
+        if !force, let last = lastAppliedInsets, last.size == size {
             return
         }
-        // The band is in WINDOW coordinates and the page is not guaranteed to
-        // sit at the window origin (a pre-loaded page, or one UIKit has moved).
-        // Converting is what keeps the first line at 120pt on the SCREEN rather
-        // than 120pt from wherever this page happens to be.
-        let bandInPage = page.convert(bandInWindow, from: window)
+        // The page's origin inside the page controller moves during a turn — in
+        // the slide style it rides a paging scroll view, in the curl style
+        // UIKit folds it. Subtracting that moving origin is what re-laid the
+        // text on every frame and made pages shrink and jump between turns.
+        // A page is always the whole sheet, so its own bounds ARE the band.
         let bounds = page.bounds
         let insets = UIEdgeInsets(
-            top: max(0, bandInPage.minY - bounds.minY),
-            left: max(0, bandInPage.minX - bounds.minX),
-            bottom: max(0, bounds.maxY - bandInPage.maxY),
-            right: max(0, bounds.maxX - bandInPage.maxX)
+            top: max(0, anchored.minY - bounds.minY),
+            left: max(0, anchored.minX - bounds.minX),
+            bottom: max(0, bounds.maxY - anchored.maxY),
+            right: max(0, bounds.maxX - anchored.maxX)
         )
         let textWidth = size.width - insets.left - insets.right
         let textHeight = size.height - insets.top - insets.bottom
@@ -117,7 +124,7 @@ final class PagedPageViewController: UIViewController {
         guard textWidth > 1, textHeight > 1 else {
             DiagLog.write(
                 "layout: refused insets w=\(Int(textWidth)) h=\(Int(textHeight)) "
-                    + "size=\(Int(size.width))x\(Int(size.height)) band=\(bandInPage)"
+                    + "size=\(Int(size.width))x\(Int(size.height)) band=\(anchored)"
             )
             return
         }
@@ -125,10 +132,10 @@ final class PagedPageViewController: UIViewController {
         // Text re-laying out between two frames is exactly the flicker the
         // reader complains about after a turn.
         if let last = lastAppliedInsets, !Self.materiallyDifferent(last.insets, insets) {
-            lastAppliedInsets = (size, bandInWindow, insets)
+            lastAppliedInsets = (size, insets)
             return
         }
-        lastAppliedInsets = (size, bandInWindow, insets)
+        lastAppliedInsets = (size, insets)
         page.applyPageInsets(insets)
     }
 
@@ -138,8 +145,13 @@ final class PagedPageViewController: UIViewController {
     }
 
     /// Re-checks the insets at rest, without forcing a repaint when nothing
-    /// actually moved.
+    /// actually moved. The band itself is re-anchored here as well: this is the
+    /// one path that may run after a rotation, and it is never reached during a
+    /// turn (`applyBandInsets` skips one in flight).
     func refreshBandInsets() {
+        if !isTurnInFlight {
+            anchorReadingBand()
+        }
         applyBandInsets(force: true)
     }
 
@@ -182,6 +194,9 @@ final class PagedHostViewController: UIViewController,
     var readingBand: CGRect {
         let top = textInsets.top
         let bottom = textInsets.bottom
+        // The height is measured from the page's own origin: pages fill the
+        // whole sheet, so `bounds` (not the window) is the frame that decides
+        // how many lines fit — and the paginator has to cut for exactly that.
         return CGRect(
             x: textInsets.left,
             y: top,
@@ -189,14 +204,16 @@ final class PagedHostViewController: UIViewController,
             height: max(view.bounds.height - top - bottom, 1)
         )
     }
-    /// The same band in WINDOW coordinates.
+    /// The band, in WINDOW coordinates, every page lays its text out against.
     ///
-    /// A page's own origin inside the page controller MOVES during a curl, and
-    /// insets derived from that moving origin made the first line drift from
-    /// page to page — the "首行忽高忽低" report. The window is the one frame
-    /// that never moves, so the band is converted to it once, here, and every
-    /// page lays its text out against the same rectangle.
+    /// Frozen on the first pass that has a window and only recomputed when the
+    /// screen size or the format's insets actually change — a rotation or a
+    /// margin change. Holding it is what keeps the first line at a fixed
+    /// distance from the screen edge: the page controller moves a page's origin
+    /// on every frame of a turn, and a band derived from that moving origin put
+    /// the first line somewhere else on every page.
     var readingBandInWindow: CGRect {
+        if let anchoredBandInWindow { return anchoredBandInWindow }
         guard let window = view.window else { return readingBand }
         // Built from the WINDOW's own size and the absolute insets, not by
         // converting `readingBand`: converting would add wherever this host
@@ -208,6 +225,26 @@ final class PagedHostViewController: UIViewController,
             width: max(size.width - textInsets.left - textInsets.right, 1),
             height: max(size.height - textInsets.top - textInsets.bottom, 1)
         )
+    }
+
+    /// Re-reads the screen-sized band. Called when the host is at rest and
+    /// whenever what the band depends on changes (window size, insets); never
+    /// during a turn, where the answer is the one already in use.
+    private func anchorReadingBand(force: Bool = false) {
+        guard view.window != nil else { return }
+        guard force || anchoredBandInWindow == nil else { return }
+        let fresh = readingBandInWindow
+        guard fresh.width > 1, fresh.height > 1 else { return }
+        if let anchored = anchoredBandInWindow,
+           abs(anchored.minY - fresh.minY) < 0.5,
+           abs(anchored.width - fresh.width) < 0.5,
+           abs(anchored.height - fresh.height) < 0.5 {
+            return
+        }
+        anchoredBandInWindow = fresh
+        // A page already on screen has to move to the new band; nothing else in
+        // the cache does, they are re-framed when they are shown.
+        applyBandInsets(force: true)
     }
 
     /// The band insets the host was most recently given. A format that keeps
@@ -500,8 +537,11 @@ final class PagedHostViewController: UIViewController,
         if let live = controller, live.view.frame != view.bounds {
             live.view.frame = view.bounds
         }
+        // Rotation and margin changes land here; a turn in flight does not get
+        // its band re-derived (the page controller is the one moving it).
+        if !isTurnInFlight { anchorReadingBand() }
         for page in controller?.viewControllers?.compactMap({ $0 as? PagedPageViewController }) ?? [] {
-            page.layoutSheet(in: readingBandInWindow)
+            page.layoutSheet()
         }
         // A host that has not been laid out yet has no band. Reporting the 1x1
         // floor would make every paginator cut a whole chapter against a single
@@ -666,9 +706,12 @@ final class PagedHostViewController: UIViewController,
         if sourceChanged || layoutChanged { clearPageCache() }
         self.source = source
         self.textInsets = textInsets
+        // The band is screen-sized and only the insets feed it, so a margin
+        // change has to invalidate the frozen copy before the pages re-frame.
+        if !isTurnInFlight { anchorReadingBand(force: true) }
 
         for visible in controller?.viewControllers ?? [] {
-            (visible as? PagedPageViewController)?.layoutSheet(in: readingBandInWindow)
+            (visible as? PagedPageViewController)?.layoutSheet()
         }
 
         let total = max(source?.pageCount ?? 1, 1)
@@ -804,7 +847,7 @@ final class PagedHostViewController: UIViewController,
             // keeps the same source and font, so nothing else rebuilds it.
             cached.pageBackgroundColor = source.pageBackground
             cached.page.backgroundColor = source.pageBackground
-            cached.layoutSheet(in: readingBandInWindow)
+            cached.layoutSheet()
             return cached
         }
         guard let page = source.pageView(at: clamped) else { return nil }
@@ -819,7 +862,7 @@ final class PagedHostViewController: UIViewController,
         // invisible until something forced a second pass.
         pageController.view.setNeedsLayout()
         pageController.view.layoutIfNeeded()
-        pageController.layoutSheet(in: readingBandInWindow)
+        pageController.layoutSheet()
         pageCache[clamped] = pageController
         evictPages(keeping: clamped)
         return pageController
