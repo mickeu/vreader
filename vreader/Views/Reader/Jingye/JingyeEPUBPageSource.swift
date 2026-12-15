@@ -192,6 +192,12 @@ final class JingyeEPUBPageSource: JingyePageProviding {
 
     /// Drops every page. Called when the reader leaves: WKWebView memory only
     /// goes away when the view and its process are released.
+    /// The mounted page at a flat index, if it is still resident.
+    func pageView(at index: Int) -> JingyeEPUBPageView? {
+        guard index >= 0, index < cells.count else { return nil }
+        return pages[cells[index]]
+    }
+
     func evictAll() {
         for view in pages.values {
             view.stop()

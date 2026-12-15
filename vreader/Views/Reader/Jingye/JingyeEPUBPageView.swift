@@ -159,6 +159,41 @@ final class JingyeEPUBPageView: UIView {
         web.loadFileURL(chapterURL, allowingReadAccessTo: readRoot)
     }
 
+    /// The chapter-relative character offset the first column of this page
+    /// starts at. Everything else anchors on page INDEX, which shifts whenever
+    /// a reflow changes how many columns the chapter has; this survives it.
+    func chapterOffset(_ completion: @escaping (Double) -> Void) {
+        let probe = """
+        (function () {
+          var el = document.body;
+          var total = el ? (el.textContent || '').length : 0;
+          if (!total) { return 0; }
+          var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+          var seen = 0;
+          var limit = \(pageIndex) * \(geometry.pageWidth);
+          var node;
+          while ((node = walker.nextNode())) {
+            var len = node.nodeValue ? node.nodeValue.length : 0;
+            if (seen + len > 0) {
+              var r = document.createRange();
+              r.selectNodeContents(node);
+              var rect = r.getBoundingClientRect();
+              if (rect.left + window.scrollX + rect.width > limit) {
+                var filled = seen / total;
+                return filled;
+              }
+            }
+            seen += len;
+          }
+          return 1;
+        })();
+        """
+        guard geometry.isMeasurable else { completion(0); return }
+        web.evaluateJavaScript(probe) { value, _ in
+            completion((value as? NSNumber)?.doubleValue ?? 0)
+        }
+    }
+
     /// Re-cuts the columns after the band settled, then parks on this page.
     private func setNeedsColumnUpdate() {
         guard geometry.isMeasurable else { return }

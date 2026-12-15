@@ -85,12 +85,10 @@ final class JingyeEPUBReaderController: UIViewController {
     var onReadingBand: ((CGSize) -> Void)?
 
     private let host = JingyePagedHost()
-    /// One tap, three columns: left and right turn the page, the middle toggles
-    /// the chrome. The pages are web views, so nothing else would report a tap
-    /// on the sheet — without this the bar could be shown and never hidden.
-    private var pagingTap: ReaderPagingTapGestureRecognizer?
-    private let tapDelegate = SimultaneousGestureDelegate()
     private var source: JingyeEPUBPageSource?
+    /// Chapter-relative text progress (0…1) of the page on screen, re-read
+    /// after every settle. `nil` until the page has reported once.
+    private var textProgress: Double?
     private var pageMargin: CGFloat = 0
     /// First line measured from the top of the sheet, and the strip kept clear
     /// under the last line — the same two numbers the text reader uses.
@@ -104,30 +102,9 @@ final class JingyeEPUBReaderController: UIViewController {
     private var scrollPager: UIPageViewController?
     private var scrollTap: ReaderPagingTapGestureRecognizer?
 
-    /// Left third goes back, right third goes on, the middle toggles the
-    /// chrome. The curl pager answers side taps itself, so only a centre tap
-    /// is claimed here — claiming sides too would turn two pages per tap.
-    private func installPagingTap() {
-        guard pagingTap == nil else { return }
-        let tap = ReaderPagingTapGestureRecognizer(target: self, action: #selector(handlePagingTap(_:)))
-        tap.delegate = tapDelegate
-        view.addGestureRecognizer(tap)
-        pagingTap = tap
-    }
-
-    @objc private func handlePagingTap(_ gesture: ReaderPagingTapGestureRecognizer) {
-        guard gesture.state == .ended else { return }
-        let point = gesture.location(in: view)
-        let bounds = view.bounds
-        guard bounds.width > 0, bounds.height > 0 else { return }
-        guard readerTapRegion(at: point, in: bounds) == .toggleChrome else { return }
-        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        installPagingTap()
         host.onPageChanged = { [weak self] index in self?.report(index) }
 
         // The page list is one resource; a turn past its end means the reader
@@ -232,13 +209,19 @@ final class JingyeEPUBReaderController: UIViewController {
         // rebuilt at the anchor rather than re-used with stale widths.
         guard let old = source, !old.chapters.isEmpty else { return }
         let anchor = old.anchor
+        // A page NUMBER is not a reading position: re-cutting the columns
+        // changes how many there are, so "page 1 of 2" lands mid-chapter once
+        // the same chapter is 3 pages. Carry the chapter-relative text
+        // progress instead, taken before the old pages go away.
+        let previousProgress = textProgress
         let replacement = JingyeEPUBPageSource(
             chapterURLs: old.chapters,
             readRoot: old.readRoot,
             css: css,
             pageBackground: pageBackground,
             startChapter: anchor.chapter,
-            startProgression: Double(anchor.page) / Double(max(old.pageCountInChapter(anchor.chapter), 1)),
+            startProgression: previousProgress
+                ?? (Double(anchor.page) / Double(max(old.pageCountInChapter(anchor.chapter), 1))),
             pageMargin: pageMargin,
             carriedPageCounts: old.measuredPageCounts,
             onRelayout: { [weak self] in self?.rebind() }
@@ -440,6 +423,15 @@ final class JingyeEPUBReaderController: UIViewController {
         onPageChanged?(index)
         if let ref = source.chapterRef(at: index) {
             onChapterChanged?(ref.chapter, ref.page, ref.pageCount)
+        }
+        // The page on screen is the only place a reflow can read its own
+        // position from; ask it while it is still mounted.
+        if let view = source.pageView(at: index) {
+            view.chapterOffset { [weak self] progress in
+                self?.textProgress = progress
+            }
+        } else {
+            textProgress = nil
         }
     }
 }
