@@ -32,8 +32,16 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
 
     private weak var surface: UIView?
     private var ownPan: UIPanGestureRecognizer?
-    /// Pans this pager turned off, so restoring only touches those.
-    private var silenced: [UIPanGestureRecognizer] = []
+    /// One scroll carrier this pager switched off, and the value it had.
+    /// `panGestureRecognizer.isEnabled = false` is not honoured by
+    /// `UIScrollView` (it reads enabled again by the next scan, so the list
+    /// grew without bound and the slide never actually stopped), so the
+    /// carrier's own `isScrollEnabled` is what gets saved and restored.
+    private struct SilencedScroll {
+        weak var scroll: UIScrollView?
+        let wasScrollEnabled: Bool
+    }
+    private var silenced: [SilencedScroll] = []
 
     /// Idempotent: the representable calls this from build and from every
     /// settings update.
@@ -68,8 +76,7 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
         // from "the pager never ran".
         DiagLog.write(
             "curl pager: install on \(NSStringFromClass(type(of: surface))) "
-                + "silenced=\(silenced.count) "
-                + silenced.map { NSStringFromClass(type(of: $0.view ?? UIView())) }.joined(separator: ",")
+                + "silenced=\(silenced.count)"
         )
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handle(_:)))
         pan.maximumNumberOfTouches = 1
@@ -85,25 +92,11 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
             surface?.removeGestureRecognizer(pan)
             ownPan = nil
         }
-        for pan in silenced { pan.isEnabled = true }
-        // Readium can rebuild its paging carrier while we hold it: a recognizer
-        // that appeared after our scan is not in `silenced`, so restore by
-        // scanning the live tree too — otherwise the rebuilt carrier stays off
-        // in 「平移」 and the swipe does nothing.
-        if let surface { restorePagingPans(in: surface) }
+        for entry in silenced {
+            entry.scroll?.isScrollEnabled = entry.wasScrollEnabled
+        }
         silenced.removeAll()
         surface = nil
-    }
-
-    private func restorePagingPans(in root: UIView) {
-        var stack: [UIView] = [root]
-        while let view = stack.popLast() {
-            if let scroll = view as? UIScrollView, isPagingCarrier(scroll),
-               !scroll.panGestureRecognizer.isEnabled {
-                scroll.panGestureRecognizer.isEnabled = true
-            }
-            stack.append(contentsOf: view.subviews)
-        }
     }
 
     /// Walks the tree for the page controller's own scroll view. Class names are
@@ -117,9 +110,12 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
         while let view = stack.popLast() {
             if let scroll = view as? UIScrollView {
                 seen.append("\(NSStringFromClass(type(of: scroll)))(paging=\(scroll.isPagingEnabled))")
-                if isPagingCarrier(scroll), scroll.panGestureRecognizer.isEnabled {
-                    scroll.panGestureRecognizer.isEnabled = false
-                    silenced.append(scroll.panGestureRecognizer)
+                if isPagingCarrier(scroll), scroll.isScrollEnabled,
+                   !silenced.contains(where: { $0.scroll === scroll }) {
+                    silenced.append(SilencedScroll(
+                        scroll: scroll, wasScrollEnabled: scroll.isScrollEnabled
+                    ))
+                    scroll.isScrollEnabled = false
                 }
             }
             stack.append(contentsOf: view.subviews)

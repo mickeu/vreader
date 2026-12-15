@@ -438,7 +438,11 @@ final class PagedHostViewController: UIViewController,
     /// host owns the live controller: driving it here keeps a side tap
     /// instant, and leaves `onPageChanged` as the only report path.
     func turnPage(by delta: Int) {
-        guard let source, !isSyncingIndex else { return }
+        // `setViewControllers` mid-transition throws "Invalid parameter not
+        // satisfying: viewController" from `_flushViewController` and kills
+        // the app — a tap while a drag (or the previous tap) is still turning
+        // must be dropped, not queued.
+        guard let source, !isSyncingIndex, !isTurningPage else { return }
         let total = max(source.pageCount, 1)
         let target = min(max(currentIndex + delta, 0), total - 1)
         guard target != currentIndex, let page = makePage(target) else { return }
