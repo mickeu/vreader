@@ -268,7 +268,8 @@ extension ReadiumEPUBHost {
             selectionAccentCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.accent,
             selectionTextCSS: settingsStore.effectiveTheme(for: colorScheme).selectionCSSColors.text,
             selectionTintColor: settingsStore.effectiveTheme(for: colorScheme).accentColor,
-            pageTurnAnimation: settingsStore.pageTurnAnimation
+            pageTurnAnimation: settingsStore.pageTurnAnimation,
+            reflowSignature: "\(settingsStore.epubLayout.rawValue)|\(settingsStore.typography.fontSize)|\(settingsStore.typography.lineSpacing)|\(settingsStore.typography.fontFamily.rawValue)"
         )
         .ignoresSafeArea(edges: .bottom)
         // Paged layout only: the navigator is laid out edge to edge, so it pages

@@ -80,6 +80,11 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
     /// The paper behind the pages, so the paged host's sheet matches the
     /// navigator's own background between two preference submits.
     var paperBackground: UIColor = .systemBackground
+    /// Only these inputs change how Readium paginates. Theme / tint /
+    /// transparency still go through `submitPreferences`, but they must not
+    /// rebuild the position list (doing that on every SwiftUI update rebuilt
+    /// the paged source about once a second and left the page blank).
+    var reflowSignature: String = ""
 
     func makeCoordinator() -> ReadiumReaderCoordinator {
         ReadiumReaderCoordinator(
@@ -141,6 +146,7 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             context.coordinator.currentLayout = resolvedLayout
             context.coordinator.pageTurnAnimation = pageTurnAnimation
             context.coordinator.pageBackgroundColor = paperBackground
+            context.coordinator.lastReflowSignature = reflowSignature
             context.coordinator.attach(navigator: navigator)
             // WI-8: bind the highlight adapter to the same navigator + the
             // publication's spine hrefs so stored decorations render on the live
@@ -213,6 +219,8 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             context.coordinator.continuousScrollAdvancing = false
         }
         context.coordinator.currentLayout = resolvedLayout
+        let reflowChanged = context.coordinator.lastReflowSignature != reflowSignature
+        if reflowChanged { context.coordinator.lastReflowSignature = reflowSignature }
         // 「仿真」 on a paged EPUB goes through the shared curl host; 「平移」/
         // 「滚动」 stays on Readium's own surface. Apply that on every update
         // so the choice made in the Display sheet lands without a reopen.
@@ -258,10 +266,12 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // lazily as the reader paginates, and a Display-settings change can
             // rebuild this representable with a new `transparentBackground` value.
             Self.applyTransparency(transparentBackground, to: navigator)
-            // A preference change re-paginates: the paged host's position list
-            // is stale from that moment, and a stale list sends every turn to
-            // the wrong locator. Debounced inside the container.
-            context.coordinator.pagedContainer?.refreshPositionsAfterReflow()
+            // A pagination-affecting change re-paginates: the paged host's
+            // position list is stale from that moment, and a stale list sends
+            // every turn to the wrong locator. Debounced inside the container.
+            if reflowChanged {
+                context.coordinator.pagedContainer?.refreshPositionsAfterReflow()
+            }
         }
     }
 

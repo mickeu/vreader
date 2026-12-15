@@ -47,6 +47,7 @@ final class ReadiumPagedPageView: UIView, RenderedPageView {
         // so a picture taken of the host's subtree would never contain it.
         if let picture {
             still?.removeFromSuperview()
+            DiagLog.write("readium snap page bounds=\(Int(bounds.width))x\(Int(bounds.height))")
             picture.frame = bounds
             picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             picture.isUserInteractionEnabled = false
@@ -57,6 +58,14 @@ final class ReadiumPagedPageView: UIView, RenderedPageView {
     }
 
     private weak var still: UIView?
+
+    /// A snapshot taken before the page was mounted gets a zero frame: follow
+    /// the page's size on every layout pass so the picture fills it once
+    /// UIPageViewController gives the page its bounds.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        still?.frame = bounds
+    }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }

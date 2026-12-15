@@ -61,7 +61,19 @@ final class ReadiumPagedContainer {
     func attach(onPageChanged: @escaping (Int) -> Void) {
         navigator.view.frame = host.view.bounds
         navigator.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        host.setContent(navigator.view)
+        // The navigator's view is about to be re-parented under the host:
+        // move its view controller with it. Left on the surface while its
+        // view sits inside the host, UIKit's appearance-callback hierarchy
+        // check raises and aborts the app (the slide→curl crash).
+        if navigator.parent !== host {
+            navigator.willMove(toParent: nil)
+            navigator.removeFromParent()
+            host.addChild(navigator)
+            host.setContent(navigator.view)
+            navigator.didMove(toParent: host)
+        } else {
+            host.setContent(navigator.view)
+        }
         host.onPageChanged = { [weak self] index in
             guard let self else { return }
             self.currentIndex = index
@@ -155,6 +167,12 @@ final class ReadiumPagedContainer {
         host.onPageChanged = nil
         host.tearDown()
         navigator.view.removeFromSuperview()
+        // The host adopted the navigator for the curl; hand it back so the
+        // surface can adopt it again as its own child.
+        if navigator.parent === host {
+            navigator.willMove(toParent: nil)
+            navigator.removeFromParent()
+        }
         restoreNavigatorPaging()
         source = nil
         coordinator = nil
@@ -223,6 +241,7 @@ final class ReadiumNavigatorSurface: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        guard navigator.parent == nil else { return }
         addChild(navigator)
         navigator.view.frame = view.bounds
         navigator.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -259,9 +278,14 @@ final class ReadiumNavigatorSurface: UIViewController {
             container.host.removeFromParent()
             self.container = nil
             coordinator.pagedContainer = nil
-            navigator.view.frame = view.bounds
-            navigator.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(navigator.view)
+            // `tearDown` detached the navigator from the host; adopt it back.
+            if navigator.parent == nil {
+                addChild(navigator)
+                navigator.view.frame = view.bounds
+                navigator.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                view.addSubview(navigator.view)
+                navigator.didMove(toParent: self)
+            }
         }
     }
 }

@@ -51,6 +51,10 @@ final class ReadiumReaderCoordinator: NSObject {
     /// and cannot wait a runloop turn for it.
     var cachedPositions: [ReadiumShared.Locator] = []
 
+    /// The pagination-affecting inputs last handed to the navigator, so a
+    /// SwiftUI update that changed only colours does not rebuild the page list.
+    var lastReflowSignature: String?
+
     /// The reader's page-turn style, mirrored from `ReaderSettingsStore`.
     /// The host animates turns; the navigator only has to know whether to run
     /// its own transition (it must not, when the host is curling the page).
