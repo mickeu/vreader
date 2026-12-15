@@ -101,7 +101,7 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
     private let config: TXTViewConfig
     private let paginator = JingyeTextPaginator()
     private var textSize: CGSize = .zero
-    private var pageCache: [Int: JingyePageController] = [:]
+    private var pageCache: [Int: JingyeTextPageController] = [:]
 
     var onPageCount: ((Int) -> Void)?
 
