@@ -55,6 +55,8 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
             css: css,
             pageBackground: pageBackground,
             pageMargin: pageMargin,
+            topInset: topInset,
+            bottomInset: bottomInset,
             isCurl: isCurl
         )
         if let jump = jumpRequest {
@@ -83,6 +85,11 @@ final class JingyeEPUBReaderController: UIViewController {
     var onReadingBand: ((CGSize) -> Void)?
 
     private let host = JingyePagedHost()
+    /// One tap, three columns: left and right turn the page, the middle toggles
+    /// the chrome. The pages are web views, so nothing else would report a tap
+    /// on the sheet — without this the bar could be shown and never hidden.
+    private var pagingTap: ReaderPagingTapGestureRecognizer?
+    private let tapDelegate = SimultaneousGestureDelegate()
     private var source: JingyeEPUBPageSource?
     private var pageMargin: CGFloat = 0
     /// First line measured from the top of the sheet, and the strip kept clear
@@ -97,9 +104,30 @@ final class JingyeEPUBReaderController: UIViewController {
     private var scrollPager: UIPageViewController?
     private var scrollTap: ReaderPagingTapGestureRecognizer?
 
+    /// Left third goes back, right third goes on, the middle toggles the
+    /// chrome. The curl pager answers side taps itself, so only a centre tap
+    /// is claimed here — claiming sides too would turn two pages per tap.
+    private func installPagingTap() {
+        guard pagingTap == nil else { return }
+        let tap = ReaderPagingTapGestureRecognizer(target: self, action: #selector(handlePagingTap(_:)))
+        tap.delegate = tapDelegate
+        view.addGestureRecognizer(tap)
+        pagingTap = tap
+    }
+
+    @objc private func handlePagingTap(_ gesture: ReaderPagingTapGestureRecognizer) {
+        guard gesture.state == .ended else { return }
+        let point = gesture.location(in: view)
+        let bounds = view.bounds
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        guard readerTapRegion(at: point, in: bounds) == .toggleChrome else { return }
+        NotificationCenter.default.post(name: .readerContentDoubleTapped, object: nil)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        installPagingTap()
         host.onPageChanged = { [weak self] index in self?.report(index) }
 
         // The page list is one resource; a turn past its end means the reader
@@ -173,17 +201,33 @@ final class JingyeEPUBReaderController: UIViewController {
         report(source.index(of: source.anchor))
     }
 
-    func apply(css: String, pageBackground: UIColor, pageMargin: CGFloat, isCurl: Bool) {
+    func apply(
+        css: String,
+        pageBackground: UIColor,
+        pageMargin: CGFloat,
+        topInset: CGFloat,
+        bottomInset: CGFloat,
+        isCurl: Bool
+    ) {
         if isCurl != self.isCurl {
             self.isCurl = isCurl
             installPager()
         }
         let cssChanged = css != self.css
         let marginChanged = pageMargin != self.pageMargin
+        // The chrome floats over the page, so raising or lowering the bar
+        // changes the band and therefore where every column breaks. Leaving
+        // the insets out of this comparison kept the old breaks: the last
+        // lines stayed under the bar when it came up.
+        let insetsChanged = topInset != currentInsets.top || bottomInset != currentInsets.bottom
         self.pageBackground = pageBackground
-        guard cssChanged || marginChanged else { return }
+        guard cssChanged || marginChanged || insetsChanged else { return }
         self.css = css
         self.pageMargin = pageMargin
+        currentInsets = UIEdgeInsets(
+            top: topInset, left: currentInsets.left,
+            bottom: bottomInset, right: currentInsets.right
+        )
         // A stylesheet or margin change re-cuts every column, so the source is
         // rebuilt at the anchor rather than re-used with stale widths.
         guard let old = source, !old.chapters.isEmpty else { return }
@@ -366,9 +410,20 @@ final class JingyeEPUBReaderController: UIViewController {
         host.rebind(source: source, index: index)
     }
 
-    /// The band the text may occupy, in this controller's coordinates.
+    /// The band the text may occupy, in this controller's coordinates. Stored
+    /// so a change can be detected: it is what decides where columns break.
     private var currentInsets: UIEdgeInsets {
-        UIEdgeInsets(top: topInset, left: pageMargin, bottom: bottomInset, right: pageMargin)
+        get {
+            UIEdgeInsets(
+                top: topInset, left: pageMargin,
+                bottom: bottomInset, right: pageMargin
+            )
+        }
+        set {
+            topInset = newValue.top
+            bottomInset = newValue.bottom
+            pageMargin = newValue.left
+        }
     }
 
     /// Pushes the current reading band onto the page list, so pages built
