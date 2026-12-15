@@ -351,7 +351,10 @@ extension TXTReaderContainerView {
     }
 
     func handlePagedNextPage() {
-        guard isPagedChapterMode else { return }
+        // Zero pages means the surface has not cut this chapter yet. Treating
+        // that as "the chapter is empty, so this is its edge" jumped a whole
+        // chapter on the first tap after opening a book.
+        guard isPagedChapterMode, uiState.visiblePageCount > 0 else { return }
         // The pages on screen are cut by the surface; `nav` holds a second,
         // different cut. Asking the navigator "am I on the last page?" answers
         // for the wrong page list, so the surface's own numbers are used.
@@ -374,7 +377,7 @@ extension TXTReaderContainerView {
     }
 
     func handlePagedPreviousPage() {
-        guard isPagedChapterMode else { return }
+        guard isPagedChapterMode, uiState.visiblePageCount > 0 else { return }
         let nav = uiState.pageNavigator
         switch TXTPagedChapterAdvance.previous(
             currentPage: uiState.pagedCurrentPage,
