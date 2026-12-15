@@ -101,11 +101,12 @@ final class PagedPageViewController: UIViewController {
         if !force, let last = lastAppliedInsets, last.size == size {
             return
         }
-        // The page's origin inside the page controller moves during a turn — in
-        // the slide style it rides a paging scroll view, in the curl style
-        // UIKit folds it. Subtracting that moving origin is what re-laid the
-        // text on every frame and made pages shrink and jump between turns.
-        // A page is always the whole sheet, so its own bounds ARE the band.
+        // The page's POSITION inside the page controller moves during a turn —
+        // in the slide style it rides a paging scroll view, in the curl style
+        // UIKit folds it — but its `bounds` never does: a view's bounds origin
+        // is its own coordinate space, which is why reading `bounds` here gives
+        // the same rectangle on every frame. Converting the band through the
+        // moving `frame` is what used to re-lay the text mid-turn.
         let bounds = page.bounds
         let insets = UIEdgeInsets(
             top: max(0, anchored.minY - bounds.minY),

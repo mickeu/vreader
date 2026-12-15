@@ -105,6 +105,10 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
     /// to be paging-enabled — that is what a page carrier is, whatever it is
     /// called.
     private func silencePagingPans(in root: UIView) {
+        // Carriers UIKit has released since the last pass hold nothing but a
+        // dead weak reference; keeping them would grow the list (and the
+        // linear membership test) for the whole reading session.
+        silenced.removeAll { $0.scroll == nil }
         var stack: [UIView] = [root]
         while let view = stack.popLast() {
             if let scroll = view as? UIScrollView,
