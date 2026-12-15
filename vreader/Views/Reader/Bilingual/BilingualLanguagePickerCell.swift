@@ -93,9 +93,7 @@ struct BilingualLanguagePickerCell: View {
                 RoundedRectangle(cornerRadius: 6).fill(
                     isSelected
                         ? Color(theme.accentColor)
-                        : (theme.isDark
-                            ? Color.white.opacity(0.08)
-                            : Color.black.opacity(0.06))
+                        : (Color.primary.opacity(0.08))
                 )
             )
     }

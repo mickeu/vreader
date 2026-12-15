@@ -100,7 +100,7 @@ struct ReadinessProviderBlock: View {
             HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(theme.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
+                        .fill(Color.primary.opacity(0.08))
                         .frame(width: 30, height: 30)
                     Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(Color(theme.accentColor))
                 }

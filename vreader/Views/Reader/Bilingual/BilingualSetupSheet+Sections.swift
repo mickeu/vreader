@@ -49,9 +49,7 @@ extension BilingualSetupSheet {
                         .background(
                             Capsule().fill(
                                 engineDescriptor.configured
-                                    ? (theme.isDark
-                                        ? Color.white.opacity(0.08)
-                                        : Color.black.opacity(0.06))
+                                    ? (Color.primary.opacity(0.08))
                                     : Color(theme.accentColor)
                             )
                         )

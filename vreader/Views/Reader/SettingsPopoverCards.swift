@@ -152,6 +152,8 @@ struct FontFamilyCard: View {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color(theme.inkColor))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
             content()
         }
@@ -189,19 +191,17 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
     /// label stays readable in both themes. A translucent wash made the
     /// selection invisible on the light sheet.
     private var segmentFill: Color {
-        theme.isDark ? Color.white.opacity(0.18) : Color.white
+        Color(uiColor: .tertiarySystemBackground)
     }
     /// The track the segments sit in — must be visibly darker than the card,
     /// otherwise the control has no edge.
     private var trackFill: Color {
-        // 28% black sank into the dark card and read as a trench; a lighter
-        // step plus a hairline keeps the control's edge visible.
-        theme.isDark ? Color.black.opacity(0.18) : Color.black.opacity(0.10)
+        Color.primary.opacity(0.08)
     }
     /// The light-sheet selection needs a raised edge against both its white
     /// fill and the card wash; the dark sheet retains its existing treatment.
     private var segmentShadow: Color {
-        theme.isDark ? .clear : Color.black.opacity(0.18)
+        Color.primary.opacity(0.12)
     }
     /// Spoken on every segment while the control is disabled: a greyed control
     /// with no reason is a dead end under VoiceOver.
@@ -209,7 +209,7 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
     var isEnabled = true
 
     var body: some View {
-        HStack(spacing: theme.isDark ? 2 : 3) {
+        HStack(spacing: 3) {
             ForEach(options, id: \.0) { title, value in
                 hinted(
                     Button { selection = value } label: {
@@ -225,11 +225,12 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
                                 if selection == value {
                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                                         .fill(segmentFill)
-                                        .shadow(color: segmentShadow, radius: theme.isDark ? 2 : 3, y: 1)
+                                        .shadow(color: segmentShadow, radius: 3, y: 1)
                                 }
                             }
                     }
                     .buttonStyle(.plain)
+                    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityAddTraits(selection == value ? .isSelected : [])
                 )
             }
@@ -239,7 +240,7 @@ private struct GlassSegmentedPicker<Value: Hashable>: View {
         .overlay {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .stroke(
-                    theme.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06),
+                    Color.primary.opacity(0.08),
                     lineWidth: 0.5
                 )
         }
@@ -304,10 +305,11 @@ private struct SettingsChoiceRow: View {
                     // Contents sheet marks the current chapter the same way
                     // (accent-tinted row) instead of raising a second pane.
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(theme.accentColor).opacity(theme.isDark ? 0.12 : 0.06))
+                        .fill(Color(theme.accentColor).opacity(0.10))
                 }
             }
             .contentShape(Rectangle())
+            .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .contentShape(Rectangle())

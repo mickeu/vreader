@@ -134,10 +134,11 @@ struct TypefacePillToggle: View {
                     RoundedRectangle(cornerRadius: 10)
                         .fill(selected ? selectedFill : Color.clear)
                         .shadow(
-                            color: selected ? .black.opacity(0.08) : .clear,
+                            color: selected ? Color.primary.opacity(0.10) : .clear,
                             radius: 1, x: 0, y: 1
                         )
                 )
+                .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
     }
@@ -145,16 +146,12 @@ struct TypefacePillToggle: View {
     /// The track's subtle fill — the design's
     /// `t.isDark ? rgba(255,255,255,0.06) : rgba(0,0,0,0.05)`.
     private var trackFill: Color {
-        theme.isDark
-            ? Color.white.opacity(0.06)
-            : Color.black.opacity(0.05)
+        Color.primary.opacity(0.06)
     }
 
-    /// The selected pill's raised fill — the design's
-    /// `t.isDark ? '#3a3530' : '#fff'`.
+    /// The selected pill's raised fill — the system's raised background,
+    /// so it follows appearance instead of a hardcoded swatch.
     private var selectedFill: Color {
-        theme.isDark
-            ? Color(red: 0x3a / 255, green: 0x35 / 255, blue: 0x30 / 255)
-            : Color.white
+        Color(uiColor: .tertiarySystemBackground)
     }
 }

@@ -210,9 +210,7 @@ struct BilingualSetupSheet: View {
             .padding(3)
             .background(
                 RoundedRectangle(cornerRadius: 12).fill(
-                    theme.isDark
-                        ? Color.white.opacity(0.06)
-                        : Color.black.opacity(0.05)
+                    Color.primary.opacity(0.06)
                 )
             )
             if !sentenceGranularityAvailable {
@@ -274,9 +272,7 @@ struct BilingualSetupSheet: View {
                     RoundedRectangle(cornerRadius: 14).fill(
                         ctaUsesAccentFill
                             ? Color(theme.accentColor)
-                            : (theme.isDark
-                                ? Color.white.opacity(0.08)
-                                : Color.black.opacity(0.06))
+                            : (Color.primary.opacity(0.08))
                     )
                 )
                 .shadow(

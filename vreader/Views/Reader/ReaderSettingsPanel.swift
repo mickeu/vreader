@@ -278,6 +278,7 @@ struct ReaderSettingsPanel: View {
             .padding(.horizontal, 18)
             .frame(minHeight: 52)
             .contentShape(Rectangle())
+            .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -293,8 +294,15 @@ struct ReaderSettingsPanel: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(label)
-                .font(.title3.weight(.medium))
+            Circle()
+                .stroke(Color.primary.opacity(0.15), lineWidth: 1)
+                .frame(width: 36, height: 36)
+                .overlay {
+                    Text(label)
+                        .font(.system(size: 18))
+                        .foregroundStyle(Color(sheetTheme.inkColor))
+                }
+                .glassEffect(.clear.interactive(), in: Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

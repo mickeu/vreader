@@ -102,9 +102,8 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     /// Source Serif 4 title, a 50pt trailing slot, and a 0.5pt
     /// hairline beneath.
     private func titleBar(_ title: String) -> some View {
-        // The title is centred on the sheet, not on the space the two slots
-        // leave over: an empty leading slot used to shift it half a slot to
-        // the left of the drawer's centre line.
+        // The title is centred on the bar, not on whatever is left between
+        // the two slots: an empty leading slot must not pull it off centre.
         ZStack {
             Text(title)
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 17)))
@@ -112,8 +111,10 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                 .foregroundStyle(Color(theme.inkColor))
                 .lineLimit(1)
                 .truncationMode(.tail)
+                // Leave the slots their column so a long title truncates before
+                // it runs under the close button.
+                .padding(.horizontal, 50)
                 .frame(maxWidth: .infinity)
-                // The slots overhang the title, so keep them from eating its taps.
                 .allowsHitTesting(false)
             HStack(spacing: 0) {
                 leading
@@ -121,12 +122,9 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                 Spacer(minLength: 0)
                 trailingSlot
                     .frame(width: 50, alignment: .trailing)
-                    // Sheets below draw cards at a 16pt edge; the bar's own inset
-                    // is 18. Pull the trailing slot out by the difference so the
-                    // close button's right edge sits on the same line as the cards.
-                    .padding(.trailing, -2)
             }
         }
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 18)
         .padding(.top, 14)
         .padding(.bottom, 12)
@@ -147,9 +145,8 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         }
     }
 
-    /// The design's default sheet close button — a 28pt circular
-    /// faint-wash disc with an `xmark` glyph (`vreader-panels.jsx`
-    /// `Sheet`).
+    /// The design's default sheet close button — a 30pt Liquid Glass disc
+    /// with an `xmark` glyph inside a 44pt hit target.
     private func closeButton(_ action: @escaping () -> Void, identifier: String) -> some View {
         Button(action: action) {
             // 44pt is the button; 30pt is the glass disc drawn inside it.
@@ -159,16 +156,9 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                 Color.clear
                 Image(systemName: "xmark")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(closeGlyphColor)
+                    .foregroundStyle(Color.red)
                     .frame(width: 30, height: 30)
-                    .background(
-                        // A clear glass disc over the sheet's near-white
-                        // surface has nothing to refract and read as an empty
-                        // ring. A faint wash gives the disc an edge; the glass
-                        // on top supplies the highlight and the press effect.
-                        Circle().fill(closeDiscWash)
-                    )
-                    .glassEffect(.regular.interactive(), in: Circle())
+                    .glassEffect(.clear.interactive(), in: Circle())
             }
             .frame(width: 44, height: 44)
             .contentShape(Circle())
@@ -178,16 +168,6 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
         .accessibilityIdentifier(identifier)
     }
 
-    /// The glyph keeps the design's red but loses a step of chroma: pure
-    /// `Color.red` on a white glass disc reads as an alert rather than a
-    /// close affordance.
-    private var closeGlyphColor: Color {
-        theme.isDark ? Color(red: 1.0, green: 0.42, blue: 0.40) : Color(red: 0.82, green: 0.26, blue: 0.24)
-    }
-
-    private var closeDiscWash: Color {
-        theme.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06)
-    }
 }
 
 // MARK: - Sheet surface token
@@ -210,8 +190,6 @@ extension ReaderPalette {
     /// AI summary's result block) fills with this. One token, so a panel added
     /// later cannot invent a fifth surface.
     var cardWashColor: Color {
-        isDark
-            ? Color.white.opacity(0.07)
-            : Color.black.opacity(0.05)
+        Color.primary.opacity(isDark ? 0.07 : 0.05)
     }
 }
