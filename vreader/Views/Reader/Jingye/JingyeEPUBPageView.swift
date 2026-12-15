@@ -127,9 +127,14 @@ final class JingyeEPUBPageView: UIView {
         guard bounds.width > 1, bounds.height > 1 else { return }
         // The page's size is only known here (it is laid out after init), so
         // the column geometry is derived on every pass rather than once.
+        // One place decides the geometry: the CSS. The web view fills the
+        // page and the stylesheet insets the text, so the column step the
+        // scroll arithmetic uses is the same width the layout produced.
+        // Insets applied here as well doubled the side margin and made
+        // every measured page count disagree with what was on screen.
         var sized = geometry
-        sized.pageWidth = max(bounds.width - insets.left - insets.right, 1)
-        sized.pageHeight = max(bounds.height - insets.top - insets.bottom, 1)
+        sized.pageWidth = max(bounds.width, 1)
+        sized.pageHeight = max(bounds.height, 1)
         if sized != geometry {
             geometry = sized
             setNeedsColumnUpdate()
@@ -142,9 +147,8 @@ final class JingyeEPUBPageView: UIView {
             webViewGestureShouldYield()
             webHandoverVerified = true
         }
-        let band = bounds.inset(by: insets)
-        guard band.width > 1, band.height > 1 else { return }
-        web.frame = band
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        web.frame = bounds
         // A column is exactly the band. The web view is not wider than one
         // column here: the page IS one column, and scrolling inside it is what
         // selects the column — the same shape as `scrollTo(page * pageWidth)`.
@@ -211,6 +215,8 @@ final class JingyeEPUBPageView: UIView {
     private func setNeedsColumnUpdate() {
         guard geometry.isMeasurable else { return }
         web.evaluateJavaScript(columnScript, completionHandler: nil)
+        // One column is the page width: the CSS insets live inside that
+        // width, so the step is the same number the stylesheet was given.
         web.evaluateJavaScript("scrollTo(\(pageIndex) * \(geometry.pageWidth), 0)")
     }
 
@@ -231,7 +237,12 @@ final class JingyeEPUBPageView: UIView {
             style.id = 'jingye-epub-pagination';
             document.head.appendChild(style);
           }
+          var column = Math.max(width - 2 * side, 1);
+          var columnHeight = Math.max(height - top - bottom, 1);
           style.textContent = \(Self.jsString(Self.cssFragment))
+            .replaceAll('__COLUMN_HEIGHT__', columnHeight)
+            .replace('__COLUMN__', column)
+            .replace('__TOP__', top).replace('__BOTTOM__', bottom)
             .replace('__WIDTH__', width).replace('__HEIGHT__', height)
             .replace('__SIDE__', side);
           // The publication's own stylesheet: typeface, size, line height,
@@ -244,7 +255,9 @@ final class JingyeEPUBPageView: UIView {
             document.head.appendChild(theme);
           }
           theme.textContent = \(Self.jsString(css));
-          window.jingyeEPUBPageWidth = width;
+          // The step between columns, not the page width: the scroll
+          // arithmetic and the measurement must agree on this number.
+          window.jingyeEPUBPageWidth = column + 2 * side;
           return true;
         })();
         """
@@ -254,10 +267,11 @@ final class JingyeEPUBPageView: UIView {
         html { height: 100%; overflow: hidden; direction: ltr; }
         body { box-sizing: border-box; width: __WIDTH__px;
             max-width: none; min-height: 0; max-height: __HEIGHT__px;
-            height: __HEIGHT__px; margin: 0; padding: 0 __SIDE__px;
-            column-width: __WIDTH__px; column-gap: __SIDE__px;
+            height: __HEIGHT__px; margin: 0;
+            padding: __TOP__px __SIDE__px __BOTTOM__px __SIDE__px;
+            column-width: __COLUMN__px; column-gap: __SIDE__px;
             column-fill: auto; overflow: visible; }
-        img, svg, video { max-height: __HEIGHT__px; object-fit: contain; }
+        img, svg, video { max-height: __COLUMN_HEIGHT__px; object-fit: contain; }
         h1, h2, h3, h4, h5, h6 { break-after: avoid; }
         p { orphans: 2; widows: 2; }
         #jingye-epub-extent { position: absolute; width: 1px; height: 1px;

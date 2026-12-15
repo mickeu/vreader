@@ -96,7 +96,13 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         let cell = cells[index]
         let page = JingyeEPUBPageController(index: index)
         page.view.backgroundColor = pageBackground
-        if let existing = pages[cell] {
+        // A page view belongs to exactly one controller. Re-attaching a
+        // cached one is what UIKit does NOT support: the pager pre-fetches
+        // neighbours and curls two faces at once, so the same web view would
+        // be yanked out of the page that is still on screen — the blank sheet
+        // and the vanished back face both came from here. A cached view whose
+        // owner has let go is re-used; one still in a controller is rebuilt.
+        if let existing = pages[cell], existing.superview == nil {
             existing.insets = insets
             page.view.addSubview(existing)
             existing.frame = page.view.bounds

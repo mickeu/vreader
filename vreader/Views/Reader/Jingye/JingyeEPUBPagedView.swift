@@ -89,6 +89,9 @@ final class JingyeEPUBReaderController: UIViewController {
     /// Chapter-relative text progress (0…1) of the page on screen, re-read
     /// after every settle. `nil` until the page has reported once.
     private var textProgress: Double?
+    /// One scroll-boundary report per run loop: the pager re-asks for the
+    /// same off-screen page during a single drag.
+    private var scrollBoundaryReported = false
     private var pageMargin: CGFloat = 0
     /// First line measured from the top of the sheet, and the strip kept clear
     /// under the last line — the same two numbers the text reader uses.
@@ -446,7 +449,10 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        guard let source, let index = pageIndexOf(viewController), index > 0 else { return nil }
+        guard let source, let index = pageIndexOf(viewController), index > 0 else {
+            reportScrollBoundary(-1)
+            return nil
+        }
         return source.makePage(at: index - 1)
     }
 
@@ -455,7 +461,10 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
         guard let source, let index = pageIndexOf(viewController),
-              index + 1 < source.pageCount else { return nil }
+              index + 1 < source.pageCount else {
+            reportScrollBoundary(+1)
+            return nil
+        }
         return source.makePage(at: index + 1)
     }
 
@@ -469,6 +478,22 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
               let visible = pageViewController.viewControllers?.first,
               let index = pageIndexOf(visible) else { return }
         report(index)
+    }
+
+    /// Dragging past either end of the chapter asks for the neighbour. The
+    /// pager asks for the off-screen page several times per drag, so one
+    /// report per run loop is all the owner should see.
+    private func reportScrollBoundary(_ delta: Int) {
+        guard !scrollBoundaryReported else { return }
+        scrollBoundaryReported = true
+        DispatchQueue.main.async { [weak self] in
+            self?.scrollBoundaryReported = false
+        }
+        if delta < 0 {
+            NotificationCenter.default.post(name: .readerPreviousPage, object: nil)
+        } else {
+            NotificationCenter.default.post(name: .readerNextPage, object: nil)
+        }
     }
 
     private func pageIndexOf(_ controller: UIViewController) -> Int? {

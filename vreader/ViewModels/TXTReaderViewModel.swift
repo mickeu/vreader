@@ -908,6 +908,12 @@ final class TXTReaderViewModel {
 
         Task { [weak self] in
             guard let self else { return }
+            // The window's scope is gone by now: this task outlives the call
+            // that took it. A URL outside the sandbox (Files, iCloud, a
+            // document provider) loses read access the moment it is released,
+            // so the full read has to claim its own.
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let prepared = try await Task.detached(priority: .utility, operation: {
                     try TXTService.prepareText(at: url)
