@@ -183,10 +183,18 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         // Every page owns a WKWebView here, and the slide pager keeps current
         // plus both neighbours mounted. Three is that set exactly: one more
         // would be a WebContent process nothing is showing.
-        for (ref, view) in pages where !isNeighbour(ref, of: centre) {
+        dropPages { !isNeighbour($0, of: centre) }
+    }
+
+    /// Stops and FORGETS every page matching `predicate`. Forgetting matters:
+    /// a stopped page has been detached from its controller, so it would pass
+    /// `makePage`'s "not in a view" reuse test and come back as a blank sheet.
+    private func dropPages(where predicate: (JingyeEPUBPageRef) -> Bool) {
+        let doomed = pages.filter { predicate($0.key) }
+        for (ref, view) in doomed {
             view.stop()
+            pages.removeValue(forKey: ref)
         }
-        pages = pages.filter { isNeighbour($0.key, of: centre) }
     }
 
     /// The pages a single turn can reach without rebuilding: the centre, its
@@ -212,9 +220,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     }
 
     func evictAll() {
-        for view in pages.values {
-            view.stop()
-        }
+        for view in pages.values { view.stop() }
         pages.removeAll()
     }
 
@@ -233,13 +239,8 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         // Pages whose cell no longer exists cannot be reached; drop them so a
         // chapter that shrank does not leave web views behind.
         let current = Set(next)
-        // A page whose cell no longer exists can never be reached again. Stop
-        // it explicitly: dropping the reference alone leaves its WKWebView
-        // loading until ARC gets round to it.
-        for (ref, view) in pages where !current.contains(ref) {
-            view.stop()
-        }
-        pages = pages.filter { current.contains($0.key) }
+        // A page whose cell no longer exists can never be reached again.
+        dropPages { !current.contains($0) }
     }
 }
 
