@@ -46,16 +46,12 @@ final class PagedPageViewController: UIViewController {
     /// repaints Core Text under the curl — which is how the page being peeled
     /// away ended up showing the NEXT page's text.
     private var lastAppliedInsets: (size: CGSize, insets: UIEdgeInsets)?
-    /// The band every page lays its text against, in WINDOW coordinates, taken
-    /// once while the reader is at rest and then held.
-    ///
-    /// Recomputing it per page is what made the text shrink and jump: the page
-    /// controller moves a page's origin on every frame of a curl, and
-    /// `convert(_:from:)` faithfully turned that moving origin into different
-    /// insets — so each page re-laid its Core Text mid-turn and drew it at a
-    /// slightly different place. The screen does not move, so the screen's
-    /// rectangle is the answer, and it is frozen here.
-    private var anchoredBandInWindow: CGRect?
+    /// The band every page lays its text against, in WINDOW coordinates. The
+    /// host owns the value and hands it down; a page never derives its own —
+    /// derived per page, the moving origin of a curl produced different insets
+    /// on every frame, which is what re-laid the text and made pages shrink and
+    /// jump between turns.
+    var anchoredBandInWindow: CGRect?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -242,6 +238,14 @@ final class PagedHostViewController: UIViewController,
             return
         }
         anchoredBandInWindow = fresh
+        // Pages measure against the host's copy, so a rebase has to reach every
+        // page the controller is showing before the ones in the cache.
+        for live in controller?.viewControllers ?? [] {
+            (live as? PagedPageViewController)?.anchoredBandInWindow = fresh
+        }
+        for cached in pageCache.values {
+            cached.anchoredBandInWindow = fresh
+        }
         // A page already on screen has to move to the new band; nothing else in
         // the cache does, they are re-framed when they are shown.
         applyBandInsets(force: true)
@@ -541,6 +545,7 @@ final class PagedHostViewController: UIViewController,
         // its band re-derived (the page controller is the one moving it).
         if !isTurnInFlight { anchorReadingBand() }
         for page in controller?.viewControllers?.compactMap({ $0 as? PagedPageViewController }) ?? [] {
+            page.anchoredBandInWindow = anchoredBandInWindow
             page.layoutSheet()
         }
         // A host that has not been laid out yet has no band. Reporting the 1x1
@@ -711,7 +716,9 @@ final class PagedHostViewController: UIViewController,
         if !isTurnInFlight { anchorReadingBand(force: true) }
 
         for visible in controller?.viewControllers ?? [] {
-            (visible as? PagedPageViewController)?.layoutSheet()
+            guard let sheet = visible as? PagedPageViewController else { continue }
+            sheet.anchoredBandInWindow = anchoredBandInWindow
+            sheet.layoutSheet()
         }
 
         let total = max(source?.pageCount ?? 1, 1)
@@ -860,6 +867,7 @@ final class PagedHostViewController: UIViewController,
         // Force the sheet geometry before Core Text lays out: `loadViewIfNeeded`
         // alone runs the layout with an empty frame, and the text stayed
         // invisible until something forced a second pass.
+        pageController.anchoredBandInWindow = anchoredBandInWindow
         pageController.view.setNeedsLayout()
         pageController.view.layoutIfNeeded()
         pageController.layoutSheet()
