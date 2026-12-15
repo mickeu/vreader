@@ -227,25 +227,32 @@ final class JingyeEPUBPageView: UIView {
     /// is also the place that catches up once `geometry` becomes usable.
     private func refreshColumns() {
         guard geometry.isMeasurable, loadedDocument else { return }
-        web.evaluateJavaScript(columnScript, completionHandler: nil)
-        // Same number the stylesheet reported: column + gap. Using the page
-        // width instead walked one side-margin too far on every page, so the
-        // drift grew with the page index.
+        // One script, not three: separate `evaluateJavaScript` calls are queued
+        // but NOT ordered against each other's reflow, so the measurement
+        // could run before the stylesheet had been applied and count the old
+        // box. Everything happens inside a single function here, and the
+        // result carries the token it was asked for.
+        layoutToken &+= 1
+        let token = layoutToken
         let step = max(geometry.pageWidth - geometry.sideInset, 1)
-        web.evaluateJavaScript("scrollTo(\(pageIndex) * \(step), 0)")
-        measure()
-    }
-
-    /// The chapter's page count, reported only when it changes.
-    private func measure() {
-        web.evaluateJavaScript(measureScript) { [weak self] value, _ in
-            guard let self, let pages = value as? NSNumber else { return }
+        // Each piece is a self-invoking function ending in `})();`. The
+        // measurement comes last so
+        // its return value is the expression result Swift receives; the
+        // scroll sits between them, after the stylesheet exists.
+        let script = columnScript + "\n" + "scrollTo(\(pageIndex) * \(step), 0);\n" + measureScript
+        web.evaluateJavaScript(script) { [weak self] value, _ in
+            guard let self, self.layoutToken == token,
+                  let pages = value as? NSNumber else { return }
             let count = max(pages.intValue, 1)
             guard count != self.reportedPages else { return }
             self.reportedPages = count
             self.onPageCount?(count)
         }
     }
+
+    /// Bumped on every column refresh. A measurement that comes back after
+    /// the box moved again describes a layout that no longer exists.
+    private var layoutToken = 0
 
     /// Injects the multi-column stylesheet for the CURRENT band, the reference's
     /// own geometry: html/body pinned to the band, columns cut to the band
