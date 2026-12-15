@@ -141,13 +141,9 @@ final class PagedPageViewController: UIViewController {
     }
 
     /// Re-checks the insets at rest, without forcing a repaint when nothing
-    /// actually moved. The band itself is re-anchored here as well: this is the
-    /// one path that may run after a rotation, and it is never reached during a
-    /// turn (`applyBandInsets` skips one in flight).
+    /// actually moved. The band belongs to the host; this only re-reads the
+    /// value it was last handed.
     func refreshBandInsets() {
-        if !isTurnInFlight {
-            anchorReadingBand()
-        }
         applyBandInsets(force: true)
     }
 
@@ -185,6 +181,10 @@ final class PagedHostViewController: UIViewController,
 
     private(set) var source: PagedPageSource?
     private var textInsets: UIEdgeInsets = .zero
+    /// The band every page lays its text against, in WINDOW coordinates, taken
+    /// once while the reader is at rest and held until the screen or the
+    /// margins change. Pages receive a copy; none of them derives its own.
+    private var anchoredBandInWindow: CGRect?
     /// The band the paginator must cut against, in the page controller's
     /// coordinates. The host is the only view guaranteed to have a real size.
     var readingBand: CGRect {
@@ -543,7 +543,7 @@ final class PagedHostViewController: UIViewController,
         }
         // Rotation and margin changes land here; a turn in flight does not get
         // its band re-derived (the page controller is the one moving it).
-        if !isTurnInFlight { anchorReadingBand() }
+        if !isTurningPage { anchorReadingBand() }
         for page in controller?.viewControllers?.compactMap({ $0 as? PagedPageViewController }) ?? [] {
             page.anchoredBandInWindow = anchoredBandInWindow
             page.layoutSheet()
@@ -713,7 +713,7 @@ final class PagedHostViewController: UIViewController,
         self.textInsets = textInsets
         // The band is screen-sized and only the insets feed it, so a margin
         // change has to invalidate the frozen copy before the pages re-frame.
-        if !isTurnInFlight { anchorReadingBand(force: true) }
+        if !isTurningPage { anchorReadingBand(force: true) }
 
         for visible in controller?.viewControllers ?? [] {
             guard let sheet = visible as? PagedPageViewController else { continue }
