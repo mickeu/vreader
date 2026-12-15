@@ -100,7 +100,9 @@ extension ReadiumReaderCoordinator {
     /// so a deallocated navigator also reads nil.
     func goToNextPage() {
         Task { [weak self] in
-            guard let self, let navigator = self.boundNavigator else { return }
+            guard let self, !self.turnInFlight, let navigator = self.boundNavigator else { return }
+            self.turnInFlight = true
+            defer { self.turnInFlight = false }
             // Readium's own transition is a slide. Animating one while the
             // reader chose "curl" would move the page twice — natively, then
             // again in the host's overlay.
@@ -113,12 +115,22 @@ extension ReadiumReaderCoordinator {
     /// Turns to the previous page / scrolls backward via `goBackward`.
     func goToPreviousPage() {
         Task { [weak self] in
-            guard let self, let navigator = self.boundNavigator else { return }
+            guard let self, !self.turnInFlight, let navigator = self.boundNavigator else { return }
+            self.turnInFlight = true
+            defer { self.turnInFlight = false }
             let animated = self.pageTurnAnimation == .slide
             let moved = await navigator.goBackward(options: NavigatorGoOptions(animated: animated))
             await self.finishTurnIfNeeded(moved, forward: false)
         }
     }
+
+    /// One turn at a time.
+    ///
+    /// Two quick taps at a chapter's last page both see `goForward == false`
+    /// and both then jump to the neighbour's start — the reader ends up two
+    /// chapters on. The flag is held for the whole turn, cross-chapter jump
+    /// included, so the second tap is simply dropped.
+    private var turnInFlight = false
 
     /// Carries a turn over a spine boundary.
     ///
@@ -129,8 +141,13 @@ extension ReadiumReaderCoordinator {
     /// therefore continued at the reading-order neighbour's own start (forward)
     /// or end (backward), which is exactly where the next/previous page of the
     /// book is.
+    ///
+    /// Paged layout only. In scroll layout the same `false` means "the resource
+    /// has been scrolled to its edge", which `handleContinuousScrollBoundary`
+    /// already answers with its own drag-direction and in-flight guards; taking
+    /// that signal here too would jump a chapter on every scroll to the bottom.
     private func finishTurnIfNeeded(_ moved: Bool, forward: Bool) async {
-        guard !moved else { return }
+        guard !moved, currentLayout == .paged else { return }
         guard let navigator = boundNavigator else { return }
         guard let target = chapterTurnTarget(forward: forward) else {
             // The book's first/last page: nothing to turn to, and that silence
@@ -165,12 +182,10 @@ extension ReadiumReaderCoordinator {
                 // wrong chapter is worse than no turn at all.
                 return false
             }
-            // The locator's href carries the archive/container prefix while the
-            // reading-order href is publication-relative, so one is a suffix of
-            // the other rather than equal to it.
+            // Publication-relative hrefs on both sides, so equality is the
+            // whole test. Suffix matching would let `Appendix/ch1.xhtml` stand
+            // in for `Text/ch1.xhtml` and jump to the wrong chapter.
             return resolvedPath == currentPath
-                || resolvedPath.hasSuffix("/" + currentPath)
-                || currentPath.hasSuffix("/" + resolvedPath)
         }) else {
             return nil
         }

@@ -209,7 +209,16 @@ final class PagedHostViewController: UIViewController,
     /// on every frame of a turn, and a band derived from that moving origin put
     /// the first line somewhere else on every page.
     var readingBandInWindow: CGRect {
-        if let anchoredBandInWindow { return anchoredBandInWindow }
+        anchoredBandInWindow ?? computedBandInWindow
+    }
+
+    /// The band the screen implies right now, ignoring the frozen copy.
+    ///
+    /// Separate from `readingBandInWindow` on purpose: the anchoring pass has
+    /// to be able to ask "what does the screen say today" — reading the frozen
+    /// value there made the anchor compare itself with itself and nothing
+    /// (rotation, margin change) ever refreshed it.
+    private var computedBandInWindow: CGRect {
         guard let window = view.window else { return readingBand }
         // Built from the WINDOW's own size and the absolute insets, not by
         // converting `readingBand`: converting would add wherever this host
@@ -229,7 +238,7 @@ final class PagedHostViewController: UIViewController,
     private func anchorReadingBand(force: Bool = false) {
         guard view.window != nil else { return }
         guard force || anchoredBandInWindow == nil else { return }
-        let fresh = readingBandInWindow
+        let fresh = computedBandInWindow
         guard fresh.width > 1, fresh.height > 1 else { return }
         if let anchored = anchoredBandInWindow,
            abs(anchored.minY - fresh.minY) < 0.5,
@@ -551,7 +560,14 @@ final class PagedHostViewController: UIViewController,
         // A host that has not been laid out yet has no band. Reporting the 1x1
         // floor would make every paginator cut a whole chapter against a single
         // pixel and then throw that work away on the next pass.
-        let band = readingBand.size
+        // The paginator must cut against what the pages will draw in, so it is
+        // given the frozen band's inner rectangle — never the host's own size,
+        // which is one coordinate system away from it.
+        let visibleBand = readingBandInWindow
+        let band = CGSize(
+            width: max(visibleBand.width, 1),
+            height: max(visibleBand.height, 1)
+        )
         if band.width > 1, band.height > 1, band != reportedReadingBand {
             reportedReadingBand = band
             onReadingBand?(band)
@@ -841,6 +857,13 @@ final class PagedHostViewController: UIViewController,
     /// Called when the chrome state changes while a page is alive.
     func updateTextInsets(_ insets: UIEdgeInsets) {
         textInsets = insets
+        // The band is a function of the insets, so a new margin has to rebase
+        // it here — `viewDidLayoutSubviews` only re-anchors when no anchor
+        // exists yet, and an old anchor would keep every page on the previous
+        // margin forever.
+        if !isTurningPage {
+            anchorReadingBand(force: true)
+        }
         view.setNeedsLayout()
     }
 

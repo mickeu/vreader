@@ -248,15 +248,25 @@ extension CoreTextPageView {
     func textDrawingRect() -> CGRect {
         let rect = bounds
         guard rect.width > 1, rect.height > 1 else { return rect }
-        // The page's frame starts at the top of the band and ends at its
-        // bottom, so only the distance from the SCREEN top (what the band's
-        // `minY` carries) needs taking off here.
-        let top = max(0, textInsets.top - rect.minY)
+        // The page fills the sheet, and the paginator cuts against the band's
+        // INNER rectangle — so the drawn column is the page inset by the same
+        // four margins. Anything else renders a column whose width the
+        // paginator never measured: one line too few at the bottom of every
+        // page and a blank strip on the side.
+        let insets = UIEdgeInsets(
+            top: max(0, textInsets.top - rect.minY),
+            left: max(0, textInsets.left - rect.minX),
+            bottom: max(0, textInsets.bottom),
+            right: max(0, textInsets.right)
+        )
+        let width = rect.width - insets.left - insets.right
+        let height = rect.height - insets.top - insets.bottom
+        guard width > 1, height > 1 else { return rect }
         return CGRect(
-            x: rect.minX,
-            y: rect.minY + top,
-            width: rect.width,
-            height: max(rect.height - top, 1)
+            x: rect.minX + insets.left,
+            y: rect.minY + insets.top,
+            width: width,
+            height: height
         )
     }
 

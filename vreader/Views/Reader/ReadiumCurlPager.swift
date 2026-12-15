@@ -43,17 +43,19 @@ final class ReadiumCurlPager: NSObject, UIGestureRecognizerDelegate {
     }
     private var silenced: [SilencedScroll] = []
 
-    /// Deliberately NOT re-scanning on every call.
-    ///
-    /// The representable calls this from build and from every settings update,
-    /// and a scan per call kept taking fresh scroll views off the page
-    /// controller — the silenced count climbed without bound and a carrier
-    /// that UIKit had only just created was switched off before it could lay
-    /// itself out, which is when a page came up blank. One scan at install, and
-    /// only a surface change installs again.
+    /// Idempotent: the representable calls this from build and from every
+    /// settings update.
     func apply(to surface: UIView, enabled: Bool) {
         guard enabled else { uninstall(); return }
-        if ownPan != nil, self.surface === surface { return }
+        if ownPan != nil, self.surface === surface {
+            // Readium mounts its paged surface lazily, so a carrier can appear
+            // after the gesture was installed. The rescan is idempotent — an
+            // entry is only appended for a scroll view that is still enabled
+            // and not yet recorded — so it can never grow the list the way the
+            // old per-call scan did.
+            silencePagingPans(in: surface)
+            return
+        }
         uninstall()
         install(on: surface)
     }
