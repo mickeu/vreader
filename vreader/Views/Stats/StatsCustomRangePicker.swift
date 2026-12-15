@@ -99,31 +99,35 @@ struct StatsCustomRangePicker: View {
 
     @ViewBuilder
     var titleBar: some View {
-        HStack {
-            Button(action: onCancel) {
-                Text(L10n.text("backup.cancel"))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Color(theme.accentColor))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("statsCustomRangePickerCancel")
-
-            Spacer()
+        // Centred on the bar, not on the gap between two buttons of different
+        // widths — "取消" and "应用" are not the same length.
+        ZStack {
             Text(L10n.text("stats.custom.range"))
                 .font(.system(size: 17, weight: .semibold, design: .serif))
                 .foregroundStyle(Color(theme.inkColor))
-            Spacer()
+                .allowsHitTesting(false)
+            HStack {
+                Button(action: onCancel) {
+                    Text(L10n.text("backup.cancel"))
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color(theme.accentColor))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("statsCustomRangePickerCancel")
 
-            Button(action: applyTapped) {
-                Text(L10n.text("stats.apply"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(state.canApply
-                        ? Color(theme.accentColor)
-                        : Color(theme.subColor))
+                Spacer()
+
+                Button(action: applyTapped) {
+                    Text(L10n.text("stats.apply"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(state.canApply
+                            ? Color(theme.accentColor)
+                            : Color(theme.subColor))
+                }
+                .buttonStyle(.plain)
+                .disabled(!state.canApply)
+                .accessibilityIdentifier("statsCustomRangePickerApply")
             }
-            .buttonStyle(.plain)
-            .disabled(!state.canApply)
-            .accessibilityIdentifier("statsCustomRangePickerApply")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
