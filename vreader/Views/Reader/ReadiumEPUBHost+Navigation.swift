@@ -124,14 +124,6 @@ extension ReadiumReaderCoordinator {
         }
     }
 
-    /// One turn at a time.
-    ///
-    /// Two quick taps at a chapter's last page both see `goForward == false`
-    /// and both then jump to the neighbour's start — the reader ends up two
-    /// chapters on. The flag is held for the whole turn, cross-chapter jump
-    /// included, so the second tap is simply dropped.
-    private var turnInFlight = false
-
     /// Carries a turn over a spine boundary.
     ///
     /// Readium's `goForward` stops at the end of the resource it is showing and

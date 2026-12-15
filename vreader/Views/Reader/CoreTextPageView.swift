@@ -238,13 +238,11 @@ extension CoreTextPageView {
     /// The rectangle the text is drawn in — the ONE rectangle the paginator
     /// cut with.
     ///
-    /// The host's band already excludes the page margins on all four sides, and
-    /// the page is laid out to that band, so subtracting `textInsets` again
-    /// inside the page cut the column from 361pt to 329pt: pages were paginated
-    /// for one width and drawn for a narrower one, which is a blank strip on
-    /// the right and one missing line at the bottom of every page. Only the top
-    /// inset (a distance from the screen edge the page itself does not
-    /// originate at) still has to be taken off here.
+    /// The page fills the whole sheet and the paginator cuts against the band's
+    /// inner rectangle, so the drawn column is the page inset by the same four
+    /// margins the host hands down. Taking only the top inset (as an earlier
+    /// pass did) drew a column the paginator never measured: one line missing
+    /// at the bottom of every page and a blank strip down the side.
     func textDrawingRect() -> CGRect {
         let rect = bounds
         guard rect.width > 1, rect.height > 1 else { return rect }

@@ -270,7 +270,7 @@ struct NativeEPUBPagedView: UIViewControllerRepresentable {
             }
         }
         let source = makeSource(context: context)
-        source.invalidateLayout(bandWidth: host.readingBand.width)
+        source.invalidateLayout(bandWidth: host.readingBandInWindow.width)
         // A non-nil request is always fresh: the container clears it the
         // moment the jump lands (inside `onPageChanged`). Comparing chapters
         // here let a second tap on the SAME entry do nothing.

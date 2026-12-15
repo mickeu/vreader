@@ -37,6 +37,15 @@ final class ReadiumReaderCoordinator: NSObject {
     /// centre column toggles the chrome.
     var currentLayout: EPUBLayoutPreference = .paged
 
+    /// One page turn at a time.
+    ///
+    /// Two quick taps at a chapter's last page both see `goForward == false`
+    /// and both then jump to the neighbour's start — the reader ends up two
+    /// chapters on. Held for the whole turn, cross-chapter jump included, so
+    /// the second tap is simply dropped. Declared here, not in the navigation
+    /// extension: an extension may not add storage.
+    var turnInFlight = false
+
     /// Takes page turns away from the navigator's own paging scroll view while
     /// the curl animation is selected: a swipe has to curl like a tap does.
     private let curlPager = ReadiumCurlPager()
