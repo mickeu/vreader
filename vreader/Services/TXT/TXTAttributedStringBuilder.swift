@@ -45,12 +45,9 @@ enum TXTAttributedStringBuilder {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = config.lineSpacing
         paragraphStyle.paragraphSpacing = config.paragraphSpacing
-        if config.firstLineIndentCharacters > 0 {
-            // Indent is authored in characters so it tracks the font size,
-            // matching how CJK typesetting expresses "空两格".
-            let spaceWidth = (baseFont as UIFont).pointSize
-            paragraphStyle.firstLineHeadIndent = spaceWidth * config.firstLineIndentCharacters
-        }
+        // The indent is applied PER PARAGRAPH below, not here: one style for
+        // the whole chapter indents only its first line, which is not what
+        // 空两格 means.
         // Feature #92: justify so both margins are flush (the convention CJK
         // readers expect — CJK fills per full-width cell, so the ragged right
         // edge that read as "uneven margins" disappears). TextKit justifies
@@ -71,7 +68,39 @@ enum TXTAttributedStringBuilder {
             attributes[.kern] = config.letterSpacing
         }
 
-        return NSAttributedString(string: text, attributes: attributes)
+        let result = NSMutableAttributedString(string: text, attributes: attributes)
+        applyParagraphIndent(to: result, config: config, font: baseFont)
+        return result
+    }
+
+    /// 空两格: every paragraph's first line starts two full-width characters in.
+    /// One run per `\n`-delimited paragraph, because `firstLineHeadIndent` is a
+    /// paragraph attribute — a single run would indent only the chapter's very
+    /// first line.
+    private static func applyParagraphIndent(
+        to string: NSMutableAttributedString,
+        config: TXTViewConfig,
+        font: UIFont
+    ) {
+        guard config.firstLineIndentCharacters > 0 else { return }
+        let indent = font.pointSize * config.firstLineIndentCharacters
+        let text = string.string as NSString
+        var location = 0
+        while location < text.length {
+            let lineRange = text.lineRange(for: NSRange(location: location, length: 0))
+            // A blank line is a separator, not a paragraph: indenting it would
+            // shift nothing visible but would add a stray space to offsets.
+            let trimmed = text.substring(with: lineRange)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                let style = (string.attribute(.paragraphStyle, at: lineRange.location, effectiveRange: nil)
+                    as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+                    ?? NSMutableParagraphStyle()
+                style.firstLineHeadIndent = indent
+                string.addAttribute(.paragraphStyle, value: style, range: lineRange)
+            }
+            location = lineRange.location + max(lineRange.length, 1)
+        }
     }
 
     // MARK: - Chapter-start typography (feature #68 WI-2)

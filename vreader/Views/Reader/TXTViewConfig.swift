@@ -21,7 +21,10 @@ struct TXTViewConfig: @unchecked Sendable {
     var backgroundColor: UIColor = .systemBackground
     var letterSpacing: CGFloat = 0
     /// First-line indent measured in characters. 0 removes the indent.
-    var firstLineIndentCharacters: CGFloat = 0
+    /// 空两格 is the CJK convention: the first line of every paragraph is
+    /// indented by two characters. Zero disables it, which is what a reader
+    /// who set it to 0 keeps.
+    var firstLineIndentCharacters: CGFloat = TypographySettings.defaultFirstLineIndentCharacters
     var textInset: UIEdgeInsets = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
 
     /// Feature #68: drop-cap color for the chapter-start initial. Used

@@ -352,10 +352,13 @@ extension TXTReaderContainerView {
 
     func handlePagedNextPage() {
         guard isPagedChapterMode else { return }
+        // The pages on screen are cut by the surface; `nav` holds a second,
+        // different cut. Asking the navigator "am I on the last page?" answers
+        // for the wrong page list, so the surface's own numbers are used.
         let nav = uiState.pageNavigator
         switch TXTPagedChapterAdvance.next(
-            currentPage: nav?.currentPage ?? 0,
-            totalPages: nav?.totalPages ?? 0,
+            currentPage: uiState.pagedCurrentPage,
+            totalPages: uiState.visiblePageCount,
             hasNextChapter: viewModel.hasNextChapter
         ) {
         case .withinChapter:
@@ -374,8 +377,8 @@ extension TXTReaderContainerView {
         guard isPagedChapterMode else { return }
         let nav = uiState.pageNavigator
         switch TXTPagedChapterAdvance.previous(
-            currentPage: nav?.currentPage ?? 0,
-            totalPages: nav?.totalPages ?? 0,
+            currentPage: uiState.pagedCurrentPage,
+            totalPages: uiState.visiblePageCount,
             hasPreviousChapter: viewModel.hasPreviousChapter
         ) {
         case .withinChapter:

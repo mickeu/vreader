@@ -825,6 +825,12 @@ final class TXTReaderViewModel {
         // moves the first paint near the recovered document coordinate.
         let initialByteHint = Int64(max(savedCharOffset, 0))
         let window: TXTService.PreparedTextWindow?
+        // A file picked in Files (iCloud Drive, a provider) arrives as a
+        // security-scoped URL. The window reader opens it off the main thread,
+        // where the implicit grant from the picker has already lapsed, so the
+        // scope has to be taken for the read and released after it.
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             window = try await Task.detached(priority: .userInitiated) {
                 let initial = try TXTService.prepareTextWindow(
@@ -850,8 +856,11 @@ final class TXTReaderViewModel {
         }
         guard myGeneration == openGeneration, let window else {
             if myGeneration == openGeneration {
-                errorMessage = "无法打开文件。"
-                isLoading = false
+                // Nothing readable in a window around the offset is not the
+                // same as an unreadable file: fall back to the full open
+                // before telling the reader the book cannot be opened.
+                DiagLog.write("txt window nil, falling back to full open")
+                await openChapterBased(url: url)
             }
             return
         }

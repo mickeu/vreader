@@ -259,6 +259,10 @@ final class JingyeEPUBPageView: UIView {
 extension JingyeEPUBPageView: WKNavigationDelegate {
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         MainActor.assumeIsolated { [self] in
+            // WebKit assembles its recognisers lazily: the ones present at init
+            // are not the set that ends up competing with the curl. Re-run the
+            // hand-over once the page has actually loaded.
+            self.webViewGestureShouldYield()
             self.setNeedsColumnUpdate()
             self.web.evaluateJavaScript(self.measureScript) { [weak self] value, _ in
                 guard let self, let pages = value as? NSNumber else { return }
@@ -283,8 +287,16 @@ extension JingyeEPUBPageView: UIGestureRecognizerDelegate {
     func webViewGestureShouldYield() {
         web.scrollView.panGestureRecognizer.isEnabled = false
         web.scrollView.isScrollEnabled = false
+        // WebKit adds its own driver pan (and more) after the view is built.
+        // Disabling only what exists at init left the late ones free to eat
+        // every swipe, so the curl had nothing to follow.
         for recognizer in web.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
             recognizer.isEnabled = false
+        }
+        for view in web.scrollView.subviews {
+            for recognizer in view.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
+                recognizer.isEnabled = false
+            }
         }
     }
 }

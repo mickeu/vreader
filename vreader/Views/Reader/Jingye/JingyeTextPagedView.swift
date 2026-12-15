@@ -86,6 +86,7 @@ final class JingyeTextPaginator {
                     + "/\(paragraph.map { Int($0.lineSpacing * 10) } ?? 0)"
                     + "/\(paragraph.map { Int($0.paragraphSpacing * 10) } ?? 0)"
                     + "/\(attrs[.kern] as? CGFloat ?? 0)"
+                    + "/\(paragraph.map { Int($0.firstLineHeadIndent * 10) } ?? 0)"
             )
             index = max(range.location + range.length, index + 1)
         }

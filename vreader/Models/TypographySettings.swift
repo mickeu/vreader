@@ -181,7 +181,11 @@ struct TypographySettings: Codable, Sendable, Equatable {
         // was read with. Only a payload that carries the key can express an
         // intent; a missing key is an older settings blob, not a request for
         // the new default.
-        let rawIndent = (try? container.decodeIfPresent(CGFloat.self, forKey: .firstLineIndentCharacters)) ?? 0
+        // Stored data written before the indent existed must not mean "no
+        // indent": a reader upgrading keeps the 2 字符 default rather than
+        // silently losing CJK paragraph indentation.
+        let rawIndent = (try? container.decodeIfPresent(CGFloat.self, forKey: .firstLineIndentCharacters))
+            ?? Self.defaultFirstLineIndentCharacters
         self._fontSize = Self.clamp(rawFontSize, to: Self.fontSizeRange)
         self._lineSpacing = Self.clamp(rawLineSpacing, to: Self.lineSpacingRange)
         self._paragraphSpacing = Self.clamp(rawParagraphSpacing, to: Self.paragraphSpacingRange)
