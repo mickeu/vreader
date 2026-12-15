@@ -163,16 +163,17 @@ struct HighlightsSheet: View {
 
     @ViewBuilder
     private var filterChipRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(HighlightsSheetFilter.allCases) { filter in
-                    filterChip(filter)
-                }
+        // Four pills, one width each: a horizontal scroller sized them to
+        // their text, so "全部" came out narrow and "书签" wide.
+        HStack(spacing: 6) {
+            ForEach(HighlightsSheetFilter.allCases) { filter in
+                filterChip(filter)
+                    .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
         }
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
     }
 
     @ViewBuilder
@@ -198,8 +199,11 @@ struct HighlightsSheet: View {
                     )
             }
             .foregroundStyle(chipForeground(isActive: isActive))
-            .padding(.horizontal, 13)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .padding(.horizontal, 8)
             .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
             .background(
                 Capsule().fill(chipBackground(isActive: isActive))
             )

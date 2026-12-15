@@ -102,9 +102,10 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
     /// Source Serif 4 title, a 50pt trailing slot, and a 0.5pt
     /// hairline beneath.
     private func titleBar(_ title: String) -> some View {
-        HStack(spacing: 0) {
-            leading
-                .frame(width: 50, alignment: .leading)
+        // The title is centred on the sheet, not on the space the two slots
+        // leave over: an empty leading slot used to shift it half a slot to
+        // the left of the drawer's centre line.
+        ZStack {
             Text(title)
                 .font(Font(ReaderTypography.body(for: .sourceSerif4, size: 17)))
                 .fontWeight(.semibold)
@@ -112,12 +113,19 @@ struct ReaderSheetChrome<Body: View, Leading: View, Trailing: View>: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity)
-            trailingSlot
-                .frame(width: 50, alignment: .trailing)
-                // Sheets below draw cards at a 16pt edge; the bar's own inset is
-                // 18. Pull the trailing slot out by the difference so the close
-                // button's right edge sits on the same line as the cards.
-                .padding(.trailing, -2)
+                // The slots overhang the title, so keep them from eating its taps.
+                .allowsHitTesting(false)
+            HStack(spacing: 0) {
+                leading
+                    .frame(width: 50, alignment: .leading)
+                Spacer(minLength: 0)
+                trailingSlot
+                    .frame(width: 50, alignment: .trailing)
+                    // Sheets below draw cards at a 16pt edge; the bar's own inset
+                    // is 18. Pull the trailing slot out by the difference so the
+                    // close button's right edge sits on the same line as the cards.
+                    .padding(.trailing, -2)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
