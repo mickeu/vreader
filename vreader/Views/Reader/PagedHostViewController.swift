@@ -249,16 +249,16 @@ final class PagedHostViewController: UIViewController,
         }
         anchoredBandInWindow = fresh
         // Pages measure against the host's copy, so a rebase has to reach every
-        // page the controller is showing before the ones in the cache.
+        // page the controller is showing before the ones in the cache — and
+        // the one on screen has to move to the new band right away.
         for live in controller?.viewControllers ?? [] {
-            (live as? PagedPageViewController)?.anchoredBandInWindow = fresh
+            guard let sheet = live as? PagedPageViewController else { continue }
+            sheet.anchoredBandInWindow = fresh
+            sheet.layoutSheet()
         }
         for cached in pageCache.values {
             cached.anchoredBandInWindow = fresh
         }
-        // A page already on screen has to move to the new band; nothing else in
-        // the cache does, they are re-framed when they are shown.
-        applyBandInsets(force: true)
     }
 
     /// The band insets the host was most recently given. A format that keeps
