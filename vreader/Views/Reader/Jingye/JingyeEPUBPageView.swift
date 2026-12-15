@@ -334,13 +334,10 @@ final class JingyeEPUBPageView: UIView {
               include(media[i].getBoundingClientRect());
             }
           }
-          // `contentRight` is measured from the body's content edge, which the
-          // stylesheet has already pushed in by the side padding. The step
-          // counts from the scroll origin, so the first column's padding has
-          // to be added back before dividing — otherwise a chapter whose ink
-          // ends just past a column edge counted one page short.
-          var side = \(geometry.sideInset);
-          var count = Math.max(1, Math.ceil((contentRight + side - 1) / pageWidth));
+          // `contentRight` is already a document coordinate: it carries the
+          // body's left padding. The step is also counted from the document
+          // origin, so the two agree and nothing is added back.
+          var count = Math.max(1, Math.ceil((contentRight - 1) / pageWidth));
           var stale = document.getElementById('jingye-epub-extent');
           if (stale) stale.remove();
           var extent = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
