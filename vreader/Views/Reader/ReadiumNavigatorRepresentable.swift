@@ -163,11 +163,6 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // walk the navigator's spine webviews (private wrapping).
             ReaderScrollIndicatorPolicy.hideIndicators(in: navigator.view)
 
-            // 「仿真」 must govern the gesture too, not only notification-driven
-            // turns; see `ReadiumCurlPager`.
-            context.coordinator.applyCurlPager(
-                enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
-            )
             return navigator
         } catch {
             context.coordinator.log.error(
@@ -195,9 +190,6 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
         // Feature #83: a layout change clears the continuous-scroll in-flight
         // guard (a scroll→paged→scroll switch must not carry a stale flag).
         context.coordinator.pageTurnAnimation = pageTurnAnimation
-        context.coordinator.applyCurlPager(
-            enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
-        )
         if context.coordinator.currentLayout != resolvedLayout {
             context.coordinator.continuousScrollAdvancing = false
         }

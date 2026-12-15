@@ -71,6 +71,11 @@ final class TextReaderUIState: ReaderNotificationHandlerStateProtocol {
     var pageNavigator: NativeTextPageNavigator?
     /// Tracks the current page for SwiftUI reactivity.
     var pagedCurrentPage: Int = 0
+    /// How many pages the VISIBLE surface cut the chapter into. The navigator
+    /// keeps its own count cut by a different engine; the readout, the
+    /// cross-chapter decision and the saved position all follow this one, so
+    /// the reader never sees a page number the screen does not show.
+    var visiblePageCount: Int = 0
     /// Chapter whose local UTF-16 coordinates built `pageNavigator`. This
     /// prevents a navigator from one TXT chapter being reused for another.
     var pageNavigatorChapterIndex: Int?

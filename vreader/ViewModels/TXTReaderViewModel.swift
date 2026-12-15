@@ -85,6 +85,14 @@ final class TXTReaderViewModel {
     /// Current scroll position within the displayed chapter (local, for progress bar).
     /// In non-chapter mode, equals currentOffsetUTF16.
     private(set) var currentChapterLocalUTF16: Int = 0
+    /// A chapter-relative offset the paged surface must land on once the new
+    /// chapter is cut (a cross-chapter turn, a TOC tap, a search hit). A page
+    /// number cannot carry across paginations; an offset can.
+    var pendingPagedJumpOffset: Int?
+    /// Bumped for every jump request. The surface clears a request only when
+    /// it lands, and only if the token still matches — an ordinary page turn
+    /// reporting its offset must not swallow a jump that has not run yet.
+    var pendingPagedJumpToken: Int = 0
 
     /// Start of current selection in UTF-16 offsets (nil if no selection).
     private(set) var currentSelectionStart: Int?
@@ -1192,6 +1200,20 @@ final class TXTReaderViewModel {
                 }
             }
             await navigateToChapter(targetIndex)
+            // Hand the destination's offset INSIDE the new chapter to the
+            // paged surface. The chapter load has already resolved and cut its
+            // pages, so a page number means nothing here — the offset is what
+            // survives a different pagination.
+            let start = chIdx.chapters[targetIndex].globalStartUTF16
+            if start >= 0 {
+                // Clamp to the chapter that actually loaded: a bookmark or
+                // search offset can outrun a chapter whose index drifted.
+                let length = currentChapterText?.utf16.count ?? 0
+                let local = max(globalUTF16 - start, 0)
+                currentChapterLocalUTF16 = length > 0 ? min(local, length - 1) : 0
+                pendingPagedJumpOffset = currentChapterLocalUTF16
+                pendingPagedJumpToken &+= 1
+            }
         } else {
             // Estimate: map UTF-16 offset to byte position, find containing chapter
             let totalUTF16 = max(totalTextLengthUTF16, 1)

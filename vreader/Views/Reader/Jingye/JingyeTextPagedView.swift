@@ -1,0 +1,272 @@
+// Purpose: TXT / MD 的「系统卷曲 + 真 Core Text 页面」阅读器，照抄静页阅读：
+// 每页是一个 CTFrameDraw 手绘的真视图，系统 UIPageViewController 直接当阅读器，
+// 拖动跟手来自系统，翻页不截图、不重排版。
+//
+// 关键（规格 §4）：cachedFramesetter 复用 + 三种签名分离失效；首行固定 120pt。
+
+#if canImport(UIKit)
+import UIKit
+import CoreText
+import SwiftUI
+
+/// Lays a chapter out into pages once, then hands each page its text.
+@MainActor
+final class JingyeTextPaginator {
+
+    struct Page {
+        let range: NSRange
+    }
+
+    private(set) var pages: [Page] = []
+    private var cachedFramesetter: CTFramesetter?
+    private var cachedKey: String = ""
+
+    func invalidate() {
+        cachedFramesetter = nil
+        cachedKey = ""
+        pages = []
+    }
+
+    /// Cuts `attributed` into pages that fit `textSize`.
+    ///
+    /// The framesetter is reused across pages (one instance per text + size),
+    /// which is what keeps a long chapter from being re-typeset per page.
+    func paginate(attributed: NSAttributedString, textSize: CGSize) -> [Page] {
+        let total = attributed.length
+        guard total > 0, textSize.width > 1, textSize.height > 1 else {
+            pages = []
+            return pages
+        }
+        // The key has to cover everything that changes line breaking: a
+        // chapter that renders at the same length and size but with a
+        // different paragraph style would otherwise keep the old framesetter
+        // and page the new text with the old metrics.
+        let key = "\(attributed.length)|\(textSize.width)x\(textSize.height)"
+            + "|\(Self.layoutFingerprint(attributed))"
+        if key != cachedKey {
+            cachedFramesetter = CTFramesetterCreateWithAttributedString(
+                attributed as CFAttributedString
+            )
+            cachedKey = key
+        }
+        guard let framesetter = cachedFramesetter else { return [] }
+        let path = CGPath(rect: CGRect(origin: .zero, size: textSize), transform: nil)
+
+        var result: [Page] = []
+        var location = 0
+        while location < total {
+            let remaining = CFRange(location: location, length: total - location)
+            let frame = CTFramesetterCreateFrame(framesetter, remaining, path, nil)
+            let visible = CTFrameGetVisibleStringRange(frame)
+            let step = visible.length > 0 ? min(visible.length, total - location) : 1
+            result.append(Page(range: NSRange(location: location, length: step)))
+            location += step
+        }
+        pages = result
+        return result
+    }
+
+    /// A cheap digest of the attributes that affect line breaking. Enumerating
+    /// font/paragraph traits over a whole chapter on every call would cost as
+    /// much as re-cutting it, so only the runs' distinct attribute dictionaries
+    /// are folded in, sampled at their boundaries.
+    private static func layoutFingerprint(_ attributed: NSAttributedString) -> String {
+        var parts: [String] = []
+        let length = attributed.length
+        var index = 0
+        var guardCount = 0
+        while index < length, guardCount < 512 {
+            guardCount += 1
+            var range = NSRange()
+            let attrs = attributed.attributes(at: index, effectiveRange: &range)
+            let font = attrs[.font] as? UIFont
+            let paragraph = attrs[.paragraphStyle] as? NSParagraphStyle
+            parts.append(
+                "\(font?.fontName ?? "-")\(Int(font?.pointSize ?? 0))"
+                    + "/\(paragraph.map { Int($0.lineSpacing * 10) } ?? 0)"
+                    + "/\(paragraph.map { Int($0.paragraphSpacing * 10) } ?? 0)"
+                    + "/\(attrs[.kern] as? CGFloat ?? 0)"
+            )
+            index = max(range.location + range.length, index + 1)
+        }
+        return parts.joined(separator: ",")
+    }
+}
+
+/// The whole text reader: a system pager whose pages are hand-drawn Core Text.
+@MainActor
+final class JingyeTextPagedView: UIView, JingyePageProviding {
+
+    private let attributed: NSAttributedString
+    private let config: TXTViewConfig
+    private let paginator = JingyeTextPaginator()
+    private var textSize: CGSize = .zero
+    private var pageCache: [Int: JingyePageController] = [:]
+
+    var onPageCount: ((Int) -> Void)?
+
+    /// The temporary search/navigation highlight, in WHOLE-DOCUMENT UTF-16
+    /// offsets. Each page intersects it with its own slice, so a hit that
+    /// straddles a page break lights up on both pages it touches.
+    var highlightRange: NSRange? {
+        didSet {
+            guard highlightRange != oldValue else { return }
+            for (index, page) in pageCache {
+                applyHighlight(to: page, at: index)
+            }
+        }
+    }
+
+    /// Clips the document-wide highlight onto one page's canvas.
+    private func applyHighlight(to page: JingyeTextPageController, at index: Int) {
+        guard let canvas = page.canvas,
+              let documentRange = highlightRange,
+              documentRange.length > 0,
+              index >= 0, index < paginator.pages.count
+        else {
+            page.canvas?.searchHighlightRange = nil
+            return
+        }
+        let pageRange = paginator.pages[index].range
+        let overlap = NSIntersectionRange(pageRange, documentRange)
+        guard overlap.length > 0 else {
+            page.canvas?.searchHighlightRange = nil
+            return
+        }
+        page.canvas?.searchHighlightRange = NSRange(
+            location: overlap.location - pageRange.location,
+            length: overlap.length
+        )
+    }
+
+    /// Top of the first line, measured from the SCREEN edge — constant, per the
+    /// reader's requirement, and independent of chrome visibility.
+    var topInset: CGFloat { ReaderTextMetrics.firstLineTop }
+    var bottomInset: CGFloat { ReaderBottomChrome.textBottomReserve }
+    var sideInset: CGFloat { config.pageMargin }
+
+    init(attributed: NSAttributedString, config: TXTViewConfig) {
+        self.attributed = attributed
+        self.config = config
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        isOpaque = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    var pageCount: Int { paginator.pages.count }
+    var pageBackground: UIColor { config.backgroundColor }
+
+    /// The page holding a document-wide UTF-16 offset. This is how the rest of
+    /// the reader asks "which page am I on": the visible pages are cut here,
+    /// so a page NUMBER from any other paginator means nothing to them.
+    func pageIndex(forDocumentOffset offset: Int) -> Int {
+        guard !paginator.pages.isEmpty else { return 0 }
+        for (index, page) in paginator.pages.enumerated() {
+            let range = page.range
+            if offset < range.location + range.length { return index }
+        }
+        return paginator.pages.count - 1
+    }
+
+    /// First UTF-16 offset of a page, in document coordinates.
+    func documentOffset(forPage index: Int) -> Int? {
+        guard index >= 0, index < paginator.pages.count else { return nil }
+        return paginator.pages[index].range.location
+    }
+
+    /// Cheap identity test for "is this the same chapter I already cut?".
+    /// Length plus a prefix/suffix sample: an attributed-string hash over a
+    /// whole chapter on every SwiftUI update would cost more than the reflow.
+    func holdsSameText(_ other: NSAttributedString) -> Bool {
+        let mine = attributed.string as NSString
+        let theirs = other.string as NSString
+        guard mine.length == theirs.length else { return false }
+        let head = min(mine.length, 256)
+        guard mine.substring(to: head) == theirs.substring(to: head) else { return false }
+        let tail = min(mine.length, 256)
+        guard mine.substring(from: mine.length - tail) == theirs.substring(from: theirs.length - tail) else {
+            return false
+        }
+        return mine.isEqual(to: theirs as String)
+    }
+
+    /// Keeps only the pages around `index` alive. The reference's host kept a
+    /// five-page window; without one, every page ever visited kept its Core
+    /// Text canvas alive for the length of the reading session.
+    func evictPages(keeping index: Int) {
+        guard pageCache.count > 5 else { return }
+        pageCache = pageCache.filter { abs($0.key - index) <= 2 }
+    }
+
+    /// Re-cuts the pages for a new sheet size. Called from the host's layout
+    /// pass; the page list is replaced in place so the current page survives.
+    func relayout(size: CGSize) {
+        let text = CGSize(
+            width: max(size.width - sideInset * 2, 1),
+            height: max(size.height - topInset - bottomInset, 1)
+        )
+        guard text.width > 1, text.height > 1, text != textSize else { return }
+        textSize = text
+        pageCache.removeAll()
+        paginator.paginate(attributed: attributed, textSize: text)
+        onPageCount?(paginator.pages.count)
+    }
+
+    func makePage(at index: Int) -> UIViewController? {
+        guard index >= 0, index < paginator.pages.count else { return nil }
+        if let cached = pageCache[index] { return cached }
+        let page = JingyeTextPageController(index: index)
+        page.view.backgroundColor = config.backgroundColor
+        let frame = CGRect(origin: .zero, size: bounds.size)
+        let canvas = CoreTextPageView(frame: frame)
+        canvas.backgroundColor = config.backgroundColor
+        canvas.isOpaque = true
+        let range = paginator.pages[index].range
+        canvas.attributedText = attributed.attributedSubstring(from: range)
+        canvas.applyPageInsets(UIEdgeInsets(
+            top: topInset, left: sideInset, bottom: bottomInset, right: sideInset
+        ))
+        page.view.addSubview(canvas)
+        page.attach(canvas: canvas)
+        page.pageCharacterOffset = range.location
+        page.pageTextForSelection = canvas.attributedText?.string
+        pageCache[index] = page
+        applyHighlight(to: page, at: index)
+        // A long chapter must not keep every visited page's canvas alive.
+        evictPages(keeping: index)
+        return page
+    }
+}
+
+@MainActor
+final class JingyeTextPageController: JingyePageController, JingyeSelectablePageProviding {
+    /// The page's own snapshot state, so the back face of a curl is the page
+    /// the reader is looking at rather than a fresh render of the same range.
+    let snapshot = JingyePageSnapshot()
+    /// The Core Text canvas, once it is built.
+    private(set) weak var canvas: CoreTextPageView?
+    var pageCharacterOffset: Int?
+    var pageTextForSelection: String?
+
+    var selectableView: SelectablePageView? { canvas }
+
+    func attach(canvas: CoreTextPageView) {
+        self.canvas = canvas
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        snapshot.beginAppearance()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        snapshot.endAppearance()
+        snapshot.requestSnapshot(of: view)
+    }
+}
+
+#endif

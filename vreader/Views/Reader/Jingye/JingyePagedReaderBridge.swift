@@ -1,0 +1,470 @@
+// Purpose: 把 JingyeTextPagedView（Core Text 手绘页 + 系统卷曲）接到 SwiftUI 阅读器上。
+//
+// 为什么另起一个桥而不复用已删除的旧桥：旧桥的宿主会把 navigator 的页列表
+// 和页面缓存各管一遍，两套索引在换章时错位，白屏就是从那里出来的。新桥只做
+// 三件事：按阅读带切页、把当前页交给系统卷、把翻页结果写回 uiState。
+//
+// 分页几何：首行固定 ReaderTextMetrics.firstLineTop，底部用
+// ReaderBottomChrome.textBottomReserve，左右取 config.pageMargin —— 与
+// 反汇编规格 4.1 的 textFrame / canvasSize / baseOffset 一致。
+//
+// @coordinates-with: JingyeTextPagedView.swift, JingyePagedHost.swift,
+//   TXTReaderContainerView+Paged.swift
+
+#if canImport(UIKit)
+import SwiftUI
+import UIKit
+
+struct JingyePagedTextView: UIViewControllerRepresentable {
+    /// Kept in the signature so the call site reads the same as the old bridge;
+    /// paging is driven by `JingyeTextPagedView`'s own Core Text cut, which is
+    /// the reference's model, so the navigator's page list is not consulted.
+    let navigator: NativeTextPageNavigator?
+    let fullAttributedText: NSAttributedString?
+    let config: TXTViewConfig
+    let currentPage: Int
+    let isCurl: Bool
+    /// Temporary search/navigation highlight, in whole-document UTF-16 offsets.
+    var highlightRange: NSRange? = nil
+    let onPageChanged: (Int) -> Void
+    /// How many pages the surface cut the chapter into.
+    var onPageCount: ((Int) -> Void)? = nil
+    /// First UTF-16 offset of the page now on screen, in document coordinates.
+    var onOffsetChanged: ((Int) -> Void)? = nil
+    /// A document offset the pager must land on (chapter landing, TOC, search),
+    /// and the token that request carries. The request is consumed only when
+    /// the pager actually lands, so an ordinary page turn reporting its own
+    /// offset cannot swallow a jump that has not run yet.
+    var jumpOffset: Int? = nil
+    var jumpToken: Int = 0
+    /// Fires once the host knows its real reading band.
+    let onReadingBand: (CGSize) -> Void
+
+    func makeUIViewController(context: Context) -> JingyePagedReaderController {
+        let controller = JingyePagedReaderController()
+        controller.onPageChanged = onPageChanged
+        controller.onReadingBand = onReadingBand
+        controller.onPageCount = onPageCount
+        controller.onOffsetChanged = onOffsetChanged
+        controller.apply(
+            attributed: fullAttributedText,
+            config: config,
+            page: currentPage,
+            isCurl: isCurl,
+            highlightRange: highlightRange
+        )
+        return controller
+    }
+
+    func updateUIViewController(_ controller: JingyePagedReaderController, context: Context) {
+        controller.onPageChanged = onPageChanged
+        controller.onReadingBand = onReadingBand
+        controller.onPageCount = onPageCount
+        controller.onOffsetChanged = onOffsetChanged
+        controller.apply(
+            attributed: fullAttributedText,
+            config: config,
+            page: currentPage,
+            isCurl: isCurl,
+            highlightRange: highlightRange
+        )
+        controller.requestJump(offset: jumpOffset, token: jumpToken)
+    }
+
+    static func dismantleUIViewController(
+        _ controller: JingyePagedReaderController,
+        coordinator: ()
+    ) {
+        controller.tearDown()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {}
+}
+
+/// Hosts either the system curl pager or the scroll pager, and switches between
+/// them on the spot — turning the setting must not need a reopen.
+@MainActor
+final class JingyePagedReaderController: UIViewController {
+
+    var onPageChanged: ((Int) -> Void)?
+    var onReadingBand: ((CGSize) -> Void)?
+    var onPageCount: ((Int) -> Void)?
+    var onOffsetChanged: ((Int) -> Void)?
+
+    private let curlHost = JingyePagedHost()
+    private var scrollPager: UIPageViewController?
+    private var scrollTap: ReaderPagingTapGestureRecognizer?
+    /// A slide-pager transition is running; a tap must not swap its controllers.
+    private var scrollTransitionActive = false
+    private lazy var scrollGestureDelegate = SimultaneousGestureDelegate()
+    private var pageSource: JingyeTextPagedView?
+    private var config: TXTViewConfig?
+    private var attributed: NSAttributedString?
+    private var isCurl = true
+    private var pendingPage = 0
+    /// A jump request that arrived before the page list existed.
+    private var pendingJumpOffset: Int?
+    private var pendingJumpToken: Int?
+    private var lastBand: CGSize = .zero
+    /// Only a band change re-cuts the pages; a theme change repaints them.
+    private var reflowSignature = ""
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        curlHost.onPageChanged = { [weak self] page in
+            guard let self else { return }
+            self.onPageChanged?(page)
+            guard self.pendingJumpToken == nil else { return }
+            if let offset = self.currentDocumentOffset() {
+                self.onOffsetChanged?(offset)
+            }
+        }
+        curlHost.onSelectWord = { word, offset, text in
+            // Same notification the scrolling surface posts, so paged and
+            // scrolling show one card for one gesture.
+            let nsText = text as NSString
+            guard nsText.length > 0 else { return }
+            let clamped = NSRange(
+                location: min(word.location, max(nsText.length - 1, 0)),
+                length: min(word.length, max(nsText.length - word.location, 0))
+            )
+            TXTBridgeShared.postSelectionNotification(
+                .readerSelectionPopoverRequested,
+                selectedText: nsText.substring(with: clamped),
+                sourceRange: NSRange(location: offset + clamped.location, length: clamped.length)
+            )
+        }
+        // A turn past the last page of a chapter is the reader asking for the
+        // next one. The container already owns that path: it listens for these
+        // two notifications and loads the neighbouring chapter through the
+        // index, so the boundary is reported with the same names a side tap
+        // uses rather than inventing a second route.
+        curlHost.onBoundary = { delta in
+            let name: Notification.Name = delta > 0 ? .readerNextPage : .readerPreviousPage
+            NotificationCenter.default.post(name: name, object: nil)
+        }
+        addChild(curlHost)
+        curlHost.view.frame = view.bounds
+        curlHost.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(curlHost.view)
+        curlHost.didMove(toParent: self)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let band = view.bounds.size
+        guard band.width > 1, band.height > 1, band != lastBand else { return }
+        lastBand = band
+        onReadingBand?(band)
+        relayout(band: band)
+    }
+
+    // MARK: - Input
+
+    func apply(
+        attributed: NSAttributedString?,
+        config: TXTViewConfig,
+        page: Int,
+        isCurl: Bool,
+        highlightRange: NSRange?
+    ) {
+        self.pageSource?.highlightRange = highlightRange
+        let pageChanged = page != pendingPage
+        self.attributed = attributed
+        self.config = config
+        pendingPage = page
+        if self.isCurl != isCurl {
+            self.isCurl = isCurl
+            installPager()
+        }
+        let signature = reflowSignature(of: config, page: page)
+        let textChanged = !textIsCurrent(attributed)
+        let sourceChanged = signature != reflowSignature || textChanged
+        if sourceChanged {
+            reflowSignature = signature
+            // A new chapter is a new string: reusing the cached page source
+            // would keep the OLD text cut into pages and only move the index,
+            // so the reader saw the previous chapter's paper.
+            if textChanged { pageSource = nil }
+            relayout(band: view.bounds.size)
+            return
+        }
+        // The reader turned a page: move the pager there. Binding again would
+        // re-seat the anchor and kill the curl that is mid-flight — every turn
+        // looked like "nothing happened", and at a chapter's last page the
+        // turn that should have loaded the next chapter was swallowed.
+        guard pageChanged else { return }
+        if isCurl {
+            curlHost.seat(page)
+        } else {
+            seatScrollPager(at: page)
+        }
+    }
+
+    /// Everything that changes how many pages the text cuts into. A colour or
+    /// font-weight change is NOT in here: those repaint, they do not re-flow.
+    private func reflowSignature(of config: TXTViewConfig, page: Int) -> String {
+        "\(config.fontSize)|\(config.lineSpacing)|\(config.fontName ?? "system")"
+            + "|\(config.pageMargin)|\(Int(view.bounds.width))x\(Int(view.bounds.height))"
+    }
+
+    /// True when the page source already holds exactly this text. Chapter text
+    /// arrives as a different string that renders identically (same font, same
+    /// size), so the reflow signature alone cannot see a chapter change.
+    private func textIsCurrent(_ attributed: NSAttributedString?) -> Bool {
+        guard let source = pageSource else { return attributed == nil }
+        guard let attributed else { return false }
+        return source.holdsSameText(attributed)
+    }
+
+    // MARK: - Layout
+
+    private func relayout(band: CGSize) {
+        guard let attributed, let config, band.width > 1, band.height > 1 else { return }
+        let source = pageSource ?? JingyeTextPagedView(attributed: attributed, config: config)
+        pageSource = source
+        if source.superview == nil {
+            source.frame = CGRect(origin: .zero, size: band)
+            // The page controllers draw the paper themselves; the source is a
+            // layout and pagination owner only, so it must not paint over them.
+            source.isHidden = true
+            view.addSubview(source)
+        }
+        source.frame = CGRect(origin: .zero, size: band)
+        source.relayout(size: band)
+        onPageCount?(source.pageCount)
+        if let offset = pendingJumpOffset, let token = pendingJumpToken {
+            jump(toDocumentOffset: offset, token: token)
+        }
+        if isCurl {
+            curlHost.bind(source: source, index: pendingPage)
+        } else {
+            installPagerIfNeeded()
+            seatScrollPager(at: pendingPage)
+        }
+    }
+
+    // MARK: - Pager swap
+
+    private func installPager() {
+        // Keep the page the reader is actually on. SwiftUI's binding can still
+        // hold the previous index when a style switch arrives, and re-seating
+        // from it threw the reader back a page ("it bounces after switching").
+        let anchor = livePageIndex()
+        pendingPage = anchor
+        if isCurl {
+            scrollPager?.view.removeFromSuperview()
+            scrollPager?.removeFromParent()
+            scrollPager = nil
+            if let source = pageSource {
+                curlHost.rebind(source: source, index: anchor)
+            }
+        } else {
+            installPagerIfNeeded()
+            seatScrollPager(at: anchor)
+        }
+    }
+
+    /// Which page holds this document offset, as the pages on screen are cut.
+    /// The container asks this instead of converting between two paginators.
+    func pageIndex(forDocumentOffset offset: Int) -> Int? {
+        pageSource?.pageIndex(forDocumentOffset: offset)
+    }
+
+    /// First document offset of the page now on screen, from whichever pager
+    /// is actually mounted. Reading the curl host's index while the slide
+    /// pager is showing would persist page 0 forever.
+    func currentDocumentOffset() -> Int? {
+        pageSource?.documentOffset(forPage: livePageIndex())
+    }
+
+    /// Jump to the page holding `offset`. One entry point for TOC, search,
+    /// chapter landing and position restore, so all of them agree with what
+    /// is actually drawn. The request is remembered until it lands.
+    private func jump(toDocumentOffset offset: Int, token: Int) {
+        guard let source = pageSource else {
+            // No page list yet: keep the request for the first layout.
+            pendingJumpOffset = offset
+            pendingJumpToken = token
+            return
+        }
+        let index = source.pageIndex(forDocumentOffset: offset)
+        pendingPage = index
+        pendingJumpOffset = nil
+        pendingJumpToken = nil
+        if isCurl {
+            curlHost.seat(index)
+        } else {
+            seatScrollPager(at: index)
+        }
+    }
+
+    /// Starts (or restarts) a jump request. Called from `update`, which is the
+    /// only place SwiftUI can hand one over.
+    func requestJump(offset: Int?, token: Int) {
+        guard let offset else { return }
+        // TTS republishes the same sentence offset every tick. Landing again
+        // on the page already shown would fight the reader's own turns, so a
+        // request for the current page is acknowledged and dropped.
+        if let source = pageSource,
+           source.pageIndex(forDocumentOffset: offset) == livePageIndex() {
+            pendingJumpOffset = nil
+            pendingJumpToken = nil
+            return
+        }
+        jump(toDocumentOffset: offset, token: token)
+    }
+
+    /// The page on screen right now, from whichever pager is mounted.
+    private func livePageIndex() -> Int {
+        if isCurl { return curlHost.currentIndex }
+        if let visible = scrollPager?.viewControllers?.first as? JingyeTextPageController {
+            return visible.pageIndex
+        }
+        return pendingPage
+    }
+
+    private func installPagerIfNeeded() {
+        guard scrollPager == nil else { return }
+        let pager = UIPageViewController(
+            transitionStyle: .scroll,
+            navigationOrientation: .horizontal,
+            options: nil
+        )
+        pager.dataSource = self
+        pager.delegate = self
+        pager.isDoubleSided = false
+        addChild(pager)
+        pager.view.frame = view.bounds
+        pager.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(pager.view)
+        pager.didMove(toParent: self)
+        scrollPager = pager
+        // A slide pager answers drags only: without this a side tap does
+        // nothing, while the curl pager answers it through the system.
+        if scrollTap == nil {
+            let tap = ReaderPagingTapGestureRecognizer(
+                target: self, action: #selector(handleScrollTap(_:))
+            )
+            tap.delegate = scrollGestureDelegate
+            view.addGestureRecognizer(tap)
+            scrollTap = tap
+        }
+    }
+
+    @objc private func handleScrollTap(_ gesture: ReaderPagingTapGestureRecognizer) {
+        // A drag the pager is still animating owns the page: a tap landing on
+        // top of it would swap the controller mid-transition and then let
+        // `didFinishAnimating` report a different page straight after.
+        guard gesture.state == .ended, !isCurl, !scrollTransitionActive else { return }
+        if let pan = scrollPager?.view.gestureRecognizers?.first(where: { $0 is UIPanGestureRecognizer }),
+           pan.state == .began || pan.state == .changed {
+            return
+        }
+        let point = gesture.location(in: view)
+        let bounds = view.bounds
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let region = readerTapRegion(at: point, in: bounds)
+        switch region {
+        case .previous:
+            turnScrollPage(by: -1)
+        case .next:
+            turnScrollPage(by: 1)
+        case .toggleChrome:
+            postReaderTapRegion(at: point, in: bounds)
+        case nil:
+            break
+        }
+    }
+
+    /// One page from a tap on the slide layout. At a chapter's edge there is
+    /// no page left to build, so the boundary goes up the same way the curl
+    /// host reports it.
+    private func turnScrollPage(by delta: Int) {
+        guard let source = pageSource, source.pageCount > 0 else { return }
+        let current = livePageIndex()
+        let target = current + delta
+        guard target >= 0, target < source.pageCount else {
+            let name: Notification.Name = delta > 0 ? .readerNextPage : .readerPreviousPage
+            NotificationCenter.default.post(name: name, object: nil)
+            return
+        }
+        seatScrollPager(at: target)
+        pendingPage = target
+        onPageChanged?(target)
+        if let offset = currentDocumentOffset() { onOffsetChanged?(offset) }
+    }
+
+    private func seatScrollPager(at page: Int) {
+        guard let source = pageSource, source.pageCount > 0 else { return }
+        let clamped = min(max(page, 0), source.pageCount - 1)
+        guard let target = source.makePage(at: clamped) else { return }
+        scrollPager?.setViewControllers([target], direction: .forward, animated: false)
+    }
+
+    func tearDown() {
+        curlHost.tearDown()
+        curlHost.view.removeFromSuperview()
+        curlHost.removeFromParent()
+        pageSource?.removeFromSuperview()
+        pageSource = nil
+        scrollPager?.view.removeFromSuperview()
+        scrollPager?.removeFromParent()
+        scrollPager = nil
+    }
+}
+
+extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerBefore viewController: UIViewController
+    ) -> UIViewController? {
+        guard let source = pageSource, let index = index(of: viewController), index > 0 else { return nil }
+        return source.makePage(at: index - 1)
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerAfter viewController: UIViewController
+    ) -> UIViewController? {
+        guard let source = pageSource, let index = index(of: viewController),
+              index + 1 < source.pageCount else { return nil }
+        return source.makePage(at: index + 1)
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        willTransitionTo pendingViewControllers: [UIViewController]
+    ) {
+        scrollTransitionActive = true
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        didFinishAnimating finished: Bool,
+        previousViewControllers: [UIViewController],
+        transitionCompleted completed: Bool
+    ) {
+        scrollTransitionActive = false
+        guard completed,
+              let visible = pageViewController.viewControllers?.first,
+              let index = index(of: visible) else { return }
+        pendingPage = index
+        onPageChanged?(index)
+        // The curl path reports the offset from `curlHost`; the slide path
+        // must report it too, or persistence and the navigator cursor never
+        // move for a reader who turned pages with a swipe.
+        if let offset = currentDocumentOffset() {
+            onOffsetChanged?(offset)
+        }
+    }
+
+    private func index(of controller: UIViewController) -> Int? {
+        (controller as? JingyeTextPageController)?.pageIndex
+    }
+}
+
+#endif

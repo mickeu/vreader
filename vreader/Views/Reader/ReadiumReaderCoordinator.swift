@@ -46,20 +46,6 @@ final class ReadiumReaderCoordinator: NSObject {
     /// extension: an extension may not add storage.
     var turnInFlight = false
 
-    /// Takes page turns away from the navigator's own paging scroll view while
-    /// the curl animation is selected: a swipe has to curl like a tap does.
-    private let curlPager = ReadiumCurlPager()
-
-    /// Enables or drops the swipe takeover for the live navigator view.
-    @MainActor
-    func applyCurlPager(enabled: Bool) {
-        guard enabled, let surface = boundNavigator?.view else {
-            curlPager.disable()
-            return
-        }
-        curlPager.apply(to: surface, enabled: true)
-    }
-
     /// The reader's page-turn style, mirrored from `ReaderSettingsStore`.
     /// The host animates turns; the navigator only has to know whether to run
     /// its own transition (it must not, when the host is curling the page).

@@ -102,19 +102,23 @@ extension TXTReaderContainerView {
     }
 
     /// Mirrors the page readout into the relay the settings card reads.
-    private func publishPagePosition(_ nav: NativeTextPageNavigator) {
+    /// The page the reader is on, and how many the visible surface has. Both
+    /// numbers come from the paginator that DRAWS the pages: the navigator's
+    /// own counts are cut by a different engine and need not match, and a
+    /// readout that disagrees with the screen is worse than none.
+    private func publishPagePosition(pages: Int) {
         PagePositionRelay.shared.bookKey = viewModel.bookFingerprintKey
-        guard nav.totalPages > 0 else {
+        guard pages > 0 else {
             PagePositionRelay.shared.text = nil
             return
         }
-        let page = min(max(uiState.pagedCurrentPage, 0), nav.totalPages - 1) + 1
+        let page = min(max(uiState.pagedCurrentPage, 0), pages - 1) + 1
         PagePositionRelay.shared.text = String(
             format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
             // %lld is `long long`: an Int would read the wrong width off the
             // varargs list.
             Int64(page),
-            Int64(nav.totalPages)
+            Int64(pages)
         )
     }
 
@@ -126,26 +130,37 @@ extension TXTReaderContainerView {
     ) -> some View {
         ZStack(alignment: .bottom) {
             if let nav = uiState.pageNavigator {
-                CurlPagedTextView(
+                JingyePagedTextView(
                     navigator: nav,
                     fullAttributedText: attributedText,
                     config: settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig(),
                     currentPage: uiState.pagedCurrentPage,
                     isCurl: settingsStore?.pageTurnAnimation == .curl,
-                    topInset: Self.pagedTopPadding(),
-                    // Exactly what the paginator reserved: a page that fits one
-                    // line more than it was cut for repeats it on the next page.
-                    bottomInset: Self.pagedBottomPadding(),
+                    // Same temporary highlight the scrolling surface paints, so
+                    // a search hit looks the same in both layouts.
+                    highlightRange: uiState.highlightRange,
+                    jumpOffset: viewModel.pendingPagedJumpOffset,
+                    jumpToken: viewModel.pendingPagedJumpToken,
+                    onPageCount: { pages in
+                        uiState.visiblePageCount = pages
+                        publishPagePosition(pages: pages)
+                    },
                     onPageChanged: { newPage in
-                        // The navigator's own cursor must move with the paper.
-                        // Left behind, every later notification-driven turn
-                        // (side tap, auto-turn, chapter wrap) computed from the
-                        // stale index and yanked the page back.
-                        nav.jumpToPage(newPage)
+                        // The navigator's cursor only feeds persistence and the
+                        // readout; the pages on screen are cut by the surface.
+                        // It is brought along via the character offset the
+                        // surface reports, never by copying a page NUMBER
+                        // across two different paginators.
                         uiState.pagedCurrentPage = newPage
-                        if let range = nav.charRange(page: newPage) {
-                            viewModel.updateScrollPosition(charOffsetUTF16: range.location)
-                        }
+                    },
+                    onOffsetChanged: { offset in
+                        // The surface reports where it actually landed; the
+                        // jump request is cleared because it has run.
+                        viewModel.pendingPagedJumpOffset = nil
+                        // The single source of truth for the saved position:
+                        // the offset of the page actually drawn.
+                        viewModel.updateScrollPosition(charOffsetUTF16: offset)
+                        nav.jumpToOffset(utf16Offset: offset)
                     },
                     onReadingBand: onReadingBand
                 )
@@ -154,16 +169,27 @@ extension TXTReaderContainerView {
                 .ignoresSafeArea()
                 // The readout moved out of the bottom bar and into the settings
                 // card; publish it for that card to read.
-                .onChange(of: uiState.pagedCurrentPage) { _, _ in publishPagePosition(nav) }
-                .onChange(of: nav.totalPages) { _, _ in publishPagePosition(nav) }
-                .onAppear { publishPagePosition(nav) }
+                .onChange(of: uiState.pagedCurrentPage) { _, _ in
+                    publishPagePosition(pages: uiState.visiblePageCount)
+                }
+                .onAppear { publishPagePosition(pages: uiState.visiblePageCount) }
+                // TTS publishes the sentence it is speaking. In paged layout
+                // there is no scroll view to follow it, so the reader has to
+                // be moved: the sentence's offset becomes a jump request.
+                // Only the TTS signal is read here — `scrollToOffset` is also
+                // written by TOC and scrubber paths in DOCUMENT coordinates,
+                // which are not chapter-local and must not be used directly.
+                .onChange(of: ttsService?.currentOffsetUTF16) { _, newOffset in
+                    guard isPagedChapterMode, let newOffset else { return }
+                    seekPagedSurface(globalOffset: newOffset)
+                }
                 .onDisappear {
                     PagePositionRelay.shared.text = nil
                     PagePositionRelay.shared.bookKey = nil
                 }
 
             } else {
-                // `CurlPagedTextView` only exists once `pageNavigator` does, and
+                // `JingyePagedTextView` only exists once `pageNavigator` does, and
                 // the navigator only exists once a band is known — so on a cold
                 // entry nothing would ever ask and the spinner stayed forever.
                 // The spinner still owns the whole screen, so its own size is
@@ -262,18 +288,66 @@ extension TXTReaderContainerView {
 
         if let landing = pendingPagedLanding,
            landing.targetChapterIndex == viewModel.currentChapterIdx {
+            // Land on an EDGE of the freshly loaded chapter, expressed as a
+            // character offset. A page number cannot cross chapter boundaries:
+            // the visible surface cuts pages with its own engine, so page 0 and
+            // "last page" are its answers, not the navigator's.
+            let chapterText = viewModel.currentChapterText ?? ""
+            let target: Int
             switch landing.edge {
             case .firstPage:
-                nav.jumpToPage(TXTPagedChapterAdvance.landingPageForwardCross(newTotalPages: nav.totalPages))
+                target = 0
             case .lastPage:
-                nav.jumpToPage(TXTPagedChapterAdvance.landingPageBackwardCross(newTotalPages: nav.totalPages))
+                target = max(chapterText.utf16.count - 1, 0)
             }
             pendingPagedLanding = nil
+            viewModel.pendingPagedJumpOffset = target
         }
 
         if let offset = uiState.syncPagedState() {
             viewModel.updateScrollPosition(charOffsetUTF16: offset)
         }
+    }
+
+    /// The chapter forward/back buttons. In paged layout a new chapter opens
+    /// at an EDGE — the previous chapter's turn should land on the next one's
+    /// first page and the other way round — which is the same landing the
+    /// gesture path requests. Scrolling mode keeps the plain chapter change.
+    func goToAdjacentChapter(by delta: Int) async {
+        guard isPagedChapterMode else {
+            if delta > 0 { await viewModel.nextChapter() } else { await viewModel.previousChapter() }
+            return
+        }
+        let target = viewModel.currentChapterIdx + delta
+        guard target >= 0, target < (viewModel.chapterIndex?.chapters.count ?? 0) else { return }
+        pendingPagedLanding = TXTPagedLanding(
+            targetChapterIndex: target,
+            edge: delta > 0 ? .firstPage : .lastPage
+        )
+        if delta > 0 { await viewModel.nextChapter() } else { await viewModel.previousChapter() }
+    }
+
+    /// Every "go to this place" request arrives in DOCUMENT coordinates —
+    /// scrubber, TTS, bookmark — while the paged surface cuts pages per
+    /// CHAPTER. This is the one conversion between the two, so all of them
+    /// agree on what a page is.
+    ///
+    /// A target outside the current chapter is ignored: the chapter load owns
+    /// crossing, and the next update will land inside the new one.
+    func seekPagedSurface(globalOffset: Int) {
+        guard isPagedChapterMode,
+              let index = viewModel.chapterIndex,
+              index.chapters.indices.contains(viewModel.currentChapterIdx) else { return }
+        let chapter = index.chapters[viewModel.currentChapterIdx]
+        guard chapter.globalStartUTF16 >= 0 else { return }
+        let length = viewModel.currentChapterText?.utf16.count ?? 0
+        let local = globalOffset - chapter.globalStartUTF16
+        guard length > 0, local >= 0, local < length else { return }
+        // The same request repeated (TTS republishing, a scrubber frame) must
+        // not bump the token: that would re-seat the pager on every tick.
+        guard viewModel.pendingPagedJumpOffset != local else { return }
+        viewModel.pendingPagedJumpOffset = local
+        viewModel.pendingPagedJumpToken &+= 1
     }
 
     func handlePagedNextPage() {

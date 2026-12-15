@@ -268,7 +268,7 @@ struct TXTReaderContainerView: View {
         // texture is a `UIColor(patternImage:)` that resolves no RGBA, and a
         // non-RGBA fallback in the key would make it flutter on every pass —
         // the repagination loop `dynamicReaderColor` documents. The paper is
-        // re-applied by the views themselves (`CurlPagedTextView` compares the
+        // re-applied by the views themselves (`JingyePagedTextView` compares the
         // whole config, the bridge re-applies the background on config change).
         let palette = "\(Self.colorComponent(config.textColor))"
             + "/\(Self.colorComponent(config.accentColor))"
@@ -663,9 +663,14 @@ struct TXTReaderContainerView: View {
                         // Bug #312: a scrubber seek pins its landing line to the
                         // top edge, like a TOC/chapter jump — not the search headroom.
                         uiState.scrollSnapToTop = true
-                        uiState.scrollToOffset = Self.chapterScrubberGlobalOffset(
+                        let target = Self.chapterScrubberGlobalOffset(
                             seekValue: seekValue, chapter: chapter
                         )
+                        uiState.scrollToOffset = target
+                        // Paged layout has no scroll view to move: the same
+                        // destination has to be handed to the visible pager as
+                        // a chapter-local page jump.
+                        seekPagedSurface(globalOffset: target)
                     },
                     // Real chapters only: the reader's index also carries
                     // synthetic splits, so counting it here said "21" for a
@@ -695,6 +700,7 @@ struct TXTReaderContainerView: View {
                             let localTarget = Int(seekValue * Double(chapterLen))
                             let globalTarget = tocChapterStartOffset + localTarget
                             uiState.scrollToOffset = globalTarget
+                            seekPagedSurface(globalOffset: globalTarget)
                         } else {
                             let charOffset = ScrollProgressHelper.charOffsetFromProgress(
                                 progress: seekValue,
@@ -1705,8 +1711,8 @@ struct TXTReaderContainerView: View {
             percent: percent,
             pages: chapterPagesReadout,
             title: title,
-            onPrevious: { Task { await viewModel.previousChapter() } },
-            onNext: { Task { await viewModel.nextChapter() } },
+            onPrevious: { Task { await goToAdjacentChapter(by: -1) } },
+            onNext: { Task { await goToAdjacentChapter(by: 1) } },
             canGoPrevious: hasChapters && viewModel.currentRealChapterNumber > 1,
             canGoNext: hasChapters
                 && viewModel.currentRealChapterNumber < viewModel.totalChapterCount

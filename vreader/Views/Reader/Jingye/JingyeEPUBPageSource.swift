@@ -1,0 +1,229 @@
+// Purpose: the EPUB page list the reference's own pager walks — a flat list of
+// (chapter, page) pairs where every page is a real view the system page
+// controller curls.
+//
+// What this replaces: the old per-chapter shared-web-view source, which kept
+// ONE web view per chapter shared by every page and photographed it before each
+// curl. Each page here owns its web view, so the surface the system curls is the
+// surface that renders.
+
+#if canImport(UIKit)
+import UIKit
+
+/// One addressable page of an EPUB.
+struct JingyeEPUBPageRef: Hashable, Sendable {
+    let chapter: Int
+    let page: Int
+}
+
+@MainActor
+final class JingyeEPUBPageSource: JingyePageProviding {
+
+    let chapters: [URL]
+    /// The book's extracted root: every page grants read access here so
+    /// cross-directory images and styles load.
+    let readRoot: URL
+    let css: String
+    let pageBackground: UIColor
+    /// Horizontal reading margin, the same number the text reader uses.
+    let pageMargin: CGFloat
+    /// The full band the pages lay text into: top of the first line, the strip
+    /// kept clear under it, and the side margins.
+    var insets: UIEdgeInsets = .zero
+    var onRelayout: (() -> Void)?
+
+    /// Pages per chapter. `nil` until that chapter has laid out.
+    private var pageCounts: [Int?]
+    private var cells: [JingyeEPUBPageRef] = []
+    /// Pages the host has asked for, kept so a turn re-uses the instance it
+    /// already laid out instead of rebuilding a web view.
+    private var pages: [JingyeEPUBPageRef: JingyeEPUBPageView] = [:]
+    /// Where the reader actually is, as (chapter, page). A flat index is not
+    /// stable: when an earlier chapter turns out to be five pages rather than
+    /// the one assumed, every later page shifts.
+    private(set) var anchor: JingyeEPUBPageRef
+    /// Bumped whenever `cells` is rebuilt.
+    private(set) var layoutGeneration = 0
+
+    var pageCount: Int { cells.count }
+
+    init(
+        chapterURLs: [URL],
+        readRoot: URL,
+        css: String,
+        pageBackground: UIColor,
+        startChapter: Int = 0,
+        startProgression: Double = 0,
+        pageMargin: CGFloat = 0,
+        carriedPageCounts: [Int?] = [],
+        onRelayout: (() -> Void)? = nil
+    ) {
+        self.pageMargin = pageMargin
+        self.chapters = chapterURLs
+        self.readRoot = readRoot
+        self.css = css
+        self.pageBackground = pageBackground
+        self.onRelayout = onRelayout
+        // Until a chapter lays out it is assumed to be one page, so the reader
+        // opens and turns immediately instead of waiting for a whole-book
+        // measurement it does not need to show page one.
+        // A rebuilt source starts from the counts the previous one already
+        // measured: without them every chapter collapses to one page for the
+        // moment it takes to re-measure, and the anchor's page index no longer
+        // exists, which lands the reader back at the first page of the book.
+        var carried = Array(repeating: nil, count: chapterURLs.count)
+        for (index, count) in carriedPageCounts.enumerated() where index < carried.count {
+            carried[index] = count
+        }
+        pageCounts = carried
+        rebuildCells()
+        // An empty spine (a publication with no reading order, or a caller
+        // that raced an async load) must not index into an empty array.
+        let chapter = pageCounts.isEmpty
+            ? 0
+            : min(max(startChapter, 0), chapterURLs.count - 1)
+        let pages = pageCounts.isEmpty ? 1 : max(pageCounts[chapter] ?? 1, 1)
+        let page = min(max(Int(startProgression * Double(pages)), 0), pages - 1)
+        anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
+    }
+
+    // MARK: - JingyePageProviding
+
+    func makePage(at index: Int) -> UIViewController? {
+        guard index >= 0, index < cells.count else { return nil }
+        let cell = cells[index]
+        let page = JingyeEPUBPageController(index: index)
+        page.view.backgroundColor = pageBackground
+        if let existing = pages[cell] {
+            existing.insets = insets
+            page.view.addSubview(existing)
+            existing.frame = page.view.bounds
+            existing.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            return page
+        }
+        let view = JingyeEPUBPageView(
+            chapterURL: chapters[cell.chapter],
+            readRoot: readRoot,
+            css: css,
+            pageIndex: cell.page,
+            geometry: EPUBColumnGeometry(
+                pageWidth: 0,
+                pageHeight: 0,
+                topInset: 0,
+                bottomInset: 0,
+                sideInset: pageMargin
+            ),
+            pageBackground: pageBackground
+        )
+        let chapter = cell.chapter
+        view.onPageCount = { [weak self] count in
+            guard let self else { return }
+            // The same count again (a re-flow at the same size) must not
+            // rebuild the list: every rebuild moves the anchor.
+            guard self.pageCounts[chapter] != count else { return }
+            self.pageCounts[chapter] = count
+            self.rebuildCells()
+            self.onRelayout?()
+        }
+        view.frame = page.view.bounds
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.insets = insets
+        page.view.addSubview(view)
+        pages[cell] = view
+        return page
+    }
+
+    /// Where the reader is now, for persistence: chapter and how far into it.
+    func chapterRef(at index: Int) -> (chapter: Int, page: Int, pageCount: Int)? {
+        guard index >= 0, index < cells.count else { return nil }
+        let cell = cells[index]
+        return (cell.chapter, cell.page, max(pageCounts[cell.chapter] ?? 1, 1))
+    }
+
+    func pageCountInChapter(_ chapter: Int) -> Int {
+        guard chapter >= 0, chapter < pageCounts.count else { return 1 }
+        return max(pageCounts[chapter] ?? 1, 1)
+    }
+
+    /// The counts measured so far, for a rebuilt source to start from.
+    var measuredPageCounts: [Int?] { pageCounts }
+
+    /// Remembers the page the reader landed on, as (chapter, page).
+    func setAnchor(index: Int) {
+        guard index >= 0, index < cells.count else { return }
+        anchor = cells[index]
+    }
+
+    /// Flat index of a chapter/page pair in the CURRENT list.
+    func index(of ref: JingyeEPUBPageRef) -> Int {
+        cells.firstIndex(of: ref) ?? 0
+    }
+
+    /// Keeps only the pages around `index`. Each page owns a WKWebView, so an
+    /// unbounded page list is an unbounded number of WebContent processes; the
+    /// reference kept a five-page window for the same reason.
+    func evictPages(keeping index: Int) {
+        guard pages.count > 3, index >= 0, index < cells.count else { return }
+        let centre = cells[index]
+        // Every page owns a WKWebView here, and the slide pager keeps current
+        // plus both neighbours mounted. Three is that set exactly: one more
+        // would be a WebContent process nothing is showing.
+        for (ref, view) in pages where !isNeighbour(ref, of: centre) {
+            view.stop()
+        }
+        pages = pages.filter { isNeighbour($0.key, of: centre) }
+    }
+
+    /// The pages a single turn can reach without rebuilding: the centre, its
+    /// two neighbours inside the chapter, and — at a chapter's edges — the
+    /// last page of the chapter before and the first page of the chapter
+    /// after. Those boundary pages are exactly what the pager prefetches.
+    private func isNeighbour(_ ref: JingyeEPUBPageRef, of centre: JingyeEPUBPageRef) -> Bool {
+        if ref == centre { return true }
+        if ref.chapter == centre.chapter, abs(ref.page - centre.page) <= 1 { return true }
+        if centre.page == 0, ref.chapter == centre.chapter - 1,
+           ref.page == pageCountInChapter(ref.chapter) - 1 { return true }
+        if centre.page == pageCountInChapter(centre.chapter) - 1,
+           ref.chapter == centre.chapter + 1, ref.page == 0 { return true }
+        return false
+    }
+
+    /// Drops every page. Called when the reader leaves: WKWebView memory only
+    /// goes away when the view and its process are released.
+    func evictAll() {
+        for view in pages.values {
+            view.stop()
+        }
+        pages.removeAll()
+    }
+
+    // MARK: - List
+
+    private func rebuildCells() {
+        var next: [JingyeEPUBPageRef] = []
+        next.reserveCapacity(pageCounts.reduce(0) { $0 + ($1 ?? 1) })
+        for (chapter, count) in pageCounts.enumerated() {
+            for page in 0..<max(count ?? 1, 1) {
+                next.append(JingyeEPUBPageRef(chapter: chapter, page: page))
+            }
+        }
+        cells = next
+        layoutGeneration += 1
+        // Pages whose cell no longer exists cannot be reached; drop them so a
+        // chapter that shrank does not leave web views behind.
+        let current = Set(next)
+        // A page whose cell no longer exists can never be reached again. Stop
+        // it explicitly: dropping the reference alone leaves its WKWebView
+        // loading until ARC gets round to it.
+        for (ref, view) in pages where !current.contains(ref) {
+            view.stop()
+        }
+        pages = pages.filter { current.contains($0.key) }
+    }
+}
+
+/// One page the system curls. The content is a real web view, not a bitmap.
+@MainActor
+final class JingyeEPUBPageController: JingyePageController {}
+
+#endif

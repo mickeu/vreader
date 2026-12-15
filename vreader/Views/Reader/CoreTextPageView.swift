@@ -10,7 +10,7 @@
 //
 // Reconstructed from a shipping TXT reader's disassembly (CoreTextPageView.draw).
 //
-// @coordinates-with: CurlPagedTextView.swift, ReaderTextMetrics.swift
+// @coordinates-with: JingyeTextPagedView.swift, ReaderTextMetrics.swift
 //
 
 import CoreText
@@ -30,6 +30,13 @@ final class CoreTextPageView: UIView, SelectablePageView {
 
     /// Range currently under a long press, drawn as a tinted band.
     var selectedRange: NSRange? {
+        didSet { setNeedsDisplay() }
+    }
+
+    /// The temporary search/navigation highlight, already clipped to THIS
+    /// page. Drawn under the text like a marker, so a search hit reads the
+    /// same as it does in the scrolling surface.
+    var searchHighlightRange: NSRange? {
         didSet { setNeedsDisplay() }
     }
 
@@ -152,14 +159,15 @@ final class CoreTextPageView: UIView, SelectablePageView {
     private func drawSelection(
         _ range: NSRange,
         frame: CTFrame,
-        context: CGContext
+        context: CGContext,
+        color: UIColor = .systemOrange
     ) {
         guard let lines = CTFrameGetLines(frame) as? [CTLine], !lines.isEmpty else { return }
         var origins = [CGPoint](repeating: .zero, count: lines.count)
         CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
 
         context.saveGState()
-        context.setFillColor(UIColor.systemOrange.withAlphaComponent(0.28).cgColor)
+        context.setFillColor(color.withAlphaComponent(0.28).cgColor)
         let end = range.location + range.length
 
         for (index, line) in lines.enumerated() {
@@ -225,6 +233,11 @@ final class CoreTextPageView: UIView, SelectablePageView {
             nil
         )
 
+        if let searchHighlightRange, searchHighlightRange.length > 0 {
+            // Yellow for a search hit, the orange band is the reader's own
+            // selection: two different things must not look the same.
+            drawSelection(searchHighlightRange, frame: frame, context: context, color: .systemYellow)
+        }
         if let selectedRange, selectedRange.length > 0 {
             drawSelection(selectedRange, frame: frame, context: context)
         }
@@ -232,7 +245,7 @@ final class CoreTextPageView: UIView, SelectablePageView {
     }
 }
 
-// MARK: - PagedPageView
+// MARK: - Reading band
 
 extension CoreTextPageView {
     /// The rectangle the text is drawn in — the ONE rectangle the paginator

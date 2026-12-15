@@ -217,7 +217,7 @@
 "foliate.not.found.cleanpath" = "未找到：%@";
 
 /* import */
-"import.invalid.vreader.json.format.error.localizeddescr" = "VReader JSON 格式无效：%@";
+"import.invalid.vreader.json.format.error.localizeddescr" = "零点读书 JSON 格式无效：%@";
 
 /* importerror */
 "importerror.swift.could.not.detect.the.text.file.encoding" = "无法识别文本文件编码。";
@@ -380,7 +380,7 @@
 "reader.loading.u.2026" = "加载中…";
 "reader.long.press.any.passage.to.highlight.it.pick.a.co" = "长按任意段落即可标注，选一种颜色便于区分。";
 "reader.long.press.any.passage.to.highlight.or.add.a.not" = "长按任意段落即可标注或写笔记。也可以点章节上的笔记图标，留下不依附于段落的独立笔记。";
-"reader.markdown.u.00b7.json.u.00b7.vreader.json" = "Markdown · JSON · VReader JSON";
+"reader.markdown.u.00b7.json.u.00b7.vreader.json" = "Markdown · JSON · 零点读书 JSON";
 "reader.metatext" = "· %@";
 "reader.no.ai.provider.configured" = "还没有配置 AI 服务商";
 "reader.no.bookmarks.yet" = "还没有书签";

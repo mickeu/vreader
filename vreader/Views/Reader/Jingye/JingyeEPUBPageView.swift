@@ -1,0 +1,270 @@
+// Purpose: one page of an EPUB, as a REAL view the system page controller can
+// curl. Each page owns its own web view, parked on its own column.
+//
+// Why not share one web view per chapter: the shared-web-view shape showed the
+// chapter through a clipped window and had to photograph it before a curl, or
+// the out-of-process surface was not ready on every frame and the page peeled
+// back blank. A page with its own web view IS the page — the system curls the
+// same surface it renders, so there is nothing to photograph and nothing to go
+// stale.
+//
+// The column geometry is the reference reader's: the chapter is laid out as N
+// band-wide columns and page i scrolls to i * pageWidth.
+
+#if canImport(UIKit)
+import UIKit
+import WebKit
+
+/// Column layout shared by every page of a chapter.
+struct EPUBColumnGeometry: Equatable {
+    /// Reading-band width in points — the one number every column is cut to.
+    var pageWidth: CGFloat
+    /// Reading-band height in points.
+    var pageHeight: CGFloat
+    /// First-line offset, measured from the top of the page. Fixed at
+    /// `ReaderTextMetrics.firstLineTop`, per the reader's requirement.
+    var topInset: CGFloat
+    var bottomInset: CGFloat
+    var sideInset: CGFloat
+
+    var isMeasurable: Bool { pageWidth > 1 && pageHeight > 1 }
+}
+
+/// One page: a private web view clipped to the reading band and scrolled to its
+/// own column.
+@MainActor
+final class JingyeEPUBPageView: UIView {
+
+    private let chapterURL: URL
+    private let readRoot: URL
+    private let css: String
+    let pageIndex: Int
+    private let web: WKWebView
+    private var geometry: EPUBColumnGeometry
+    private var loaded = false
+    private var reportedPages: Int = 0
+
+    /// The chapter's page count once it is known. Fires on every page, because
+    /// a chapter that laid out for an earlier page never reports again.
+    var onPageCount: ((Int) -> Void)?
+
+    init(
+        chapterURL: URL,
+        readRoot: URL,
+        css: String,
+        pageIndex: Int,
+        geometry: EPUBColumnGeometry,
+        pageBackground: UIColor
+    ) {
+        self.chapterURL = chapterURL
+        self.readRoot = readRoot
+        self.css = css
+        self.pageIndex = pageIndex
+        self.geometry = geometry
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        self.web = WKWebView(frame: .zero, configuration: config)
+        super.init(frame: .zero)
+        // Opaque: the curl renders the turning leaf as a half-transparent
+        // mirror, and a clear page let the text on the back bleed through.
+        backgroundColor = pageBackground
+        isOpaque = true
+        clipsToBounds = true
+        web.isOpaque = false
+        web.backgroundColor = .clear
+        web.scrollView.backgroundColor = .clear
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.bounces = false
+        web.scrollView.showsHorizontalScrollIndicator = false
+        web.scrollView.showsVerticalScrollIndicator = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.navigationDelegate = self
+        addSubview(web)
+        load()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    // MARK: - Geometry
+
+    func applyPageInsets(_ insets: UIEdgeInsets) {
+        var next = geometry
+        next.topInset = insets.top
+        next.bottomInset = insets.bottom
+        next.sideInset = insets.left
+        guard next != geometry else { return }
+        geometry = next
+        setNeedsLayout()
+    }
+
+    /// The reading band this page lays its web view into, in the page's own
+    /// coordinates. The host installs the insets via `applyPageInsets`.
+    var insets: UIEdgeInsets = .zero {
+        didSet {
+            guard insets != oldValue else { return }
+            setNeedsLayout()
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        let band = bounds.inset(by: insets)
+        guard band.width > 1, band.height > 1 else { return }
+        web.frame = band
+        // A column is exactly the band. The web view is not wider than one
+        // column here: the page IS one column, and scrolling inside it is what
+        // selects the column — the same shape as `scrollTo(page * pageWidth)`.
+        setNeedsColumnUpdate()
+    }
+
+    // MARK: - Loading
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        web.loadFileURL(chapterURL, allowingReadAccessTo: readRoot)
+    }
+
+    /// Re-cuts the columns after the band settled, then parks on this page.
+    private func setNeedsColumnUpdate() {
+        guard geometry.isMeasurable else { return }
+        web.evaluateJavaScript(columnScript, completionHandler: nil)
+        web.evaluateJavaScript("scrollTo(\(pageIndex) * \(geometry.pageWidth), 0)")
+    }
+
+    /// Injects the multi-column stylesheet for the CURRENT band, the reference's
+    /// own geometry: html/body pinned to the band, columns cut to the band
+    /// width, no gap, auto fill.
+    private var columnScript: String {
+        """
+        (function () {
+          var width = \(geometry.pageWidth);
+          var height = \(geometry.pageHeight);
+          var top = \(geometry.topInset);
+          var bottom = \(geometry.bottomInset);
+          var side = \(geometry.sideInset);
+          var style = document.getElementById('jingye-epub-pagination');
+          if (!style) {
+            style = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
+            style.id = 'jingye-epub-pagination';
+            document.head.appendChild(style);
+          }
+          style.textContent = \(Self.jsString(Self.cssFragment))
+            .replace('__WIDTH__', width).replace('__HEIGHT__', height)
+            .replace('__SIDE__', side);
+          // The publication's own stylesheet: typeface, size, line height,
+          // paragraph spacing and the theme's ink/paper. Without it every book
+          // rendered in the WebView's default Times.
+          var theme = document.getElementById('jingye-epub-theme');
+          if (!theme) {
+            theme = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
+            theme.id = 'jingye-epub-theme';
+            document.head.appendChild(theme);
+          }
+          theme.textContent = \(Self.jsString(css));
+          window.jingyeEPUBPageWidth = width;
+          return true;
+        })();
+        """
+    }
+
+    private static let cssFragment = """
+        html { height: 100%; overflow: hidden; direction: ltr; }
+        body { box-sizing: border-box; width: __WIDTH__px;
+            max-width: none; min-height: 0; max-height: __HEIGHT__px;
+            height: __HEIGHT__px; margin: 0; padding: 0 __SIDE__px;
+            column-width: __WIDTH__px; column-gap: __SIDE__px;
+            column-fill: auto; overflow: visible; }
+        img, svg, video { max-height: __HEIGHT__px; object-fit: contain; }
+        h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+        p { orphans: 2; widows: 2; }
+        #jingye-epub-extent { position: absolute; width: 1px; height: 1px;
+            opacity: 0; pointer-events: none; }
+        """
+
+    /// Stops the page and gives its WebContent process back. Only call this
+    /// when the page is out of the pager: a stopped page shows nothing.
+    func stop() {
+        web.stopLoading()
+        web.loadHTMLString("", baseURL: nil)
+        web.removeFromSuperview()
+    }
+
+    private static func jsString(_ value: String) -> String {
+        guard let data = try? JSONEncoder().encode(value),
+              let encoded = String(data: data, encoding: .utf8)
+        else { return "\"\"" }
+        return encoded
+    }
+
+    /// The page count for this chapter, measured the reference's way: ink
+    /// rectangles, then a 1px extent so the last column cannot be clamped.
+    private var measureScript: String {
+        """
+        (function () {
+          var pageWidth = window.jingyeEPUBPageWidth || innerWidth;
+          var contentRight = 0;
+          var excluded = 'script,style,noscript,template,[hidden]';
+          var scrollX = window.scrollX;
+          var include = function (rect) {
+            if (rect.width > 0 && rect.height > 0) {
+              contentRight = Math.max(contentRight, rect.right + scrollX);
+            }
+          };
+          var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          var node;
+          while ((node = walker.nextNode())) {
+            var parent = node.parentElement;
+            if (!parent || parent.closest(excluded) || !node.data.trim()) continue;
+            var computed = getComputedStyle(parent);
+            if (computed.visibility === 'hidden' || computed.display === 'none') continue;
+            var range = document.createRange();
+            var first = node.data.search(/\\S/), end = node.data.trimEnd().length;
+            if (first < 0 || end <= first) continue;
+            range.setStart(node, first); range.setEnd(node, end);
+            include(range.getBoundingClientRect());
+          }
+          var media = document.body.querySelectorAll('img,svg,video,canvas,object,iframe,hr');
+          for (var i = 0; i < media.length; i++) {
+            if (media[i].closest(excluded)) continue;
+            var style = getComputedStyle(media[i]);
+            if (style.visibility !== 'hidden' && style.display !== 'none') {
+              include(media[i].getBoundingClientRect());
+            }
+          }
+          var count = Math.max(1, Math.ceil((contentRight - 1) / pageWidth));
+          var stale = document.getElementById('jingye-epub-extent');
+          if (stale) stale.remove();
+          var extent = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+          extent.id = 'jingye-epub-extent';
+          extent.style.cssText =
+            'position:absolute!important;left:' + (count * pageWidth - 1)
+            + 'px!important;top:0!important;width:1px!important;height:1px!important;'
+            + 'opacity:0!important;pointer-events:none!important;';
+          document.documentElement.appendChild(extent);
+          document.documentElement.getBoundingClientRect();
+          scrollTo(\(pageIndex) * pageWidth, 0);
+          return count;
+        })();
+        """
+    }
+}
+
+extension JingyeEPUBPageView: WKNavigationDelegate {
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        MainActor.assumeIsolated { [self] in
+            self.setNeedsColumnUpdate()
+            self.web.evaluateJavaScript(self.measureScript) { [weak self] value, _ in
+                guard let self, let pages = value as? NSNumber else { return }
+                let count = max(pages.intValue, 1)
+                guard count != self.reportedPages else { return }
+                self.reportedPages = count
+                self.onPageCount?(count)
+            }
+        }
+    }
+}
+
+#endif

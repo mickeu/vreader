@@ -1,0 +1,407 @@
+// Purpose: put an EPUB through the reference reader's pager — one real page
+// per view, the platform's own curl, and the same turn machine the text reader
+// uses.
+//
+// This is the SwiftUI seam only: the chapter files, the theme stylesheet and
+// the position store stay in `EPUBNativePagedReader`, which owns them.
+
+#if canImport(UIKit)
+import SwiftUI
+import UIKit
+
+struct JingyeEPUBPagedView: UIViewControllerRepresentable {
+    let chapterURLs: [URL]
+    let readRoot: URL
+    let css: String
+    let pageBackground: UIColor
+    let startChapter: Int
+    let startProgression: Double
+    let isCurl: Bool
+    let topInset: CGFloat
+    let bottomInset: CGFloat
+    let pageMargin: CGFloat
+    /// A chapter to jump to (TOC / bookmark). Consumed once, then cleared.
+    let jumpRequest: (chapter: Int, progression: Double)?
+    let onPageChanged: (Int) -> Void
+    var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
+    /// Fires once the host knows its real reading band.
+    var onReadingBand: ((CGSize) -> Void)?
+
+    func makeUIViewController(context: Context) -> JingyeEPUBReaderController {
+        let controller = JingyeEPUBReaderController()
+        controller.configure(
+            chapterURLs: chapterURLs,
+            readRoot: readRoot,
+            css: css,
+            pageBackground: pageBackground,
+            startChapter: startChapter,
+            startProgression: startProgression,
+            topInset: topInset,
+            bottomInset: bottomInset,
+            pageMargin: pageMargin,
+            isCurl: isCurl
+        )
+        controller.onPageChanged = onPageChanged
+        controller.onChapterChanged = onChapterChanged
+        controller.onReadingBand = onReadingBand
+        return controller
+    }
+
+    func updateUIViewController(_ controller: JingyeEPUBReaderController, context: Context) {
+        controller.onPageChanged = onPageChanged
+        controller.onChapterChanged = onChapterChanged
+        controller.onReadingBand = onReadingBand
+        controller.apply(
+            css: css,
+            pageBackground: pageBackground,
+            pageMargin: pageMargin,
+            isCurl: isCurl
+        )
+        if let jump = jumpRequest {
+            controller.jump(toChapter: jump.chapter, progression: jump.progression)
+        }
+    }
+
+    static func dismantleUIViewController(
+        _ controller: JingyeEPUBReaderController,
+        coordinator: ()
+    ) {
+        controller.tearDown()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {}
+}
+
+/// Hosts the system curl pager over a `JingyeEPUBPageSource`.
+@MainActor
+final class JingyeEPUBReaderController: UIViewController {
+
+    var onPageChanged: ((Int) -> Void)?
+    var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
+    var onReadingBand: ((CGSize) -> Void)?
+
+    private let host = JingyePagedHost()
+    private var source: JingyeEPUBPageSource?
+    private var pageMargin: CGFloat = 0
+    /// First line measured from the top of the sheet, and the strip kept clear
+    /// under the last line — the same two numbers the text reader uses.
+    private var topInset: CGFloat = 0
+    private var bottomInset: CGFloat = 0
+    private var pageBackground: UIColor = .systemBackground
+    private var css = ""
+    private var lastBand: CGSize = .zero
+    /// 卷曲 or 平移. The setting governs EPUB the same way it governs text.
+    private var isCurl = true
+    private var scrollPager: UIPageViewController?
+    private var scrollTap: ReaderPagingTapGestureRecognizer?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        host.onPageChanged = { [weak self] index in self?.report(index) }
+
+        // The page list is one resource; a turn past its end means the reader
+        // wants the next spine item. Reported upward so the owner can load it.
+        host.onBoundary = { [weak self] delta in
+            guard let self else { return }
+            if delta < 0 {
+                NotificationCenter.default.post(name: .readerPreviousPage, object: nil)
+            } else {
+                NotificationCenter.default.post(name: .readerNextPage, object: nil)
+            }
+        }
+        addChild(host)
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+    }
+
+    /// The box the text may occupy: the sheet minus the reading band's insets.
+    private var readingBand: CGSize {
+        CGSize(
+            width: max(view.bounds.width - pageMargin * 2, 1),
+            height: max(view.bounds.height - topInset - bottomInset, 1)
+        )
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let band = readingBand
+        guard band.width > 1, band.height > 1, band != lastBand else { return }
+        lastBand = band
+        onReadingBand?(band)
+        rebind()
+    }
+
+    func configure(
+        chapterURLs: [URL],
+        readRoot: URL,
+        css: String,
+        pageBackground: UIColor,
+        startChapter: Int,
+        startProgression: Double,
+        topInset: CGFloat,
+        bottomInset: CGFloat,
+        pageMargin: CGFloat,
+        isCurl: Bool
+    ) {
+        self.topInset = topInset
+        self.bottomInset = bottomInset
+        self.isCurl = isCurl
+        self.css = css
+        self.pageBackground = pageBackground
+        self.pageMargin = pageMargin
+        let source = JingyeEPUBPageSource(
+            chapterURLs: chapterURLs,
+            readRoot: readRoot,
+            css: css,
+            pageBackground: pageBackground,
+            startChapter: startChapter,
+            startProgression: startProgression,
+            pageMargin: pageMargin,
+            onRelayout: { [weak self] in self?.rebind() }
+        )
+        // The band has to be in place BEFORE the first page is built: a page
+        // measured at zero insets caches the wrong column count.
+        source.insets = currentInsets
+        self.source = source
+        guard view.window != nil || view.bounds.width > 1 else { return }
+        host.bind(source: source, index: source.index(of: source.anchor))
+        report(source.index(of: source.anchor))
+    }
+
+    func apply(css: String, pageBackground: UIColor, pageMargin: CGFloat, isCurl: Bool) {
+        if isCurl != self.isCurl {
+            self.isCurl = isCurl
+            installPager()
+        }
+        let cssChanged = css != self.css
+        let marginChanged = pageMargin != self.pageMargin
+        self.pageBackground = pageBackground
+        guard cssChanged || marginChanged else { return }
+        self.css = css
+        self.pageMargin = pageMargin
+        // A stylesheet or margin change re-cuts every column, so the source is
+        // rebuilt at the anchor rather than re-used with stale widths.
+        guard let old = source, !old.chapters.isEmpty else { return }
+        let anchor = old.anchor
+        let replacement = JingyeEPUBPageSource(
+            chapterURLs: old.chapters,
+            readRoot: old.readRoot,
+            css: css,
+            pageBackground: pageBackground,
+            startChapter: anchor.chapter,
+            startProgression: Double(anchor.page) / Double(max(old.pageCountInChapter(anchor.chapter), 1)),
+            pageMargin: pageMargin,
+            carriedPageCounts: old.measuredPageCounts,
+            onRelayout: { [weak self] in self?.rebind() }
+        )
+        replacement.insets = currentInsets
+        source = replacement
+        // A stylesheet/margin swap re-cuts every column; it must go through the
+        // queue like any other re-measure, or it can land mid-curl.
+        host.rebind(source: replacement, index: replacement.index(of: replacement.anchor))
+        // The rebuilt list renders the new stylesheet; the old pages still
+        // hold the previous one and their own WebContent processes. They are
+        // unreachable from the pager now, so stopping them is safe. Deferred
+        // one hop so a curl still animating on an old page is not torn down
+        // mid-frame.
+        Task { @MainActor [old] in old.evictAll() }
+    }
+
+    func jump(toChapter chapter: Int, progression: Double) {
+        guard let source, chapter >= 0, chapter < source.chapters.count else { return }
+        let pages = max(source.pageCountInChapter(chapter), 1)
+        let page = min(max(Int(progression * Double(pages)), 0), pages - 1)
+        let index = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: page))
+        source.setAnchor(index: index)
+        host.rebind(source: source, index: index)
+        report(index)
+    }
+
+    func tearDown() {
+        // WKWebView memory only goes away with the page: stop every one and
+        // drop the pager's controllers, or leaving a book keeps a chapter's
+        // worth of WebContent processes alive.
+        source?.evictAll()
+        source = nil
+        host.tearDown()
+        host.willMove(toParent: nil)
+        host.view.removeFromSuperview()
+        host.removeFromParent()
+    }
+
+    // MARK: - Pager swap
+
+    /// Swaps the pager for the selected turn style, keeping the page the
+    /// reader is actually on — a setting change must not move them.
+    private func installPager() {
+        let anchor = livePageIndex()
+        if isCurl {
+            scrollPager?.view.removeFromSuperview()
+            scrollPager?.removeFromParent()
+            scrollPager = nil
+            // Visible again: hiding it for the slide layout must not leave the
+            // reader looking at the bare background.
+            host.view.isHidden = false
+            guard let source else { return }
+            host.rebind(source: source, index: anchor)
+        } else {
+            host.view.isHidden = true
+            installScrollPagerIfNeeded()
+            seatScrollPager(at: anchor)
+        }
+    }
+
+    private func livePageIndex() -> Int {
+        if isCurl { return host.currentIndex }
+        if let visible = scrollPager?.viewControllers?.first as? JingyePageController {
+            return visible.pageIndex
+        }
+        return source?.index(of: source?.anchor ?? JingyeEPUBPageRef(chapter: 0, page: 0)) ?? 0
+    }
+
+    /// A slide pager answers drags only. A tap on either side is ours: turn
+    /// one page, or — at a chapter edge — report the boundary so the owner
+    /// loads the neighbouring spine item.
+    @objc private func handleScrollTap(_ gesture: ReaderPagingTapGestureRecognizer) {
+        guard gesture.state == .ended, !isCurl else { return }
+        let point = gesture.location(in: view)
+        let bounds = view.bounds
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        switch readerTapRegion(at: point, in: bounds) {
+        case .previous:
+            turnScroll(by: -1)
+        case .next:
+            turnScroll(by: 1)
+        case .toggleChrome:
+            postReaderTapRegion(at: point, in: bounds)
+        case nil:
+            break
+        }
+    }
+
+    private func turnScroll(by delta: Int) {
+        guard let source, source.pageCount > 0 else { return }
+        let current = livePageIndex()
+        let target = current + delta
+        guard target >= 0, target < source.pageCount else {
+            NotificationCenter.default.post(
+                name: delta > 0 ? .readerNextPage : .readerPreviousPage, object: nil
+            )
+            return
+        }
+        seatScrollPager(at: target)
+        report(target)
+    }
+
+    private func installScrollPagerIfNeeded() {
+        guard scrollPager == nil else { return }
+        let pager = UIPageViewController(
+            transitionStyle: .scroll,
+            navigationOrientation: .horizontal,
+            options: nil
+        )
+        pager.dataSource = self
+        pager.delegate = self
+        pager.isDoubleSided = false
+        addChild(pager)
+        pager.view.frame = view.bounds
+        pager.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(pager.view)
+        pager.didMove(toParent: self)
+        scrollPager = pager
+        if scrollTap == nil {
+            let tap = ReaderPagingTapGestureRecognizer(
+                target: self, action: #selector(JingyeEPUBReaderController.handleScrollTap(_:))
+            )
+            view.addGestureRecognizer(tap)
+            scrollTap = tap
+        }
+    }
+
+    private func seatScrollPager(at index: Int) {
+        guard let source, source.pageCount > 0,
+              let page = source.makePage(at: index) else { return }
+        scrollPager?.setViewControllers([page], direction: .forward, animated: false)
+    }
+
+    private func rebind() {
+        guard let source, view.bounds.width > 1 else { return }
+        if !isCurl {
+            // A chapter measured itself; the slide pager is showing pages from
+            // the list that just changed under it.
+            seatScrollPager(at: source.index(of: source.anchor))
+            return
+        }
+        // A chapter reporting a new page count rebuilds the flat list, and the
+        // anchor is the only value that still means the same page afterwards.
+        // Measured on a background-ish turn? It is always main; the host defers
+        // it if a curl is in flight, so a measurement can never yank the page
+        // out from under the reader's finger.
+        let index = source.index(of: source.anchor)
+        host.rebind(source: source, index: index)
+    }
+
+    /// The band the text may occupy, in this controller's coordinates.
+    private var currentInsets: UIEdgeInsets {
+        UIEdgeInsets(top: topInset, left: pageMargin, bottom: bottomInset, right: pageMargin)
+    }
+
+    /// Pushes the current reading band onto the page list, so pages built
+    /// afterwards (and already-cached ones) lay their text into the same box.
+    private func applyInsetsToSource() {
+        source?.insets = currentInsets
+    }
+
+    private func report(_ index: Int) {
+        guard let source else { return }
+        applyInsetsToSource()
+        source.setAnchor(index: index)
+        source.evictPages(keeping: index)
+        onPageChanged?(index)
+        if let ref = source.chapterRef(at: index) {
+            onChapterChanged?(ref.chapter, ref.page, ref.pageCount)
+        }
+    }
+}
+
+extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerBefore viewController: UIViewController
+    ) -> UIViewController? {
+        guard let source, let index = pageIndexOf(viewController), index > 0 else { return nil }
+        return source.makePage(at: index - 1)
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        viewControllerAfter viewController: UIViewController
+    ) -> UIViewController? {
+        guard let source, let index = pageIndexOf(viewController),
+              index + 1 < source.pageCount else { return nil }
+        return source.makePage(at: index + 1)
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
+        didFinishAnimating finished: Bool,
+        previousViewControllers: [UIViewController],
+        transitionCompleted completed: Bool
+    ) {
+        guard completed,
+              let visible = pageViewController.viewControllers?.first,
+              let index = pageIndexOf(visible) else { return }
+        report(index)
+    }
+
+    private func pageIndexOf(_ controller: UIViewController) -> Int? {
+        (controller as? JingyePageController)?.pageIndex
+    }
+}
+
+#endif

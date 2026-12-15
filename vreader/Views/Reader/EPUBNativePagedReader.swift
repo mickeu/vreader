@@ -4,13 +4,13 @@
 //
 // It is a container rather than a replacement for `EPUBReaderHost`, because
 // the host owns the parser, the session and the position store. This file only
-// maps those to what `NativeEPUBPagedView` needs: a list of chapter file URLs
+// maps those to what `JingyeEPUBPagedView` needs: a list of chapter file URLs
 // and the theme's stylesheet.
 //
 // Paged only. Scroll keeps the existing engine; scroll has no page unit, which
 // is the whole reason this exists.
 //
-// @coordinates-with: NativeEPUBPageSource.swift, EPUBReaderHost,
+// @coordinates-with: JingyeEPUBPagedView.swift, EPUBReaderHost,
 //   ReaderPalette+EPUBCSS.swift, ReaderTextMetrics.swift
 
 #if canImport(UIKit)
@@ -37,7 +37,8 @@ struct EPUBNativePagedReader: View {
 
     /// The page now on screen, as (spine, page in chapter, pages in chapter).
     /// The container keeps it so leaving can persist the real position even
-    /// when the surface is already being torn down.
+    /// when the surface is already being torn down, and so the bottom bar can
+    /// show "Page N of M" instead of a chapter number.
     @State private var onScreen: (spine: Int, pageInChapter: Int, pageCount: Int)?
 
     @Environment(\.colorScheme) private var colorScheme
@@ -73,7 +74,7 @@ struct EPUBNativePagedReader: View {
                     ProgressView().task { await prepare() }
                 }
             } else {
-                NativeEPUBPagedView(
+                JingyeEPUBPagedView(
                     chapterURLs: chapterURLs,
                     readRoot: readRoot,
                     css: css,
@@ -86,7 +87,6 @@ struct EPUBNativePagedReader: View {
                     isCurl: settingsStore.pageTurnAnimation == .curl,
                     topInset: ReaderTextMetrics.firstLineTop,
                     bottomInset: ReaderBottomChrome.textBottomReserve,
-                    currentPage: page,
                     pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
                     onPageChanged: { newPage in
@@ -128,7 +128,7 @@ struct EPUBNativePagedReader: View {
         }
         .onChange(of: settingsStore.typography) { _, _ in rebuildCSS() }
         // The paper colour is part of what the pages read; a scheme change
-        // rebuilds the stylesheet, and the rebuilt `NativeEPUBPagedView` hands
+        // rebuilds the stylesheet, and the rebuilt `JingyeEPUBPagedView` hands
         // the new colour to every page it mounts.
         .onChange(of: colorScheme) { _, _ in rebuildCSS() }
     }

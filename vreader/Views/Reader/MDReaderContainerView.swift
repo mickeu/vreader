@@ -377,19 +377,15 @@ struct MDReaderContainerView: View {
         // a GeometryReader instead left MD cutting pages for one rectangle and
         // drawing them in another.
         ZStack(alignment: .bottom) {
-                CurlPagedTextView(
+                JingyePagedTextView(
                 navigator: navigator,
                 fullAttributedText: attributedString,
                 config: settingsStore?.txtViewConfig(for: colorScheme) ?? TXTViewConfig(),
                 currentPage: uiState.pagedCurrentPage,
                 isCurl: settingsStore?.pageTurnAnimation == .curl,
-                // Same fixed distance below the glass as TXT. MD's paginator
-                // reserved nothing at the top, so this must be mirrored there
-                // too or a page gains a line.
-                topInset: ReaderTextMetrics.firstLineTop,
-                // Exactly what the paginator reserved: the host reports its
-                // reading band and pages are cut from that same rectangle.
-                bottomInset: Self.pagedBottomPadding(),
+                // Same temporary highlight the scrolling surface paints, so a
+                // search hit looks the same in both layouts.
+                highlightRange: uiState.highlightRange,
                 onPageChanged: { newPage in
                     navigator.jumpToPage(newPage)
                     uiState.pagedCurrentPage = newPage

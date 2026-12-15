@@ -6,7 +6,7 @@
 // controller — but the numbers are still the contract between the paginator
 // and the renderer, so they live here instead of in a dead class.
 //
-// @coordinates-with: CurlPagedTextView.swift, TXTReaderContainerView+Paged.swift,
+// @coordinates-with: JingyePagedReaderBridge.swift, TXTReaderContainerView+Paged.swift,
 //   MDReaderContainerView.swift
 //
 

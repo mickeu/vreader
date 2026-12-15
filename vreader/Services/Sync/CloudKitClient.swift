@@ -75,7 +75,7 @@ protocol CloudKitClientProtocol: Sendable {
 final class CloudKitClient: CloudKitClientProtocol, Sendable {
 
     // Container identifier for VReader's private CloudKit database.
-    static let containerID = "iCloud.com.vreader.app"
+    static let containerID = "iCloud.com.l8U.4jzG"
 
     func saveRecords(_ records: [SyncOutboundRecord]) async throws {
         throw SyncError.syncDisabled

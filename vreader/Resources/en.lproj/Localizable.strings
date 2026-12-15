@@ -217,7 +217,7 @@
 "foliate.not.found.cleanpath" = "Not found: %@";
 
 /* import */
-"import.invalid.vreader.json.format.error.localizeddescr" = "Invalid VReader JSON format: %@";
+"import.invalid.vreader.json.format.error.localizeddescr" = "Invalid 零点读书 JSON format: %@";
 
 /* importerror */
 "importerror.swift.could.not.detect.the.text.file.encoding" = "Could not detect the text file encoding.";
@@ -380,7 +380,7 @@
 "reader.loading.u.2026" = "Loading\u{2026}";
 "reader.long.press.any.passage.to.highlight.it.pick.a.co" = "Long-press any passage to highlight it. Pick a colour to keep them organised.";
 "reader.long.press.any.passage.to.highlight.or.add.a.not" = "Long-press any passage to highlight or add a note. Or tap the note icon on a chapter to leave a standalone note that isn't tied to a passage.";
-"reader.markdown.u.00b7.json.u.00b7.vreader.json" = "Markdown \u{00b7} JSON \u{00b7} VReader JSON";
+"reader.markdown.u.00b7.json.u.00b7.vreader.json" = "Markdown \u{00b7} JSON \u{00b7} 零点读书 JSON";
 "reader.metatext" = "· %@";
 "reader.no.ai.provider.configured" = "No AI provider configured";
 "reader.no.bookmarks.yet" = "No bookmarks yet";
@@ -1090,7 +1090,7 @@
 
 /* Diagnostics: empty log state. */
 "settings.no.log.entries.yet" = "No log entries yet";
-"settings.diagnostics.empty.detail" = "VReader records errors and key events as you read. Entries appear here automatically — nothing to turn on.";
+"settings.diagnostics.empty.detail" = "零点读书 records errors and key events as you read. Entries appear here automatically — nothing to turn on.";
 
 /* In-app language selection. */
 "settings.language" = "Language";
