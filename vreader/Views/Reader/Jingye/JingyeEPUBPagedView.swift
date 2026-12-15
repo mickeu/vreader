@@ -142,12 +142,23 @@ final class JingyeEPUBReaderController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // A configure that arrived before the view was on screen deferred its
+        // bind; the band here is the first real one, so this is where it lands.
+        if needsInitialBind, view.window != nil, let source, view.bounds.width > 1 {
+            needsInitialBind = false
+            let index = source.index(of: source.anchor)
+            host.bind(source: source, index: index)
+            report(index)
+        }
         let band = readingBand
         guard band.width > 1, band.height > 1, band != lastBand else { return }
         lastBand = band
         onReadingBand?(band)
         rebind()
     }
+
+    /// `configure` ran before the view was in a window, so nothing is bound yet.
+    private var needsInitialBind = false
 
     func configure(
         chapterURLs: [URL],
@@ -192,11 +203,16 @@ final class JingyeEPUBReaderController: UIViewController {
         let displaced = self.source
         self.source = source
         guard view.window != nil || view.bounds.width > 1 else {
+            // Not on screen yet. Everything hung off this call would be wasted,
+            // and the next `viewDidLayoutSubviews` may not fire if the band is
+            // unchanged — so the bind is remembered and made on mount.
+            needsInitialBind = true
             if let displaced, displaced !== source {
                 Task { @MainActor [displaced] in displaced.evictAll() }
             }
             return
         }
+        needsInitialBind = false
         host.bind(source: source, index: source.index(of: source.anchor))
         report(source.index(of: source.anchor))
         if let displaced, displaced !== source {
