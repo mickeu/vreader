@@ -324,6 +324,8 @@ extension TXTReaderContainerView {
             targetChapterIndex: target,
             edge: delta > 0 ? .firstPage : .lastPage
         )
+        uiState.visiblePageCount = 0
+        uiState.pagedCurrentPage = 0
         if delta > 0 { await viewModel.nextChapter() } else { await viewModel.previousChapter() }
     }
 
@@ -369,6 +371,11 @@ extension TXTReaderContainerView {
             if let offset = uiState.syncPagedState() { viewModel.updateScrollPosition(charOffsetUTF16: offset) }
         case .crossToNextChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx + 1, edge: .firstPage)
+            // The old chapter's page count means nothing for the new one;
+            // leaving it behind let a fast second tap judge the boundary by
+            // numbers from the chapter the reader just left.
+            uiState.visiblePageCount = 0
+            uiState.pagedCurrentPage = 0
             Task { await viewModel.nextChapter() }
         default:
             break
@@ -389,6 +396,8 @@ extension TXTReaderContainerView {
             if let offset = uiState.syncPagedState() { viewModel.updateScrollPosition(charOffsetUTF16: offset) }
         case .crossToPreviousChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx - 1, edge: .lastPage)
+            uiState.visiblePageCount = 0
+            uiState.pagedCurrentPage = 0
             Task { await viewModel.previousChapter() }
         default:
             break

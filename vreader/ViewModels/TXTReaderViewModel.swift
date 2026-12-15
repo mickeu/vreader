@@ -830,7 +830,12 @@ final class TXTReaderViewModel {
         // where the implicit grant from the picker has already lapsed, so the
         // scope has to be taken for the read and released after it.
         let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // The scope must outlive the fallback below too: the full open reads
+        // the same URL again, and by then the picker's implicit grant is long
+        // gone — releasing here would fail the fallback with a permission
+        // error and report the book as unopenable.
+        var scopeHeld = scoped
+        defer { if scopeHeld { url.stopAccessingSecurityScopedResource() } }
         do {
             window = try await Task.detached(priority: .userInitiated) {
                 let initial = try TXTService.prepareTextWindow(
