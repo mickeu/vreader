@@ -87,19 +87,21 @@ enum TXTAttributedStringBuilder {
         let text = string.string as NSString
         var location = 0
         while location < text.length {
-            let lineRange = text.lineRange(for: NSRange(location: location, length: 0))
-            // A blank line is a separator, not a paragraph: indenting it would
-            // shift nothing visible but would add a stray space to offsets.
-            let trimmed = text.substring(with: lineRange)
+            // Paragraphs are delimited by the newline only. `lineRange(for:)`
+            // would also split on every soft-wrapped line in TextKit's view of
+            // the string, which indented the continuation of a paragraph
+            // instead of its start.
+            let paragraph = text.paragraphRange(for: NSRange(location: location, length: 0))
+            let body = text.substring(with: paragraph)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                let style = (string.attribute(.paragraphStyle, at: lineRange.location, effectiveRange: nil)
+            if !body.isEmpty {
+                let style = (string.attribute(.paragraphStyle, at: paragraph.location, effectiveRange: nil)
                     as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
                     ?? NSMutableParagraphStyle()
                 style.firstLineHeadIndent = indent
-                string.addAttribute(.paragraphStyle, value: style, range: lineRange)
+                string.addAttribute(.paragraphStyle, value: style, range: paragraph)
             }
-            location = lineRange.location + max(lineRange.length, 1)
+            location = paragraph.location + max(paragraph.length, 1)
         }
     }
 
