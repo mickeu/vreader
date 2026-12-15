@@ -120,9 +120,11 @@ struct EPUBNativePagedReader: View {
     /// The chapter's own heading, from the publication's TOC order, falling
     /// back to its position in the spine.
     private func chapterTitle(at spine: Int) -> String {
-        let titles = spineItems.compactMap { $0.title }
-        if spine >= 0, spine < titles.count, !titles[spine].isEmpty {
-            return titles[spine]
+        // Indexed, never compactMap'd: dropping untitled entries would shift
+        // every later title onto the wrong chapter.
+        if spineItems.indices.contains(spine),
+           let title = spineItems[spine].title, !title.isEmpty {
+            return title
         }
         return "\(spine + 1) / \(chapterURLs.count)"
     }
