@@ -37,23 +37,19 @@ final class ReadiumReaderCoordinator: NSObject {
     /// centre column toggles the chrome.
     var currentLayout: EPUBLayoutPreference = .paged
 
-    /// The paged host wrapping this navigator, when 「仿真」 is selected in a
-    /// paged layout. The navigator stays the renderer; the host owns the turn.
-    var pagedContainer: ReadiumPagedContainer?
+    /// Takes page turns away from the navigator's own paging scroll view while
+    /// the curl animation is selected: a swipe has to curl like a tap does.
+    private let curlPager = ReadiumCurlPager()
 
-    /// The paper the pages sit on — read by the page source so a page built
-    /// between two theme passes still gets the current colour. Set from the
-    /// preferences the representable submits.
-    var pageBackgroundColor: UIColor = .systemBackground
-
-    /// The publication's positions, flattened in reading order. Readium hands
-    /// them out asynchronously; the page turn needs the flat index synchronously
-    /// and cannot wait a runloop turn for it.
-    var cachedPositions: [ReadiumShared.Locator] = []
-
-    /// The pagination-affecting inputs last handed to the navigator, so a
-    /// SwiftUI update that changed only colours does not rebuild the page list.
-    var lastReflowSignature: String?
+    /// Enables or drops the swipe takeover for the live navigator view.
+    @MainActor
+    func applyCurlPager(enabled: Bool) {
+        guard enabled, let surface = boundNavigator?.view else {
+            curlPager.disable()
+            return
+        }
+        curlPager.apply(to: surface, enabled: true)
+    }
 
     /// The reader's page-turn style, mirrored from `ReaderSettingsStore`.
     /// The host animates turns; the navigator only has to know whether to run
@@ -184,12 +180,9 @@ final class ReadiumReaderCoordinator: NSObject {
     /// and drops the navigator delegate + ref so no stale delegate callback
     /// fires after the host leaves the hierarchy.
     func detach() {
-        // The paged host holds the navigator while 「仿真」 is on. Tear it
-        // down explicitly before dropping the reference: the host still has the
-        // navigator's view mounted, and a detached container must not leave a
-        // live view inside a dead host (nor keep its position task running).
-        pagedContainer?.tearDown()
-        pagedContainer = nil
+        // The pager holds a gesture on the navigator's view; dealloc is not a
+        // lifecycle, so the takeover is dropped here or it outlives its page.
+        curlPager.disable()
         // Feature #83: clear the continuous-scroll in-flight guard on teardown
         // so a stale flag can't wedge a future navigator.
         continuousScrollAdvancing = false

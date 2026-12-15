@@ -77,14 +77,6 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
     /// The reader's page-turn style. Readium animates its own slide; see the
     /// coordinator for why the host needs to know which one was chosen.
     var pageTurnAnimation: PageTurnAnimation = .slide
-    /// The paper behind the pages, so the paged host's sheet matches the
-    /// navigator's own background between two preference submits.
-    var paperBackground: UIColor = .systemBackground
-    /// Only these inputs change how Readium paginates. Theme / tint /
-    /// transparency still go through `submitPreferences`, but they must not
-    /// rebuild the position list (doing that on every SwiftUI update rebuilt
-    /// the paged source about once a second and left the page blank).
-    var reflowSignature: String = ""
 
     func makeCoordinator() -> ReadiumReaderCoordinator {
         ReadiumReaderCoordinator(
@@ -145,8 +137,6 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // routes side-taps to page-turns only in `.paged` mode.
             context.coordinator.currentLayout = resolvedLayout
             context.coordinator.pageTurnAnimation = pageTurnAnimation
-            context.coordinator.pageBackgroundColor = paperBackground
-            context.coordinator.lastReflowSignature = reflowSignature
             context.coordinator.attach(navigator: navigator)
             // WI-8: bind the highlight adapter to the same navigator + the
             // publication's spine hrefs so stored decorations render on the live
@@ -173,22 +163,12 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // walk the navigator's spine webviews (private wrapping).
             ReaderScrollIndicatorPolicy.hideIndicators(in: navigator.view)
 
-            // 「仿真」 on a paged EPUB goes through the shared paged host, so the
-            // page curls like a text page instead of sliding. The navigator is
-            // still the one renderer; the host moves it and curls its picture.
-            //
-            // AFTER every navigator binding above, on purpose: highlighting,
-            // transparency, selection tint and the scroll-indicator policy all
-            // attach to the navigator, and returning the host first skipped
-            // them — the page curled but lost its highlights.
-            // The surface owns the navigator and can attach/detach the curl
-            // host later, so the Display sheet's 「仿真」/「平移」 choice takes
-            // effect live instead of at the next open.
-            let surface = ReadiumNavigatorSurface(navigator: navigator)
-            if pageTurnAnimation == .curl, resolvedLayout == .paged {
-                surface.setCurl(true, coordinator: context.coordinator)
-            }
-            return surface
+            // 「仿真」 must govern the gesture too, not only notification-driven
+            // turns; see `ReadiumCurlPager`.
+            context.coordinator.applyCurlPager(
+                enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
+            )
+            return navigator
         } catch {
             context.coordinator.log.error(
                 "ReadiumEPUB navigator init failed: \(String(describing: error), privacy: .public)"
@@ -215,27 +195,14 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
         // Feature #83: a layout change clears the continuous-scroll in-flight
         // guard (a scroll→paged→scroll switch must not carry a stale flag).
         context.coordinator.pageTurnAnimation = pageTurnAnimation
+        context.coordinator.applyCurlPager(
+            enabled: pageTurnAnimation == .curl && resolvedLayout == .paged
+        )
         if context.coordinator.currentLayout != resolvedLayout {
             context.coordinator.continuousScrollAdvancing = false
         }
         context.coordinator.currentLayout = resolvedLayout
-        let reflowChanged = context.coordinator.lastReflowSignature != reflowSignature
-        if reflowChanged { context.coordinator.lastReflowSignature = reflowSignature }
-        // 「仿真」 on a paged EPUB goes through the shared curl host; 「平移」/
-        // 「滚动」 stays on Readium's own surface. Apply that on every update
-        // so the choice made in the Display sheet lands without a reopen.
-        if let surface = controller as? ReadiumNavigatorSurface {
-            let wantsCurl = pageTurnAnimation == .curl && resolvedLayout == .paged
-            surface.setCurl(wantsCurl, coordinator: context.coordinator)
-        }
-        // `controller` is the `ReadiumNavigatorSurface` wrapper in every
-        // layout (it hosts either the navigator or the curl host), so asking
-        // the controller for the navigator silently skipped every live update
-        // (theme, font, transparency, selection). The coordinator knows the
-        // live navigator either way.
-        let liveNavigator = (controller as? EPUBNavigatorViewController)
-            ?? context.coordinator.boundNavigator
-        if let navigator = liveNavigator {
+        if let navigator = controller as? EPUBNavigatorViewController {
             // Gate-4 audit High: drive the transparency state through the
             // coordinator so a LIVE disable removes the injected style from
             // already-loaded spreads (not just future ones). No-ops when the flag
@@ -266,12 +233,6 @@ struct ReadiumNavigatorRepresentable: UIViewControllerRepresentable {
             // lazily as the reader paginates, and a Display-settings change can
             // rebuild this representable with a new `transparentBackground` value.
             Self.applyTransparency(transparentBackground, to: navigator)
-            // A pagination-affecting change re-paginates: the paged host's
-            // position list is stale from that moment, and a stale list sends
-            // every turn to the wrong locator. Debounced inside the container.
-            if reflowChanged {
-                context.coordinator.pagedContainer?.refreshPositionsAfterReflow()
-            }
         }
     }
 

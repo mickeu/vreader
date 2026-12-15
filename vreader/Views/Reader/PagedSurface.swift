@@ -35,23 +35,6 @@ protocol PagedPageView: UIView {
     func applyPageInsets(_ insets: UIEdgeInsets)
 }
 
-/// A page whose content is drawn by something the page does not own — Readium
-/// keeps one navigator for the whole book, not one per page.
-///
-/// The host photographs a page the instant UIKit asks for it, and UIKit starts
-/// the curl on that same runloop turn. So a renderer that has not been put on
-/// this page yet cannot be caught up by waiting: the wait would land after the
-/// first curl frames. `renderNow()` is therefore synchronous — it jumps the
-/// renderer, forces one layout pass and returns with the right spread on
-/// screen, ready to be photographed.
-@MainActor
-protocol RenderedPageView: PagedPageView {
-    /// Puts the shared renderer on this page SYNCHRONOUSLY and returns a view
-    /// that shows this page's content, ready to be photographed. `nil` when the
-    /// renderer cannot be moved (nothing to photograph yet).
-    func renderedSnapshot() -> UIView?
-}
-
 /// Supplies pages to `PagedHostViewController`.
 @MainActor
 protocol PagedPageSource: AnyObject {

@@ -387,7 +387,6 @@ final class PagedHostViewController: UIViewController,
         }
         firstPage = target
         currentIndex = visible
-        preRenderForCurl(target)
         controller?.setViewControllers([target], direction: .forward, animated: false)
         target.view.setNeedsLayout()
         target.view.layoutIfNeeded()
@@ -443,7 +442,6 @@ final class PagedHostViewController: UIViewController,
         let total = max(source.pageCount, 1)
         let target = min(max(currentIndex + delta, 0), total - 1)
         guard target != currentIndex, let page = makePage(target) else { return }
-        preRenderForCurl(page)
         let direction: UIPageViewController.NavigationDirection = delta > 0 ? .forward : .reverse
         currentIndex = target
         isSyncingIndex = true
@@ -559,7 +557,6 @@ final class PagedHostViewController: UIViewController,
         guard let current = viewController as? PagedPageViewController else { return nil }
         freezeForCurl(current)
         let previous = makePage(current.index - 1)
-        preRenderForCurl(previous)
         return previous
     }
 
@@ -570,7 +567,6 @@ final class PagedHostViewController: UIViewController,
         guard let current = viewController as? PagedPageViewController else { return nil }
         freezeForCurl(current)
         let next = makePage(current.index + 1)
-        preRenderForCurl(next)
         return next
     }
 
@@ -624,9 +620,6 @@ final class PagedHostViewController: UIViewController,
             // reader back to the page they had just left.
             DiagLog.write("page turned: \(currentIndex) -> \(visible.index)")
             (visible.page as? NativeEPUBPageView)?.unfreezeAfterCurl()
-            // No re-snapshot here: the landed page already carries the picture
-            // taken for the turn, and photographing the shared navigator again
-            // on every turn is the flash + size jump the reader sees.
             currentIndex = visible.index
             firstPage = visible
             evictPages(keeping: visible.index)
@@ -636,12 +629,6 @@ final class PagedHostViewController: UIViewController,
             for page in pageViewController.viewControllers ?? [] {
                 guard let content = (page as? PagedPageViewController)?.page else { continue }
                 (content as? NativeEPUBPageView)?.unfreezeAfterCurl()
-            }
-            // Photographing the neighbour moved the shared navigator onto it;
-            // the drag was cancelled, so pull it back to the page that stayed.
-            if let stayed = pageViewController.viewControllers?.first as? PagedPageViewController,
-               let rendered = stayed.page as? RenderedPageView {
-                _ = rendered.renderedSnapshot()
             }
         }
         turnToken += 1
@@ -692,7 +679,6 @@ final class PagedHostViewController: UIViewController,
                 + "src=\(sourceChanged) layout=\(layoutChanged) turn=\(isTurningPage) curl=\(isCurl)"
         )
         guard let target = makePage(clamped) else { return }
-        preRenderForCurl(target)
         // Direction must be decided BEFORE the index moves.
         let direction: UIPageViewController.NavigationDirection = clamped >= currentIndex
             ? .forward
@@ -868,36 +854,14 @@ final class PagedHostViewController: UIViewController,
         pageCache.removeAll()
     }
 
-    /// Gives a page a picture BEFORE the host shows it. Readium's page views
-    /// carry no content of their own — only the snapshot taken here — so a page
-    /// shown without one is blank until UIKit happens to ask the data source
-    /// for it (that was the ~0.6s white page after every curl turn).
-    private func preRenderForCurl(_ page: PagedPageViewController?) {
-        guard isCurl, let rendered = page?.page as? RenderedPageView else { return }
-        _ = rendered.renderedSnapshot()
-    }
-
     /// Pages backed by an out-of-process renderer are frozen to a still before
     /// the system curls them: a live `WKWebView` (or Readium's shared
     /// navigator, which is one view for the whole book) cannot supply a
     /// texture on every frame of a curl. Text and PDF pages draw in-process,
     /// so they are left alone.
     ///
-    /// A `RenderedPageView` is rendered to ITS page first: the shared renderer
-    /// is still showing whatever page was up before, and photographing it now
-    /// is what produced "the next page is a blurry picture of another page".
-    /// UIKit has already asked for the page and moves its own animation on
-    /// when this returns, so the render happens synchronously inside the
-    /// gesture callback and the still lands before the first curl frame.
     private func freezeForCurl(_ page: PagedPageViewController) {
         guard isCurl else { return }
-        if let rendered = page.page as? RenderedPageView {
-            // The page takes its own picture (the renderer lives outside its
-            // subtree) and keeps it as its content, so what the curl folds is
-            // the right spread.
-            _ = rendered.renderedSnapshot()
-            return
-        }
         (page.page as? NativeEPUBPageView)?.freezeForCurl()
     }
 
