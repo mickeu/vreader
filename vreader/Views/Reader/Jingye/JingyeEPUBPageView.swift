@@ -97,14 +97,11 @@ final class JingyeEPUBPageView: UIView {
         next.topInset = insets.top
         next.bottomInset = insets.bottom
         next.sideInset = insets.left
-        // The column is the band: without a real page size the CSS columns
-        // were cut at zero width and the measurement reported nonsense.
-        if bounds.width > 1 {
-            next.pageWidth = max(bounds.width - insets.left - insets.right, 1)
-        }
-        if bounds.height > 1 {
-            next.pageHeight = max(bounds.height - insets.top - insets.bottom, 1)
-        }
+        // The full sheet. The insets are handed to the CSS as padding and are
+        // NOT taken out here: doing both narrowed the text by two side margins
+        // and pushed it down by two top insets.
+        if bounds.width > 1 { next.pageWidth = max(bounds.width, 1) }
+        if bounds.height > 1 { next.pageHeight = max(bounds.height, 1) }
         guard next != geometry else { return }
         geometry = next
         setNeedsLayout()
@@ -304,6 +301,9 @@ final class JingyeEPUBPageView: UIView {
     private var measureScript: String {
         """
         (function () {
+          // The step between column STARTS. It is published by the stylesheet
+          // pass as column + gap; falling back to the viewport width would
+          // over-count pages by one side margin each.
           var pageWidth = window.jingyeEPUBPageWidth || innerWidth;
           var contentRight = 0;
           var excluded = 'script,style,noscript,template,[hidden]';
@@ -334,7 +334,13 @@ final class JingyeEPUBPageView: UIView {
               include(media[i].getBoundingClientRect());
             }
           }
-          var count = Math.max(1, Math.ceil((contentRight - 1) / pageWidth));
+          // `contentRight` is measured from the body's content edge, which the
+          // stylesheet has already pushed in by the side padding. The step
+          // counts from the scroll origin, so the first column's padding has
+          // to be added back before dividing — otherwise a chapter whose ink
+          // ends just past a column edge counted one page short.
+          var side = \(geometry.sideInset);
+          var count = Math.max(1, Math.ceil((contentRight + side - 1) / pageWidth));
           var stale = document.getElementById('jingye-epub-extent');
           if (stale) stale.remove();
           var extent = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
