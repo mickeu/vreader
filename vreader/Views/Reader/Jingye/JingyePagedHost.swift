@@ -250,13 +250,18 @@ final class JingyePagedHost: UIViewController,
         waitingReplay = nil
         waitingTurn = nil
         guard let source, source.pageCount > 0 else { return }
-        let clamped = min(max(index, 0), source.pageCount - 1)
         // A relayout that fires twice in one runloop (rotation + a type
         // change, say) would otherwise issue a second swap while UIKit is
         // still flushing the first — `_flushViewController` aborts on that.
         request(direction: .forward) { [weak self] in
             guard let self, self.inputGeneration == generation,
-                  let page = source.makePage(at: clamped) else { return }
+                  source.pageCount > 0 else { return }
+            // Clamp inside the queued work: a chapter measured itself while
+            // this waited, so the count it would have used is already stale
+            // and `makePage` on the old index comes back nil — a blank page
+            // with nothing left to retry.
+            let clamped = min(max(index, 0), source.pageCount - 1)
+            guard let page = source.makePage(at: clamped) else { return }
             self.displayed = clamped
             self.pager.view.backgroundColor = source.pageBackground
             self.markFlushing()

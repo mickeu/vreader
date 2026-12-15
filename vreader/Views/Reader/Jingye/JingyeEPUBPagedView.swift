@@ -129,6 +129,13 @@ final class JingyeEPUBReaderController: UIViewController {
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(host.view)
         host.didMove(toParent: self)
+        // `configure` already recorded which pager the setting asks for, so a
+        // slide-mode reader never reaches the `isCurl != self.isCurl` change
+        // check in `apply` — the scroll pager would never be installed and an
+        // EPUB set to 平移 still ran the curl.
+        if !isCurl {
+            installPager()
+        }
     }
 
     /// The sheet itself. The insets are NOT taken out here: the page's own
@@ -152,7 +159,12 @@ final class JingyeEPUBReaderController: UIViewController {
         if needsInitialBind, view.window != nil, let source, view.bounds.width > 1 {
             needsInitialBind = false
             let index = source.index(of: source.anchor)
-            host.bind(source: source, index: index)
+            if isCurl {
+                host.bind(source: source, index: index)
+            } else {
+                installScrollPagerIfNeeded()
+                seatScrollPager(at: index)
+            }
             report(index)
             if bandChanged {
                 lastBand = band
@@ -160,6 +172,10 @@ final class JingyeEPUBReaderController: UIViewController {
             }
             return
         }
+        // Still off screen (or still zero-sized): nothing to lay out yet, and
+        // a rebind here would bind a pager the reader cannot see and then bind
+        // again when it arrives — two swaps for one launch.
+        if needsInitialBind { return }
         guard bandChanged else { return }
         lastBand = band
         onReadingBand?(band)
@@ -303,7 +319,15 @@ final class JingyeEPUBReaderController: UIViewController {
         let page = min(max(Int(progression * Double(pages)), 0), pages - 1)
         let index = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: page))
         source.setAnchor(index: index)
-        host.rebind(source: source, index: index)
+        // In slide mode the curl host is hidden: seating it would move the
+        // pages nobody is looking at and leave the visible pager on the old
+        // chapter until the next measurement happened to rebind.
+        if isCurl {
+            host.rebind(source: source, index: index)
+        } else {
+            installScrollPagerIfNeeded()
+            seatScrollPager(at: index)
+        }
         report(index)
     }
 
