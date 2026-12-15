@@ -35,9 +35,11 @@ final class TextPageSource: PagedPageSource {
     var pageBackground: UIColor { config.backgroundColor }
 
     func pageView(at index: Int) -> PagedPageView? {
-        guard let slice = navigator.attributedText(forPage: index, from: attributedText) else {
-            // A page the paginator counts but the text source cannot slice is
-            // the blank page: the count and the ranges disagree.
+        guard let slice = slicePage(index) else {
+            // A page the paginator counts but this text cannot slice is the
+            // blank page the reader reported: the navigator's ranges were cut
+            // for a different string (a chapter swap lands the new text on a
+            // navigator whose page list is still the previous chapter's).
             DiagLog.write(
                 "txt page: nil slice index=\(index) total=\(navigator.totalPages) len=\(attributedText.length)"
             )
@@ -52,6 +54,33 @@ final class TextPageSource: PagedPageSource {
         view.isOpaque = true
         view.attributedText = slice
         return view
+    }
+
+    /// One page's text, clamped to what this source actually holds.
+    ///
+    /// The navigator's ranges are re-cut asynchronously and belong to whichever
+    /// string was measured last, which is not necessarily the string handed to
+    /// this source. When they overrun it, the tail is taken rather than nothing:
+    /// a page that shows the end of the chapter is a far better outcome than
+    /// the blank sheet a `nil` slice produces.
+    private func slicePage(_ index: Int) -> NSAttributedString? {
+        let length = attributedText.length
+        guard length > 0, index >= 0 else { return nil }
+        if let range = navigator.charRange(page: index) {
+            let start = min(max(range.location, 0), max(length - 1, 0))
+            let end = min(start + max(range.length, 1), length)
+            if end > start {
+                return attributedText.attributedSubstring(from: NSRange(location: start, length: end - start))
+            }
+        }
+        // No range for this index at all: fall back to an evenly split page so
+        // the sheet is never blank while the navigator catches up.
+        let pages = max(navigator.totalPages, 1)
+        let per = max(length / pages, 1)
+        let start = min(index * per, max(length - 1, 0))
+        let end = min(start + per, length)
+        guard end > start else { return nil }
+        return attributedText.attributedSubstring(from: NSRange(location: start, length: end - start))
     }
 
     func characterOffset(at index: Int) -> Int? {
