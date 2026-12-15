@@ -73,7 +73,7 @@ final class EPUBPagingEngine: NSObject {
     @discardableResult
     func scroll(to page: Int) -> CGFloat {
         guard let web = webView, let resource else { return .nan }
-        let target = page * resource.pageWidth
+        let target = CGFloat(page) * resource.pageWidth
         web.evaluateJavaScript(Self.alignmentScript, completionHandler: nil)
         web.evaluateJavaScript(
             "window.jingyeEPUBPageWidth = \(resource.pageWidth);"
