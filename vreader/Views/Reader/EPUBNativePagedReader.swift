@@ -40,6 +40,12 @@ struct EPUBNativePagedReader: View {
     /// when the surface is already being torn down, and so the bottom bar can
     /// show "Page N of M" instead of a chapter number.
     @State private var onScreen: (spine: Int, pageInChapter: Int, pageCount: Int)?
+    /// Whether the bottom bar is showing. Toggled by a centre tap, like every
+    /// other reader surface.
+    @State private var chromeVisible = true
+    /// Scrubber binding for the chrome; paged EPUB is driven by pages, so the
+    /// bar only reflects position until a seek arrives.
+    @State private var chromeProgress: Double = 0
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var chapterURLs: [URL] = []
@@ -61,6 +67,66 @@ struct EPUBNativePagedReader: View {
         }
     }
 
+    /// The same bottom card the scroll engine shows: position readout, chapter
+    /// title with previous/next, and the toolbar.
+    @ViewBuilder
+    private var bottomChrome: some View {
+        ReaderBottomChrome(
+            theme: settingsStore.effectiveTheme(for: colorScheme),
+            progress: $chromeProgress,
+            onSeek: { _ in },
+            leadingLabel: chapterPositionLabel,
+            trailingLabel: chapterPageLabel,
+            chapterLine: chapterLine
+        )
+    }
+
+    /// "第 3 页 / 共 12 页" for the chapter on screen.
+    private var chapterPageLabel: String {
+        guard let onScreen, onScreen.pageCount > 0 else { return "" }
+        return String(
+            format: "%lld / %lld",
+            Int64(min(onScreen.pageInChapter + 1, onScreen.pageCount)),
+            Int64(onScreen.pageCount)
+        )
+    }
+
+    /// How far through the whole book the reader is, as a percentage.
+    private var chapterPositionLabel: String {
+        guard !chapterURLs.isEmpty else { return "" }
+        let spine = onScreen?.spine ?? startChapter
+        let within = onScreen.map { $0.pageCount > 0
+            ? Double($0.pageInChapter) / Double($0.pageCount)
+            : 0
+        } ?? 0
+        let fraction = (Double(spine) + within) / Double(chapterURLs.count)
+        return "\(Int((fraction * 100).rounded()))%"
+    }
+
+    private var chapterLine: ChapterLine? {
+        guard !chapterURLs.isEmpty else { return nil }
+        let spine = onScreen?.spine ?? startChapter
+        return ChapterLine(
+            percent: chapterPositionLabel,
+            pages: chapterPageLabel,
+            title: chapterTitle(at: spine),
+            onPrevious: { turnChapter(by: -1) },
+            onNext: { turnChapter(by: 1) },
+            canGoPrevious: spine > 0,
+            canGoNext: spine + 1 < chapterURLs.count
+        )
+    }
+
+    /// The chapter's own heading, from the publication's TOC order, falling
+    /// back to its position in the spine.
+    private func chapterTitle(at spine: Int) -> String {
+        let titles = spineItems.compactMap { $0.title }
+        if spine >= 0, spine < titles.count, !titles[spine].isEmpty {
+            return titles[spine]
+        }
+        return "\(spine + 1) / \(chapterURLs.count)"
+    }
+
     @ViewBuilder
     private var content: some View {
         Group {
@@ -74,6 +140,7 @@ struct EPUBNativePagedReader: View {
                     ProgressView().task { await prepare() }
                 }
             } else {
+                ZStack(alignment: .bottom) {
                 JingyeEPUBPagedView(
                     chapterURLs: chapterURLs,
                     readRoot: readRoot,
@@ -102,6 +169,15 @@ struct EPUBNativePagedReader: View {
                 )
                 // No `.id(...)`: the host swaps its own page controller, so
                 // a style switch keeps every chapter's measured page count.
+
+                // Paged EPUB carries the same chrome as everything else. The
+                // scroll engine has its own; without this the reader lost
+                // progress and chapter navigation entirely when they switched
+                // to paged.
+                if chromeVisible {
+                    bottomChrome
+                }
+                }
             }
         }
         // A theme or type change re-dates the stylesheet AND every live page's
@@ -180,7 +256,7 @@ struct EPUBNativePagedReader: View {
     /// A page turn past the last page of this chapter. The curl reports it as
     /// the same `.readerNextPage` a text reader posts, so it is answered here:
     /// the next spine item, at its first page.
-    private func turnChapter(by delta: Int) {
+    func turnChapter(by delta: Int) {
         // `onScreen` is written by the surface on every turn; before the first
         // report the reader is still on the chapter they opened at, which is
         // the only value that can be right there.

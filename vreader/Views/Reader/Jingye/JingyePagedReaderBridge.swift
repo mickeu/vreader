@@ -252,7 +252,6 @@ final class JingyePagedReaderController: UIViewController {
         source.frame = CGRect(origin: .zero, size: band)
         source.relayout(size: band)
         DiagLog.write("jingye relayout band=\(Int(band.width))x\(Int(band.height)) pages=\(source.pageCount) inputs=(\(inputsChanged))")
-        onPageCount?(source.pageCount)
         // Land on the page that now holds the character the reader was on.
         if let anchor {
             pendingPage = source.pageIndex(forDocumentOffset: anchor)
