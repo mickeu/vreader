@@ -273,13 +273,22 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
             .paragraphStyle,
             in: NSRange(location: 0, length: length),
             options: []
-        ) { value, range, _ in
+        ) { value, run, _ in
             guard let style = value as? NSParagraphStyle,
                   style.firstLineHeadIndent != 0 else { return }
             let copy = NSMutableParagraphStyle()
             copy.setParagraphStyle(style)
             copy.firstLineHeadIndent = 0
-            mutable.addAttribute(.paragraphStyle, value: copy, range: range)
+            copy.paragraphSpacingBefore = 0
+            // The attribute run usually covers the whole paragraph, not just
+            // the part on this page. Writing it back whole would strip the
+            // indent from the next real paragraph too, which starts further
+            // down the same page.
+            mutable.addAttribute(
+                .paragraphStyle,
+                value: copy,
+                range: NSIntersectionRange(run, NSRange(location: 0, length: length))
+            )
         }
         return mutable
     }
