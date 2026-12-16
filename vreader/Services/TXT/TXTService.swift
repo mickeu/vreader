@@ -693,6 +693,17 @@ actor TXTService: TXTServiceProtocol {
                 upper += 1
             }
         }
+        // UTF-16 files have no 0x0A byte at a character boundary: the scan
+        // above stops on the low byte of any BMP character, which lands the
+        // window in the middle of a code unit and decodes to nil. Byte
+        // encoding is the only case where a text file can carry a single-byte
+        // newline, so the boundary search is skipped for UTF-16 and the bounds
+        // are aligned to the code-unit size instead.
+        if stringEncoding == .utf16 {
+            // 2-byte units: round each bound up to the next boundary.
+            if lower % 2 != 0 { lower = min(lower + 1, data.count) }
+            if upper % 2 != 0, upper < data.count { upper = min(upper + 1, data.count) }
+        }
 
         let prefix = Data(data.prefix(lower))
         let window = Data(data[lower..<upper])
