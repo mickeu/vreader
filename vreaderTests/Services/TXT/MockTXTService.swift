@@ -59,6 +59,13 @@ actor MockTXTService: TXTServiceProtocol {
         _isOpen = false
     }
 
+    var lease: Int { 0 }
+
+    func close(lease: Int) async {
+        closeCallCount += 1
+        _isOpen = false
+    }
+
     // MARK: - Test Helpers
 
     func setMetadata(_ metadata: TXTFileMetadata?) {

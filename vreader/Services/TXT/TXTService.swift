@@ -22,8 +22,14 @@ actor TXTService: TXTServiceProtocol {
     private var _isOpening = false
     /// Monotonic epoch invalidating detached open work when close() wins the race.
     private var _openingGeneration = 0
+    /// Bumped on every successful open. A caller that opened the file passes
+    /// the lease back to `close(lease:)`, which then does nothing if somebody
+    /// else has opened since — a stale task must not close a live reader.
+    private var _openLease = 0
 
     var isOpen: Bool { _isOpen }
+
+    var lease: Int { _openLease }
 
     func open(url: URL) async throws -> TXTFileMetadata {
         guard !_isOpen, !_isOpening else { throw TXTServiceError.alreadyOpen }
@@ -84,7 +90,17 @@ actor TXTService: TXTServiceProtocol {
         }
         _isOpen = true
         _isOpening = false
+        _openLease &+= 1
         return result
+    }
+
+    func close(lease: Int) async {
+        // Only the session that opened the file may close it. An older task
+        // finishing late carries an older lease and leaves the new reader be.
+        guard lease == _openLease else { return }
+        _isOpen = false
+        _isOpening = false
+        _openingGeneration &+= 1
     }
 
     func close() async {

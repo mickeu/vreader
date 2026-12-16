@@ -64,6 +64,13 @@ protocol TXTServiceProtocol: Sendable {
     /// Closes the currently open file and releases resources.
     func close() async
 
+    /// Closes only if `lease` is still the live session; a stale caller is a no-op.
+    func close(lease: Int) async
+
+    /// The live session's lease. Read it before opening and pass it to
+    /// `close(lease:)` afterwards.
+    var lease: Int { get async }
+
     /// Whether a file is currently open.
     var isOpen: Bool { get async }
 }

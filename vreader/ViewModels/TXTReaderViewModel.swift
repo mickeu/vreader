@@ -450,6 +450,9 @@ final class TXTReaderViewModel {
 
         openGeneration += 1
         let myGeneration = openGeneration
+        // The session this attempt is about to open. A late cleanup can only
+        // close what it opened itself.
+        let serviceLease = await txtService.lease
         isOpenComplete = false
 
         isLoading = true
@@ -491,10 +494,11 @@ final class TXTReaderViewModel {
         }
 
         guard myGeneration == openGeneration else {
-            // The service is this attempt's own resource; a newer open closes
-            // it again before opening. `isLoading` belongs to whoever owns the
-            // current generation, so it is left alone.
-            await txtService.close()
+            // This attempt opened the file it loaded; a newer open has its own
+            // session and closes the old one itself. Closing by the lease this
+            // attempt started from is a no-op once somebody opened after it,
+            // so a late task cannot shut down the reader now on screen.
+            await txtService.close(lease: serviceLease)
             return
         }
 
@@ -562,6 +566,9 @@ final class TXTReaderViewModel {
 
         openGeneration += 1
         let myGeneration = openGeneration
+        // The session this attempt is about to open. A late cleanup can only
+        // close what it opened itself.
+        let serviceLease = await txtService.lease
         isOpenComplete = false
         isLoading = true
         errorMessage = nil
@@ -592,7 +599,7 @@ final class TXTReaderViewModel {
         }
 
         guard myGeneration == openGeneration else {
-            await txtService.close(); return
+            await txtService.close(lease: serviceLease); return
         }
 
         let openResult = chapterLoadResult.chapterOpenResult
@@ -605,6 +612,13 @@ final class TXTReaderViewModel {
             let target = chapters[chapterLoadResult.initialChapterIndex]
             do {
                 let text = try await openResult.contentLoader.loadChapter(target)
+                // A close or a newer open may have run while the chapter was
+                // decoding; publishing here would graft this book's text onto
+                // whichever reader is open now.
+                guard myGeneration == openGeneration else {
+                    await txtService.close(lease: serviceLease)
+                    return
+                }
                 currentChapterText = text; textContent = text
             } catch {
                 AppLogger.txt.error("loadChapter failed: \(error)")
@@ -787,6 +801,9 @@ final class TXTReaderViewModel {
         openedContinuously = false
         openGeneration += 1
         let myGeneration = openGeneration
+        // The session this attempt is about to open. A late cleanup can only
+        // close what it opened itself.
+        let serviceLease = await txtService.lease
         isOpenComplete = false
         isLoading = true
         errorMessage = nil
@@ -866,7 +883,7 @@ final class TXTReaderViewModel {
             // holds may still be marked open from an earlier attempt. Closing
             // is idempotent and cheap; skipping it here is what left later
             // opens answering `alreadyOpen`.
-            resetState(); await txtService.close(); isLoading = false; return
+            resetState(); await txtService.close(lease: serviceLease); isLoading = false; return
         } catch {
             // Same teardown as the other two open paths. A service left
             // "open" here makes every later open answer `alreadyOpen`, which
@@ -876,7 +893,7 @@ final class TXTReaderViewModel {
             // wipe a book that opened after this attempt was already gone.
             guard myGeneration == openGeneration else { return }
             resetState()
-            await txtService.close()
+            await txtService.close(lease: serviceLease)
             errorMessage = error.localizedDescription
             isLoading = false
             return
@@ -1308,6 +1325,10 @@ final class TXTReaderViewModel {
 
         await txtService.close()
         resetState()
+        // `close()` is what invalidates the in-flight open, so it also owns the
+        // spinner that open started. Every stale guard now returns without
+        // touching the flag; without this the reader stayed on "opening".
+        isLoading = false
     }
 
     /// Called when the app moves to background while reader is open.
