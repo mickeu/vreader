@@ -465,21 +465,20 @@ final class TXTReaderViewModel {
                 bookFingerprintKey: bookFingerprintKey
             )
         } catch is CancellationError {
+            // Only this attempt's own state. `TXTService.open` clears its
+            // `_isOpening` on error itself; a blind close here would shut down
+            // a session a newer open established in the meantime.
+            guard myGeneration == openGeneration else { return }
             resetState()
             isLoading = false
-            // Hand the service back in a clean state: a cancelled load can
-            // leave it half-open, and the next attempt then fails with
-            // "already open" — which the reader reports as "cannot open file"
-            // no matter which book you pick.
-            await txtService.close()
             return
         } catch {
+            // Same teardown as the cancellation branch: the service handles
+            // its own flags, and closing without a lease can take a newer
+            // reader's session down with it.
+            guard myGeneration == openGeneration else { return }
             resetState()
             isLoading = false
-            // Same reason as above, and this is the path that surfaced as
-            // "打开文件失败": without closing, `_isOpening` stayed true and
-            // every later open was refused before it read a byte.
-            await txtService.close()
             let exists = FileManager.default.fileExists(atPath: url.path)
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
             DiagLog.write(
@@ -580,14 +579,15 @@ final class TXTReaderViewModel {
         } catch is CancellationError {
             DiagLog.write("openChapterBased CANCELLED")
             AppLogger.txt.debug("openChapterBased cancelled")
-            // Leaving the reader mid-load must not leave the file handle open:
-            // the next open is then refused as "already open" for every book.
-            await txtService.close()
+            // The service clears its own opening flag on failure. Closing here
+            // without a lease would also take down a session that a newer open
+            // established while this one was unwinding.
+            guard myGeneration == openGeneration else { return }
             resetState(); isLoading = false; return
         } catch {
             DiagLog.write("openChapterBased FAILED err=\(String(describing: error)) exists=\(FileManager.default.fileExists(atPath: url.path))")
             AppLogger.txt.error("openChapterBased failed, falling back: \(error)")
-            await txtService.close()
+            guard myGeneration == openGeneration else { return }
             guard consumeOpenFallback() else {
                 isLoading = false
                 errorMessage = L10n.text("error.file.open")
@@ -621,7 +621,11 @@ final class TXTReaderViewModel {
                 currentChapterText = text; textContent = text
             } catch {
                 AppLogger.txt.error("loadChapter failed: \(error)")
-                resetChapterState(); await txtService.close()
+                guard myGeneration == openGeneration else {
+                    await txtService.close(lease: serviceLease)
+                    return
+                }
+                resetChapterState()
                 guard consumeOpenFallback() else {
                     isLoading = false
                     errorMessage = L10n.text("error.file.open")
@@ -879,11 +883,11 @@ final class TXTReaderViewModel {
             // holds may still be marked open from an earlier attempt. Closing
             // is idempotent and cheap; skipping it here is what left later
             // opens answering `alreadyOpen`.
-            // This path never went through the actor's `open`, so it only has
-            // to clean up whatever the last session left behind; taking the
-            // live lease keeps a newer session untouched.
+            // This path never went through the actor's `open`, so it owns no
+            // service session: closing here would shut down whichever book is
+            // open now, and a late failure would take the new reader down with
+            // it. Only this attempt's own state is cleaned up.
             resetState()
-            await txtService.close(lease: await txtService.lease)
             isLoading = false
             return
         } catch {
@@ -895,7 +899,6 @@ final class TXTReaderViewModel {
             // wipe a book that opened after this attempt was already gone.
             guard myGeneration == openGeneration else { return }
             resetState()
-            await txtService.close(lease: await txtService.lease)
             errorMessage = error.localizedDescription
             isLoading = false
             return
