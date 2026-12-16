@@ -844,10 +844,21 @@ actor TXTService: TXTServiceProtocol {
             )
         }
 
+        // Fallback shape when no TOC rule wins the sample vote: a line that
+        // opens like a chapter heading must never be joined with the prose
+        // after it, or the heading's own anchors stop matching and the TOC
+        // loses the chapter.
+        let headingShape = try? NSRegularExpression(
+            pattern: #"^\s*(第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+\s*[章节回卷部篇集]|序章|楔子|尾声|后记|番外|Chapter\s+\w+)"#,
+            options: [.caseInsensitive]
+        )
+
         func isHeading(_ line: String) -> Bool {
-            guard let headingRegex else { return false }
             let range = NSRange(line.startIndex..., in: line)
-            return headingRegex.firstMatch(in: line, range: range) != nil
+            if let headingRegex, headingRegex.firstMatch(in: line, range: range) != nil {
+                return true
+            }
+            return headingShape?.firstMatch(in: line, range: range) != nil
         }
 
         let terminal: Set<Character> = [
