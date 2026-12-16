@@ -337,10 +337,14 @@ final class JingyeEPUBReaderController: UIViewController {
         }
         // The rebuilt list renders the new stylesheet; the old pages still
         // hold the previous one and their own WebContent processes. They are
-        // unreachable from the pager now, so stopping them is safe. Deferred
-        // one hop so a curl still animating on an old page is not torn down
-        // mid-frame.
-        Task { @MainActor [old] in old.evictAll() }
+        // unreachable from the pager now, so stopping them is safe — once
+        // the host is idle: a bare `Task { @MainActor }` can run while UIKit
+        // is still curling one of them, and that page goes white mid-animation.
+        if isCurl {
+            host.whenIdle { old.evictAll() }
+        } else {
+            DispatchQueue.main.async { old.evictAll() }
+        }
     }
 
     func jump(toChapter chapter: Int, progression: Double) {

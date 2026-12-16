@@ -105,6 +105,7 @@ final class JingyePagedHost: UIViewController,
     func tearDown() {
         waitingReplay = nil
         waitingTurn = nil
+        idleWork.removeAll()
         _ = bumpGeneration()
         pager.dataSource = nil
         pager.delegate = nil
@@ -280,10 +281,13 @@ final class JingyePagedHost: UIViewController,
     /// Moves to `index` without rebuilding the pager. Used when the reader
     /// turned a page (or a chapter landed on a given page): binding would
     /// re-seat the anchor and kill the curl mid-flight.
-    func seat(_ index: Int) {
+    func seat(_ index: Int, landed: ((Int) -> Void)? = nil) {
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
-        guard clamped != displayed else { return }
+        guard clamped != displayed else {
+            landed?(clamped)
+            return
+        }
         let generation = bumpGeneration()
         request(direction: clamped > displayed ? .forward : .reverse) { [weak self] in
             guard let self, self.inputGeneration == generation,
@@ -293,6 +297,10 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            // `request` may have queued this seat; the page only became the
+            // displayed one now. A caller that confirms a jump needs this
+            // moment, not the enqueue moment.
+            landed?(clamped)
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -433,6 +441,29 @@ final class JingyePagedHost: UIViewController,
             self.pending = false
             self.isTapLocked = false
             self.drainQueue()
+            self.drainIdle()
+        }
+    }
+
+    /// Runs `work` once no curl or flush is in flight. A rebuild used a bare
+    /// `Task { @MainActor }` hop to tear down the old pages, which can run
+    /// while UIKit still curls one of them — the page it renders goes white.
+    func whenIdle(_ work: @escaping () -> Void) {
+        guard !transitioning, !flushing else {
+            idleWork.append(work)
+            return
+        }
+        DispatchQueue.main.async(execute: work)
+    }
+
+    private var idleWork: [() -> Void] = []
+
+    private func drainIdle() {
+        guard !transitioning, !flushing, !idleWork.isEmpty else { return }
+        let work = idleWork
+        idleWork = []
+        DispatchQueue.main.async {
+            work.forEach { $0() }
         }
     }
 
@@ -474,6 +505,7 @@ final class JingyePagedHost: UIViewController,
             // re-establish the long-press dependency or selection is lost.
             self.makePagePanWaitForLongPress()
             self.drainQueue()
+            self.drainIdle()
         }
     }
 
