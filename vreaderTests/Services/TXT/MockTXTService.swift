@@ -34,6 +34,11 @@ actor MockTXTService: TXTServiceProtocol {
 
     var isOpen: Bool { _isOpen }
 
+    /// Mirrors the production lease: bumped on every successful open.
+    private var _lease = 0
+
+    var lease: Int { _lease }
+
     func open(url: URL) async throws -> TXTFileMetadata {
         openCallCount += 1
         if let error = openError { throw error }
@@ -41,6 +46,7 @@ actor MockTXTService: TXTServiceProtocol {
             throw TXTServiceError.decodingFailed("No metadata configured in mock")
         }
         _isOpen = true
+        _lease &+= 1
         return metadata
     }
 
@@ -51,6 +57,7 @@ actor MockTXTService: TXTServiceProtocol {
             throw TXTServiceError.decodingFailed("No chapter result configured in mock")
         }
         _isOpen = true
+        _lease &+= 1
         return result
     }
 
@@ -62,6 +69,8 @@ actor MockTXTService: TXTServiceProtocol {
     var lease: Int { 0 }
 
     func close(lease: Int) async {
+        // Same contract as production: a stale caller is a no-op.
+        guard lease == _lease else { return }
         closeCallCount += 1
         _isOpen = false
     }

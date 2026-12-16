@@ -278,6 +278,7 @@ actor TXTService: TXTServiceProtocol {
         }
         _isOpen = true
         _isOpening = false
+        _openLease &+= 1
         return result
     }
 

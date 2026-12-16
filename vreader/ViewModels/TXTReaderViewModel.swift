@@ -450,9 +450,6 @@ final class TXTReaderViewModel {
 
         openGeneration += 1
         let myGeneration = openGeneration
-        // The session this attempt is about to open. A late cleanup can only
-        // close what it opened itself.
-        let serviceLease = await txtService.lease
         isOpenComplete = false
 
         isLoading = true
@@ -493,11 +490,15 @@ final class TXTReaderViewModel {
             return
         }
 
+        // Read the lease AFTER the load: opening is what bumps it, so the
+        // number this attempt started with belongs to the previous session
+        // and would never match its own.
+        let serviceLease = await txtService.lease
         guard myGeneration == openGeneration else {
             // This attempt opened the file it loaded; a newer open has its own
-            // session and closes the old one itself. Closing by the lease this
-            // attempt started from is a no-op once somebody opened after it,
-            // so a late task cannot shut down the reader now on screen.
+            // session and closes the old one itself. Closing by that session's
+            // lease is a no-op once somebody opened after it, so a late task
+            // cannot shut down the reader now on screen.
             await txtService.close(lease: serviceLease)
             return
         }
@@ -566,9 +567,6 @@ final class TXTReaderViewModel {
 
         openGeneration += 1
         let myGeneration = openGeneration
-        // The session this attempt is about to open. A late cleanup can only
-        // close what it opened itself.
-        let serviceLease = await txtService.lease
         isOpenComplete = false
         isLoading = true
         errorMessage = nil
@@ -598,6 +596,7 @@ final class TXTReaderViewModel {
             isLoading = false; await open(url: url); return
         }
 
+        let serviceLease = await txtService.lease
         guard myGeneration == openGeneration else {
             await txtService.close(lease: serviceLease); return
         }
@@ -801,9 +800,6 @@ final class TXTReaderViewModel {
         openedContinuously = false
         openGeneration += 1
         let myGeneration = openGeneration
-        // The session this attempt is about to open. A late cleanup can only
-        // close what it opened itself.
-        let serviceLease = await txtService.lease
         isOpenComplete = false
         isLoading = true
         errorMessage = nil
@@ -883,7 +879,13 @@ final class TXTReaderViewModel {
             // holds may still be marked open from an earlier attempt. Closing
             // is idempotent and cheap; skipping it here is what left later
             // opens answering `alreadyOpen`.
-            resetState(); await txtService.close(lease: serviceLease); isLoading = false; return
+            // This path never went through the actor's `open`, so it only has
+            // to clean up whatever the last session left behind; taking the
+            // live lease keeps a newer session untouched.
+            resetState()
+            await txtService.close(lease: await txtService.lease)
+            isLoading = false
+            return
         } catch {
             // Same teardown as the other two open paths. A service left
             // "open" here makes every later open answer `alreadyOpen`, which
@@ -893,7 +895,7 @@ final class TXTReaderViewModel {
             // wipe a book that opened after this attempt was already gone.
             guard myGeneration == openGeneration else { return }
             resetState()
-            await txtService.close(lease: serviceLease)
+            await txtService.close(lease: await txtService.lease)
             errorMessage = error.localizedDescription
             isLoading = false
             return
