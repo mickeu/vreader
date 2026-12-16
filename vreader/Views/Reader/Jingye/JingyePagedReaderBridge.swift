@@ -39,6 +39,10 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
     var jumpToken: Int = 0
     /// Fires once the host knows its real reading band.
     let onReadingBand: (CGSize) -> Void
+    /// Fires when the jump request with this token has actually landed. The
+    /// container clears its pending jump ONLY on this, so an offset report
+    /// from a previous page turn cannot wipe a request that has not run yet.
+    var onJumpLanded: ((Int) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> JingyePagedReaderController {
         let controller = JingyePagedReaderController()
@@ -46,6 +50,7 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onReadingBand = onReadingBand
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
+        controller.onJumpLanded = onJumpLanded
         controller.apply(
             attributed: fullAttributedText,
             config: config,
@@ -61,6 +66,7 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onReadingBand = onReadingBand
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
+        controller.onJumpLanded = onJumpLanded
         controller.apply(
             attributed: fullAttributedText,
             config: config,
@@ -92,6 +98,7 @@ final class JingyePagedReaderController: UIViewController {
     var onReadingBand: ((CGSize) -> Void)?
     var onPageCount: ((Int) -> Void)?
     var onOffsetChanged: ((Int) -> Void)?
+    var onJumpLanded: ((Int) -> Void)?
 
     private let curlHost = JingyePagedHost()
     private var scrollPager: UIPageViewController?
@@ -278,8 +285,10 @@ final class JingyePagedReaderController: UIViewController {
         // seating again showed page 0 for a frame and then snapped to the
         // target — the bounce a reader saw when a chapter opened on its
         // last page.
+        var landedToken: Int?
         if let offset = pendingJumpOffset {
             pendingPage = source.pageIndex(forDocumentOffset: offset)
+            landedToken = pendingJumpToken
             pendingJumpOffset = nil
             pendingJumpToken = nil
         }
@@ -289,6 +298,7 @@ final class JingyePagedReaderController: UIViewController {
             installPagerIfNeeded()
             seatScrollPager(at: pendingPage)
         }
+        if let landedToken { onJumpLanded?(landedToken) }
     }
 
     // MARK: - Pager swap
@@ -347,6 +357,7 @@ final class JingyePagedReaderController: UIViewController {
         } else {
             seatScrollPager(at: index)
         }
+        onJumpLanded?(token)
     }
 
     /// Starts (or restarts) a jump request. Called from `update`, which is the
@@ -360,6 +371,7 @@ final class JingyePagedReaderController: UIViewController {
            source.pageIndex(forDocumentOffset: offset) == livePageIndex() {
             pendingJumpOffset = nil
             pendingJumpToken = nil
+            onJumpLanded?(token)
             return
         }
         jump(toDocumentOffset: offset, token: token)

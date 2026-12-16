@@ -149,13 +149,19 @@ extension TXTReaderContainerView {
                         publishPagePosition(pages: pages)
                     },
                     onOffsetChanged: { offset in
-                        // The surface reports where it actually landed; the
-                        // jump request is cleared because it has run.
-                        viewModel.pendingPagedJumpOffset = nil
                         // The single source of truth for the saved position:
-                        // the offset of the page actually drawn.
+                        // the offset of the page actually drawn. The pending
+                        // jump is NOT cleared here — an offset report can come
+                        // from a page turn that was already in flight and would
+                        // wipe a jump that has not run yet.
                         viewModel.updateScrollPosition(charOffsetUTF16: offset)
                         nav.jumpToOffset(utf16Offset: offset)
+                    },
+                    onJumpLanded: { token in
+                        // Clear only the request that actually landed.
+                        if token == viewModel.pendingPagedJumpToken {
+                            viewModel.pendingPagedJumpOffset = nil
+                        }
                     },
                     // Same temporary highlight the scrolling surface paints, so
                     // a search hit looks the same in both layouts.
@@ -302,6 +308,10 @@ extension TXTReaderContainerView {
             }
             pendingPagedLanding = nil
             viewModel.pendingPagedJumpOffset = target
+            // A fresh request gets a fresh token: the old value may belong to
+            // a TOC jump that was still outstanding, and the bridge clears a
+            // pending jump by token.
+            viewModel.pendingPagedJumpToken &+= 1
         }
 
         if let offset = uiState.syncPagedState() {
