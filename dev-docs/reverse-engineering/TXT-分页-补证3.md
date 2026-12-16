@@ -46,3 +46,45 @@
 ## 方法与边界说明
 - 本轮确证 `fieldOffsetVectorOffset` 是 word 数；但纯 Swift class descriptor 相邻排布紧密，若只把静态邻接 words 当业务偏移会越界读到 method descriptors。报告不发布这种伪偏移表。下一步应解 class metadata initializer/accessor 产生的完整运行期 metadata，再对 `ldrsw [metadata,#offset]` 建 field→xref。
 - 三签名的「谁重切/谁只重绘」、缓存 CRUD/淘汰、卷曲 Bool 状态机及页码→进度仍是缺口；没有拿弱相关 helper 或字符串存在性补造结论。
+
+
+## 7. 对既有“Coordinator 方法实现”说法的纠正：`0x1003a1c4c` / `0x1003a31e0` 不是其主体
+
+### 已复核并纠正
+第 3 轮原文把 class descriptor `0x1009db504` method-descriptor 的实现写作 `0x1003a1c4c`、`0x1003a31e0`，并将后续 `0x1003a1c6c`、`0x1003a3200` 的主体连同前者描述为 Coordinator 相关实现；这个表述不严谨，现予以收紧：
+
+- `0x1003a1c4c..68` 的指令是独立短 thunk：`adrp/add x0,0x100b68bd0; bl 0x10097697c; mov x1,#0; ret`。`0x1003a1c6c` 才是紧随其后的另一函数入口（新序言 `sub sp,sp,#0x1a0`）。因此不能把 `0x1003a1c6c` 的 `objc_allocWithZone` 等动作归因于 `0x1003a1c4c`。
+- 同样，`0x1003a31e0..1fc` 是短 thunk（`adrp/add x0,0x100b68d48; bl 0x10097697c; mov x1,#0; ret`）；`0x1003a3200` 以新序言起始，是另一函数。
+- 所以，这两个 thunk 至多是对应 Swift method descriptor 的 metadata/accessor entry；**不能作为三签名读写、比较、失效分支的证据**。原第 3 轮“`0x1003a1c6c` 实际执行 … 是 Coordinator 相关实现”的那句撤回。
+
+## 8. 三签名与重切/重绘：本轮无可归属的新访问点（仍未证实）
+
+- 已复核 `0x1003a1d14..d98`：它把 `[x21,#0x130]`、`[x21,#0x140]` 的 pair 写往由全局 metadata 槽 `0x100b7c6c8/6d0` 给出的 `x20+offset`，每次伴随对象 retain/release 调用；但该 `x20` 由 `objc_allocWithZone` 后产生，且没有已证实的“此对象就是 `TextReaderPageView.Coordinator`”链，不能借相邻代码给四 signature 命名。
+- 已复核 `0x1003a1e30..e54`：两次 Objective-C setter send 的实参是 `w2=0`；没有 signature 字符串比较或 `CTFramesetterCreateFrame` 调用。
+- 因而三个签名的写入/读取点、签名拼接格式、相等/不等分支、以及“重切 vs 只重绘”仍均为**未证实**。检索范围扩展至 `0x1003a1c4c..1f30`、`0x1003a31e0..32b8`；未发现能把对象基址和 `0x100aa8430` 的四字段相连的指令链。
+
+## 9. `reader.showReadingStatusBar` / `reader.showReadingProgress`：读取的精确共同模式（补强）
+
+这是同一设置解码函数内的两个独立 Bool 读取，且各自有缺省值 `true`，不是仅有字符串存在：
+
+- status key 的短字符串引用在 `0x1001cd62c..63c` 形成，随后 `0x1001cd644 ldr x1,[x25,#0xf98]`、`0x1001cd648 mov x0,x28`、`0x1001cd64c mov x2,x21`、`0x1001cd650 bl 0x100976964` 发送 getter；`0x1001cd6bc tbz w0,#0,0x1001cd6e0` 判 cast 成功，成功取 `0x1001cd6c0 ldrb w8,[sp,#0x70]`，失败/缺值 `0x1001cd6e0 mov w8,#1`，并在 `0x1001cd6e4 str w8,[sp,#0x38]` 保存。
+- progress key 的短字符串引用在 `0x1001cd770..780` 形成；getter 发送是 `0x1001cd788..794`；成功值读取 `0x1001cd804 ldrb w8,[sp,#0x70]`，失败/缺值 `0x1001cd824 mov w8,#1`，在 `0x1001cd828 str w8,[sp,#0x34]` 保存。
+- 上述寄存器与分支只证明设置容器的取值、Any→Bool 转换以及默认 true；保存栈槽后如何流到状态栏/进度 UI、是否参与分页或三签名，仍为**未证实**。检索范围：`0x1001cd62c..828`；未从该块看到 `PageCurlPageController.absoluteStartOffset/pageID` load 或百分比计算。
+
+## 10. 卷曲 Coordinator：一段可复核的尺寸变更门控，但与 `isInteracting/isTapLocked` 不可混同
+
+函数 `0x10042a148` 内存在尺寸状态门控：
+
+- `0x10042a868 ldr x8,[x24,#0x948]; 0x10042a86c ldrb w8,[x21,x8]; 0x10042a870 cmp w8,#1; 0x10042a874 b.ne 0x10042a94c`，随后要求 `d10>0` 和 `d11>0`（`0x10042a878..884`）。
+- `0x10042a888 ldr x8,[x25,#0x950]; 0x10042a88c add x8,x21,x8` 取该对象某个两 Double 字段；`0x10042a890..8a4` 比较旧值与 d10/d11；不同时 `0x10042a8a8 stp d10,d11,[x8]` 写回。
+- 此后 `0x10042a8b0..920` 拷贝一大块状态到栈，再以 `d10/d11` 调 `0x1001dd554`（`0x10042a920..92c`）。
+
+**边界**：metadata 槽 `0x100b7f948/950` 在本轮没有映射回 `0x100aaa120` 的具体 field ordinal；故不能称前一个 Bool 是 `isInteracting` 或 `isTapLocked`，也不能称这对 Double 就是 `canvasSize`。它只证明某 Coordinator-like 对象具有“启用标志 + 正尺寸 + 变化才重建”的控制流；同样不是 prepared 字典填充、pendingColdTurn、跨章、或 TXT 分页的证据。
+
+## 最终未闭合项与检索边界
+
+1. **三签名**：未证实写/读/字符串格式/比较后动作。已扫 class/field descriptor、`0x10039f000..0x1003e0000` 的候选区域及上列函数；下一步必须从运行期 metadata 初始化结果恢复 `fieldOffsetVector` 的实际 offset，再做 `[object+offset]` xref。
+2. **缓存**：key（含不含 styleSignature）、keys 容器、容量/LRU、磁盘路径/格式、generations 比较均未证实；已扫 type/field descriptor、`0x100230ab8..10023184c` 与 cstring 中 CachedPageRanges/缓存路径候选，未获得字段访问归属。
+3. **TXT `.pageCurl`**：只证实 app 中有 UIPageViewController alloc/init 且三处 style 来自寄存器/查表而非立即数 1；未证实 TXT Coordinator 使用任何一处，因而未证实 TXT 使用 `.pageCurl`。
+4. **卷曲状态机/跨章**：prepared 字典的精确类型已证实；`isTapLocked/isInteracting` 写清、字典填充、pendingColdTurn 转移、chapterStartOffset 消费及前后章路径均未证实。
+5. **边距/首行与进度**：path 在 `0x100245500..518` 是 `(0,0,width,height)` 无 inset；设置读取、status/progress 默认 true 已证实；但 `canvasSize/baseOffset/textFrame` 的 field 访问、实际 inset/首行样式来源、pageID/absoluteStartOffset 的读取及页码→百分比公式仍未证实。
