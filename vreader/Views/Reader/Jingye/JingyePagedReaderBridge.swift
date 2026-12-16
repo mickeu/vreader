@@ -436,14 +436,14 @@ final class JingyePagedReaderController: UIViewController {
         let current = livePageIndex()
         let target = current + delta
         guard target >= 0, target < source.pageCount else {
-            let name: Notification.Name = delta > 0 ? .readerNextPage : .readerPreviousPage
-            NotificationCenter.default.post(name: name, object: nil)
+            reportScrollBoundary(delta)
             return
         }
+        // `seatScrollPager` reports the page it actually seats. Reporting the
+        // requested one here claimed a page was on screen while the seat was
+        // still queued for the next runloop — and the next tap could replace
+        // it, leaving the saved offset pointing at a page never shown.
         seatScrollPager(at: target)
-        pendingPage = target
-        onPageChanged?(target)
-        if let offset = currentDocumentOffset() { onOffsetChanged?(offset) }
     }
 
     private func seatScrollPager(at page: Int) {
@@ -458,6 +458,10 @@ final class JingyePagedReaderController: UIViewController {
             return
         }
         scrollFlushing = true
+        // A programmatic swap ends any drag it interrupted. Leaving the flag
+        // up would swallow every side tap until a drag happened to end a
+        // transition that no longer exists.
+        scrollTransitionActive = false
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -480,9 +484,30 @@ final class JingyePagedReaderController: UIViewController {
         curlHost.removeFromParent()
         pageSource?.removeFromSuperview()
         pageSource = nil
+        scrollPager?.dataSource = nil
+        scrollPager?.delegate = nil
         scrollPager?.view.removeFromSuperview()
         scrollPager?.removeFromParent()
         scrollPager = nil
+        pendingScrollSeat = nil
+        scrollFlushing = false
+        scrollTransitionActive = false
+    }
+
+    /// One report per turn: `UIPageViewController` asks for the neighbour
+    /// repeatedly while a finger sits at the edge.
+    private var scrollBoundaryFired = false
+
+    private func reportScrollBoundary(_ direction: Int) {
+        guard !scrollBoundaryFired else { return }
+        scrollBoundaryFired = true
+        DispatchQueue.main.async { [weak self] in
+            self?.scrollBoundaryFired = false
+        }
+        NotificationCenter.default.post(
+            name: direction > 0 ? .readerNextPage : .readerPreviousPage,
+            object: nil
+        )
     }
 }
 
@@ -491,7 +516,11 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        guard let source = pageSource, let index = index(of: viewController), index > 0 else { return nil }
+        guard let source = pageSource, let index = index(of: viewController) else { return nil }
+        guard index > 0 else {
+            reportScrollBoundary(-1)
+            return nil
+        }
         return source.makePage(at: index - 1)
     }
 
@@ -499,8 +528,13 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        guard let source = pageSource, let index = index(of: viewController),
-              index + 1 < source.pageCount else { return nil }
+        // A reader dragging past the last page is asking for the next
+        // chapter; a controller whose page cannot be resolved is not.
+        guard let source = pageSource, let index = index(of: viewController) else { return nil }
+        guard index + 1 < source.pageCount else {
+            reportScrollBoundary(+1)
+            return nil
+        }
         return source.makePage(at: index + 1)
     }
 
