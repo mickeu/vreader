@@ -466,6 +466,11 @@ final class JingyePagedReaderController: UIViewController {
         // up would swallow every side tap until a drag happened to end a
         // transition that no longer exists.
         scrollTransitionActive = false
+        // The seat IS the new page. Leaving `pendingPage` on the old number
+        // let the next `apply` — a theme change, a progress write, any
+        // SwiftUI refresh still carrying the pre-seat binding — compare
+        // against a stale value and seat the reader back.
+        pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -505,13 +510,16 @@ final class JingyePagedReaderController: UIViewController {
     private func reportScrollBoundary(_ direction: Int) {
         guard !scrollBoundaryFired else { return }
         scrollBoundaryFired = true
+        // Posted on the next turn, like the EPUB controller: a listener that
+        // swaps the pager's content synchronously would be doing it inside a
+        // `UIPageViewController` data source callback.
         DispatchQueue.main.async { [weak self] in
             self?.scrollBoundaryFired = false
+            NotificationCenter.default.post(
+                name: direction > 0 ? .readerNextPage : .readerPreviousPage,
+                object: nil
+            )
         }
-        NotificationCenter.default.post(
-            name: direction > 0 ? .readerNextPage : .readerPreviousPage,
-            object: nil
-        )
     }
 }
 
