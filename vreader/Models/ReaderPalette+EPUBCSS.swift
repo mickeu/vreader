@@ -314,7 +314,7 @@ extension ReaderPalette {
         let serifStack = ReaderTypography.cssFontStack(for: .sourceSerif4)
         return """
         :is(body, .vreader-chapter-content) > p:first-of-type::first-letter, \
-        :is(body, .vreader-chapter-content) > :is(section, div, article):not(.toc):not(.copyright):not(.epigraph) > p:first-of-type::first-letter { \
+        :is(body, .vreader-chapter-content) > :is(section, div, article):first-of-type:not(.toc):not(.copyright):not(.epigraph) > p:first-of-type::first-letter { \
           font-family: \(serifStack) !important; \
           font-size: \(ChapterStartTypography.dropCapCSSFontSizeEm) !important; \
           font-weight: 600 !important; \
