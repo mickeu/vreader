@@ -379,6 +379,18 @@ final class JingyeEPUBReaderController: UIViewController {
         // worth of WebContent processes alive.
         source?.evictAll()
         source = nil
+        // Cut the data source off before the source goes away: a pager still
+        // holding it would keep asking for pages and, with `source == nil`,
+        // read a torn-down state as "past the start".
+        scrollPager?.dataSource = nil
+        scrollPager?.delegate = nil
+        scrollPager?.view.removeFromSuperview()
+        scrollPager?.removeFromParent()
+        scrollPager = nil
+        pendingScrollSeat = nil
+        scrollFlushing = false
+        scrollTransitionActive = false
+        pendingLastPageChapter = nil
         host.tearDown()
         host.willMove(toParent: nil)
         host.view.removeFromSuperview()
@@ -623,7 +635,12 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        guard let source, let index = pageIndexOf(viewController), index > 0 else {
+        // Only a reader at the very first page is asking for the chapter
+        // before. A controller whose page cannot be resolved (a torn-down
+        // pager, a wrapper UIKit handed back) must not be read as "past the
+        // start" — that fired a chapter change out of nothing.
+        guard let source, let index = pageIndexOf(viewController) else { return nil }
+        guard index > 0 else {
             reportScrollBoundary(-1)
             return nil
         }
@@ -634,8 +651,8 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        guard let source, let index = pageIndexOf(viewController),
-              index + 1 < source.pageCount else {
+        guard let source, let index = pageIndexOf(viewController) else { return nil }
+        guard index + 1 < source.pageCount else {
             reportScrollBoundary(+1)
             return nil
         }
