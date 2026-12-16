@@ -795,7 +795,12 @@ final class TXTReaderViewModel {
         let savedLocator = try? await positionStore.loadPosition(
             bookFingerprintKey: bookFingerprintKey
         )
-        guard myGeneration == openGeneration else { return }
+        guard myGeneration == openGeneration else {
+            // A newer open took over. It set `isLoading` for itself; this one
+            // must not leave its own flag behind and block the next attempt.
+            isLoading = false
+            return
+        }
         let savedCharOffset = savedLocator?.charOffsetUTF16 ?? 0
         if layout == .paged { pendingSavedLocator = savedLocator }
 
@@ -856,8 +861,15 @@ final class TXTReaderViewModel {
         } catch is CancellationError {
             resetState(); isLoading = false; return
         } catch {
+            // Same teardown as the other two open paths. A service left
+            // "open" here makes every later open answer `alreadyOpen`, which
+            // the reader sees as a file that will not open.
+            DiagLog.write("txt openProgressive FAILED: \(error)")
+            resetState()
+            await txtService.close()
             errorMessage = error.localizedDescription
-            isLoading = false; return
+            isLoading = false
+            return
         }
         guard myGeneration == openGeneration, let window else {
             if myGeneration == openGeneration {
