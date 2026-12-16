@@ -313,8 +313,8 @@ extension ReaderPalette {
     private static func dropCapCSSRule(accent: String) -> String {
         let serifStack = ReaderTypography.cssFontStack(for: .sourceSerif4)
         return """
-        :is(body, .vreader-chapter-content) > p:first-of-type::first-letter, \
-        :is(body, .vreader-chapter-content) > :is(section, div, article):first-of-type > p:first-of-type::first-letter { \
+        :is(body, .vreader-chapter-content) > p:first-of-type:not(.toc):not(.copyright):not(.epigraph)::first-letter, \
+        :is(body, .vreader-chapter-content) > :is(section, div, article):first-of-type:not(.toc):not(.copyright):not(.epigraph) > p:first-of-type::first-letter { \
           font-family: \(serifStack) !important; \
           font-size: \(ChapterStartTypography.dropCapCSSFontSizeEm) !important; \
           font-weight: 600 !important; \
@@ -323,26 +323,6 @@ extension ReaderPalette {
           margin-right: 0.06em !important; \
           margin-top: 0.05em !important; \
           color: \(accent) !important; \
-        }\
-        /* The two selectors above are deliberately simple: iOS 15's WebKit
-           drops a whole rule whose :not() carries a complex argument, which
-           would have taken the drop-cap away entirely. The price is that they
-           also match a title page, an epigraph or a copyright block, so those
-           containers get the drop-cap cancelled back out here — again with
-           plain selectors only. */\
-        .toc > p:first-of-type::first-letter, \
-        .copyright > p:first-of-type::first-letter, \
-        .epigraph > p:first-of-type::first-letter, \
-        .vreader-chapter-content > .toc > p:first-of-type::first-letter, \
-        .vreader-chapter-content > .copyright > p:first-of-type::first-letter, \
-        .vreader-chapter-content > .epigraph > p:first-of-type::first-letter { \
-          font-family: inherit !important; \
-          font-size: inherit !important; \
-          font-weight: inherit !important; \
-          line-height: inherit !important; \
-          float: none !important; \
-          margin: 0 !important; \
-          color: inherit !important; \
         }
         """
     }
