@@ -180,7 +180,22 @@ final class TXTReaderViewModel {
         if openDepth <= 0 {
             openDepth = 0
             isOpening = false
+            runQueuedOpen()
         }
+    }
+
+    /// The newest open that arrived while another was in flight. Only the last
+    /// one matters: the reader has already told us which book they want.
+    private var queuedOpen: (() async -> Void)?
+
+    private func enqueueOpen(_ work: @escaping () async -> Void) {
+        queuedOpen = work
+    }
+
+    private func runQueuedOpen() {
+        guard let work = queuedOpen else { return }
+        queuedOpen = nil
+        Task { @MainActor in await work() }
     }
 
     /// Waits for an in-flight open to finish. Used by callers that must
@@ -539,7 +554,11 @@ final class TXTReaderViewModel {
     /// Falls back to full-text open if chapter-based loading fails.
     func openChapterBased(url: URL) async {
         guard beginOpen() else {
-            DiagLog.write("openChapterBased REFUSED: open already in flight")
+            // The reader asked for a book while another one is still opening.
+            // Dropping the tap leaves them staring at the wrong book; keep the
+            // newest request and run it once the slot frees up.
+            DiagLog.write("openChapterBased QUEUED: open already in flight")
+            enqueueOpen { await self.openChapterBased(url: url) }
             return
         }
         defer { endOpen() }
@@ -794,7 +813,9 @@ final class TXTReaderViewModel {
     /// shows the text until the real index lands.
     func openProgressive(url: URL, layout: EPUBLayoutPreference?) async {
         guard beginOpen() else {
-            DiagLog.write("openProgressive REFUSED: open already in flight")
+            DiagLog.write("openProgressive QUEUED: open already in flight")
+            let layout = layout
+            enqueueOpen { await self.openProgressive(url: url, layout: layout) }
             return
         }
         defer { endOpen() }
