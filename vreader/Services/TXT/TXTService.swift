@@ -85,7 +85,10 @@ actor TXTService: TXTServiceProtocol {
 
         guard openingGeneration == _openingGeneration, _isOpening else {
             // `close()` won while detached decoding was in flight. Do not
-            // resurrect a reader that has already been dismissed.
+            // resurrect a reader that has already been dismissed. Clearing the
+            // flag here keeps this exit self-contained instead of relying on
+            // whoever cancelled us having done it.
+            _isOpening = false
             throw CancellationError()
         }
         _isOpen = true
@@ -273,7 +276,10 @@ actor TXTService: TXTServiceProtocol {
 
         guard openingGeneration == _openingGeneration, _isOpening else {
             // `close()` won while detached decoding was in flight. Do not
-            // resurrect a reader that has already been dismissed.
+            // resurrect a reader that has already been dismissed. Clearing the
+            // flag here keeps this exit self-contained instead of relying on
+            // whoever cancelled us having done it.
+            _isOpening = false
             throw CancellationError()
         }
         _isOpen = true
