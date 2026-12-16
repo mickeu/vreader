@@ -313,7 +313,7 @@ extension ReaderPalette {
     private static func dropCapCSSRule(accent: String) -> String {
         let serifStack = ReaderTypography.cssFontStack(for: .sourceSerif4)
         return """
-        :is(body, .vreader-chapter-content) > p:first-of-type:not(.toc):not(.copyright):not(.epigraph)::first-letter, \
+        :is(body, .vreader-chapter-content) > p:first-of-type::first-letter, \
         :is(body, .vreader-chapter-content) > :is(section, div, article):first-of-type:not(.toc):not(.copyright):not(.epigraph) > p:first-of-type::first-letter { \
           font-family: \(serifStack) !important; \
           font-size: \(ChapterStartTypography.dropCapCSSFontSizeEm) !important; \
