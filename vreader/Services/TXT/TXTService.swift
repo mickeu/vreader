@@ -709,11 +709,16 @@ actor TXTService: TXTServiceProtocol {
         let window = Data(data[lower..<upper])
         guard let prefixText = String(data: prefix, encoding: stringEncoding),
               let windowText = String(data: window, encoding: stringEncoding) else { return nil }
+        // Same paragraph join as the full decode: a window that starts or
+        // ends mid-sentence must merge its boundary lines exactly the way the
+        // whole-file decode would, or the offsets here drift from the index.
+        let joinedPrefix = normalizedParagraphs(prefixText)
+        let joinedWindow = normalizedParagraphs(windowText)
         return PreparedTextWindow(
-            text: windowText,
+            text: joinedWindow,
             encoding: encoding,
             byteCount: Int64(data.count),
-            documentStartUTF16: prefixText.utf16.count
+            documentStartUTF16: joinedPrefix.utf16.count
         )
     }
 
@@ -810,7 +815,106 @@ actor TXTService: TXTServiceProtocol {
     /// Strategy: prefer sample-detection (fast, accurate for CJK), fall back
     /// to `decodeText` only when the sample-suggested encoding fails to decode
     /// (e.g. ambiguous bytes near the sample boundary).
+    /// Rebuilds natural paragraphs from "one sentence per line" TXT sources.
+    ///
+    /// 知轩藏书-style files (and many web-novel dumps) end EVERY sentence with
+    /// a newline and indent each line with two full-width spaces. Rendered
+    /// literally every sentence becomes its own paragraph — the reported
+    /// "一句话分了一段". The reference reader keeps a per-line
+    /// `continuesParagraph` decision and joins the pieces back: a line that
+    /// ends inside an opened quotation, or that does not end in closing
+    /// punctuation, belongs to the paragraph before it.
+    ///
+    /// The chapter index, the search index and the display all decode through
+    /// `decodeForDisplayAndSearch`, so normalizing here keeps every UTF-16
+    /// offset consistent between them (the join happens before any offset is
+    /// recorded). Heading lines are never merged: a new chapter losslessly
+    /// adds zero to the chapter it follows, while a joined heading would
+    /// swallow the chapter title into the prose and break TOC detection.
+    static func normalizedParagraphs(_ text: String) -> String {
+        guard text.contains("\n") else { return text }
+
+        // One regex decides chapter headings, the same rule the TOC uses.
+        var headingRegex: NSRegularExpression?
+        if let rule = TXTTocRuleEngine.detectBestRule(
+            text: text, rules: TXTTocRuleEngine.defaultRules
+        ) {
+            headingRegex = try? NSRegularExpression(
+                pattern: rule.rule, options: [.anchorsMatchLines]
+            )
+        }
+
+        func isHeading(_ line: String) -> Bool {
+            guard let headingRegex else { return false }
+            let range = NSRange(line.startIndex..., in: line)
+            return headingRegex.firstMatch(in: line, range: range) != nil
+        }
+
+        let terminal: Set<Character> = [
+            "。", "！", "？", "!", "?", "…", ".", "”", "」", "』", "）", ")"
+        ]
+
+        func quoteBalance(_ s: String) -> Int {
+            var open = 0
+            for ch in s {
+                switch ch {
+                case "“", "「", "『": open += 1
+                case "”", "」", "』": open -= 1
+                default: break
+                }
+            }
+            return open
+        }
+
+        func continuesParagraph(_ previous: String, _ next: String) -> Bool {
+            let head = previous.trimmingCharacters(in: .whitespacesAndNewlines)
+            if head.isEmpty { return false }
+            // Still inside an opened quotation: the next line is its body.
+            if quoteBalance(head) > 0 { return true }
+            // No closing punctuation: the sentence (and paragraph) ran on.
+            if let last = head.last, !terminal.contains(last) { return true }
+            return false
+        }
+
+        var out: [String] = []
+        var paragraph: String?
+
+        func flush() {
+            if let paragraph { out.append(paragraph) }
+            paragraph = nil
+        }
+
+        for rawLine in text.components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty {
+                flush()
+                out.append("")
+                continue
+            }
+            if isHeading(line) {
+                flush()
+                out.append(rawLine)
+                continue
+            }
+            if let current = paragraph, continuesParagraph(current, line) {
+                // Strip the continuation line's own indent: the joined
+                // paragraph has one indent, at its start.
+                paragraph = current + line
+            } else {
+                flush()
+                paragraph = rawLine
+            }
+        }
+        flush()
+        return out.joined(separator: "\n")
+    }
+
     static func decodeForDisplayAndSearch(_ data: Data) -> (String, String)? {
+        guard let decoded = rawDecodeForDisplayAndSearch(data) else { return nil }
+        return (normalizedParagraphs(decoded.0), decoded.1)
+    }
+
+    static func rawDecodeForDisplayAndSearch(_ data: Data) -> (String, String)? {
         if data.isEmpty { return ("", "UTF-8") }
 
         // Strict passes first. CP1252/Latin-1 accept every byte sequence, so a

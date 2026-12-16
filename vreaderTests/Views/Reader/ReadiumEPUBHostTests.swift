@@ -22,19 +22,6 @@ struct ReadiumEPUBHostTests {
 
     // MARK: - Dispatch routing (pure, flag + layout — feature #85 approach C)
 
-    @Test(arguments: [EPUBLayoutPreference.paged, .scroll])
-    func routeEPUB_flagOff_isLegacyWKWebView(layout: EPUBLayoutPreference) {
-        #expect(ReaderEngine.routeEPUB(readiumFlagEnabled: false, layout: layout) == .epubWKWebView)
-    }
-
-    @Test func routeEPUB_flagOn_paged_isReadium() {
-        #expect(ReaderEngine.routeEPUB(readiumFlagEnabled: true, layout: .paged) == .epubReadium)
-    }
-
-    @Test func routeEPUB_flagOn_scroll_isLegacyForSeamlessStitch() {
-        #expect(ReaderEngine.routeEPUB(readiumFlagEnabled: true, layout: .scroll) == .epubWKWebView)
-    }
-
     /// `resolve(format:)` stays the pure format→default-engine map (the flag
     /// branch lives in the dispatcher, NOT here) — EPUB still resolves to the
     /// legacy engine so a flag-unaware caller gets today's behavior.

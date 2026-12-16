@@ -40,9 +40,6 @@ final class JingyeEPUBPageView: UIView {
     private let css: String
     let pageIndex: Int
     private let web: WKWebView
-    /// True once the layout pass has handed gestures over. Re-checked
-    /// whenever a navigation finishes, which is when WebKit rebuilds them.
-    private var webHandoverVerified = false
     /// The document is in the web view. Columns cannot be re-cut before it is.
     private var loadedDocument = false
     private var geometry: EPUBColumnGeometry
@@ -149,10 +146,11 @@ final class JingyeEPUBPageView: UIView {
         // enters the window, finishes loading and recovers its process. One
         // pass at init and one at didFinish is not enough: the swipe lost the
         // curl again whenever a later one appeared.
-        if !webHandoverVerified {
-            webViewGestureShouldYield()
-            webHandoverVerified = true
-        }
+        // Every pass, not once: WebKit keeps adding and re-enabling recognisers
+        // as the page enters the window, finishes loading and recovers its
+        // process. One pass at init lost the curl again whenever a late one
+        // appeared. The walk is a handful of subviews, cheap per layout.
+        webViewGestureShouldYield()
         guard bounds.width > 1, bounds.height > 1 else { return }
         // A column is exactly the page. The web view is not wider than one
         // column here: the page IS one column, and scrolling inside it selects
@@ -449,7 +447,6 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             // are not the set that ends up competing with the curl. Re-run the
             // hand-over once the page has actually loaded.
             guard !self.stopped else { return }
-            self.webHandoverVerified = false
             self.loadedDocument = true
             self.webViewGestureShouldYield()
             self.refreshColumns()
@@ -469,16 +466,17 @@ extension JingyeEPUBPageView: UIGestureRecognizerDelegate {
     func webViewGestureShouldYield() {
         web.scrollView.panGestureRecognizer.isEnabled = false
         web.scrollView.isScrollEnabled = false
-        // WebKit adds its own driver pan (and more) after the view is built.
-        // Disabling only what exists at init left the late ones free to eat
-        // every swipe, so the curl had nothing to follow.
-        for recognizer in web.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
+        // WebKit adds its own driver pans (and more) after the view is built,
+        // and nests them: the scroll view's pan, the content view's selection
+        // drag, others one level deeper. A shallow pass left those free to
+        // eat the curl's swipe, so walk the whole subtree.
+        disablePans(in: web)
+    }
+
+    private func disablePans(in root: UIView) {
+        for recognizer in root.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
             recognizer.isEnabled = false
         }
-        for view in web.scrollView.subviews {
-            for recognizer in view.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
-                recognizer.isEnabled = false
-            }
-        }
+        for sub in root.subviews { disablePans(in: sub) }
     }
 }
