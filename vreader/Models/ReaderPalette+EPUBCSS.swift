@@ -76,21 +76,14 @@ extension ReaderPalette {
         let fontStack = ReaderTypography.cssFontStack(for: fontFamily)
 
         // Feature #68 (+ bug #331): chapter-start drop-cap.
-        // `:is(body, .vreader-chapter-content) > p:first-of-type` (child
-        // combinator under either parent) targets the first top-level <p>
-        // of a chapter in BOTH the paged shape (body > p) and the #71
-        // continuous-scroll stitch, where the chapter body is wrapped in
-        // <div class="vreader-chapter-content"> inside the spine <section>.
-        // A book that wraps its chapter in <section>/<div>/<article> — the
-        // common shape — puts its first <p> one level deeper. The first arm
-        // covers exactly one wrapper, and `:first-of-type` on the wrapper
-        // keeps it to ONE per chapter: matching every wrapper's first
-        // paragraph reddened the title page, the epigraph and the body all at
-        // once. Non-prose containers are excluded by the `:not` arm. A book
-        // nested two wrappers deep still gets no drop-cap, which is the
-        // harmless direction. `accent` is the theme's oxblood
-        // token, already computed above. The book's own <h1>..<h6> rule is
-        // untouched — no VReader heading is injected (no duplicate).
+        // The selector keys off `.vreader-dropcap`, a class the page's
+        // injected script puts on the chapter's first prose paragraph. It is
+        // marked in the DOM rather than matched with CSS because the shapes
+        // that defeated every selector are real: `<section class="toc">`
+        // before the body (later siblings are no `:first-of-type`), two
+        // sibling wrappers (a descendant selector reddens both), `<div
+        // class="para">` per paragraph (every one of them). One mark, one
+        // paragraph, no cascade to fight.
         let dropCapRule = Self.dropCapCSSRule(accent: accent)
 
         // The style-id is "vreader-theme" (not "-v2") because
@@ -313,8 +306,7 @@ extension ReaderPalette {
     private static func dropCapCSSRule(accent: String) -> String {
         let serifStack = ReaderTypography.cssFontStack(for: .sourceSerif4)
         return """
-        :is(body, .vreader-chapter-content) > p:first-of-type::first-letter, \
-        :is(body, .vreader-chapter-content) > :is(section, div, article):first-of-type:not(.toc):not(.copyright):not(.epigraph) > p:first-of-type::first-letter { \
+        .vreader-dropcap::first-letter { \
           font-family: \(serifStack) !important; \
           font-size: \(ChapterStartTypography.dropCapCSSFontSizeEm) !important; \
           font-weight: 600 !important; \

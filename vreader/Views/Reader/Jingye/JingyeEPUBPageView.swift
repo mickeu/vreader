@@ -292,6 +292,37 @@ final class JingyeEPUBPageView: UIView {
             document.head.appendChild(theme);
           }
           theme.textContent = \(Self.jsString(css));
+          // Pick the chapter's ONE prose container and tag it. CSS cannot
+          // express "the first body block that is not the toc/epigraph" —
+          // :first-of-type counts by tag and skips past a toc <section> to
+          // nothing, while a bare descendant selector reddens every wrapper.
+          // Doing it here, once per document, is exact.
+          (function () {
+            var old = document.querySelector('.vreader-dropcap');
+            if (old) old.classList.remove('vreader-dropcap');
+            var skip = { TOC: 1, COPYRIGHT: 1, EPIGRAPH: 1, NAV: 1 };
+            var body = document.body;
+            if (!body) return;
+            function firstProse(node) {
+              var kids = node.children;
+              for (var i = 0; i < kids.length; i++) {
+                var el = kids[i];
+                var tag = el.tagName.toUpperCase();
+                if (tag === 'P') return el;
+                if (skip[tag]) continue;
+                if (el.classList && (el.classList.contains('toc') ||
+                    el.classList.contains('copyright') ||
+                    el.classList.contains('epigraph'))) continue;
+                if (/^(SECTION|DIV|ARTICLE)$/.test(tag)) {
+                  var inner = firstProse(el);
+                  if (inner) return inner;
+                }
+              }
+              return null;
+            }
+            var target = firstProse(body);
+            if (target) target.classList.add('vreader-dropcap');
+          })();
           // The step between column STARTS, not the page width: the scroll
           // arithmetic and the measurement must agree on this number. A
           // column's content box is `column` wide and the gap after it is
