@@ -175,8 +175,13 @@ final class JingyePagedReaderController: UIViewController {
         self.config = config
         pendingPage = page
         if self.isCurl != isCurl {
+            // Read the anchor while `isCurl` still names the pager on screen.
+            // After the flip `livePageIndex` would ask the other one — which
+            // has been frozen since the last switch — and a slide->curl swap
+            // sent the reader back to an old page (解 page 1 on a fresh launch).
+            let anchor = livePageIndex()
             self.isCurl = isCurl
-            installPager()
+            installPager(anchor: anchor)
         }
         let signature = reflowSignature(of: config, page: page)
         let textChanged = !textIsCurrent(attributed)
@@ -273,11 +278,10 @@ final class JingyePagedReaderController: UIViewController {
 
     // MARK: - Pager swap
 
-    private func installPager() {
+    private func installPager(anchor: Int) {
         // Keep the page the reader is actually on. SwiftUI's binding can still
         // hold the previous index when a style switch arrives, and re-seating
         // from it threw the reader back a page ("it bounces after switching").
-        let anchor = livePageIndex()
         pendingPage = anchor
         if isCurl {
             scrollPager?.view.removeFromSuperview()

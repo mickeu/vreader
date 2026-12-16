@@ -148,6 +148,13 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         return (cell.chapter, cell.page, max(pageCounts[cell.chapter] ?? 1, 1))
     }
 
+    /// True once the chapter's real page count has been measured. Before
+    /// that every chapter pretends to be one page.
+    func isMeasured(_ chapter: Int) -> Bool {
+        guard chapter >= 0, chapter < pageCounts.count else { return false }
+        return pageCounts[chapter] != nil
+    }
+
     func pageCountInChapter(_ chapter: Int) -> Int {
         guard chapter >= 0, chapter < pageCounts.count else { return 1 }
         return max(pageCounts[chapter] ?? 1, 1)
@@ -169,9 +176,16 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         return cells[index] == anchor
     }
 
-    /// Flat index of a chapter/page pair in the CURRENT list.
+    /// Flat index of a chapter/page pair in the CURRENT list. A page that the
+    /// list no longer holds (a reflow with fewer pages than the old count)
+    /// clamps to the nearest page of that chapter — never to 0, which is the
+    /// first page of the whole book and would throw the reader out of the
+    /// chapter they were reading.
     func index(of ref: JingyeEPUBPageRef) -> Int {
-        cells.firstIndex(of: ref) ?? 0
+        if let i = cells.firstIndex(of: ref) { return i }
+        let chapter = min(max(ref.chapter, 0), max(chapters.count - 1, 0))
+        let page = min(max(ref.page, 0), max(pageCountInChapter(chapter) - 1, 0))
+        return cells.firstIndex(of: JingyeEPUBPageRef(chapter: chapter, page: page)) ?? 0
     }
 
     /// Keeps only the pages around `index`. Each page owns a WKWebView, so an

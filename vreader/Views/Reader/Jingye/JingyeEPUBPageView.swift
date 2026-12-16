@@ -174,8 +174,11 @@ final class JingyeEPUBPageView: UIView {
     ///
     /// Walks the text with a `Range`, so a node that spans a column boundary
     /// is measured character by character rather than being counted whole.
-    func chapterOffset(_ completion: @escaping (Double) -> Void) {
-        guard geometry.isMeasurable else { completion(0); return }
+    /// Reports the chapter-relative progress of the first character on this
+    /// page, or nil when the page has not laid out yet (a zero-size page must
+    /// not be read as "at the very start of the chapter").
+    func chapterOffset(_ completion: @escaping (Double?) -> Void) {
+        guard geometry.isMeasurable else { completion(nil); return }
         let probe = """
         (function () {
           var root = document.body;
@@ -213,7 +216,7 @@ final class JingyeEPUBPageView: UIView {
         })();
         """
         web.evaluateJavaScript(probe) { value, _ in
-            completion((value as? NSNumber)?.doubleValue ?? 0)
+            completion((value as? NSNumber)?.doubleValue)
         }
     }
 

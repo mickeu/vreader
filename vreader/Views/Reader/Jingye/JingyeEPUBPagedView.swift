@@ -108,6 +108,13 @@ final class JingyeEPUBReaderController: UIViewController {
     private var isCurl = true
     private var scrollPager: UIPageViewController?
     private var scrollTap: ReaderPagingTapGestureRecognizer?
+    /// A slide-pager transition is running; a side tap must not swap its
+    /// controllers under it (the text reader has the same gate).
+    private var scrollTransitionActive = false
+    private lazy var scrollGestureDelegate = SimultaneousGestureDelegate()
+    /// Chapter whose real last page is still owed (it had no measured count
+    /// when the reader asked to go back into it).
+    private var pendingLastPageChapter: Int?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -132,9 +139,12 @@ final class JingyeEPUBReaderController: UIViewController {
         // `configure` already recorded which pager the setting asks for, so a
         // slide-mode reader never reaches the `isCurl != self.isCurl` change
         // check in `apply` — the scroll pager would never be installed and an
-        // EPUB set to 平移 still ran the curl.
+        // EPUB set to 平移 still ran the curl. Only the pager is created here:
+        // the view has no size yet, so seating a page now would build one at
+        // zero bounds (a second WebView for the same page once layout lands).
         if !isCurl {
-            installPager()
+            host.view.isHidden = true
+            installScrollPagerIfNeeded()
         }
     }
 
@@ -238,8 +248,14 @@ final class JingyeEPUBReaderController: UIViewController {
             return
         }
         needsInitialBind = false
-        host.bind(source: source, index: source.index(of: source.anchor))
-        report(source.index(of: source.anchor))
+        let index = source.index(of: source.anchor)
+        if isCurl {
+            host.bind(source: source, index: index)
+        } else {
+            installScrollPagerIfNeeded()
+            seatScrollPager(at: index)
+        }
+        report(index)
         if let displaced, displaced !== source {
             // Next turn: `bind` installs the new controller synchronously, and
             // stopping a page UIKit still holds would blank it.
@@ -256,8 +272,11 @@ final class JingyeEPUBReaderController: UIViewController {
         isCurl: Bool
     ) {
         if isCurl != self.isCurl {
+            // Same rule as the text pager: take the anchor from the pager that
+            // is on screen BEFORE `isCurl` flips to name the other one.
+            let anchor = livePageIndex()
             self.isCurl = isCurl
-            installPager()
+            installPager(anchor: anchor)
         }
         let cssChanged = css != self.css
         let marginChanged = pageMargin != self.pageMargin
@@ -303,8 +322,18 @@ final class JingyeEPUBReaderController: UIViewController {
         replacement.insets = currentInsets
         source = replacement
         // A stylesheet/margin swap re-cuts every column; it must go through the
-        // queue like any other re-measure, or it can land mid-curl.
-        host.rebind(source: replacement, index: replacement.index(of: replacement.anchor))
+        // queue like any other re-measure, or it can land mid-curl. And in
+        // slide mode the visible pager is the scroll one — seating the hidden
+        // curl host there left the page on screen showing the OLD list while
+        // its views were stopped below: a blank sheet until something else
+        // happened to re-measure.
+        let index = replacement.index(of: replacement.anchor)
+        if isCurl {
+            host.rebind(source: replacement, index: index)
+        } else {
+            installScrollPagerIfNeeded()
+            seatScrollPager(at: index)
+        }
         // The rebuilt list renders the new stylesheet; the old pages still
         // hold the previous one and their own WebContent processes. They are
         // unreachable from the pager now, so stopping them is safe. Deferred
@@ -315,6 +344,15 @@ final class JingyeEPUBReaderController: UIViewController {
 
     func jump(toChapter chapter: Int, progression: Double) {
         guard let source, chapter >= 0, chapter < source.chapters.count else { return }
+        // A chapter that has not been measured yet pretends to be one page, so
+        // "the last page of the previous chapter" would land on its first.
+        // Remember the ask and take the real last page once it is measured.
+        if progression >= 1, !source.isMeasured(chapter) {
+            pendingLastPageChapter = chapter
+            jump(toChapter: chapter, progression: 0)
+            return
+        }
+        pendingLastPageChapter = nil
         let pages = max(source.pageCountInChapter(chapter), 1)
         let page = min(max(Int(progression * Double(pages)), 0), pages - 1)
         let index = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: page))
@@ -347,8 +385,7 @@ final class JingyeEPUBReaderController: UIViewController {
 
     /// Swaps the pager for the selected turn style, keeping the page the
     /// reader is actually on — a setting change must not move them.
-    private func installPager() {
-        let anchor = livePageIndex()
+    private func installPager(anchor: Int) {
         if isCurl {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
@@ -377,7 +414,14 @@ final class JingyeEPUBReaderController: UIViewController {
     /// one page, or — at a chapter edge — report the boundary so the owner
     /// loads the neighbouring spine item.
     @objc private func handleScrollTap(_ gesture: ReaderPagingTapGestureRecognizer) {
-        guard gesture.state == .ended, !isCurl else { return }
+        // A drag the pager is still animating owns the page: a tap landing on
+        // top of it would swap the controller mid-transition and then let
+        // `didFinishAnimating` report a different page straight after.
+        guard gesture.state == .ended, !isCurl, !scrollTransitionActive else { return }
+        if let pan = scrollPager?.view.gestureRecognizers?.first(where: { $0 is UIPanGestureRecognizer }),
+           pan.state == .began || pan.state == .changed {
+            return
+        }
         let point = gesture.location(in: view)
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
@@ -430,6 +474,7 @@ final class JingyeEPUBReaderController: UIViewController {
             let tap = ReaderPagingTapGestureRecognizer(
                 target: self, action: #selector(JingyeEPUBReaderController.handleScrollTap(_:))
             )
+            tap.delegate = scrollGestureDelegate
             view.addGestureRecognizer(tap)
             scrollTap = tap
         }
@@ -467,6 +512,21 @@ final class JingyeEPUBReaderController: UIViewController {
 
     private func rebind() {
         guard let source, view.bounds.width > 1 else { return }
+        // The chapter the reader went back into has now been measured: take
+        // its real last page instead of the placeholder page 0.
+        if let chapter = pendingLastPageChapter, source.isMeasured(chapter) {
+            pendingLastPageChapter = nil
+            let last = source.pageCountInChapter(chapter) - 1
+            let index = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: last))
+            source.setAnchor(index: index)
+            if isCurl {
+                host.rebind(source: source, index: index)
+            } else {
+                seatScrollPager(at: index)
+            }
+            report(index)
+            return
+        }
         if !isCurl {
             // A chapter measured itself; the slide pager is showing pages from
             // the list that just changed under it.
@@ -521,7 +581,7 @@ final class JingyeEPUBReaderController: UIViewController {
         if let view = source.pageView(at: index) {
             view.chapterOffset { [weak self] progress in
                 guard let self, self.source === source,
-                      source.isAnchor(index) else { return }
+                      source.isAnchor(index), let progress else { return }
                 self.textProgress = progress
             }
         } else {
@@ -556,10 +616,18 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
 
     func pageViewController(
         _ pageViewController: UIPageViewController,
+        willTransitionTo pendingViewControllers: [UIViewController]
+    ) {
+        scrollTransitionActive = true
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
         didFinishAnimating finished: Bool,
         previousViewControllers: [UIViewController],
         transitionCompleted completed: Bool
     ) {
+        scrollTransitionActive = false
         guard completed,
               let visible = pageViewController.viewControllers?.first,
               let index = pageIndexOf(visible) else { return }
