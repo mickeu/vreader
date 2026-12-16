@@ -40,6 +40,11 @@ final class JingyeEPUBPageView: UIView {
     private let css: String
     let pageIndex: Int
     private let web: WKWebView
+    /// True once the layout pass has handed gestures over. Re-checked
+    /// whenever a navigation finishes, which is when WebKit rebuilds them.
+    private var webHandoverVerified = false
+    /// The document is in the web view. Columns cannot be re-cut before it is.
+    private var loadedDocument = false
     private var geometry: EPUBColumnGeometry
     private var loaded = false
     private var reportedPages: Int = 0
@@ -461,12 +466,6 @@ extension JingyeEPUBPageView: UIGestureRecognizerDelegate {
     /// wins by default — the page-curl pan never began, so a swipe did nothing.
     /// The web view is not scrollable here (paging is CSS columns plus a
     /// scripted scroll), so its recognisers only ever steal gestures.
-    /// True once the layout pass has handed gestures over. Re-checked
-    /// whenever a navigation finishes, which is when WebKit rebuilds them.
-    private var webHandoverVerified = false
-    /// The document is in the web view. Columns cannot be re-cut before it is.
-    private var loadedDocument = false
-
     func webViewGestureShouldYield() {
         web.scrollView.panGestureRecognizer.isEnabled = false
         web.scrollView.isScrollEnabled = false
