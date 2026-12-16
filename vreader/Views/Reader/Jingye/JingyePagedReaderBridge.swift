@@ -514,11 +514,15 @@ final class JingyePagedReaderController: UIViewController {
         // swaps the pager's content synchronously would be doing it inside a
         // `UIPageViewController` data source callback.
         DispatchQueue.main.async { [weak self] in
-            self?.scrollBoundaryFired = false
             NotificationCenter.default.post(
                 name: direction > 0 ? .readerNextPage : .readerPreviousPage,
                 object: nil
             )
+            // Released only after the post returns. A listener that swaps the
+            // chapter does it synchronously inside this call, and the old
+            // pager can still ask for its neighbour while that happens — with
+            // the flag already down it would post a second chapter change.
+            self?.scrollBoundaryFired = false
         }
     }
 }

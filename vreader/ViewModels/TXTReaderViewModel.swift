@@ -859,12 +859,16 @@ final class TXTReaderViewModel {
                 )
             }.value
         } catch is CancellationError {
+            guard myGeneration == openGeneration else { return }
             resetState(); isLoading = false; return
         } catch {
             // Same teardown as the other two open paths. A service left
             // "open" here makes every later open answer `alreadyOpen`, which
             // the reader sees as a file that will not open.
             DiagLog.write("txt openProgressive FAILED: \(error)")
+            // A newer open owns the state now; tearing it down here would
+            // wipe a book that opened after this attempt was already gone.
+            guard myGeneration == openGeneration else { return }
             resetState()
             await txtService.close()
             errorMessage = error.localizedDescription
