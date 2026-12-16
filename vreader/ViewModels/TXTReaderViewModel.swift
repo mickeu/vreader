@@ -1250,26 +1250,32 @@ final class TXTReaderViewModel {
             let text = try await loader.loadChapter(chapter)
             currentChapterIdx = index; currentChapterText = text; textContent = text
             currentChapterLocalUTF16 = 0 // Start at top of new chapter
+            var landingClamped = 0
             if let landing = landingLocalUTF16 {
                 let length = text.utf16.count
-                let clamped = length > 0 ? min(max(landing, 0), length - 1) : 0
-                currentChapterLocalUTF16 = clamped
-                pendingPagedJumpOffset = clamped
+                landingClamped = length > 0 ? min(max(landing, 0), length - 1) : 0
+                currentChapterLocalUTF16 = landingClamped
+                pendingPagedJumpOffset = landingClamped
                 pendingPagedJumpToken &+= 1
             }
-            // Use globalStartUTF16 only if populated; otherwise estimate from byte ratio
+            // Use globalStartUTF16 only if populated; otherwise estimate from byte ratio.
+            // The landing offset is INSIDE the chapter: the document offset has
+            // to carry it too, or the locator broadcast below says "chapter
+            // start" while the surface lands mid-chapter.
+            let chapterStart: Int
             if chapter.globalStartUTF16 >= 0 {
-                currentOffsetUTF16 = chapter.globalStartUTF16
+                chapterStart = chapter.globalStartUTF16
             } else {
                 // Estimate: byte position × average chars/byte ratio
                 let totalBytes = chIdx.totalBytes
                 let totalUTF16 = totalTextLengthUTF16
                 if totalBytes > 0, totalUTF16 > 0 {
-                    currentOffsetUTF16 = Int(Double(chapter.startByte) / Double(totalBytes) * Double(totalUTF16))
+                    chapterStart = Int(Double(chapter.startByte) / Double(totalBytes) * Double(totalUTF16))
                 } else {
-                    currentOffsetUTF16 = 0
+                    chapterStart = 0
                 }
             }
+            currentOffsetUTF16 = chapterStart + landingClamped
             // Bug #164 (round-1 audit fix): chapter nav writes
             // `currentOffsetUTF16` directly without going through
             // `updateScrollPosition`, so without an explicit post AI/TTS

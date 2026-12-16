@@ -287,8 +287,12 @@ final class JingyePagedReaderController: UIViewController {
         // last page.
         var landedToken: Int?
         if let offset = pendingJumpOffset {
-            pendingPage = source.pageIndex(forDocumentOffset: offset)
-            landedToken = pendingJumpToken
+            // Only a request that carries a token may be consumed — the token
+            // is what the container matches on to clear its pending request.
+            if let token = pendingJumpToken {
+                pendingPage = source.pageIndex(forDocumentOffset: offset)
+                landedToken = token
+            }
             pendingJumpOffset = nil
             pendingJumpToken = nil
         }
