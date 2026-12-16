@@ -106,6 +106,14 @@ final class JingyeEPUBPageView: UIView {
         // page layout is the shrink-and-flash on every turn. The paper colour
         // is the page's own background, so a hidden web view is a blank page.
         web.isHidden = true
+        // ...but never leave it hidden for good: a script error, a dead
+        // WebContent process or a load that never finishes would otherwise be
+        // a book that never appears.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            guard let self, !self.stopped, self.web.isHidden else { return }
+            DiagLog.write("epub page ch=\(self.pageIndex) reveal timeout")
+            self.web.isHidden = false
+        }
         addSubview(web)
         // The page is paged by the CSS columns and by `scrollTo`, never by the
         // web view's own scroll: leaving its pan enabled let the web view take
@@ -271,9 +279,15 @@ final class JingyeEPUBPageView: UIView {
         // its return value is the expression result Swift receives; the
         // scroll sits between them, after the stylesheet exists.
         let script = columnScript + "\n" + "scrollTo(\(pageIndex) * \(step), 0);\n" + measureScript
-        web.evaluateJavaScript(script) { [weak self] value, _ in
-            guard let self, !self.stopped, self.layoutToken == token,
-                  let pages = value as? NSNumber else { return }
+        web.evaluateJavaScript(script) { [weak self] value, error in
+            guard let self, !self.stopped, self.layoutToken == token else { return }
+            guard let pages = value as? NSNumber else {
+                // The measuring script failed: show the raw page rather than
+                // a page that is hidden forever.
+                DiagLog.write("epub page ch=\(self.pageIndex) measure failed \(error.map { String(describing: $0) } ?? "nil")")
+                if self.web.isHidden { self.web.isHidden = false }
+                return
+            }
             let count = max(pages.intValue, 1)
             DiagLog.write("epub page ch=\(self.pageIndex) count=\(count) w=\(Int(self.geometry.pageWidth)) side=\(Int(self.geometry.sideInset))")
             if self.web.isHidden {

@@ -51,6 +51,12 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
+        // A jump that arrives with the very first layout has to be in place
+        // before that layout, or the pager seats page 0 and jumps after it:
+        // a visible flash on every reopen.
+        if controller.hasNoPageSource, let offset = jumpOffset {
+            controller.seedJump(offset: offset, token: jumpToken)
+        }
         controller.apply(
             attributed: fullAttributedText,
             config: config,
@@ -67,6 +73,9 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
+        if controller.hasNoPageSource, let offset = jumpOffset {
+            controller.seedJump(offset: offset, token: jumpToken)
+        }
         controller.apply(
             attributed: fullAttributedText,
             config: config,
@@ -345,6 +354,16 @@ final class JingyePagedReaderController: UIViewController {
     /// pager is showing would persist page 0 forever.
     func currentDocumentOffset() -> Int? {
         pageSource?.documentOffset(forPage: livePageIndex())
+    }
+
+    /// True until the first page source exists: the only moment a jump can
+    /// be handed over ahead of the layout that will consume it.
+    var hasNoPageSource: Bool { pageSource == nil }
+
+    /// Parks a jump for the next layout to consume (see `relayout`).
+    func seedJump(offset: Int, token: Int) {
+        pendingJumpOffset = offset
+        pendingJumpToken = token
     }
 
     /// Jump to the page holding `offset`. One entry point for TOC, search,
