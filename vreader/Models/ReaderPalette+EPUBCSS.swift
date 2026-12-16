@@ -81,8 +81,10 @@ extension ReaderPalette {
         // of a chapter in BOTH the paged shape (body > p) and the #71
         // continuous-scroll stitch, where the chapter body is wrapped in
         // <div class="vreader-chapter-content"> inside the spine <section>.
-        // A section-wrapped first <p> inside the chapter's own markup is
-        // safely missed (no wrong drop-cap). `accent` is the theme's oxblood
+        // A book that wraps its chapter in <section>/<div>/<article> — the
+        // common shape — put its first <p> one level deeper, where the plain
+        // child selector never matched: no drop-cap at all. The two extra
+        // arms cover one and two wrappers. `accent` is the theme's oxblood
         // token, already computed above. The book's own <h1>..<h6> rule is
         // untouched — no VReader heading is injected (no duplicate).
         let dropCapRule = Self.dropCapCSSRule(accent: accent)
@@ -299,7 +301,9 @@ extension ReaderPalette {
     private static func dropCapCSSRule(accent: String) -> String {
         let serifStack = ReaderTypography.cssFontStack(for: .sourceSerif4)
         return """
-        :is(body, .vreader-chapter-content) > p:first-of-type::first-letter { \
+        :is(body, .vreader-chapter-content) > p:first-of-type::first-letter, \
+        :is(body, .vreader-chapter-content) > :is(section, div, article) > p:first-of-type::first-letter, \
+        :is(body, .vreader-chapter-content) > :is(section, div, article) > :is(section, div) > p:first-of-type::first-letter { \
           font-family: \(serifStack) !important; \
           font-size: \(ChapterStartTypography.dropCapCSSFontSizeEm) !important; \
           font-weight: 600 !important; \
