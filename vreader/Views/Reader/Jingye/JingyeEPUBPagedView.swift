@@ -349,8 +349,11 @@ final class JingyeEPUBReaderController: UIViewController {
         // "the last page of the previous chapter" would land on its first.
         // Remember the ask and take the real last page once it is measured.
         if progression >= 1, !source.isMeasured(chapter) {
-            pendingLastPageChapter = chapter
+            // Ask for the chapter first: the recursive call clears the mark
+            // below, so remembering it before would erase the very request
+            // this branch exists to make.
             jump(toChapter: chapter, progression: 0)
+            pendingLastPageChapter = chapter
             return
         }
         pendingLastPageChapter = nil
@@ -491,6 +494,10 @@ final class JingyeEPUBReaderController: UIViewController {
             return
         }
         scrollFlushing = true
+        // A programmatic swap ends any user drag it interrupted; leaving the
+        // flag up would swallow side taps until the next drag happened to
+        // end a transition that no longer exists.
+        scrollTransitionActive = false
         scrollPager?.setViewControllers([page], direction: .forward, animated: false)
         // UIKit has taken it; this is the only place the slide pager's real
         // position is known. Everything that reads or persists progress hangs
@@ -580,6 +587,11 @@ final class JingyeEPUBReaderController: UIViewController {
         // on screen — otherwise a quick turn would file an old page's
         // position as the reader's.
         if let view = source.pageView(at: index) {
+            // Drop the old value first. A page that has not laid out yet (or
+            // a JS call that fails) answers nil, and keeping the previous
+            // chapter's progress there would rebuild the list from a
+            // percentage that belongs to different text.
+            textProgress = nil
             view.chapterOffset { [weak self] progress in
                 guard let self, self.source === source,
                       source.isAnchor(index), let progress else { return }
