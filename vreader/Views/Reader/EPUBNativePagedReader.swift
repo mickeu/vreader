@@ -251,7 +251,17 @@ struct EPUBNativePagedReader: View {
             // the page asks for it. Nothing else on this path calls the
             // parser, which is why every page came up blank.
             for item in spineItems {
-                _ = try? await parser.contentForSpineItem(href: item.href)
+                do {
+                    _ = try await parser.contentForSpineItem(href: item.href)
+                } catch is CancellationError {
+                    return
+                } catch {
+                    // A chapter that cannot be extracted would be a blank
+                    // page with no explanation: say the book failed instead.
+                    guard !Task.isCancelled else { return }
+                    loadFailed = true
+                    return
+                }
                 if Task.isCancelled { return }
             }
             chapterURLs = urls

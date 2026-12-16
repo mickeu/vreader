@@ -106,6 +106,7 @@ final class JingyePagedHost: UIViewController,
         waitingReplay = nil
         waitingTurn = nil
         idleWork.removeAll()
+        userDragging = false
         _ = bumpGeneration()
         pager.dataSource = nil
         pager.delegate = nil
@@ -242,6 +243,7 @@ final class JingyePagedHost: UIViewController,
     /// append and on a re-layout; the page controller itself is NOT rebuilt, so
     /// a reflow does not throw the reader back to the top of the book.
     func bind(source: JingyePageProviding?, index: Int) {
+        userDragging = false
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
@@ -282,6 +284,11 @@ final class JingyePagedHost: UIViewController,
     /// turned a page (or a chapter landed on a given page): binding would
     /// re-seat the anchor and kill the curl mid-flight.
     func seat(_ index: Int) {
+        // A programmatic seat supersedes any curl the reader had in flight:
+        // UIKit will not call `didFinishAnimating` for it, so the drag flag
+        // has to be cleared here or the next neighbour query at an edge
+        // would be read as a request to change chapter.
+        userDragging = false
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
         guard clamped != displayed else { return }
@@ -308,6 +315,7 @@ final class JingyePagedHost: UIViewController,
     /// is the one every later re-measure must use, or a measurement landing
     /// mid-turn yanks the pager out from under the reader's finger.
     func rebind(source: JingyePageProviding, index: Int) {
+        userDragging = false
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
@@ -341,6 +349,7 @@ final class JingyePagedHost: UIViewController,
     /// Re-seats the current page after a source changed its page list under us
     /// (a reflow, a font change): no animation, no reset to page zero.
     func reseat(index: Int) {
+        userDragging = false
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
         guard clamped != displayed || pager.viewControllers?.isEmpty ?? true else { return }
