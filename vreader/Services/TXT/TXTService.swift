@@ -722,16 +722,23 @@ actor TXTService: TXTServiceProtocol {
         // ends mid-sentence must merge its boundary lines exactly the way the
         // whole-file decode would, or the offsets here drift from the index.
         let joinedPrefix = normalizedParagraphs(prefixText)
-        let lastPrefixParagraph = joinedPrefix
-            .components(separatedBy: "\n").last
-        let joinedWindow = normalizedParagraphs(
-            windowText, previousParagraph: lastPrefixParagraph
-        )
+        // The prefix ends with the line break that preceded the window, so
+        // the paragraph to carry is the line before it: drop that trailing
+        // newline and take the last line.
+        var prefixBody = joinedPrefix
+        if prefixBody.hasSuffix("\n") { prefixBody.removeLast() }
+        let carry = prefixBody.components(separatedBy: "\n").last ?? ""
+        let joinedWindow = normalizedParagraphs(windowText, previousParagraph: carry)
+        // Joined onto the prefix's unfinished paragraph, the newline between
+        // them is gone in whole-file normalization: the window then starts
+        // one UTF-16 unit earlier than the prefix's length says.
+        let merged = joinedWindow != normalizedParagraphs(windowText)
+        let start = joinedPrefix.utf16.count - (merged ? 1 : 0)
         return PreparedTextWindow(
             text: joinedWindow,
             encoding: encoding,
             byteCount: Int64(data.count),
-            documentStartUTF16: joinedPrefix.utf16.count
+            documentStartUTF16: max(start, 0)
         )
     }
 
@@ -916,7 +923,11 @@ actor TXTService: TXTServiceProtocol {
         }
 
         for rawLine in text.components(separatedBy: "\n") {
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            // CRLF: the "\r" belongs to the line break, not the text. Left
+            // inside a joined paragraph it would still break the line there,
+            // so the merge would show nothing on screen.
+            let baseLine = rawLine.hasSuffix("\r") ? String(rawLine.dropLast()) : rawLine
+            let line = baseLine.trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty {
                 flush()
                 // The window's inherited paragraph (if any) can only join
@@ -929,7 +940,7 @@ actor TXTService: TXTServiceProtocol {
             if isHeading(line) {
                 flush()
                 inherited = nil
-                out.append(rawLine)
+                out.append(baseLine)
                 continue
             }
             if let current = paragraph, continuesParagraph(current, line) {
@@ -945,7 +956,7 @@ actor TXTService: TXTServiceProtocol {
                 inherited = nil
             } else {
                 flush()
-                paragraph = rawLine
+                paragraph = baseLine
             }
         }
         flush()
