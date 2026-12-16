@@ -1237,7 +1237,11 @@ final class TXTReaderViewModel {
     /// (Paged) path. In continuous mode the container's `onNavigate` instead
     /// publishes the target as a document-global `uiState.scrollToOffset`
     /// (no text swap); this swap path is the Paged fallback only.
-    func navigateToChapter(_ index: Int) async {
+    /// - Parameter landingLocalUTF16: a chapter-LOCAL offset to land on.
+    ///   Set in the SAME state update as the new chapter text so the paged
+    ///   surface resolves it in its first relayout. Writing it afterwards let
+    ///   the first bind use the stale page number and jump a frame later.
+    func navigateToChapter(_ index: Int, landingLocalUTF16: Int? = nil) async {
         guard let chIdx = chapterIndex, let loader = chapterContentLoader,
               index >= 0, index < chIdx.chapters.count else { return }
         let chapter = chIdx.chapters[index]
@@ -1246,6 +1250,13 @@ final class TXTReaderViewModel {
             let text = try await loader.loadChapter(chapter)
             currentChapterIdx = index; currentChapterText = text; textContent = text
             currentChapterLocalUTF16 = 0 // Start at top of new chapter
+            if let landing = landingLocalUTF16 {
+                let length = text.utf16.count
+                let clamped = length > 0 ? min(max(landing, 0), length - 1) : 0
+                currentChapterLocalUTF16 = clamped
+                pendingPagedJumpOffset = clamped
+                pendingPagedJumpToken &+= 1
+            }
             // Use globalStartUTF16 only if populated; otherwise estimate from byte ratio
             if chapter.globalStartUTF16 >= 0 {
                 currentOffsetUTF16 = chapter.globalStartUTF16
@@ -1293,26 +1304,12 @@ final class TXTReaderViewModel {
                     break
                 }
             }
-            await navigateToChapter(targetIndex)
-            // `navigateToChapter` swallows a failed load into `errorMessage`
-            // and leaves the old chapter on screen. Writing the destination
-            // offset then would move the reader inside the chapter it never
-            // left.
-            guard currentChapterIdx == targetIndex else { return }
-            // Hand the destination's offset INSIDE the new chapter to the
-            // paged surface. The chapter load has already resolved and cut its
-            // pages, so a page number means nothing here — the offset is what
-            // survives a different pagination.
+            // Destination offset travels WITH the chapter load: set in the
+            // same state update as the new text, so the first relayout lands
+            // on it instead of binding the stale page number for a frame.
             let start = chIdx.chapters[targetIndex].globalStartUTF16
-            if start >= 0 {
-                // Clamp to the chapter that actually loaded: a bookmark or
-                // search offset can outrun a chapter whose index drifted.
-                let length = currentChapterText?.utf16.count ?? 0
-                let local = max(globalUTF16 - start, 0)
-                currentChapterLocalUTF16 = length > 0 ? min(local, length - 1) : 0
-                pendingPagedJumpOffset = currentChapterLocalUTF16
-                pendingPagedJumpToken &+= 1
-            }
+            let landing: Int? = start >= 0 ? max(globalUTF16 - start, 0) : nil
+            await navigateToChapter(targetIndex, landingLocalUTF16: landing)
         } else {
             // Estimate: map UTF-16 offset to byte position, find containing chapter
             let totalUTF16 = max(totalTextLengthUTF16, 1)
