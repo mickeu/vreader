@@ -192,11 +192,13 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     /// unbounded page list is an unbounded number of WebContent processes; the
     /// reference kept a five-page window for the same reason.
     func evictPages(keeping index: Int) {
-        guard pages.count > 3, index >= 0, index < cells.count else { return }
+        // Five, not three. The keep-set below reaches four pages at a chapter
+        // edge (centre, its neighbour, and the boundary page on each side),
+        // and UIPageViewController may have both neighbours mounted while the
+        // centre is still on screen. Evicting at four dropped a page that was
+        // about to be shown, and a dropped page comes back as a blank sheet.
+        guard pages.count > 5, index >= 0, index < cells.count else { return }
         let centre = cells[index]
-        // Every page owns a WKWebView here, and the slide pager keeps current
-        // plus both neighbours mounted. Three is that set exactly: one more
-        // would be a WebContent process nothing is showing.
         dropPages { !isNeighbour($0, of: centre) }
     }
 

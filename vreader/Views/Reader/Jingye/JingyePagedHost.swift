@@ -12,7 +12,7 @@
 // ramp / rampStart / rampFrom / rampTo / lastDirection / nativeGeneration /
 // waitingTurn / displayed / pendingCurlTarget / resources
 //
-// @coordinates-with: JingyeTextPagedView.swift, EPUBPagingEngine.swift
+// @coordinates-with: JingyeTextPagedView.swift
 
 #if canImport(UIKit)
 import UIKit

@@ -8,7 +8,7 @@
 // 正页侧对应字段：curlSnapshot / frontPreview / onSnapshotReady（EPUBPageController）
 // 与 usesCustomBackside / nativeCornerPreviewCancelled（页宿主协调器）。
 //
-// @coordinates-with: JingyePagedHost.swift, EPUBPagingEngine.swift
+// @coordinates-with: JingyePagedHost.swift
 
 #if canImport(UIKit)
 import UIKit
