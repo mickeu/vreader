@@ -124,7 +124,15 @@ extension ReaderPalette {
            so the rule is scoped to paragraphs that read as prose and then
            cancelled back out inside the containers that are not prose. */
         p { margin-bottom: \(paragraphGap) !important; text-indent: \(indentEm) !important; }\
-        blockquote p, figcaption p, li p, td p, th p, .center p, .centered p, .copyright p { \
+        blockquote p, figcaption p, li p, td p, th p, .copyright p { \
+          text-indent: 0 !important; \
+        }\
+        /* `.center` is a layout class books also use for the whole body text,
+           so it is not cancelled wholesale: only the paragraphs the book
+           itself centered are put back to no indent. */\
+        .center p[align="center"], .centered p[align="center"], \
+        .center p[style*="text-align: center"], .centered p[style*="text-align: center"], \
+        .center p[style*="text-align:center"], .centered p[style*="text-align:center"] { \
           text-indent: 0 !important; \
         }\
         p, div, span, li, td, th, dd, dt, blockquote, figcaption, section, article, aside, main, header, footer, figure, font { \
