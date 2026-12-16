@@ -157,18 +157,18 @@ extension TXTReaderContainerView {
                         viewModel.updateScrollPosition(charOffsetUTF16: offset)
                         nav.jumpToOffset(utf16Offset: offset)
                     },
-                    onJumpLanded: { token in
-                        // Clear only the request that actually landed.
-                        if token == viewModel.pendingPagedJumpToken {
-                            viewModel.pendingPagedJumpOffset = nil
-                        }
-                    },
                     // Same temporary highlight the scrolling surface paints, so
                     // a search hit looks the same in both layouts.
                     highlightRange: uiState.highlightRange,
                     jumpOffset: viewModel.pendingPagedJumpOffset,
                     jumpToken: viewModel.pendingPagedJumpToken,
-                    onReadingBand: onReadingBand
+                    onReadingBand: onReadingBand,
+                    onJumpLanded: { token in
+                        // Clear only the request that actually landed.
+                        if token == viewModel.pendingPagedJumpToken {
+                            viewModel.pendingPagedJumpOffset = nil
+                        }
+                    }
                 )
                 // No `.id(...)`: the host swaps its own page controller, so a
                 // style switch keeps the paginator and its page breaks.
