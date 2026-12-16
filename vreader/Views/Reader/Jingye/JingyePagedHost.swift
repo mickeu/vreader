@@ -558,11 +558,11 @@ final class JingyePagedHost: UIViewController,
     ) -> UIViewController? {
         guard let index = index(of: viewController) else { return nil }
         guard index > 0 else {
-            // UIKit asks for "the page before this one" and gets nothing: the
-            // reader dragged past the start of the chapter. Answering nil is
-            // where a swipe at a chapter edge is noticed at all — the tap path
-            // never runs for a system-driven curl.
-            reportBoundary(-1)
+            // Only a drag past the edge is a chapter change. UIKit also asks
+            // for the neighbour while it settles a seat — reporting then made
+            // landing on page 0 turn straight back to the previous chapter,
+            // whose last page turned straight forward again: an endless flip.
+            if readerIsTurning { reportBoundary(-1) }
             return nil
         }
         if let prepared = preparedFronts[index - 1] { return prepared }
@@ -575,7 +575,7 @@ final class JingyePagedHost: UIViewController,
     ) -> UIViewController? {
         guard let index = index(of: viewController), let source else { return nil }
         guard index + 1 < source.pageCount else {
-            reportBoundary(1)
+            if readerIsTurning { reportBoundary(1) }
             return nil
         }
         if let prepared = preparedBacks[index + 1] { return prepared }
@@ -598,11 +598,36 @@ final class JingyePagedHost: UIViewController,
 
     func pageViewController(
         _ pageViewController: UIPageViewController,
+        willTransitionTo pendingViewControllers: [UIViewController]
+    ) {
+        userDragging = true
+    }
+
+    /// True while a finger-driven curl is in flight. UIKit also asks the data
+    /// source for neighbours when it settles a programmatic seat; at a chapter
+    /// edge that query used to be read as a reader request to change chapter.
+    private var userDragging = false
+
+    /// Whether the reader themselves is turning the page right now: either a
+    /// curl transition is under way, or the curl pan is live under a finger.
+    /// A neighbour query that answers false is UIKit settling a seat.
+    private var readerIsTurning: Bool {
+        if userDragging { return true }
+        for recognizer in pager.view.gestureRecognizers ?? []
+        where recognizer is UIPanGestureRecognizer {
+            if recognizer.state == .began || recognizer.state == .changed { return true }
+        }
+        return false
+    }
+
+    func pageViewController(
+        _ pageViewController: UIPageViewController,
         didFinishAnimating finished: Bool,
         previousViewControllers: [UIViewController],
         transitionCompleted completed: Bool
     ) {
         pending = false
+        userDragging = false
         let visible = pageViewController.viewControllers?.first
         if completed, let index = visible.flatMap(index(of:)) {
             commitTurn(index: index, direction: index >= displayed ? .forward : .reverse)

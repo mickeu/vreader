@@ -581,6 +581,16 @@ final class JingyeEPUBReaderController: UIViewController {
     /// changed mode — it would turn into a chapter change nobody asked for.
     private var scrollBoundaryGeneration = 0
 
+    /// Whether the reader is turning the page right now: a drag transition is
+    /// under way, or the pager's own pan is live under a finger. A neighbour
+    /// query that answers false is UIKit settling a seat, not a chapter turn.
+    private var scrollIsTurning: Bool {
+        if scrollTransitionActive { return true }
+        if let pan = scrollPanRecognizer,
+           pan.state == .began || pan.state == .changed { return true }
+        return false
+    }
+
     /// True while the slide pager may still be flushing a controller swap.
     private var scrollFlushing = false
     /// The seat waiting for the next turn, if any.
@@ -697,7 +707,9 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         // start" — that fired a chapter change out of nothing.
         guard let source, let index = pageIndexOf(viewController) else { return nil }
         guard index > 0 else {
-            reportScrollBoundary(-1)
+            // A drag past the first page is a chapter change; UIKit's own
+            // neighbour query while it settles a seat is not.
+            if scrollIsTurning { reportScrollBoundary(-1) }
             return nil
         }
         return source.makePage(at: index - 1)
@@ -709,7 +721,7 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
     ) -> UIViewController? {
         guard let source, let index = pageIndexOf(viewController) else { return nil }
         guard index + 1 < source.pageCount else {
-            reportScrollBoundary(+1)
+            if scrollIsTurning { reportScrollBoundary(+1) }
             return nil
         }
         return source.makePage(at: index + 1)

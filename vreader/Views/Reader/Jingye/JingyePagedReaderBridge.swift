@@ -529,6 +529,16 @@ final class JingyePagedReaderController: UIViewController {
         }
     }
 
+    /// Whether the reader is turning the page right now: a drag transition is
+    /// under way, or the pager's own pan is live under a finger. A neighbour
+    /// query that answers false is UIKit settling a seat, not a chapter turn.
+    private var scrollIsTurning: Bool {
+        if scrollTransitionActive { return true }
+        if let pan = scrollPanRecognizer,
+           pan.state == .began || pan.state == .changed { return true }
+        return false
+    }
+
     /// True while the slide pager may still be flushing a controller swap.
     private var scrollFlushing = false
     /// The seat waiting for the next turn, if any.
@@ -589,7 +599,10 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
     ) -> UIViewController? {
         guard let source = pageSource, let index = index(of: viewController) else { return nil }
         guard index > 0 else {
-            reportScrollBoundary(-1)
+            // Only a drag is a chapter change: UIKit asks for the neighbour
+            // while it settles a seat too, and answering that as a boundary
+            // made a chapter landing flip to the previous chapter and back.
+            if scrollIsTurning { reportScrollBoundary(-1) }
             return nil
         }
         return source.makePage(at: index - 1)
@@ -603,7 +616,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         // chapter; a controller whose page cannot be resolved is not.
         guard let source = pageSource, let index = index(of: viewController) else { return nil }
         guard index + 1 < source.pageCount else {
-            reportScrollBoundary(+1)
+            if scrollIsTurning { reportScrollBoundary(+1) }
             return nil
         }
         return source.makePage(at: index + 1)

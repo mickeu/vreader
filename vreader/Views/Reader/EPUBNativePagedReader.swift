@@ -246,6 +246,14 @@ struct EPUBNativePagedReader: View {
                 loadFailed = true
                 return
             }
+            // A chapter is extracted from the ZIP on demand — a page's web
+            // view loads it as a file URL, so the file has to exist before
+            // the page asks for it. Nothing else on this path calls the
+            // parser, which is why every page came up blank.
+            for item in spineItems {
+                _ = try? await parser.contentForSpineItem(href: item.href)
+                if Task.isCancelled { return }
+            }
             chapterURLs = urls
             rebuildCSS()
         } catch is CancellationError {

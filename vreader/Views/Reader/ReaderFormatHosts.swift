@@ -209,6 +209,13 @@ struct EPUBReaderHost: View {
                 // Scroll keeps the existing engine: it has no page unit, so
                 // there is nothing for a page controller to turn.
                 if settingsStore.epubLayout == .paged {
+                    // The scroll container is what used to open the book; the
+                    // native paged reader never did, so a paged open jumped
+                    // straight to "cannot open this page". Open here, before
+                    // the reader asks the parser for its chapters.
+                    if viewModel.metadata == nil {
+                        ProgressView().task { await viewModel.open(url: fileURL) }
+                    } else {
                     EPUBNativePagedReader(
                         parser: parser,
                         spineItems: viewModel.metadata?.spineItems ?? [],
@@ -235,6 +242,7 @@ struct EPUBReaderHost: View {
                             )
                         }
                     )
+                    }
                 } else {
                     EPUBReaderContainerView(
                         fileURL: fileURL,
