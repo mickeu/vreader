@@ -1285,6 +1285,11 @@ final class TXTReaderViewModel {
                 }
             }
             await navigateToChapter(targetIndex)
+            // `navigateToChapter` swallows a failed load into `errorMessage`
+            // and leaves the old chapter on screen. Writing the destination
+            // offset then would move the reader inside the chapter it never
+            // left.
+            guard currentChapterIdx == targetIndex else { return }
             // Hand the destination's offset INSIDE the new chapter to the
             // paged surface. The chapter load has already resolved and cut its
             // pages, so a page number means nothing here — the offset is what
