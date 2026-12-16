@@ -123,6 +123,7 @@ final class JingyePagedReaderController: UIViewController {
         view.backgroundColor = .clear
         curlHost.onPageChanged = { [weak self] page in
             guard let self else { return }
+            self.confirmLandedJump(at: page)
             self.onPageChanged?(page)
             guard self.pendingJumpToken == nil else { return }
             if let offset = self.currentDocumentOffset() {
@@ -355,13 +356,29 @@ final class JingyePagedReaderController: UIViewController {
         pendingPage = index
         pendingJumpOffset = nil
         pendingJumpToken = nil
-        // The seat may be queued behind an in-flight curl, so the jump is
-        // only confirmed when the page is really the displayed one.
+        // The seat may be queued behind an in-flight curl (or behind the
+        // slide pager's flush, which is latest-wins), so the jump is confirmed
+        // when the page really lands — tracked here, not carried by the seat.
+        awaitingLandedJump = (token: token, index: index)
         if isCurl {
-            curlHost.seat(index) { [weak self] _ in self?.onJumpLanded?(token) }
+            curlHost.seat(index)
         } else {
-            seatScrollPager(at: index) { [weak self] _ in self?.onJumpLanded?(token) }
+            seatScrollPager(at: index)
         }
+        // A seat to the page already showing is skipped; that page is the answer.
+        confirmLandedJump(at: livePageIndex())
+    }
+
+    /// Token of the jump handed to a pager that has not landed yet. Owned
+    /// here rather than passed as a seat completion: a queued seat can be
+    /// superseded, and a closure riding it would be silently lost, leaving
+    /// the container's pending jump uncleared.
+    private var awaitingLandedJump: (token: Int, index: Int)?
+
+    private func confirmLandedJump(at index: Int) {
+        guard let awaiting = awaitingLandedJump, awaiting.index == index else { return }
+        awaitingLandedJump = nil
+        onJumpLanded?(awaiting.token)
     }
 
     /// Starts (or restarts) a jump request. Called from `update`, which is the
@@ -476,7 +493,7 @@ final class JingyePagedReaderController: UIViewController {
         seatScrollPager(at: target)
     }
 
-    private func seatScrollPager(at page: Int, landed: ((Int) -> Void)? = nil) {
+    private func seatScrollPager(at page: Int) {
         guard let source = pageSource, source.pageCount > 0 else { return }
         let clamped = min(max(page, 0), source.pageCount - 1)
         guard let target = source.makePage(at: clamped) else { return }
@@ -485,10 +502,8 @@ final class JingyePagedReaderController: UIViewController {
         // swap per runloop turn, latest request wins.
         guard !scrollFlushing else {
             pendingScrollSeat = clamped
-            pendingScrollLanded = landed
             return
         }
-        pendingScrollLanded = nil
         scrollFlushing = true
         // A programmatic swap ends any drag it interrupted. Leaving the flag
         // up would swallow every side tap until a drag happened to end a
@@ -500,15 +515,13 @@ final class JingyePagedReaderController: UIViewController {
         // against a stale value and seat the reader back.
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
-        landed?(clamped)
+        confirmLandedJump(at: clamped)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.scrollFlushing = false
             if let queued = self.pendingScrollSeat {
                 self.pendingScrollSeat = nil
-                let queuedLanded = self.pendingScrollLanded
-                self.pendingScrollLanded = nil
-                self.seatScrollPager(at: queued, landed: queuedLanded)
+                self.seatScrollPager(at: queued)
             }
         }
     }
@@ -517,8 +530,6 @@ final class JingyePagedReaderController: UIViewController {
     private var scrollFlushing = false
     /// The seat waiting for the next turn, if any.
     private var pendingScrollSeat: Int?
-    /// Confirmation that travels with `pendingScrollSeat`.
-    private var pendingScrollLanded: ((Int) -> Void)?
 
     func tearDown() {
         curlHost.tearDown()
@@ -532,7 +543,7 @@ final class JingyePagedReaderController: UIViewController {
         scrollPager?.removeFromParent()
         scrollPager = nil
         pendingScrollSeat = nil
-        pendingScrollLanded = nil
+        awaitingLandedJump = nil
         scrollFlushing = false
         scrollTransitionActive = false
         scrollBoundaryGeneration &+= 1
@@ -613,6 +624,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
               let visible = pageViewController.viewControllers?.first,
               let index = index(of: visible) else { return }
         pendingPage = index
+        confirmLandedJump(at: index)
         onPageChanged?(index)
         // The curl path reports the offset from `curlHost`; the slide path
         // must report it too, or persistence and the navigator cursor never

@@ -281,13 +281,10 @@ final class JingyePagedHost: UIViewController,
     /// Moves to `index` without rebuilding the pager. Used when the reader
     /// turned a page (or a chapter landed on a given page): binding would
     /// re-seat the anchor and kill the curl mid-flight.
-    func seat(_ index: Int, landed: ((Int) -> Void)? = nil) {
+    func seat(_ index: Int) {
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
-        guard clamped != displayed else {
-            landed?(clamped)
-            return
-        }
+        guard clamped != displayed else { return }
         let generation = bumpGeneration()
         request(direction: clamped > displayed ? .forward : .reverse) { [weak self] in
             guard let self, self.inputGeneration == generation,
@@ -297,10 +294,6 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
-            // `request` may have queued this seat; the page only became the
-            // displayed one now. A caller that confirms a jump needs this
-            // moment, not the enqueue moment.
-            landed?(clamped)
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the

@@ -343,7 +343,7 @@ final class JingyeEPUBReaderController: UIViewController {
         if isCurl {
             host.whenIdle { old.evictAll() }
         } else {
-            DispatchQueue.main.async { old.evictAll() }
+            whenScrollIdle { old.evictAll() }
         }
     }
 
@@ -392,6 +392,7 @@ final class JingyeEPUBReaderController: UIViewController {
         scrollPager?.removeFromParent()
         scrollPager = nil
         pendingScrollSeat = nil
+        scrollIdleWork.removeAll()
         scrollFlushing = false
         scrollTransitionActive = false
         // Anything the dying pager queued is now stale.
@@ -549,6 +550,29 @@ final class JingyeEPUBReaderController: UIViewController {
                 self.pendingScrollSeat = nil
                 self.seatScrollPager(at: queued)
             }
+            self.drainScrollIdle()
+        }
+    }
+
+    /// Runs `work` once the slide pager is neither flushing a swap nor
+    /// mid-drag. A rebuild used one main-queue hop to stop the old pages, which
+    /// can land while the pager is still animating one of them.
+    func whenScrollIdle(_ work: @escaping () -> Void) {
+        guard scrollFlushing || scrollTransitionActive else {
+            DispatchQueue.main.async(execute: work)
+            return
+        }
+        scrollIdleWork.append(work)
+    }
+
+    private var scrollIdleWork: [() -> Void] = []
+
+    private func drainScrollIdle() {
+        guard !scrollFlushing, !scrollTransitionActive, !scrollIdleWork.isEmpty else { return }
+        let work = scrollIdleWork
+        scrollIdleWork = []
+        DispatchQueue.main.async {
+            work.forEach { $0() }
         }
     }
 
@@ -705,6 +729,7 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         transitionCompleted completed: Bool
     ) {
         scrollTransitionActive = false
+        drainScrollIdle()
         guard completed,
               let visible = pageViewController.viewControllers?.first,
               let index = pageIndexOf(visible) else { return }
