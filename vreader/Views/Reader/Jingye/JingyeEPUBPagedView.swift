@@ -171,11 +171,12 @@ final class JingyeEPUBReaderController: UIViewController {
             let index = source.index(of: source.anchor)
             if isCurl {
                 host.bind(source: source, index: index)
+                // `bind` itself reports nothing; the slide pager's seat does.
+                report(index)
             } else {
                 installScrollPagerIfNeeded()
                 seatScrollPager(at: index)
             }
-            report(index)
             if bandChanged {
                 lastBand = band
                 onReadingBand?(band)
@@ -251,11 +252,11 @@ final class JingyeEPUBReaderController: UIViewController {
         let index = source.index(of: source.anchor)
         if isCurl {
             host.bind(source: source, index: index)
+            report(index)
         } else {
             installScrollPagerIfNeeded()
             seatScrollPager(at: index)
         }
-        report(index)
         if let displaced, displaced !== source {
             // Next turn: `bind` installs the new controller synchronously, and
             // stopping a page UIKit still holds would blank it.
@@ -362,11 +363,11 @@ final class JingyeEPUBReaderController: UIViewController {
         // chapter until the next measurement happened to rebind.
         if isCurl {
             host.rebind(source: source, index: index)
+            report(index)
         } else {
             installScrollPagerIfNeeded()
             seatScrollPager(at: index)
         }
-        report(index)
     }
 
     func tearDown() {
@@ -521,10 +522,10 @@ final class JingyeEPUBReaderController: UIViewController {
             source.setAnchor(index: index)
             if isCurl {
                 host.rebind(source: source, index: index)
+                report(index)
             } else {
                 seatScrollPager(at: index)
             }
-            report(index)
             return
         }
         if !isCurl {
