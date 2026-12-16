@@ -438,6 +438,10 @@ final class JingyePagedHost: UIViewController,
         }
     }
 
+    /// True while a turn or a flush is still settling: the page UIKit reports
+    /// as current is then not necessarily the one the reader is on.
+    var isBusy: Bool { transitioning || flushing }
+
     /// Runs `work` once no curl or flush is in flight. A rebuild used a bare
     /// `Task { @MainActor }` hop to tear down the old pages, which can run
     /// while UIKit still curls one of them — the page it renders goes white.

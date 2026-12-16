@@ -362,11 +362,14 @@ final class JingyePagedReaderController: UIViewController {
         awaitingLandedJump = (token: token, index: index)
         if isCurl {
             curlHost.seat(index)
+            // A seat to the page already showing is skipped, and that page is
+            // the answer — but only when the host is idle: mid-curl, what it
+            // reports as current is the page being curled away from.
+            if !curlHost.isBusy { confirmLandedJump(at: livePageIndex()) }
         } else {
             seatScrollPager(at: index)
+            if !scrollFlushing { confirmLandedJump(at: livePageIndex()) }
         }
-        // A seat to the page already showing is skipped; that page is the answer.
-        confirmLandedJump(at: livePageIndex())
     }
 
     /// Token of the jump handed to a pager that has not landed yet. Owned
