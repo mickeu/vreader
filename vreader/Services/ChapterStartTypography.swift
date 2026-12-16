@@ -120,6 +120,14 @@ enum ChapterStartTypography {
         return true
     }
 
+    /// True for CJK scripts that must not take part in a Latin drop-cap at
+    /// all. Exposed so the scanner can STOP at one: skipping over a CJK
+    /// ideograph to reach a digit later in the sentence enlarged that digit
+    /// (the "2" in 第2章, or a number mid-sentence) instead of doing nothing.
+    static func isCJKIdeographOrKana(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.properties.isIdeographic || isCJKKanaOrHangul(scalar)
+    }
+
     // MARK: - Private
 
     /// True for Hangul (syllables + every jamo block), the kana scripts

@@ -728,11 +728,12 @@ actor TXTService: TXTServiceProtocol {
         var prefixBody = joinedPrefix
         if prefixBody.hasSuffix("\n") { prefixBody.removeLast() }
         let carry = prefixBody.components(separatedBy: "\n").last ?? ""
-        let joinedWindow = normalizedParagraphs(windowText, previousParagraph: carry)
+        let (joinedWindow, merged) = normalizedParagraphsWithState(
+            windowText, previousParagraph: carry
+        )
         // Joined onto the prefix's unfinished paragraph, the newline between
         // them is gone in whole-file normalization: the window then starts
         // one UTF-16 unit earlier than the prefix's length says.
-        let merged = joinedWindow != normalizedParagraphs(windowText)
         let start = joinedPrefix.utf16.count - (merged ? 1 : 0)
         return PreparedTextWindow(
             text: joinedWindow,
@@ -854,7 +855,20 @@ actor TXTService: TXTServiceProtocol {
     static func normalizedParagraphs(
         _ text: String, previousParagraph: String? = nil
     ) -> String {
-        guard text.contains("\n") else { return text }
+        normalizedParagraphsWithState(text, previousParagraph: previousParagraph).text
+    }
+
+    /// Same normalization, plus whether the first line was joined onto
+    /// `previousParagraph`. `prepareTextWindow` needs that answer directly:
+    /// the joined text looks the same as the unjoined one (the inherited
+    /// paragraph is not repeated in the output), so it cannot be inferred
+    /// from the text.
+    static func normalizedParagraphsWithState(
+        _ text: String, previousParagraph: String? = nil
+    ) -> (text: String, firstLineMerged: Bool) {
+        guard text.contains("\n") else {
+            return (text, false)
+        }
 
         // One regex decides chapter headings, the same rule the TOC uses.
         var headingRegex: NSRegularExpression?
@@ -911,6 +925,7 @@ actor TXTService: TXTServiceProtocol {
 
         var out: [String] = []
         var paragraph: String?
+        var firstLineMerged = false
         // A window that starts in the middle of a paragraph is handed the
         // paragraph before it so its first line still joins the way the
         // whole-file decode joins it; the inherited text itself is not
@@ -954,13 +969,14 @@ actor TXTService: TXTServiceProtocol {
                 // paragraph: keep it flush (no indent), like a continuation.
                 paragraph = line
                 inherited = nil
+                firstLineMerged = true
             } else {
                 flush()
                 paragraph = baseLine
             }
         }
         flush()
-        return out.joined(separator: "\n")
+        return (out.joined(separator: "\n"), firstLineMerged)
     }
 
     static func decodeForDisplayAndSearch(_ data: Data) -> (String, String)? {

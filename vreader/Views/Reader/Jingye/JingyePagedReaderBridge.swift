@@ -274,8 +274,14 @@ final class JingyePagedReaderController: UIViewController {
         // as well as from `relayout` means a re-cut that skipped (same box,
         // new chapter) cannot leave the reader stuck at "0 pages".
         onPageCount?(source.pageCount)
-        if let offset = pendingJumpOffset, let token = pendingJumpToken {
-            jump(toDocumentOffset: offset, token: token)
+        // Resolve a waiting jump BEFORE the one seat below: jumping and then
+        // seating again showed page 0 for a frame and then snapped to the
+        // target — the bounce a reader saw when a chapter opened on its
+        // last page.
+        if let offset = pendingJumpOffset {
+            pendingPage = source.pageIndex(forDocumentOffset: offset)
+            pendingJumpOffset = nil
+            pendingJumpToken = nil
         }
         if isCurl {
             curlHost.bind(source: source, index: pendingPage)

@@ -349,8 +349,17 @@ final class TXTReaderViewModel {
     /// N") and "前言" chapters return 0 because neither title appears
     /// verbatim as the body's first line.
     var currentChapterHeadingLineLength: Int {
-        Self.headingLineLength(
-            chapterText: currentChapterText, chapterTitle: currentChapterTitle
+        // The RAW title from the index, not `currentChapterTitle`: that one is
+        // the localized chrome label ("第 2 章 · …"), which never equals the
+        // heading line. Comparing against it made the length 0 for every
+        // regex chapter, so the heading was never restyled and the drop-cap
+        // landed on the first digit in it (a big red "2" inside 第2章).
+        let raw = chapterIndex.flatMap { index -> String? in
+            index.chapters.indices.contains(currentChapterIdx)
+                ? index.chapters[currentChapterIdx].title : nil
+        }
+        return Self.headingLineLength(
+            chapterText: currentChapterText, chapterTitle: raw
         )
     }
 

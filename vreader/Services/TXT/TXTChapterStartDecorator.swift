@@ -196,9 +196,11 @@ enum TXTChapterStartDecorator {
                         let codePoint = 0x10000
                             + (UInt32(unit) - 0xD800) * 0x400
                             + (UInt32(trail) - 0xDC00)
-                        if let scalar = Unicode.Scalar(codePoint),
-                           ChapterStartTypography.isDropCapEligible(scalar) {
-                            return (index, 2)
+                        if let scalar = Unicode.Scalar(codePoint) {
+                            if ChapterStartTypography.isCJKIdeographOrKana(scalar) { return nil }
+                            if ChapterStartTypography.isDropCapEligible(scalar) {
+                                return (index, 2)
+                            }
                         }
                     }
                 }
@@ -207,9 +209,14 @@ enum TXTChapterStartDecorator {
                 continue
             }
 
-            if let scalar = Unicode.Scalar(unit),
-               ChapterStartTypography.isDropCapEligible(scalar) {
-                return (index, 1)
+            if let scalar = Unicode.Scalar(unit) {
+                // A CJK ideograph here is the book's real first character.
+                // It cannot be a drop-cap, and scanning past it only found a
+                // later digit to enlarge.
+                if ChapterStartTypography.isCJKIdeographOrKana(scalar) { return nil }
+                if ChapterStartTypography.isDropCapEligible(scalar) {
+                    return (index, 1)
+                }
             }
             index += 1
             scanned += 1

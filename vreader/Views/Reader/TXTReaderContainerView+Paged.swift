@@ -317,7 +317,10 @@ extension TXTReaderContainerView {
         let previousPages = uiState.visiblePageCount
         let previousPage = uiState.pagedCurrentPage
         uiState.visiblePageCount = 0
-        uiState.pagedCurrentPage = 0
+        // Do NOT zero `pagedCurrentPage` here. It is the page of the chapter
+        // still on screen; clearing it re-rendered the OLD chapter at its
+        // page 0 for a frame — a visible bounce — before the new chapter
+        // arrived. The landing offset places the new chapter's page.
         Task {
             if target > viewModel.currentChapterIdx {
                 await viewModel.nextChapter()
@@ -356,7 +359,6 @@ extension TXTReaderContainerView {
             edge: delta > 0 ? .firstPage : .lastPage
         )
         uiState.visiblePageCount = 0
-        uiState.pagedCurrentPage = 0
         if delta > 0 { await viewModel.nextChapter() } else { await viewModel.previousChapter() }
         restorePagingIfChapterDidNotLoad(target: target)
     }
