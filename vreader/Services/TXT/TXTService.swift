@@ -191,8 +191,17 @@ actor TXTService: TXTServiceProtocol {
                         )
                         DiagLog.write("txt open: index+text cache hit")
                     } else {
-                        loader = TXTChapterContentLoader(fileData: data, encoding: encoding)
-                        DiagLog.write("txt open: index cache hit, text decode deferred")
+                        // The cached chapter offsets are UTF-16 positions in
+                        // the PARAGRAPH-NORMALIZED text (`normalizedParagraphs`).
+                        // A loader that lazily decodes the raw bytes would slice
+                        // at raw offsets instead, and every chapter after the
+                        // first joined line starts in the wrong place.
+                        let normalized = Self.decodeForDisplayAndSearch(data)?.0
+                            ?? String(data: data, encoding: encoding) ?? ""
+                        loader = TXTChapterContentLoader(
+                            decodedText: normalized, encoding: encoding
+                        )
+                        DiagLog.write("txt open: index cache hit, text normalized")
                     }
                     return TXTChapterOpenResult(
                         chapterIndex: cachedIndex, contentLoader: loader,
