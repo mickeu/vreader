@@ -1034,6 +1034,10 @@ actor TXTService: TXTServiceProtocol {
         case "EUC-JP": return .japaneseEUC
         case "Shift_JIS": return .shiftJIS
         case "GBK": return gbkEncoding
+        // The detector reports the newer spelling, the enum carries the old
+        // one. Without this arm a cached index opened with the wrong encoding
+        // and every GB18030 book came up as mojibake on the second visit.
+        case "gb18030", "GB18030": return gbkEncoding
         case "Big5": return big5Encoding
         case "EUC-KR": return eucKREncoding
         default: return nil
