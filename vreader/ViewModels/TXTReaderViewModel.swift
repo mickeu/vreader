@@ -491,8 +491,10 @@ final class TXTReaderViewModel {
         }
 
         guard myGeneration == openGeneration else {
+            // The service is this attempt's own resource; a newer open closes
+            // it again before opening. `isLoading` belongs to whoever owns the
+            // current generation, so it is left alone.
             await txtService.close()
-            isLoading = false
             return
         }
 
@@ -590,7 +592,7 @@ final class TXTReaderViewModel {
         }
 
         guard myGeneration == openGeneration else {
-            await txtService.close(); isLoading = false; return
+            await txtService.close(); return
         }
 
         let openResult = chapterLoadResult.chapterOpenResult
@@ -796,9 +798,9 @@ final class TXTReaderViewModel {
             bookFingerprintKey: bookFingerprintKey
         )
         guard myGeneration == openGeneration else {
-            // A newer open took over. It set `isLoading` for itself; this one
-            // must not leave its own flag behind and block the next attempt.
-            isLoading = false
+            // A newer open owns `isLoading` and every other shared field. This
+            // attempt writes nothing; touching the flag here would clear the
+            // loading state of the open that replaced it.
             return
         }
         let savedCharOffset = savedLocator?.charOffsetUTF16 ?? 0
@@ -860,7 +862,11 @@ final class TXTReaderViewModel {
             }.value
         } catch is CancellationError {
             guard myGeneration == openGeneration else { return }
-            resetState(); isLoading = false; return
+            // The window read is a plain utility call, but the service this VM
+            // holds may still be marked open from an earlier attempt. Closing
+            // is idempotent and cheap; skipping it here is what left later
+            // opens answering `alreadyOpen`.
+            resetState(); await txtService.close(); isLoading = false; return
         } catch {
             // Same teardown as the other two open paths. A service left
             // "open" here makes every later open answer `alreadyOpen`, which
