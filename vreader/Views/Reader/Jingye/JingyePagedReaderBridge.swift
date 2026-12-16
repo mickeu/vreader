@@ -518,6 +518,7 @@ final class JingyePagedReaderController: UIViewController {
         // against a stale value and seat the reader back.
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
+        scrollSettledAt = CFAbsoluteTimeGetCurrent()
         confirmLandedJump(at: clamped)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -537,6 +538,17 @@ final class JingyePagedReaderController: UIViewController {
         if let pan = scrollPanRecognizer,
            pan.state == .began || pan.state == .changed { return true }
         return false
+    }
+
+    /// When the pager last settled a page change of its own. UIKit asks the
+    /// data source for neighbours right after that; at a chapter edge such a
+    /// query is bookkeeping, not the reader asking for a chapter.
+    private var scrollSettledAt: CFAbsoluteTime = 0
+
+    /// A boundary counts if a finger is on the page, or the pager has had
+    /// time to finish its own housekeeping since the last page change.
+    private var scrollAllowsBoundary: Bool {
+        scrollIsTurning || CFAbsoluteTimeGetCurrent() - scrollSettledAt > 0.8
     }
 
     /// True while the slide pager may still be flushing a controller swap.
@@ -602,7 +614,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
             // Only a drag is a chapter change: UIKit asks for the neighbour
             // while it settles a seat too, and answering that as a boundary
             // made a chapter landing flip to the previous chapter and back.
-            if scrollIsTurning { reportScrollBoundary(-1) }
+            if scrollAllowsBoundary { reportScrollBoundary(-1) }
             return nil
         }
         return source.makePage(at: index - 1)
@@ -616,7 +628,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         // chapter; a controller whose page cannot be resolved is not.
         guard let source = pageSource, let index = index(of: viewController) else { return nil }
         guard index + 1 < source.pageCount else {
-            if scrollIsTurning { reportScrollBoundary(+1) }
+            if scrollAllowsBoundary { reportScrollBoundary(+1) }
             return nil
         }
         return source.makePage(at: index + 1)
@@ -636,6 +648,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         transitionCompleted completed: Bool
     ) {
         scrollTransitionActive = false
+        scrollSettledAt = CFAbsoluteTimeGetCurrent()
         guard completed,
               let visible = pageViewController.viewControllers?.first,
               let index = index(of: visible) else { return }

@@ -65,6 +65,25 @@ final class JingyeEPUBPageView: UIView {
         self.geometry = geometry
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
+        // Without a viewport meta WebKit lays the page out in its 980px
+        // fallback viewport and zooms the whole sheet down — three narrow
+        // columns of tiny text instead of one page. Pin it to the device
+        // width before the column stylesheet is measured.
+        config.userContentController.addUserScript(WKUserScript(
+            source: """
+            (function () {
+              var m = document.querySelector('meta[name="viewport"]');
+              if (!m) {
+                m = document.createElement('meta');
+                m.setAttribute('name', 'viewport');
+                (document.head || document.documentElement).appendChild(m);
+              }
+              m.setAttribute('content', 'width=device-width, initial-scale=1');
+            })();
+            """,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        ))
         self.web = WKWebView(frame: .zero, configuration: config)
         super.init(frame: .zero)
         // Opaque: the curl renders the turning leaf as a half-transparent
@@ -450,6 +469,13 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             self.loadedDocument = true
             self.webViewGestureShouldYield()
             self.refreshColumns()
+            // The viewport meta lands at documentEnd and WebKit settles the
+            // new width on the following layout pass: re-cut once more when
+            // it has, or the first measure keeps the 980px column count.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                guard let self, !self.stopped else { return }
+                self.refreshColumns()
+            }
         }
     }
 }

@@ -243,6 +243,7 @@ final class JingyePagedHost: UIViewController,
     /// append and on a re-layout; the page controller itself is NOT rebuilt, so
     /// a reflow does not throw the reader back to the top of the book.
     func bind(source: JingyePageProviding?, index: Int) {
+        settledAt = CFAbsoluteTimeGetCurrent()
         userDragging = false
         self.source = source
         preparedFronts.removeAll()
@@ -284,6 +285,7 @@ final class JingyePagedHost: UIViewController,
     /// turned a page (or a chapter landed on a given page): binding would
     /// re-seat the anchor and kill the curl mid-flight.
     func seat(_ index: Int) {
+        settledAt = CFAbsoluteTimeGetCurrent()
         // A programmatic seat supersedes any curl the reader had in flight:
         // UIKit will not call `didFinishAnimating` for it, so the drag flag
         // has to be cleared here or the next neighbour query at an edge
@@ -315,6 +317,7 @@ final class JingyePagedHost: UIViewController,
     /// is the one every later re-measure must use, or a measurement landing
     /// mid-turn yanks the pager out from under the reader's finger.
     func rebind(source: JingyePageProviding, index: Int) {
+        settledAt = CFAbsoluteTimeGetCurrent()
         userDragging = false
         self.source = source
         preparedFronts.removeAll()
@@ -349,6 +352,7 @@ final class JingyePagedHost: UIViewController,
     /// Re-seats the current page after a source changed its page list under us
     /// (a reflow, a font change): no animation, no reset to page zero.
     func reseat(index: Int) {
+        settledAt = CFAbsoluteTimeGetCurrent()
         userDragging = false
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
@@ -571,7 +575,7 @@ final class JingyePagedHost: UIViewController,
             // for the neighbour while it settles a seat — reporting then made
             // landing on page 0 turn straight back to the previous chapter,
             // whose last page turned straight forward again: an endless flip.
-            if readerIsTurning { reportBoundary(-1) }
+            if boundaryIsReaderDriven { reportBoundary(-1) }
             return nil
         }
         if let prepared = preparedFronts[index - 1] { return prepared }
@@ -584,7 +588,7 @@ final class JingyePagedHost: UIViewController,
     ) -> UIViewController? {
         guard let index = index(of: viewController), let source else { return nil }
         guard index + 1 < source.pageCount else {
-            if readerIsTurning { reportBoundary(1) }
+            if boundaryIsReaderDriven { reportBoundary(1) }
             return nil
         }
         if let prepared = preparedBacks[index + 1] { return prepared }
@@ -629,6 +633,17 @@ final class JingyePagedHost: UIViewController,
         return false
     }
 
+    /// When the pager last settled a page change of its own. UIKit asks the
+    /// data source for neighbours right after that; at a chapter edge such a
+    /// query is the pager's bookkeeping, not the reader asking for a chapter.
+    private var settledAt: CFAbsoluteTime = 0
+
+    /// A boundary only counts if a finger is on the page or the pager has had
+    /// time to finish its own housekeeping since the last page change.
+    private var boundaryIsReaderDriven: Bool {
+        readerIsTurning || CFAbsoluteTimeGetCurrent() - settledAt > 0.8
+    }
+
     func pageViewController(
         _ pageViewController: UIPageViewController,
         didFinishAnimating finished: Bool,
@@ -637,6 +652,7 @@ final class JingyePagedHost: UIViewController,
     ) {
         pending = false
         userDragging = false
+        settledAt = CFAbsoluteTimeGetCurrent()
         let visible = pageViewController.viewControllers?.first
         if completed, let index = visible.flatMap(index(of:)) {
             commitTurn(index: index, direction: index >= displayed ? .forward : .reverse)
