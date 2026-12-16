@@ -919,11 +919,16 @@ actor TXTService: TXTServiceProtocol {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty {
                 flush()
+                // The window's inherited paragraph (if any) can only join
+                // the very first prose line; an empty line or a heading
+                // ends that opportunity for good.
+                inherited = nil
                 out.append("")
                 continue
             }
             if isHeading(line) {
                 flush()
+                inherited = nil
                 out.append(rawLine)
                 continue
             }
