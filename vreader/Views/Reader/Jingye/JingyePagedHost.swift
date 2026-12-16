@@ -268,6 +268,12 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            // A programmatic seat moves the reader just as a turn does. The
+            // host used to report only on a user turn, so after opening at a
+            // page, a table-of-contents jump or a chapter landing, the
+            // container's idea of the current page stayed behind — and the
+            // next boundary decision was made from it.
+            self.onPageChanged?(clamped)
         }
     }
 
@@ -287,6 +293,12 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            // A programmatic seat moves the reader just as a turn does. The
+            // host used to report only on a user turn, so after opening at a
+            // page, a table-of-contents jump or a chapter landing, the
+            // container's idea of the current page stayed behind — and the
+            // next boundary decision was made from it.
+            self.onPageChanged?(clamped)
         }
     }
 
@@ -316,6 +328,12 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            // A programmatic seat moves the reader just as a turn does. The
+            // host used to report only on a user turn, so after opening at a
+            // page, a table-of-contents jump or a chapter landing, the
+            // container's idea of the current page stayed behind — and the
+            // next boundary decision was made from it.
+            self.onPageChanged?(clamped)
         }
     }
 
@@ -334,6 +352,12 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            // A programmatic seat moves the reader just as a turn does. The
+            // host used to report only on a user turn, so after opening at a
+            // page, a table-of-contents jump or a chapter landing, the
+            // container's idea of the current page stayed behind — and the
+            // next boundary decision was made from it.
+            self.onPageChanged?(clamped)
         }
     }
 

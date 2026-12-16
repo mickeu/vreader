@@ -204,6 +204,24 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
         pageCache = pageCache.filter { abs($0.key - index) <= 2 }
     }
 
+    /// Repaints for a theme or colour change. Nothing is re-cut: the page
+    /// breaks are a function of type metrics and box size, and a colour has
+    /// no say in where a line ends. The pages on screen are re-painted in
+    /// place, and the ones cut later pick the new colour up from `config`.
+    func applyColors(_ config: TXTViewConfig) {
+        guard config.textColor != self.config.textColor
+            || config.backgroundColor != self.config.backgroundColor
+            || config.accentColor != self.config.accentColor
+        else { return }
+        self.config = config
+        for page in pageCache.values {
+            page.view.backgroundColor = config.backgroundColor
+            guard let canvas = page.canvas else { continue }
+            canvas.backgroundColor = config.backgroundColor
+            canvas.setNeedsDisplay()
+        }
+    }
+
     /// Re-cuts the pages for a new sheet size. Called from the host's layout
     /// pass; the page list is replaced in place so the current page survives.
     /// Installs new inputs. Cached pages are cut with the old ones, so they go.
@@ -234,6 +252,38 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
         onPageCount?(paginator.pages.count)
     }
 
+    /// The page's slice of the chapter. A page that starts mid-paragraph
+    /// carries the paragraph's first-line indent attribute, and the page's
+    /// canvas lays that slice out as if it were a whole string — so every
+    /// page began with a fresh two-character indent on top of a continuation
+    /// line, and the shortened first line could push a line off the bottom.
+    /// Drop the indent on the leading partial paragraph only.
+    private func slice(from range: NSRange) -> NSAttributedString {
+        let text = attributed.attributedSubstring(from: range)
+        guard range.location > 0, text.length > 0 else { return text }
+        let ns = attributed.string as NSString
+        // A page starting on a newline begins with a real paragraph.
+        guard ns.character(at: range.location - 1) != 10 else { return text }
+        let mutable = NSMutableAttributedString(attributedString: text)
+        let pageText = text.string as NSString
+        let firstLineEnd = pageText.range(of: "\n")
+        let length = firstLineEnd.location == NSNotFound ? text.length : firstLineEnd.location
+        guard length > 0 else { return text }
+        mutable.enumerateAttribute(
+            .paragraphStyle,
+            in: NSRange(location: 0, length: length),
+            options: []
+        ) { value, range, _ in
+            guard let style = value as? NSParagraphStyle,
+                  style.firstLineHeadIndent != 0 else { return }
+            let copy = NSMutableParagraphStyle()
+            copy.setParagraphStyle(style)
+            copy.firstLineHeadIndent = 0
+            mutable.addAttribute(.paragraphStyle, value: copy, range: range)
+        }
+        return mutable
+    }
+
     func makePage(at index: Int) -> UIViewController? {
         guard index >= 0, index < paginator.pages.count else { return nil }
         if let cached = pageCache[index] { return cached }
@@ -244,7 +294,7 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
         canvas.backgroundColor = config.backgroundColor
         canvas.isOpaque = true
         let range = paginator.pages[index].range
-        canvas.attributedText = attributed.attributedSubstring(from: range)
+        canvas.attributedText = slice(from: range)
         canvas.applyPageInsets(UIEdgeInsets(
             top: topInset, left: sideInset, bottom: bottomInset, right: sideInset
         ))

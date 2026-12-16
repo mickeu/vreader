@@ -208,6 +208,10 @@ final class JingyePagedReaderController: UIViewController {
             relayout(band: view.bounds.size, inputsChanged: true, anchor: anchor)
             return
         }
+        // A theme or colour change re-paints only. It used to fall through
+        // this guard and do nothing: the pages on screen kept the old paper
+        // until the next layout pass rebuilt them.
+        pageSource?.applyColors(config)
         // The reader turned a page: move the pager there. Binding again would
         // re-seat the anchor and kill the curl that is mid-flight — every turn
         // looked like "nothing happened", and at a chapter's last page the

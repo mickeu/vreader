@@ -551,6 +551,21 @@ final class JingyeEPUBReaderController: UIViewController {
         // its real last page instead of the placeholder page 0.
         if let chapter = pendingLastPageChapter, source.isMeasured(chapter) {
             pendingLastPageChapter = nil
+            // Only land on the last page if the reader is still where the
+            // request put them: the placeholder page 0 of that chapter. Once
+            // they have turned away, the measurement is just a new page count
+            // and must be handled like any other re-layout.
+            let holder = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: 0))
+            guard source.anchor == holder else {
+                // Fall through to the ordinary re-layout below.
+                if !isCurl {
+                    seatScrollPager(at: source.index(of: source.anchor))
+                    return
+                }
+                host.rebind(source: source, index: source.index(of: source.anchor))
+                report(source.index(of: source.anchor))
+                return
+            }
             let last = source.pageCountInChapter(chapter) - 1
             let index = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: last))
             source.setAnchor(index: index)

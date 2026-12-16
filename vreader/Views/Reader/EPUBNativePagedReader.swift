@@ -283,6 +283,12 @@ struct EPUBNativePagedReader: View {
             fontSize: settingsStore.typography.fontSize,
             lineHeight: settingsStore.typography.lineSpacing,
             paragraphSpacing: settingsStore.typography.paragraphSpacing,
+            // Tracking matters as much as size here: the slide layout reuses
+            // these pages, and leaving it out made the spacing setting a
+            // no-op on the paged surface only.
+            letterSpacing: settingsStore.typography.characterSpacing > 0
+                ? settingsStore.typography.characterSpacing / settingsStore.typography.fontSize
+                : (settingsStore.typography.cjkSpacing ? 0.05 : 0),
             pageMargin: settingsStore.typography.pageMargin,
             firstLineIndentCharacters: settingsStore.typography.firstLineIndentCharacters,
             fontFamily: settingsStore.typography.fontFamily
