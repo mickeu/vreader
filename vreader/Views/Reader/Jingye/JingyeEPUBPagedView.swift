@@ -480,9 +480,10 @@ final class JingyeEPUBReaderController: UIViewController {
         let current = livePageIndex()
         let target = current + delta
         guard target >= 0, target < source.pageCount else {
-            NotificationCenter.default.post(
-                name: delta > 0 ? .readerNextPage : .readerPreviousPage, object: nil
-            )
+            // Same door as the data source uses: a tap at the edge can also
+            // make UIKit ask for the missing neighbour, and posting straight
+            // from here would let one tap turn two chapters.
+            reportScrollBoundary(delta)
             return
         }
         // `seatScrollPager` reports once the page is actually on screen; a
