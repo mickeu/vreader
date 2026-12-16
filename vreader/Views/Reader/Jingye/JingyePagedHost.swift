@@ -285,7 +285,6 @@ final class JingyePagedHost: UIViewController,
     /// turned a page (or a chapter landed on a given page): binding would
     /// re-seat the anchor and kill the curl mid-flight.
     func seat(_ index: Int) {
-        settledAt = CFAbsoluteTimeGetCurrent()
         // A programmatic seat supersedes any curl the reader had in flight:
         // UIKit will not call `didFinishAnimating` for it, so the drag flag
         // has to be cleared here or the next neighbour query at an edge
@@ -626,9 +625,20 @@ final class JingyePagedHost: UIViewController,
     /// A neighbour query that answers false is UIKit settling a seat.
     private var readerIsTurning: Bool {
         if userDragging { return true }
-        for recognizer in pager.view.gestureRecognizers ?? []
-        where recognizer is UIPanGestureRecognizer {
-            if recognizer.state == .began || recognizer.state == .changed { return true }
+        return Self.hasActiveGesture(in: pager.view)
+    }
+
+    /// True if any recognizer in this subtree is mid-gesture. The curl pager
+    /// keeps its recognisers on its own view and on private subviews; checking
+    /// only `pager.view.gestureRecognizers` missed the drag and the boundary
+    /// query that comes with it.
+    private static func hasActiveGesture(in view: UIView) -> Bool {
+        for recognizer in view.gestureRecognizers ?? []
+        where recognizer.state == .began || recognizer.state == .changed {
+            return true
+        }
+        for sub in view.subviews where hasActiveGesture(in: sub) {
+            return true
         }
         return false
     }
@@ -652,7 +662,6 @@ final class JingyePagedHost: UIViewController,
     ) {
         pending = false
         userDragging = false
-        settledAt = CFAbsoluteTimeGetCurrent()
         let visible = pageViewController.viewControllers?.first
         if completed, let index = visible.flatMap(index(of:)) {
             commitTurn(index: index, direction: index >= displayed ? .forward : .reverse)

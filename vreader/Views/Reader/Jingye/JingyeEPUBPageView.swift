@@ -100,6 +100,12 @@ final class JingyeEPUBPageView: UIView {
         web.scrollView.showsVerticalScrollIndicator = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.navigationDelegate = self
+        // Hide the raw document until its columns are cut: WebKit paints the
+        // chapter in default styles (one long line at the device width) before
+        // the pagination sheet lands, and that reflow from unstyled text to the
+        // page layout is the shrink-and-flash on every turn. The paper colour
+        // is the page's own background, so a hidden web view is a blank page.
+        web.isHidden = true
         addSubview(web)
         // The page is paged by the CSS columns and by `scrollTo`, never by the
         // web view's own scroll: leaving its pan enabled let the web view take
@@ -269,6 +275,12 @@ final class JingyeEPUBPageView: UIView {
             guard let self, !self.stopped, self.layoutToken == token,
                   let pages = value as? NSNumber else { return }
             let count = max(pages.intValue, 1)
+            DiagLog.write("epub page ch=\(self.pageIndex) count=\(count) w=\(Int(self.geometry.pageWidth)) side=\(Int(self.geometry.sideInset))")
+            if self.web.isHidden {
+                // Columns are cut and measured: this is the first frame that
+                // looks like the page, so show it now.
+                self.web.isHidden = false
+            }
             guard count != self.reportedPages else { return }
             self.reportedPages = count
             self.onPageCount?(count)
@@ -314,6 +326,10 @@ final class JingyeEPUBPageView: UIView {
             document.head.appendChild(theme);
           }
           theme.textContent = \(Self.jsString(css));
+          // The pagination sheet has to be the LAST stylesheet in <head>: when
+          // both sheets mark a declaration !important, document order decides.
+          // (The theme sheet is appended after it on first run.)
+          document.head.appendChild(style);
           // Pick the chapter's ONE prose container and tag it. CSS cannot
           // express "the first body block that is not the toc/epigraph" —
           // :first-of-type counts by tag and skips past a toc <section> to
@@ -356,13 +372,18 @@ final class JingyeEPUBPageView: UIView {
     }
 
     private static let cssFragment = """
-        html { height: 100%; overflow: hidden; direction: ltr; }
-        body { box-sizing: border-box; width: __WIDTH__px;
-            max-width: none; min-height: 0; max-height: __HEIGHT__px;
-            height: __HEIGHT__px; margin: 0;
-            padding: __TOP__px __SIDE__px __BOTTOM__px __SIDE__px;
-            column-width: __COLUMN__px; column-gap: __SIDE__px;
-            column-fill: auto; overflow: visible; }
+        html { height: 100% !important; overflow: hidden !important; direction: ltr; }
+        /* !important on every box declaration: the theme sheet also carries a
+           body padding rule with !important (2em 16px). Without this the body
+           padding came from the theme, the content box grew by 32px instead of
+           the page margin, one column was cut at 361px while the scroll step
+           stayed 364 — every page landed mid-column. */
+        body { box-sizing: border-box !important; width: __WIDTH__px !important;
+            max-width: none !important; min-height: 0 !important; max-height: __HEIGHT__px !important;
+            height: __HEIGHT__px !important; margin: 0 !important;
+            padding: __TOP__px __SIDE__px __BOTTOM__px __SIDE__px !important;
+            column-width: __COLUMN__px !important; column-gap: __SIDE__px !important;
+            column-fill: auto !important; overflow: visible !important; }
         img, svg, video { max-height: __COLUMN_HEIGHT__px; object-fit: contain; }
         h1, h2, h3, h4, h5, h6 { break-after: avoid; }
         p { orphans: 2; widows: 2; }

@@ -587,8 +587,18 @@ final class JingyeEPUBReaderController: UIViewController {
     /// query that answers false is UIKit settling a seat, not a chapter turn.
     private var scrollIsTurning: Bool {
         if scrollTransitionActive { return true }
-        if let pan = scrollPanRecognizer,
-           pan.state == .began || pan.state == .changed { return true }
+        guard let pager = scrollPager else { return false }
+        return Self.hasActiveGesture(in: pager.view)
+    }
+
+    private static func hasActiveGesture(in view: UIView) -> Bool {
+        for recognizer in view.gestureRecognizers ?? []
+        where recognizer.state == .began || recognizer.state == .changed {
+            return true
+        }
+        for sub in view.subviews where hasActiveGesture(in: sub) {
+            return true
+        }
         return false
     }
 

@@ -256,8 +256,13 @@ final class JingyePagedReaderController: UIViewController {
 
     private func relayout(band: CGSize, inputsChanged: Bool = false, anchor: Int? = nil) {
         guard let attributed, let config, band.width > 1, band.height > 1 else { return }
+        let createdSource = pageSource == nil
         let source = pageSource ?? JingyeTextPagedView(attributed: attributed, config: config)
         pageSource = source
+        // A brand-new source means a chapter or a re-cut: the seat that follows
+        // lands on an edge page, and UIKit's neighbour query right after it is
+        // bookkeeping, not a chapter turn. Ordinary page turns do not set this.
+        if createdSource { scrollSettledAt = CFAbsoluteTimeGetCurrent() }
         // Typeface, size, spacing and margins live INSIDE the page source; the
         // signature only says "something changed", so the new inputs have to be
         // handed over or the pages keep being cut with the old ones.
@@ -518,7 +523,6 @@ final class JingyePagedReaderController: UIViewController {
         // against a stale value and seat the reader back.
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
-        scrollSettledAt = CFAbsoluteTimeGetCurrent()
         confirmLandedJump(at: clamped)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -535,8 +539,21 @@ final class JingyePagedReaderController: UIViewController {
     /// query that answers false is UIKit settling a seat, not a chapter turn.
     private var scrollIsTurning: Bool {
         if scrollTransitionActive { return true }
-        if let pan = scrollPanRecognizer,
-           pan.state == .began || pan.state == .changed { return true }
+        guard let pager = scrollPager else { return false }
+        return Self.hasActiveGesture(in: pager.view)
+    }
+
+    /// True if any recognizer in this subtree is mid-gesture — the pager keeps
+    /// some of them on private subviews, and checking only the pan we know
+    /// about missed the drag (and the boundary query that comes with it).
+    private static func hasActiveGesture(in view: UIView) -> Bool {
+        for recognizer in view.gestureRecognizers ?? []
+        where recognizer.state == .began || recognizer.state == .changed {
+            return true
+        }
+        for sub in view.subviews where hasActiveGesture(in: sub) {
+            return true
+        }
         return false
     }
 
@@ -648,7 +665,6 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         transitionCompleted completed: Bool
     ) {
         scrollTransitionActive = false
-        scrollSettledAt = CFAbsoluteTimeGetCurrent()
         guard completed,
               let visible = pageViewController.viewControllers?.first,
               let index = index(of: visible) else { return }
