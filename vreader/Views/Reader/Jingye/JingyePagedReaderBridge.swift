@@ -388,12 +388,27 @@ final class JingyePagedReaderController: UIViewController {
         }
     }
 
+    /// The slide pager's drag recogniser. It lives on the pager's internal
+    /// scroll view, not on `pager.view` itself — looking at the root found
+    /// nothing and the guard never fired.
+    private var scrollPanRecognizer: UIPanGestureRecognizer? {
+        func find(_ view: UIView) -> UIPanGestureRecognizer? {
+            if let scroll = view as? UIScrollView { return scroll.panGestureRecognizer }
+            for sub in view.subviews {
+                if let found = find(sub) { return found }
+            }
+            return nil
+        }
+        guard let pager = scrollPager else { return nil }
+        return find(pager.view)
+    }
+
     @objc private func handleScrollTap(_ gesture: ReaderPagingTapGestureRecognizer) {
         // A drag the pager is still animating owns the page: a tap landing on
         // top of it would swap the controller mid-transition and then let
         // `didFinishAnimating` report a different page straight after.
         guard gesture.state == .ended, !isCurl, !scrollTransitionActive else { return }
-        if let pan = scrollPager?.view.gestureRecognizers?.first(where: { $0 is UIPanGestureRecognizer }),
+        if let pan = scrollPanRecognizer,
            pan.state == .began || pan.state == .changed {
             return
         }
