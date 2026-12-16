@@ -466,17 +466,18 @@ extension JingyeEPUBPageView: UIGestureRecognizerDelegate {
     func webViewGestureShouldYield() {
         web.scrollView.panGestureRecognizer.isEnabled = false
         web.scrollView.isScrollEnabled = false
-        // WebKit adds its own driver pans (and more) after the view is built,
-        // and nests them: the scroll view's pan, the content view's selection
-        // drag, others one level deeper. A shallow pass left those free to
-        // eat the curl's swipe, so walk the whole subtree.
-        disablePans(in: web)
-    }
-
-    private func disablePans(in root: UIView) {
-        for recognizer in root.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
+        // WebKit adds its own driver pan (and more) after the view is built.
+        // Disabling only what exists at init left the late ones free to eat
+        // every swipe, so the curl had nothing to follow. Only WebKit's own
+        // scroll pans are touched — a recursive sweep also disabled the pan
+        // behind text selection and selection-handle dragging.
+        for recognizer in web.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
             recognizer.isEnabled = false
         }
-        for sub in root.subviews { disablePans(in: sub) }
+        for view in web.scrollView.subviews {
+            for recognizer in view.gestureRecognizers ?? [] where recognizer is UIPanGestureRecognizer {
+                recognizer.isEnabled = false
+            }
+        }
     }
 }

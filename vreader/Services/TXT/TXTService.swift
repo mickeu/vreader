@@ -713,7 +713,11 @@ actor TXTService: TXTServiceProtocol {
         // ends mid-sentence must merge its boundary lines exactly the way the
         // whole-file decode would, or the offsets here drift from the index.
         let joinedPrefix = normalizedParagraphs(prefixText)
-        let joinedWindow = normalizedParagraphs(windowText)
+        let lastPrefixParagraph = joinedPrefix
+            .components(separatedBy: "\n").last
+        let joinedWindow = normalizedParagraphs(
+            windowText, previousParagraph: lastPrefixParagraph
+        )
         return PreparedTextWindow(
             text: joinedWindow,
             encoding: encoding,
@@ -831,7 +835,9 @@ actor TXTService: TXTServiceProtocol {
     /// recorded). Heading lines are never merged: a new chapter losslessly
     /// adds zero to the chapter it follows, while a joined heading would
     /// swallow the chapter title into the prose and break TOC detection.
-    static func normalizedParagraphs(_ text: String) -> String {
+    static func normalizedParagraphs(
+        _ text: String, previousParagraph: String? = nil
+    ) -> String {
         guard text.contains("\n") else { return text }
 
         // One regex decides chapter headings, the same rule the TOC uses.
@@ -889,6 +895,11 @@ actor TXTService: TXTServiceProtocol {
 
         var out: [String] = []
         var paragraph: String?
+        // A window that starts in the middle of a paragraph is handed the
+        // paragraph before it so its first line still joins the way the
+        // whole-file decode joins it; the inherited text itself is not
+        // repeated in the output.
+        var inherited = previousParagraph
 
         func flush() {
             if let paragraph { out.append(paragraph) }
@@ -911,6 +922,13 @@ actor TXTService: TXTServiceProtocol {
                 // Strip the continuation line's own indent: the joined
                 // paragraph has one indent, at its start.
                 paragraph = current + line
+                inherited = nil
+            } else if paragraph == nil, let carry = inherited,
+                      continuesParagraph(carry, line) {
+                // The window's very first line is the tail of the previous
+                // paragraph: keep it flush (no indent), like a continuation.
+                paragraph = line
+                inherited = nil
             } else {
                 flush()
                 paragraph = rawLine

@@ -237,7 +237,6 @@ struct ReaderContainerViewEngineDispatchTests {
             // pins the legacy default host stays wired in that case.
             ("case .epubWKWebView:", "EPUBReaderHost("),
             // Feature #42 Phase 1 WI-5: `resolve` never returns `.epubReadium`
-            // (the dispatcher's `routeEPUB` makes the Readium choice), but the
             // case is handled for switch totality and must construct the
             // Readium host.
             ("case .epubReadium:",   "ReadiumEPUBHost("),
