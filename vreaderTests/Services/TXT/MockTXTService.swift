@@ -66,8 +66,6 @@ actor MockTXTService: TXTServiceProtocol {
         _isOpen = false
     }
 
-    var lease: Int { 0 }
-
     func close(lease: Int) async {
         // Same contract as production: a stale caller is a no-op.
         guard lease == _lease else { return }
