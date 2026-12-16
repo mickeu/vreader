@@ -276,8 +276,19 @@ extension TXTReaderContainerView {
         // the initial book restore may use the old chapter-local offset;
         // otherwise a nonzero offset from the prior chapter briefly lands the
         // new chapter at that same local position before its edge landing.
+        var restoreByOffset = false
         if pendingPagedLanding == nil, let anchorOffset, anchorOffset > 0 {
             nav.jumpToOffset(utf16Offset: anchorOffset)
+            if needsFreshNavigator {
+                // Reopening a book: land the visible surface by CHARACTER
+                // OFFSET, not by this navigator's page number. The navigator
+                // (TextKit) cuts the chapter differently from the surface
+                // (Core Text) — one page apart — and feeding its page number
+                // to the surface reopened the book one page early.
+                viewModel.pendingPagedJumpOffset = anchorOffset
+                viewModel.pendingPagedJumpToken &+= 1
+                restoreByOffset = true
+            }
         }
         uiState.pageNavigator = nav
         uiState.pageNavigatorChapterIndex = viewModel.currentChapterIdx
@@ -314,6 +325,11 @@ extension TXTReaderContainerView {
             viewModel.pendingPagedJumpToken &+= 1
         }
 
+        if restoreByOffset {
+            // The pending jump reports the landed page; syncing here would
+            // write the other cut's page number over it.
+            return
+        }
         if let offset = uiState.syncPagedState() {
             viewModel.updateScrollPosition(charOffsetUTF16: offset)
         }
