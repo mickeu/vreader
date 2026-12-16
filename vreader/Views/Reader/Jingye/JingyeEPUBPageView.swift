@@ -503,14 +503,13 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             guard !self.stopped else { return }
             self.loadedDocument = true
             self.webViewGestureShouldYield()
+            // One measure per document. A second, delayed re-measure reported
+            // a different count often enough to fire `onPageCount` →
+            // `rebind` right after a turn, which is the shrink and bounce the
+            // reader saw on every page. The viewport meta is injected at
+            // documentEnd, before this callback, so this one measure already
+            // sees the settled width.
             self.refreshColumns()
-            // The viewport meta lands at documentEnd and WebKit settles the
-            // new width on the following layout pass: re-cut once more when
-            // it has, or the first measure keeps the 980px column count.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                guard let self, !self.stopped else { return }
-                self.refreshColumns()
-            }
         }
     }
 }
