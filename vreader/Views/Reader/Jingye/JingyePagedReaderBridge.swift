@@ -288,6 +288,10 @@ final class JingyePagedReaderController: UIViewController {
     // MARK: - Pager swap
 
     private func installPager(anchor: Int) {
+        // The pager being replaced may have queued a boundary report; dropping
+        // it here keeps it from arriving as a chapter change in the new mode.
+        scrollBoundaryGeneration &+= 1
+        scrollBoundaryFired = false
         // Keep the page the reader is actually on. SwiftUI's binding can still
         // hold the previous index when a style switch arrives, and re-seating
         // from it threw the reader back a page ("it bounces after switching").
@@ -501,19 +505,26 @@ final class JingyePagedReaderController: UIViewController {
         pendingScrollSeat = nil
         scrollFlushing = false
         scrollTransitionActive = false
+        scrollBoundaryGeneration &+= 1
+        scrollBoundaryFired = false
     }
 
     /// One report per turn: `UIPageViewController` asks for the neighbour
     /// repeatedly while a finger sits at the edge.
     private var scrollBoundaryFired = false
+    /// Bumped when the pager is swapped or torn down, so a queued boundary
+    /// report from the pager that is going away never fires.
+    private var scrollBoundaryGeneration = 0
 
     private func reportScrollBoundary(_ direction: Int) {
         guard !scrollBoundaryFired else { return }
         scrollBoundaryFired = true
+        let generation = scrollBoundaryGeneration
         // Posted on the next turn, like the EPUB controller: a listener that
         // swaps the pager's content synchronously would be doing it inside a
         // `UIPageViewController` data source callback.
         DispatchQueue.main.async { [weak self] in
+            guard let self, self.scrollBoundaryGeneration == generation else { return }
             NotificationCenter.default.post(
                 name: direction > 0 ? .readerNextPage : .readerPreviousPage,
                 object: nil

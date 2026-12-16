@@ -390,6 +390,9 @@ final class JingyeEPUBReaderController: UIViewController {
         pendingScrollSeat = nil
         scrollFlushing = false
         scrollTransitionActive = false
+        // Anything the dying pager queued is now stale.
+        scrollBoundaryGeneration &+= 1
+        scrollBoundaryReported = false
         pendingLastPageChapter = nil
         host.tearDown()
         host.willMove(toParent: nil)
@@ -402,6 +405,10 @@ final class JingyeEPUBReaderController: UIViewController {
     /// Swaps the pager for the selected turn style, keeping the page the
     /// reader is actually on — a setting change must not move them.
     private func installPager(anchor: Int) {
+        // The pager being replaced may have queued a boundary report; it must
+        // not land as a chapter change on the pager that replaces it.
+        scrollBoundaryGeneration &+= 1
+        scrollBoundaryReported = false
         if isCurl {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
@@ -539,6 +546,11 @@ final class JingyeEPUBReaderController: UIViewController {
             }
         }
     }
+
+    /// Bumped whenever the pager is swapped or torn down. A boundary report
+    /// queued by the pager that is going away must not fire after the reader
+    /// changed mode — it would turn into a chapter change nobody asked for.
+    private var scrollBoundaryGeneration = 0
 
     /// True while the slide pager may still be flushing a controller swap.
     private var scrollFlushing = false
@@ -700,17 +712,21 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
     private func reportScrollBoundary(_ delta: Int) {
         guard !scrollBoundaryReported else { return }
         scrollBoundaryReported = true
+        let generation = scrollBoundaryGeneration
         // Posted on the NEXT run loop, not here: this runs inside the pager's
         // own data-source callback, and a receiver that re-binds the pager
         // synchronously would modify view controllers while UIKit is still
         // asking for one.
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.scrollBoundaryReported = false
+            guard let self, self.scrollBoundaryGeneration == generation else { return }
             NotificationCenter.default.post(
                 name: delta < 0 ? .readerPreviousPage : .readerNextPage,
                 object: nil
             )
+            // Released after the post returns: a receiver that swaps chapters
+            // does it synchronously inside this call, and the old pager can
+            // still ask for its neighbour while that happens.
+            self.scrollBoundaryReported = false
         }
     }
 
