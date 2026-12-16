@@ -213,7 +213,14 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
             || config.backgroundColor != self.config.backgroundColor
             || config.accentColor != self.config.accentColor
         else { return }
-        self.config = config
+        // Only the three colours are taken over. Copying the whole config here
+        // would file away layout values this path never applied — the pages
+        // are not re-cut on a repaint — and the next `relayout` only looks at
+        // the box size, so those values would sit in `config` while the page
+        // breaks still came from the old ones.
+        self.config.textColor = config.textColor
+        self.config.backgroundColor = config.backgroundColor
+        self.config.accentColor = config.accentColor
         for page in pageCache.values {
             page.view.backgroundColor = config.backgroundColor
             guard let canvas = page.canvas else { continue }
