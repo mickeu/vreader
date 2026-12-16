@@ -174,11 +174,16 @@ final class JingyePagedReaderController: UIViewController {
         self.attributed = attributed
         self.config = config
         pendingPage = page
-        if self.isCurl != isCurl {
+        // A style switch already picked the page the reader was on and seated
+        // it. The binding that brought the switch in can still name the page
+        // from before a TOC jump (a jump does not write it back), and the
+        // trailing seat below would move the reader to that stale number —
+        // undoing the whole point of the anchor read.
+        let switched = self.isCurl != isCurl
+        if switched {
             // Read the anchor while `isCurl` still names the pager on screen.
             // After the flip `livePageIndex` would ask the other one — which
-            // has been frozen since the last switch — and a slide->curl swap
-            // sent the reader back to an old page (解 page 1 on a fresh launch).
+            // has been frozen since the last switch.
             let anchor = livePageIndex()
             self.isCurl = isCurl
             installPager(anchor: anchor)
@@ -207,7 +212,7 @@ final class JingyePagedReaderController: UIViewController {
         // re-seat the anchor and kill the curl that is mid-flight — every turn
         // looked like "nothing happened", and at a chapter's last page the
         // turn that should have loaded the next chapter was swallowed.
-        guard pageChanged else { return }
+        guard pageChanged, !switched else { return }
         if isCurl {
             curlHost.seat(page)
         } else {
