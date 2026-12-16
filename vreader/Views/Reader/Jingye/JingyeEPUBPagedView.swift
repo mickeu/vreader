@@ -26,10 +26,6 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
     var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
     /// Fires once the host knows its real reading band.
     var onReadingBand: ((CGSize) -> Void)?
-    /// Bumped every time a page list replaces another. A list that has been
-    /// swapped out can still have a page finishing its measurement; its
-    /// report describes a list the reader is no longer looking at.
-    private var sourceID = 0
 
     func makeUIViewController(context: Context) -> JingyeEPUBReaderController {
         let controller = JingyeEPUBReaderController()
@@ -83,6 +79,10 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
 /// Hosts the system curl pager over a `JingyeEPUBPageSource`.
 @MainActor
 final class JingyeEPUBReaderController: UIViewController {
+    /// Bumped every time a page list replaces another. A list that has been
+    /// swapped out can still have a page finishing its measurement; its
+    /// report describes a list the reader is no longer looking at.
+    private var sourceID = 0
 
     var onPageChanged: ((Int) -> Void)?
     var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
@@ -568,8 +568,8 @@ final class JingyeEPUBReaderController: UIViewController {
             // request put them: the placeholder page 0 of that chapter. Once
             // they have turned away, the measurement is just a new page count
             // and must be handled like any other re-layout.
-            let holder = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: 0))
-            guard source.anchor == holder else {
+            let placeholder = JingyeEPUBPageRef(chapter: chapter, page: 0)
+            guard source.anchor == placeholder else {
                 // Fall through to the ordinary re-layout below.
                 if !isCurl {
                     seatScrollPager(at: source.index(of: source.anchor))

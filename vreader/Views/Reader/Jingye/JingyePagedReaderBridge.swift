@@ -533,7 +533,7 @@ final class JingyePagedReaderController: UIViewController {
             // chapter does it synchronously inside this call, and the old
             // pager can still ask for its neighbour while that happens — with
             // the flag already down it would post a second chapter change.
-            self?.scrollBoundaryFired = false
+            self.scrollBoundaryFired = false
         }
     }
 }
