@@ -410,6 +410,12 @@ State<V> 宽度 = alignUp(size(V), 8) + 8            # 补证 20 §2 定案
 | 43 | `_pendingEPUBNote` | 72 | `0x1000a69ec` 起：`bl 0x1000a08e8`（X 的元数据访问器）+ `0x1000260c8` + `0x1000295f0` + `memcpy` | `State<X?>`，X 由 `01 3d cb fe ff` 指向直接描述符 | **未证实**（未解 X；`0x1000a08e8` 是 X 的元数据访问器，可作为下一轮的入口） |
 | 44 | `_searchTarget` | 72 | `0x1000a6b3c` 起；`memcpy` + `0x1000295f0` | `State<Y?>`，Y = GOT 符号引用 `02 b1 cf 12 00` | **未证实**（未解 Y） |
 
+**本轮追加的四个类型定位（可直接续跑）**：
+- `#17` 的 X = 名义类型描述符 **`0x1009d7b88`**，其 `+0x14` 字段数 = **2**（`02 00 00 00`），flags `0x00010051`（struct）、fieldDescriptor rel `0x000cb05c`。
+- `#43` 的 X = 名义类型描述符 **`0x1009d7d0c`**，`+0x14` 字段数 = **4**（`04 00 00 00`），fieldDescriptor rel `0x000cb180`；其元数据访问器 = `0x1000a08e8`。
+- `#44` 的 Y = GOT `0x100b18190` ⇒ 与 `#7` **同一个描述符** `0x1009d84f0`（`EbookSearchTarget`，5 字段）⇒ `_searchTarget: State<EbookSearchTarget?>`。
+- `#14` 的 Z = GOT `0x100b19458`（`Foundation.URL`）+ `0x1000a6274 mov w1,#0x1`（Optional 一个额外栖息位）⇒ `State<Foundation.URL?>`。
+
 ⇒ 即便 7 项全部按 195 的数值，总宽也只有 `0x9a0`；按 §5.4 的推导（#14 减 40、#10 减 8），真实总宽还要更小（≈ `0x960`）。**故「总宽 0xa48」不能成立**。
 
 ## 6. 未证实清单
