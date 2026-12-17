@@ -7,28 +7,31 @@
 
 1. **【定案】类型 X = `Foundation.UUID`（16 B）。#16 `_navigationID` / #57 `_continuousWebSession` / #69 `_themeRevision` 的字段类型都是 `SwiftUI.State<Foundation.UUID>`，每字段 24 B（UUID 16 + `_location` 8），不是 80 B。**
    - 断言依据：三字段共用同一条类型记录 `0x100a5d358`（12 B）：`02 0f ed 0b 00 | 79 | 02 d9 c3 0b 00 | 47`。外层 `02` 段的 fixup 是 **bind** 到 `_$s7SwiftUI5StateVMn`（GOT 槽 `0x100b1c068`，fixup 索引 1681）；`79`='y' 开始泛型实参表；内层 `02` 段的 fixup 是 **bind** 到 `_$s10Foundation4UUIDVMn`（GOT 槽 `0x100b19738`，fixup 索引 363）；`47`='G' 结束实参表 ⇒ `SwiftUI.State<Foundation.UUID>`。
-   - 两条独立路径落到同一条记录：字段描述符 `0x100aa301c` 第 16/57/69 条 FieldRecord 的 MangledTypeName 指向 `0x100a5d358`；拷贝见证函数里惰性元数据 holder `0x10097ba20`（`rel/len` = →`0x100a5d358`, len 12）也是这条记录。
+   - 两条独立路径落到同一条记录：字段描述符 `0x100aa3018` 第 16/57/69 条 FieldRecord 的 MangledTypeName 指向 `0x100a5d358`；拷贝见证函数里惰性元数据 holder `0x10097ba20`（`rel/len` = →`0x100a5d358`, len 12）也是这条记录。
+   - **第三条（代码级）**：字段 69 的写入点 `0x10002e89c bl 0x100972818` = `UUID.init()` + `0x10002e8c8 bl 0x1009740d8` = `State.init(wrappedValue:)`；读取点 `0x100056e3c bl 0x1009727f4` = `UUID.==`（§2.7）。三条独立证据一致。
 
 2. **【更正 · 关键】补证 20 §6 未证实 3 与 §4.1 的两条前提都不成立**：
    - 「#16/#57/#69 字段类型记录首段 fixup 目标 `0x100b18138` rebase → 函数 `0x10018b590`」**不可复算**：`0x100b18138` 在 `__DATA_CONST,__got` 里，内容是 rebase 到 `0x10018b590`，但它被引用的 5 处全部在 `__TEXT,__const`（`0x10097dcdb / 0x10098574b / 0x1009898eb / 0x10098f1d3 / 0x10098fab3`），形态是 **KeyPath 字面量模式**（指向属性的 getter 符号），与字段 #16 的类型无关。全镜像 `__swift5_typeref` 段内扫描结果：rebase 目标命中 3841 次，**全部落在 nominal descriptor 区间 `0x1009d7000..0x1009e9000`，没有一个落在 `__text`**（§2.2 复算脚本）。
-   - 「`ldrsw x22,[x21,#0x48]` 是它们的 State `_location` 偏移 → size(X)=0x48」**是把字段槽读成了 `_location` 偏移**：slot 语义是 `metadata+0x10+4*index`，`0x48 = 0x10+4*14` 正是 **第 14 号字段 `_source`** 的槽。`0x1000a54f0` 内 `ldrsw …, [x21,#0x48]` 只有两处（`0x1000a5714` 基址 x23、`0x1000a6250` 基址 x21），两者都紧跟字段 14 的处理（§2.3）。
+   - 「`ldrsw x22,[x21,#0x48]` 是它们的 State `_location` 偏移 → size(X)=0x48」**是把字段槽读成了 `_location` 偏移**：slot 语义是 `metadata+0x10+4*index`，`0x48 = 0x10+4*14` 正是 **第 14 号字段 `_source`** 的槽。`0x1000a54f0` 内 `ldrsw …, [x21,#0x48]` 只有两处（`0x1000a5714` 基址 x23、`0x1000a6250` 基址 x21），两者都紧跟字段 14 的处理（§2.5）。
    - 三字段的真实 `_location` 偏移是**运行时**从 `State<UUID>` 元数据读的：`ldrsw x8,[x0,#0x1c]`（`0x1000a6408`）/`ldrsw x8,[x23,#0x1c]`（`0x1000a73a0`、`0x1000a78e0`）——即 `State<Value>` 字段偏移向量的第 2 项（成员 1 = `_location`）。
-   - 补证 20 §4.1 称「#69 块里对 X 本体的内联拷贝显示字节刻到 `+0x40`（`ldrb w8,[x22,#0x40]`）且 `+0x28` 是 Dictionary」——**张冠李戴**：`ldrb w8,[x26,#0x40]` 属 **#46 号字段**块的尾部（`0x1000a70c0`，在下一条 `ldrsw x8,[x21,#0xcc]`=`0x1000a70e4` 之前），对应的是 `EbookLocation` 的 `Bool` 字段，不是三字段的类型 X。
+   - 补证 20 §4.1 称「#69 块里对 X 本体的内联拷贝显示字节刻到 `+0x40`（`ldrb w8,[x22,#0x40]`）且 `+0x28` 是 Dictionary」——**张冠李戴**：`ldrb w8,[x26,#0x40]` 属 **#46 号字段**块的尾部（`0x1000a70c0`，在下一条 `ldrsw x8,[x21,#0xcc]`=`0x1000a70e4` 之前），对应的是 `EbookLocation` 的 `pdfPoint: CGPoint?` 的 tag 字节（`+0x40`）与 `fragment: String?` 的对象字（`+0x28`），不是三字段的类型 X。
    - 连带后果：#16/#57/#69 各按 24 B 计（补证 20 按 80 B 计），补证 20 §4.2 偏移表**自 #16 起全部偏移作废**，需按新尺寸重算（§4）。
 
 3. **【定案】`0x100a5d460` 记录末尾的 `Sg` 属于该记录本身、且 `Sg` = `Optional`（可选后缀）⇒ 第 47 号字段 `_searchReturnWindow` 的类型是 `SwiftUI.State<ReaderSearchReturnWindow?>`（含 `?`）。补证 20 §3 的「更正」应撤回，补证 19 §7.1 的结论正确。**
    - 记录 `0x100a5d460`（12 B）：`02 07 ec 0b 00 | 79 | 02 11 af 0b 00 | 53 67 | 47` = `State`（bind `_$s7SwiftUI5StateVMn`） + `y`（实参表开始） + 符号引用（GOT 槽 `0x100b18378` rebase → 描述符 `0x1009d908c` = `ReaderSearchReturnWindow`，3 字段） + `Sg`（`Optional`） + `G`（实参表结束）。**不存在「记录粘连 / 记录被共享」**：`Sg` 就在这条记录的第 10~11 字节，记录长度 12，holder `0x10097bf18` 给的长度 14 = 12 + 2 B 零填充。
    - `Sg = Optional` 的同镜像自校准（同文件内 A/B 对照）：#3 `onOpened`=`yyc`（`() -> ()`）vs #6 `onUnfinish`=`yycSg`（`(() -> ())?`）；#13 `ySiSgG` = `State<Int?>`；#18 `ySSSgG` = `State<String?>`；#24 `ySo11PDFDocumentCSgG` = `State<PDFDocument?>`；#7 `Sg` 直接贴在 `EbookSearchTarget` 描述符引用之后 = `EbookSearchTarget?`。
-   - 「48 B newValue 就是 `R` 而不是 `R?`」的旧论证**不成立**：`Optional<T>` 在本镜像**不放大**载荷尺寸（`T` 有富余位时）。同函数 `0x100043bfc` 里就并列着反例：第 46 号 `State<EbookLocation?>` 的 newValue 是 **72 B = size(EbookLocation)**，编译器把 nil 标签写进 Dictionary 字（`0x100043c68 mov w8,#1; stp xzr,x8,[sp,#0x20]` ⇒ `[newValue+0x28]=1`），析构侧对应 `cmp x0,#1`（`0x1000ace8c`）。`R` 同理可为 48 B，故 `State<R?>` 与本轮实测的 56 B 字段宽度、`_location`@`+0x30` 完全自洽（§3.4）。
+   - 「48 B newValue 就是 `R` 而不是 `R?`」的旧论证**不成立**：`Optional<T>` 在本镜像**不放大**载荷尺寸（`T` 有富余位时）。同函数 `0x100043bfc` 里就并列着实测反例：第 46 号 `State<EbookLocation?>` 的 newValue 是 **72 B = size(EbookLocation)**、State 自拷贝 80 B（`0x100043c2c..c58` 搬 `0x50` 字节）⇒ `size(EbookLocation?) = 72`（`EbookLocation` = `{Int, Double, Double?, String?, CGPoint?}`）。`R` 同理可为 48 B，故 `State<R?>` 与本轮实测的 56 B 字段宽度、`_location`@`+0x30` 完全自洽（§3.4）。
 
 4. **【未证实】「setter 内部对 `+0x30` 是否 retain」在本镜像内不可验证**：`0x1009740f0` 是 `__stubs` 桩（`adrp x16,0x100b1c000; ldr x16,[x16,#0x50]; br x16`），`__got` 槽 `0x100b1c050` 的 fixup 是 bind `_$s7SwiftUI5StateV12wrappedValuexvs`（SwiftUI 动态库外部符号），函数体不在本二进制里。镜像内能看到的 retain/release 都在 EbookReaderView 自己的拷贝/析构见证函数里（§3.5）。
 
 ## 1. 方法（可复算）
 
 - 函数边界：`r176_fstarts.json`（`bisect` 取 `fstart/fend`）。本轮用到的边界：`0x10018b590..0x10018b618`（0x88 B）、`0x100043bfc..0x100043d44`（0x148 B）。
-- 字段描述符解析（本轮复核，ABI 顺序修正）：FieldDescriptor 头 = `mangledTypeName(rel32) superclass(rel32) kind(u16) fieldRecordSize(u16) numFields(u32)`（16 B）；FieldRecord = `mangledTypeName(rel32) fieldName(rel32) flags(u32)`（12 B）。
-  - EbookReaderView FieldDescriptor = **`0x100aa301c`**（`kind=0`=struct、`recSize=0x0c`、`numFields=0x46=70`），记录数组起点 `0x100aa302c`。`type@ = rec + type_rel`（rel 相对记录首地址）、`name@ = rec + 4 + name_rel`。
-  - 校验：`rec_47 = 0x100aa3260`：`type_rel = 0xfffba200 (-286208)` → `0x100a5d460`；`name_rel = 0xffff02fc (-64772)` → `0x100a93560` = `_searchReturnWindow` ✓。
+- 字段描述符解析（本轮逐字节复核，**ABI 顺序与记录起点均以前轮记法为准做修正**）：
+  - FieldDescriptor 头 = `mangledTypeName(rel32) superclass(rel32) kind(u16) fieldRecordSize(u16) numFields(u32)`（16 B）；FieldRecord = **`flags(u32) mangledTypeName(rel32) fieldName(rel32)`**（12 B）。相对指针语义：`type@ = (rec+4) + type_rel`、`name@ = (rec+8) + name_rel`。
+  - EbookReaderView FieldDescriptor = **`0x100aa3018`**（`0x100aa3020: 00 00 0c 00` ⇒ kind=0=struct、recSize=12；`0x100aa3024: 46 00 00 00` ⇒ numFields=70），**记录数组起点 `0x100aa3028`**。
+  - 校验：`rec_47 = 0x100aa3028+12*47 = 0x100aa3260`：`flags=2`、`type_rel = 0xfffba200 (-286208)` → `0x100aa3264-286208 = 0x100a5d460` ✓；`name_rel = 0xffff02fc (-64772)` → `0x100aa3268-64772 = 0x100a93560` = `_searchReturnWindow` ✓。
+  - 注：前轮记法（记录首址差 4 字节、把 flags 记在尾部）会得到同样的**目标地址**（`rec+rel` 与 `(rec+4)+rel` 因起点差 4 而抵消），所以前轮所有 `type@/name@` 地址仍然有效，只是记录起点与字段次序需按上面修正。
 - 惰性元数据 holder：8 B = `rel32 + len(u32)`，`name@ = holder + rel32`，内容是该类型的 typeref 记录（`len` 为字节数，可能含 2 B 零填充）。
 - typeref 记录：`02 <rel32> [suffix]` = **符号引用**，`target = rel32字段地址 + rel32`（已用 3 个样本验证「相对 rel32 字段自身」而非记录首地址：`0x100a5d359+0xbed0f=0x100b1c068`、`0x100a5d35f+0xbc3d9=0x100b19738`、`0x100a5d467+0xbaf11=0x100b18378`）。GOT 槽若是 rebase→descriptor 则指向类型描述符；若是 bind→`…Mn` 则指向外部模块的 nominal type metadata 符号（名字在 fixup 里，直接可读）。
 - 后缀记法：`y` 起泛型实参表，`G` 结束；`Sg` = `Optional`（后缀式，贴在类型之后）；`Si`=Int、`SS`=String、`Sb`=Bool、`Sd`=Double、`SD`=Dictionary、`Si`…（本例用到 5 个）。
@@ -95,7 +98,7 @@
 ⇒ 记录 = **`SwiftUI.State<Foundation.UUID>`**。
 
 交叉校验（三条）：
-- 字段描述符：`rec_16=0x100aa30ec`、`rec_57=0x100aa32d8`、`rec_69=0x100aa3368`，三者 type_rel 都解到 `0x100a5d358`；字段名分别 `_navigationID`/`_continuousWebSession`/`_themeRevision`。
+- 字段描述符：`rec_16=0x100aa30e8`、`rec_57=0x100aa32d4`、`rec_69=0x100aa3364`（记录起点 `0x100aa3028`+12i），三者 type_rel 都解到 `0x100a5d358`；字段名分别 `_navigationID`/`_continuousWebSession`/`_themeRevision`。
 - 惰性元数据 holder：拷贝见证函数 `0x1000a63f0..0x1000a6400` 的 `adrp x1,0x10097b000 ; add x1,#0xa20` = holder `0x10097ba20`，其 `rel=…, len=12` → `0x100a5d358`（记录长度 12 B 正好是上面 12 字节，字节吻合）。
 - 记录长度自洽：`12 = 1+4(外层) +1('y') +1+4(内层) +1('G')` ✓。
 
@@ -154,6 +157,25 @@
 - `0x10018baf4`（元数据访问器，`0x100026200` 的 x1）：本轮未展开，**待验证**。
 - `0x10097fd88`（上下文描述符）：按 holder 形式解读得到 `len=364104` 的乱码，说明它不是 holder，**待验证**。
 
+### 2.7 代码级二次确认：字段 69 的取值就是 `UUID`（外部符号名直接可读）
+
+同一 holder `0x10097ba20`（→ `0x100a5d358` = 三字段的类型记录）在别处被用来取 `State<UUID>` 元数据，随后紧跟的是 **Foundation.UUID** 的外部符号：
+
+| 地址 | 指令 | 桩符号（`__got` bind 名） | 结论 |
+|---|---|---|---|
+| `0x10002e894` | `ldrsw x20,[x28,#0x124]`（字段 69 偏移） | — | 目标字段 = `_themeRevision` |
+| `0x10002e89c` | `bl 0x100972818` | `('bind',361,'_$s10Foundation4UUIDVACycfC')` = **`UUID.init()`** | 构造一个 `UUID`（16 B，结果写到 `x8`） |
+| `0x10002e8bc` | `add x8,x26,x20` + `0x10002e8c8 bl 0x1009740d8` | `('bind',1676,'_$s7SwiftUI5StateV12wrappedValueACyxGx_tcfC')` = **`State.init(wrappedValue:)`** | 把新 `UUID` 包成 `State<UUID>` 写回字段 69 |
+| `0x100056e10` | `ldrsw x25,[x8,#0x124]`（字段 69 偏移） | — | 同上 |
+| `0x100056e14..0x100056e24` | `adrp x0,0x100b6e730` + `adrp x1,0x10097ba20` / `bl 0x1000260c8` | 元数据取用（缓存槽 `0x100b6e730`，holder `0x10097ba20`） | 元数据 = `State<0x100a5d358 记录>` |
+| `0x100056e30` | `bl 0x1009740e4` | `('bind',1677,'_$s7SwiftUI5StateV12wrappedValuexvg')` = **`State.wrappedValue.getter`** | 取出 `UUID` 值 |
+| `0x100056e3c` | `bl 0x1009727f4` | `('bind',358,'_$s10Foundation4UUIDV2eeoiySbAC_ACtFZ')` = **`UUID.==`** | 与另一枚 `UUID` 比较（`0x100056e54 tbz w20,#0x0,…` 用比较结果分支） |
+
+⇒ `_themeRevision: State<Foundation.UUID>` **由类型记录 + 元数据 holder + 外部符号（`UUID.init()`/`UUID.==`）三路互证**；#16/#57/#69 共用同一记录 `0x100a5d358`，故三者同为 `State<UUID>`。
+附带确认两个桩：`0x1009740d8`=`State.init(wrappedValue:)`、`0x1009740e4`=`State.wrappedValue.getter`、`0x1009740f0`=`State.wrappedValue.setter`。
+
+
+
 ## 3. 主攻二：`Sg` 归属与 `0x100043bfc` 逐条实参
 
 ### 3.1 `Sg` = `Optional`（同镜像 A/B 自校准）
@@ -204,7 +226,7 @@
 100043c5c  movi.16b v0,#0
 100043c60  stp  q0,q0,[sp]              ; newValue[0x00..0x20) = 0
 100043c64  mov  w8,#0x1
-100043c68  stp  xzr,x8,[sp,#0x20]       ; newValue[0x20]=0，newValue[0x28]=1  ← EbookLocation? 的 nil 标签
+100043c68  stp  xzr,x8,[sp,#0x20]       ; newValue[0x20]=0，newValue[0x28]=1（= fragment: String? 取 nil，见 §3.4）
 100043c6c  stp  xzr,xzr,[sp,#0x30]      ; newValue[0x30..0x40)=0
 100043c70  strb wzr,[sp,#0x40]          ; newValue[0x40]=0
 100043c74  adrp x22,0x100b6e000 ; add x22,#0xcc0   ; 0x100b6ecc0 元数据缓存槽（State<EbookLocation?>）
@@ -250,11 +272,12 @@
 - 记录层：`0x100a5d460`（§3.2）= `State<Optional<ReaderSearchReturnWindow>>`；字段描述符（`0x100aa3260`）与惰性元数据 holder（`0x10097bf18`）两条独立路径都指向这条记录。
 - 布局层：`size(R?) = 48 = size(R)` ⇒ `State<R?> = 48+8 = 56 B`，`_location`@`+0x30`，与 `0x1000a70e4..0x1000a7134`（拷贝）、`0x1000acea0..0x1000aceb4`（析构）逐条吻合。
 - **「Optional 会撑大 Value」被同函数内的反例否证**：第 46 号 `State<EbookLocation?>`（记录 `0x1009eb2a0` = `02 c7 0d 13 00 79 02 f1 cd 12 00 53 67 47`，内层 rebase → `0x1009d737c` = `EbookLocation`，5 字段）
-  - newValue 缓冲 = `[sp,#0x00..0x48)` = **72 B**，恰好等于 `size(EbookLocation)`（=0x48，含 `+0x40` 的 1 B Bool 与 `+0x41..0x47` 填充）；
-  - nil 标签写进 Dictionary 字：`0x100043c64 mov w8,#0x1` + `0x100043c68 stp xzr,x8,[sp,#0x20]` ⇒ `newValue+0x28 = 1`；
-  - 析构侧对应检查：`0x1000ace88 ldr x0,[x24,#0x28]` / `0x1000ace8c cmp x0,#0x1` / `0x1000ace90 b.eq 0x1000ace98`（等于 1 就跳过 `swift_bridgeObjectRelease`）⇒ 这就是 `Optional<EbookLocation>` 的 nil 富余位编码。
-  - 所以本镜像的 `Optional<T>` 走「复用 T 的富余位」路线，尺寸不变。`R` 里 `lastPosition: Position?` 的 tag 字节在 `R+0x20`（`Position` 无富余位 ⇒ 需 1 字节 tag），因此 `R?` 只需 48 B。
-- 第 47 号析构无 tag 检查（`0x1000acea8 ldr x0,[x20,#0x28]; bl swift_bridgeObjectRelease` 无 `cmp`）**不矛盾**：`R?` 的标签不放在 Dictionary 字（+0x28）里，`scrollPositions` 恒为合法 Dictionary ⇒ 无条件释放成立。旁证：`0x1000a70f8 ldur q0,[x25,#0x8]` + `0x1000a70fc ldur q1,[x25,#0x11]`（拷贝 0x08..0x20，**正好覆盖 `R+0x20` 的 tag 字节**），而 `+0x21..+0x27` 的 7 B 填充不拷贝 ⇒ 标签不在填充里。
+  - newValue 缓冲 = `[sp,#0x00..0x48)` = **72 B**；同次调用的 State 自拷贝 `0x100043c2c..0x100043c58` 为 `0x50`=**80 B** ⇒ `State<EbookLocation?> = 72+8`，与 `State<Value>=alignUp(size(Value),8)+8` 一致 ⇒ **`size(EbookLocation?) = size(EbookLocation) = 72`**（此处即为「Optional 不放大载荷」在本镜像的直接实测）。
+  - `EbookLocation` 字段表（`fd=0x100aa1f30`，记录起 `0x100aa1f40`，5 条）：`section: Si`=`Int`(8) ／`fraction: Sd`=`Double`(8) ／`chapterFraction: SdSg`=`Double?`(16，tag 字节 @+0x18) ／`fragment: SSSg`=`String?`(16，对象字 @+0x28) ／`pdfPoint: 02→0x1009d73b8 + Sg`=`CGPoint?`(24，tag 字节 @+0x40) ⇒ 0x41 → 对齐 0x48。
+  - 所以 `0x100043c5c..0x100043c70` 那段初始化写的是**一个默认 EbookLocation 而非 `.none`**：`[+0x18]=0`=`chapterFraction: nil`、`[+0x28]=1`=`fragment: nil`（String 的富余位 1 表 nil）、`[+0x40]=0`=`pdfPoint: nil`，其余全零 = `section 0, fraction 0` ⇒ `.some(EbookLocation(section: 0, fraction: 0, chapterFraction: nil, fragment: nil, pdfPoint: nil))`。
+  - 析构侧的 `cmp x0,#1`（`0x1000ace88 ldr x0,[x24,#0x28]` / `0x1000ace8c cmp x0,#0x1` / `0x1000ace90 b.eq`）**是 `fragment: String?` 自己的 nil 检查**（String 对象字的富余值 1），不是外层 `Optional<EbookLocation>` 的标签——这一点更正本轮初稿的读法。
+  - 本镜像 `Optional<T>` 走「复用 T 的富余位」路线，尺寸不变。`R` 里 `lastPosition: Position?` 的 tag 字节在 `R+0x20`（`Position` = 3×Int 无富余位 ⇒ 需 1 字节 tag），`scrollPositions` 的类引用另有富余位，故 `R?` 可保持 48 B。
+- 第 47 号析构无 `cmp` 检查（`0x1000acea8 ldr x0,[x20,#0x28]; bl swift_bridgeObjectRelease`）**不矛盾**：`R?` 的标签不放在 Dictionary 字（+0x28）里，`scrollPositions` 恒为合法类引用 ⇒ 无条件释放成立。旁证：`0x1000a70f8 ldur q0,[x25,#0x8]` + `0x1000a70fc ldur q1,[x25,#0x11]`（拷贝 0x08..0x20，**正好覆盖 `R+0x20` 的 tag 字节**），而 `+0x21..+0x27` 的 7 B 填充不拷贝 ⇒ 标签不在填充里。
 - 因此补证 20 §3 的「【更正】`State<ReaderSearchReturnWindow>`（不含 `?`）」**撤销**；`_searchReturnWindow` 为 `State<ReaderSearchReturnWindow?>`（补证 19 §7.1 原判正确）。
 
 ### 3.5 「setter 内部对 +0x30 是否 retain」→ 本镜像不可验证（未证实）
@@ -283,20 +306,20 @@
 100048ee8  bl   0x1000260c8             ; State<R?> 元数据（槽 0x100b7d130 + holder 0x10097bf18）
 100048ef8  bl   0x1009740f0             ; setter
 ```
-⇒ 该站点把 `newValue[+0x20]` 写成 **1**，与 `0x100043cfc` 的全零不同。`+0x20` 正是 `lastPosition: Position?` 的 tag 字节。**到底 `R?` 的 `.none` 用字节值 0 还是 1、以及 `0x10019f6a0` 的返回值是否写入 `scrollPositions`，本轮未定（未证实）**；此项只影响「写进去的是 nil 还是默认值」的语义，不影响类型判定。
+⇒ 该站点把 `newValue[+0x20]` 写成 **1**、`[+0x28]` 写成上一条 `bl 0x10019f6a0` 的返回值（未做 retain，属所有权转移，故 `x0` 应为 `scrollPositions: Dictionary<String,Double>` 一类的类引用值）；与 `0x100043cfc` 的全零不同。`+0x20` 正是 `lastPosition: Position?` 的 tag 字节，`+0x28` 是 `scrollPositions`。**`Position?` 的 tag 约定（0 = `.none` 还是 1 = `.none`）、以及两处写入值分别表示 `.none` 还是默认值，本轮未定（未证实）**；此项只影响运行时语义（置空还是置默认），不影响类型判定。
 
 ## 4. 【更正】尺寸与偏移表的连带修正（需下一轮重算）
 
 - #16 `_navigationID`、#57 `_continuousWebSession`、#69 `_themeRevision` = `State<Foundation.UUID>` = **24 B**（补证 20 §4.2 记 80 B，每处多算 56 B，累计多算 168 B）。
 - 补证 20 §4.2 的偏移自 #16 起全部作废（其后每字段偏移都要减去 56/112/168）。本轮**不复原**整表（题目只要求定 X 与 `Sg`），但给出可复算规则：`offset[i+1] = align8(offset[i] + size[i])`，`size[i]` 由 `0x1000a54f0` 每块内联指令的最大 `偏移+宽度` 量出；对「外联 `blr` + 动态偏移」块（#16/#57/#69 等 `State<泛型>`）必须用类型记录算，不能量。
 - 一条可用的自检：字段宽度必须等于 `alignUp(size(Value),8)+8`（`State`）——#16/#57/#69 用 `size(UUID)=16` 得 24；#47 用 `size(R?)=48` 得 56；#46 用 `size(EbookLocation?)=72` 得 80（与 `0x100043c2c..c58` 搬 80 B 吻合）。
-- 补证 20 §4.1 的两处张冠李戴（`+0x40 ldrb` / `+0x28 Dictionary` 归到 #69）实为 #46 块尾（`0x1000a70c0..0x1000a70e0`），对应 `EbookLocation` 的 `Bool` 与 `Dictionary`。
+- 补证 20 §4.1 的两处张冠李戴（`+0x40 ldrb` / `+0x28 Dictionary` 归到 #69）实为 #46 块尾（`0x1000a70c0..0x1000a70e0`），对应 `EbookLocation` 的 `pdfPoint: CGPoint?` tag 字节（`+0x40`）与 `fragment: String?` 对象字（`+0x28`，bridge 释放）。
 
 ## 5. 未证实 / 待验证
 
 1. **`0x10018b590` 的身份细节**：形态已定（`@Observable` 属性 getter，`self+0x18` 返回 bridge 对象），但它属哪个类/哪个属性未定；其 KeyPath 模式 `0x10097fdd0`、元数据访问器 `0x10018baf4`、上下文描述符 `0x10097fd88` 尚未解到可读的名字（`0x10097fd88` 不是 `rel32+len` holder 形式）。建议：用 `0x100026200` 的实参约定反推 `0x10018baf4` 的 descriptor。
 2. **`State.wrappedValue` setter 内部对 `+0x30` 是否 retain**：函数体在 SwiftUI 动态库，本镜像只有桩（§3.5）。要定案必须拿到 SwiftUI 的 dylib 或从 `@State` 的语义推断。
-3. **`R?` 的 `.none` 富余位编码值**：`0x100043cfc`（全零）与 `0x100048ecc`（`+0x20` 字节 = 1）两处写法不同，哪种是 nil 未定；另需确认 `0x10019f6a0` 的返回类型。
+3. **`Position?` / `R?` 的 `.none` 富余位编码值**：`0x100043cfc`（全零，`R+0x20` tag 字节 = 0）与 `0x100048ed4`（`R+0x20` = 1）两处写法不同，哪一种表示 `.none`、哪一种表示默认值未定；另需确认 `0x10019f6a0` 的返回类型（推断为 `scrollPositions: Dictionary<String,Double>`，依据是值被直接存进 `newValue+0x28` 且无 retain）。
 4. **`0x100026200` / `0x100029c5c` / `0x100029a38` 的准确符号名**：本轮只按调用形态定角色（元数据取用 / 外联拷贝 / 外联销毁），未逐个反汇编。
 5. **重建后的 70 字段偏移表**：本轮只给规则与三类关键尺寸，未输出新表（下一轮建议直接做）。
 6. 附：`#48 _pdfLocationProvider` 的记录 `0x1009eb2b0` 后缀为 `… 53 67 79 63 53 67 47`（`Sg`+`y c`+`Sg`+`G`），本轮未解（可能涉及函数类型/协议），不影响本报告两条结论。
