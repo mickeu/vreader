@@ -66,3 +66,32 @@
 - 展开它们各自被谁 bl 调用（0x10041e06c / 0x10041e448 / 0x10042178c / 0x100422d3c / 0x10042a4b4 等待核对），并标注形态是否 SwiftUI ViewBuilder / representable 构造点。
 - 未证实项集中列 6 节。
 
+
+---
+
+## 3. 第 2.5 节续完（第 166 轮）
+
+> 素材：/tmp/txtr/full.asm（2,477,266 条指令）+ /tmp/txtr/r163_funcstarts.json（__unwind_info 19841 个函数起点）+ r160_secs.json（段表）。
+> 脚本：/tmp/txtr/r166_dump.py（按地址区间抽指令）、/tmp/txtr/r163_refs 同族新脚本 /tmp/txtr/r166_refs.py（单趟全量扫 asm + 全文件 8 字节指针扫描）。均只用 python，未用 r2。
+
+### 3.0 先确认这 4 个地址都是独立函数起点（__unwind_info 边界表）
+| 地址 | 函数起点=自身 | 终点(下一函数起点) | 长度 |
+|---|---|---|---|
+| 0x10042d7cc | 是 | 0x10042d80c | 0x40 = 64 B |
+| 0x10042d80c | 是 | 0x10042d840 | 0x34 = 52 B |
+| 0x100434b74 | 是 | 0x100434ba0 | 0x2c = 44 B |
+| 0x10043743c | 是 | 0x10043747c | 0x40 = 64 B |
+
+### 3.1 0x10042d7cc —— 惰性见证表缓存 getter（conformance 0x10098f800）
+- 地址 `0x10042d7cc..0x10042d808`，行 1090962 区段。
+- 指令原文（完整 15 条）：
+  - `10042d7cc: adrp x8, 0x100b7f000` / `10042d7d0: ldr x0, [x8, #0xa30]` / `10042d7d4: cbz x0, 0x10042d7dc` / `10042d7d8: ret`
+  - `10042d7dc: stp x29, x30, [sp, #-0x10]!` / `10042d7e0: mov x29, sp`
+  - `10042d7e4: adrp x0, 0x10098f000` / `10042d7e8: add x0, x0, #0x800` → x0 = 0x10098f800
+  - `10042d7ec: adrp x1, 0x100b31000` / `10042d7f0: add x1, x1, #0xc48` → x1 = 0x100b31c48
+  - `10042d7f4: bl 0x100976f64`（stubmap.json: `swift_getWitnessTable`）
+  - `10042d7f8: adrp x8, 0x100b7f000` / `10042d7fc: add x8, x8, #0xa30` / `10042d800: stlr x0, [x8]` / `10042d804: ldp x29, x30, [sp], #0x10` / `10042d808: ret`
+- 中文解释：缓存槽在 `0x100b7fa30`（`__DATA,__data`，段 0x100b6a890.. 内偏移 0x151a0，可写，故用 stlr 单拷贝原子发布）。命中即 `ret x0`；未命中则调 `swift_getWitnessTable(desc=0x10098f800, metadata=0x100b31c48)`，把结果写回缓存槽后返回。x1 传的是元数据缓存槽地址（与 2.2 的 metadata accessor 返回的 0x100b31c48 完全一致，即 PageCurlReaderView 的类型元数据槽），符合 Swift 值类型惰性见证表访问器 ABI。
+- 入参形态：**无入参**（x0 返回 witness table 指针）；`swiftself` 未用。
+- 该 desc 0x10098f800 的符合同段格式解析（本轮新解）：+0x00 `0x001a2ab9` → 协议描述符（带低位标记，掩码后 0x100b322b8）；+0x04 `0x0004cc04` → 类型引用 `0x1009dc408`（=PageCurlReaderView，与补证19 §2.1 一致）；+0x08 `0x00000000`；+0x0c `0x00030000`；+0x10 起为见证表本体：u32 表长 `0x6` + 6 个 8 字节条目（每条 = 4 字节名相对指针（低位=1）+ 4 字节实现相对指针）。
+  - 6 条实现：`0x100a8afa9`、`0x1009eadcb`（均在 `__swift5_typeref`，为关联类型/名称记录，非代码）、`0x10042a4d8`、`0x10042a528`、`0x10005bce0`、`0x10042a578`。
