@@ -71,5 +71,187 @@
 
 **中文解释。** `__swift_as_entry`（`0x100ac7a90..0x100ac86a0`）是一张纯 32 位相对指针表，`0x100ac7cb8` 这一项正好指向 `0x1002b8738`；紧随其后的表项指向 `0x1002b8ff4 / 0x1002b9054 / 0x1002b9168 / 0x1002b9c34 …`，即同一代码区（`0x1002b8xxx`）是**一批相邻 async 函数的 entry**。第一个直接 caller 的定位由此转化为"谁引用 `0x1002b8738` 或其 `__const` 描述记录"。
 
-**待补（下一节）：** `__const` 描述记录起始 `0x100987bf8` 被 12 处 `adrp+add` 引用（`0x10029ed68 / 0x10029ee00 / 0x10029eedc / 0x1002ad8a0 / 0x1002af5b8 / 0x1002b125c / 0x1002b3fa0 / 0x1002b6750 / 0x1002b6ba8 / 0x1002b6e1c / 0x1002b8554 / 0x1002ba648`），需要判定它是"async function pointer 记录"还是"方法描述符"，以及各调用点是否直接 `bl`（async 调用）。
+### 4. 结构定性（结论）：`__swift_as_entry` + `swift_task_switch(resume)` 的**异步函数体（resume 半部）**，不是 `Task {}` 闭包描述符
+
+| 判据 | 证据 |
+|---|---|
+| 是 async（swiftasync CC）函数 | 入口直接使用 `x22` 作为 async context：`0x1002b882c ldr x20,[x22,#0x60]`、`0x1002b8858 str x0,[x22,#0xa0]`、`0x1002b88d8 ldur x8,[x22,#0x8]` 等；全函数无 `sub sp` 保存 x22，说明 x22 由调用方（运行时 resume）灌入 |
+| 是 resume/body 而非 entry | entry `0x1002b8738` 自行 `swift_task_alloc` 建帧并把 `0x1002b87d4` 交给 `swift_task_switch`；本函数体首条业务指令即 `Task.isCancelled` 检查，末尾用 `br x0`/`swift_task_switch` 返回，符合 resume 函数形态 |
+| 不是 `Task {}` 闭包 / 不是 `swift_task_create` 的 closure entry | 全文件 rel32 与 `__text` 全体 `adrp+add` 扫描：指向 `0x1002b87d4` 的引用为 0（仅其自身 eh_frame FDE）；不存在指向它的 `swift_task_create` 描述符字段；相反，本函数体内**自己**调用了 Task 创建 helper（见 §三 G 段） |
+| 上下文偏移布局（x22 为 async context） | `+0x08` 返回续体指针；`+0x10` 16-byte 结果拷贝槽；`+0x40` 可选对象槽；`+0x48` 传给 `withTaskCancellationHandler` 的 async 隔离区；`+0x60/+0x68/+0x70` 三个入参（entry 在 `0x1002b8750/54` 写入 x3/x4/x5）；`+0x78/+0x80` 入口存的 MainActor 元数据/MainActor.shared；`+0x88` 入口 0x100026200 结果；`+0x90` `unownedExecutor` 两字；`+0xa0/+0xa8/+0xb0/+0xb8/+0xc0` 本函数体写入的 5 个分配/对象槽；`+0xc8` `unownedExecutor` 两字（挂起前写入） |
+
+## 二、`0x1002b87d4` 逐段语义（257 条指令，按控制流切 10 段）
+
+**A. 0x1002b87d4–0x1002b87f4 序言**
+
+```asm
+1002b87d4 orr x29, x29, #0x1000000000000000   ; async 帧标记（swiftasync 栈标记）
+1002b87d8 sub sp, sp, #0x80
+1002b87dc..1002b87f0 stp x28,x27 / x26,x25 / x24,x23 / x21,x19 / x29,x30, str x22,[sp,#0x68]
+1002b87f4 add x29, sp, #0x70
+```
+
+**B. 0x1002b87f8–0x1002b8828 取消门（唯一 `Task.isCancelled` 调用）**
+
+```asm
+1002b87f8 bl   0x1009750d4                  ; _$sScTss5NeverORszABRs_rlE11isCancelledSbvgZ  Task<Never,Never>.isCancelled
+1002b87fc tbz  w0, #0x0, 0x1002b882c        ; 未取消 → 主段 0x1002b882c
+1002b8800 ldr  x0, [x22, #0x80]             ; MainActor.shared（入口 0x1002b877c 写入）
+1002b8804 bl   0x100977030                  ; swift_release
+1002b8808 ldr  x0, [x22, #0x8]              ; async 返回续体
+1002b880c..1002b8824 ldp 恢复 + and x29 + add sp
+1002b8828 br   x0                           ; 尾跳返回
+```
+
+**中文解释。** 已取消时不做任何业务，只释放 `ctx+0x80`（入口保存的 `MainActor.shared`）并把返回值位交给 `[ctx+0x8]` 的续体。此处是 Swift 异步函数体的标准"取消早退"形态，与 SwiftUI `.task {}`/`Task` 闭包体上的 `Task.isCancelled` 写法同形，但**本函数自身不是闭包描述符指向的入口**（见 §一.4）。
+
+**C. 0x1002b882c–0x1002b88d0 主体前半：取入参 + 三组 lazy conformance + 一次 witness 分派**
+
+```asm
+1002b882c ldr  x20, [x22, #0x60]            ; 入参1（entry 的 x3）
+1002b8830 mov  x0, #0x0
+1002b8834 bl   0x1001bf3b0                  ; 内部 b 0x10002aad8(metadata 0x100b73880, witness 0x1009d8f2c)
+1002b8838 mov  x24, x0                      ; 返回对象
+1002b883c ldur x26, [x0, #-0x8]             ; 元数据（ValueWitnessTable 经 +0x40 取 size）
+1002b8840 ldr  x8, [x26, #0x40]             ; size
+1002b8850 bl   0x1009770c0                  ; swift_task_alloc
+1002b8858 str  x0, [x22, #0xa0]             ; 缓冲 1
+1002b885c..886c adrp/adrp/bl 0x1000260c8    ; lazy conformance: 元数据 0x100b6e650 / witness 0x10097e4f0
+1002b8880 bl   0x1009770c0                  ; swift_task_alloc → x23（缓冲 2）
+1002b888c bl   0x1002acb1c                  ; 跳板 x0=0 → b 0x10002aad8(0x100b77e78, 0x1009da400)
+1002b8894 str  x0, [x22, #0xa8]
+1002b8898 ldrsw x25, [x0, #0x44]            ; 见证/偏移槽（+0x44）
+1002b889c..88ac 0x1000260c8 (0x100b7cac0 / 0x10097ed10)
+1002b88b0 add  x20, x20, x25                ; 对象 + 槽偏移
+1002b88b8 bl   0x1009740e4                  ; stub 解析名 _$s7SwiftUI5StateV12wrappedValuexvg（需复核，见未证实）
+1002b88c0 ldr  x20, [x26, #0x30]            ; 取见证方法槽
+1002b88c4 mov  x0, x23; mov w1, #0x1; mov x2, x24
+1002b88d0 blr  x20                          ; witness 调用，返回 w0 标签
+```
+
+**D. 0x1002b88d4–0x1002b8944 按返回标签（w0==1?）走两条泛型搬运）
+
+```asm
+1002b88d4 cmp  w0, #0x1
+1002b88d8 b.ne 0x1002b8924
+1002b88dc ldr  x0, [x22, #0x60]; x1=x19; x2=0x1001bf3b0
+1002b88ec bl   0x100029670
+1002b88f8 blr  x20                          ; 再取一次结果
+1002b8900 cmp  w0, #0x1 ; b.eq 0x1002b8938
+1002b8908..890c x1=0x100b6e650; x2=0x10097e4f0; x0=x23
+1002b891c bl   0x100029a38                  ; 否则走"销毁/释放"式 helper，再 b 0x1002b8938
+1002b8924..8934 x2=0x1001bf3b0; x0=x23; x1=x19; bl 0x10002962c
+```
+
+**E. 0x1002b8948–0x1002b8a10 把 16-byte 结果写入 `ctx+0x10`，并做一次 existential 见证调用**
+
+```asm
+1002b8944 ldrsw x8, [x21, #0x48]            ; 第二个偏移槽（+0x48）
+1002b8948 ldr  q0, [x20, x8]
+1002b894c str  q0, [x22, #0x10]             ; 16 字节落到 async context +0x10
+1002b896c bl   0x1000260c8 (0x100b787d8 / 0x100987c40)
+1002b8970 ldr  x24, [x22, #0x40]
+1002b8974 cbnz x24, 0x1002b898c
+1002b897c ldrsw x9, [x21, #0x14]; ldr x24,[x8,x9]
+1002b8988 bl   0x100976d18                  ; swift_bridgeObjectRetain
+1002b898c ldp  x26, x9, [x22, #0x70]        ; entry 存的 x4/x5
+1002b8994 stp  x8, x9, [sp, #0x8]
+1002b899c..89a8 bl 0x1000260c8 (0x100b6e2f0 / 0x10097b470)
+1002b89bc bl   0x1009770c0                  ; swift_task_alloc → x25
+1002b89cc mov  x0, #0x0; bl 0x10097508c     ; _$sScPMa（existential metadata）
+1002b89d8 ldur x8, [x0, #-0x8]; ldr x8,[x8,#0x38]
+1002b89e0..89ec x0=x25; w1=0; w2=1; blr x8  ; existential 初始化见证
+1002b89f4 bl   0x1009770c0                  ; swift_task_alloc → x27
+1002b8a04..8a10 x0=x19; x1=x27; x2=0x1001bf3b0; bl 0x100029670
+```
+
+**F. 0x1002b8a14–0x1002b8a84 用 ValueWitnessTable flags/size 算盒子尺寸并 `swift_allocObject`**
+
+```asm
+1002b8a14 ldr  x8, [sp, #0x18]              ; VWT
+1002b8a18 ldrb w8, [x8, #0x50]              ; flags
+1002b8a1c..8a30 由 flags/size 算 x21（size 按 8 对齐）、x20（尾部 +0x17 对齐）
+1002b8a3c..8a4c adrp x0,0x100b2b320; x1=x20+8; x2=flags|7; bl 0x100976ca0   ; swift_allocObject
+1002b8a54 stp  xzr, xzr, [x0, #0x10]
+1002b8a64 bl   0x10002962c                  ; 拷入（x0=x27, x1=obj+x23, x2=0x1001bf3b0）
+1002b8a70 stp  x9, x26, [x8]                ; 盒内写入 16-byte 值
+1002b8a74 str  x24, [x19, x20]
+1002b8a7c bl   0x1009770d8                  ; swift_task_dealloc(x27)
+1002b8a84 bl   0x100976d18                  ; swift_bridgeObjectRetain(x26)
+```
+
+**G. 0x1002b8a88–0x1002b8ae8 创建子 Task（本函数体内唯一 Task 创建点）**
+
+```asm
+1002b8a88 adrp x3, 0x100987000
+1002b8a8c add  x3, x3, #0xc50               ; x3 = 0x100987c50（子 task 描述符）
+1002b8a90 mov  x0, #0x0
+1002b8a94 mov  x1, #0x0
+1002b8a98 mov  x2, x25
+1002b8a9c mov  x4, x19                      ; 盒化的捕获对象
+1002b8aa0 bl   0x10020dd28                  ; Task 创建 helper
+1002b8aa8 str  x0, [x22, #0xb0]             ; 子 task 句柄落 ctx+0xb0
+1002b8aac..8ac0 bl 0x100029a38 (x0=x25, x1=0x100b6e2f0, x2=0x10097b470)
+1002b8ac8 bl   0x1009770d8                  ; swift_task_dealloc(x25)
+1002b8ad4 bl   0x100975050                  ; MainActor.shared
+1002b8ad8 str  x0, [x22, #0xb8]
+```
+
+**`swift_task_create` 的实证下钻（本轮新解）：** `0x10020dd28` 内部两次 `bl 0x1009770cc`，stub 解析为 **`_swift_task_create`**：
+
+```asm
+10020dee0 sub x1, x29, #0x98
+10020ded8 adrp x3, 0x100984000 ; add x3, x3, #0xf28   ; x3 = 0x100984f28
+10020deec bl  0x1009770cc                             ; swift_task_create(...)
+...
+10020df68 adrp x3, 0x100984000 ; add x3, x3, #0xf18   ; x3 = 0x100984f18
+10020df78 bl  0x1009770cc                             ; 第二分支
+```
+
+**中文解释。** 这与第 15 轮"Task 创建点 `0x1002b87d4`（描述符 0x100987c50）"的记录一致；本轮把内层 stub 从"wrapper"确认为 **`_swift_task_create`**，并取得其两条调用分支的描述符 `0x100984f18 / 0x100984f28`（两者都在 `__const`，指向 Task closure 描述，属于"子任务"而不是本函数自身）。
+
+**H. 0x1002b8ae8–0x1002b8af0 可用性（OS 版本）探针**
+
+```asm
+1002b8adc mov  w0, #0x2
+1002b8ae0 mov  w1, #0x12
+1002b8ae4 mov  w2, #0x0
+1002b8ae8 mov  w3, #0x0
+1002b8aec bl   0x10096f8c8
+1002b8af0 cbz  w0, 0x1002b8b7c              ; 未满足版本 → J 段
+```
+
+对 `0x10096f8c8` 的反汇编显示它读 `0x100bd89b8/9c0`、拼 16 位版本字后 `bl 0x100976648`→`0x100976640`（stub 解析为 **`__availability_version_check`**）。故这是编译器的 `if #available(...)` 版本门，不是业务分支。
+
+**I. 0x1002b8af4–0x1002b8b78（版本门为真）构造 onCancel 闭包并尾调 `withTaskCancellationHandler`**
+
+```asm
+1002b8af4 ldr  x21, [x22, #0x88]            ; entry 用 0x100026200 得到并存的 0x88
+1002b8af8..8b04 adrp x8,0x100b1e000; ldr x8,[x8,#0x118]; ldr w0,[x8,#0x4]; bl 0x1009770c0  ; swift_task_alloc
+1002b8b08 mov  x23, x0 ; str x0, [x22, #0xc0]
+1002b8b10..8b20 bl 0x1000260c8 (0x100b76060 / 0x100984f20)   ; x7 = lazy conformance 结果
+1002b8b28 adrp x8, 0x1002b8000 ; add x8, x8, #0xbd8         ; x8 = 0x1002b8bd8（onCancel 函数）
+1002b8b30 stp  x22, x8, [x23]                              ; 闭包上下文 = { async ctx, onCancel }
+1002b8b34..8b58 x1=0x100987c60, x3=0x1002c31bc, x0=x22+0x48, x2=x19, x4=x19, x5=x20, x6=x21
+1002b8b78 b    0x100975eb4                  ; _$ss27withTaskCancellationHandler9operation8onCancel9isolation...
+```
+
+**中文解释。** 以尾调用进入标准库的 `withTaskCancellationHandler(operation:onCancel:isolation:)`；`onCancel` 是独立函数 `0x1002b8bd8`（正好等于本函数终点，即下一函数起点），其闭包上下文前两字为 `{0x...ctx x22, 0x1002b8bd8}`。这就是"取消回调"端点，其内容本轮未展开。
+
+**J. 0x1002b8b7c–0x1002b8bd4（版本门为假）走 `unownedExecutor` + 挂起**
+
+```asm
+1002b8b7c cbz  x20, 0x1002b8ba0
+1002b8b84 mov  x0, x20; bl 0x100976ec8       ; swift_getObjectType
+1002b8b90 bl   0x100975008                  ; Actor.unownedExecutor
+1002b8b98 mov  x2, x1; mov x8, x0
+1002b8ba8 stp  x8, x2, [x22, #0xc8]
+1002b8bac adrp x0, 0x1002b8000 ; add x0, x0, #0xc48   ; 续体 0x1002b8c48
+1002b8bb4 mov  x1, x8
+1002b8bb8..8bd0 ldp 恢复 + and x29 + add sp
+1002b8bd4 b    0x100977114                  ; swift_task_switch(0x1002b8c48, ctx)
+```
+
+**中文解释。** 另一分支把 `unownedExecutor` 存到 `ctx+0xc8` 并 `b swift_task_switch` 挂起，续体是 `0x1002b8c48`（另一个函数起点，LC_FUNCTION_STARTS 内可查，本轮未展开）。
+
 
