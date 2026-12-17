@@ -12,9 +12,9 @@
    - 第 2 字 `0x00000020` = **32**，即 `ExpectedContextSize`（async 上下文帧大小）。
    - 校验口径：同区 `0x100984f00/0x100984f08/0x100984f10/0x100984f18/0x100984f40/0x100984f48/0x100984f50` 等记录的目标全部落在 `__TEXT.__text` 且首条指令都是 `orr x29, x29, #0x1000000000000000`（async 函数入口标记），第 2 字全部是 8 的倍数（0x20/0x30/0x80）→ 该 8 字节布局就是 `{int32 rel32 → async entry; uint32 expectedContextSize}`。
 
-2. **静态唯一引用点**：`0x10020ded8` + `0x10020dedc`（`adrp x3,0x100984000` / `add x3, x3, #0xf28`），位于函数 `0x10020dd28..0x10020df98`（0x270 B）内，紧跟 `0x10020deec bl 0x1009770cc`（stubmap = `_swift_task_create`）。全镜像仅此 1 处 `add` 命中，`ldr` 类 0 命中。
+2. **静态唯一引用点**：`0x10020ded8` + `0x10020dedc`（`adrp x3,0x100984000` / `add x3, x3, #0xf28`），位于函数 `0x10020dd28..0x10020df98`（0x270 B，r176 边界）内，紧跟 `0x10020deec bl 0x1009770cc`（`stubmap.json` 名字 = `swift_task_create`，补证 10 写作 `_swift_task_create`，同一符号）。全镜像仅此 1 处 `add` 命中，`ldr` 类 0 命中；4 字节相对指针 0 命中；chained fixup 0 命中。
 
-3. **落点链**（本轮闭合）：`0x100984f28`（记录）→ `0x10024d0d0`（Task 闭包引导 trampoline，async 入口）→ `0x100168cc4`（通用 async 尾调转发器）→ 用调用方在 `x3` 传入的第二枚记录 `0x100987c50`（`{→0x1002c30a8, 0x20}`）→ `0x1002c30a8`（`b 0x1002b8ff4` 的 thunk）→ `0x1002b8ff4`（真正的分页子 Task async 入口）。
+3. **落点链**（本轮闭合）：`0x100984f28`（记录）→ `0x10024d0d0`（Task 闭包引导 trampoline，async 入口）→ `0x100168cc4`（通用 async 尾调转发器）→ 用调用方在 `x3` 传入的第二枚记录 `0x100987c50`（`{→0x1002c30a8, 0x20}`）→ `0x1002c30a8`（async 捕获展开 thunk，末尾 `0x1002c3164 b 0x1002b8ff4`）→ `0x1002b8ff4`（真正的分页子 Task async 入口）→ `0x1002b9014`（resume）→ `0x100223398` → `0x100245ddc`（真分页）。
 
 （下节起逐条给指令原文与扫描数字；未证实项单列。）
 
@@ -42,7 +42,7 @@ Mach-O 段落表（`LC_SEGMENT_64` 解析，`__TEXT` vm 0x100000000 size 0xb1800
 | 字 | 原值 | 解读 | 依据 |
 |---|---|---|---|
 | w0 | `0xff8c81a8` = **−7,568,984** | 相对自身的有符号偏移，`0x100984f28 + (−7568984) = 0x10024d0d0` | ARM64 `adrp+add` 把 `0x100984f28` 作为**记录地址**传给 `_swift_task_create`（见第二节），Swift 的 `AsyncFunctionPointer` 记录第 1 字即 `OffsetToAsyncFunction`（相对记录自身） |
-| w1 | `0x00000020` = **32** | `ExpectedContextSize`（async 上下文帧尺寸，8 字节对齐） | 同区 `0x100984f18` 同目标、同 0x20；async 入口 `0x10024d0d0` 在 `0x10024d0f8 ldr w0,[x23,#0x4]` 处正是取这个字当 `swift_task_alloc` 的尺寸（同族入口 `0x10024d088` 同型指令取 `0x100984f00` 的 +4 字） |
+| w1 | `0x00000020` = **32** | `ExpectedContextSize`（async 上下文帧尺寸，8 字节对齐） | 同区 `0x100984f18` 同目标、同 0x20；本区多枚 async 入口都在 `adrp+add` 拿到「自己那枚记录」后紧跟 `ldr w0,[xN, #0x4]` 再 `bl 0x1009770c0`（`swift_task_alloc`）——例 `0x10024d0f0/0x10024d0f4/0x10024d0f8`（xN=0x100984f10，取到 0x30）与 `0x10024d080/0x10024d084/0x10024d088`（xN=0x10097d538，取到 0x20）。⇒ 第 2 字就是分配尺寸字段 |
 
 **结论（事实）**：`0x100984f28` 是 **Swift `AsyncFunctionPointer` 记录（async function pointer record）**，8 字节，内容为「async 入口 = `0x10024d0d0`；期望上下文大小 = 0x20」。它**不是**元数据描述符（不是 `ContextDescriptor`／`ProtocolConformanceDescriptor`），也**不是**函数指针本体。
 
@@ -83,6 +83,8 @@ Mach-O 段落表（`LC_SEGMENT_64` 解析，`__TEXT` vm 0x100000000 size 0xb1800
 | `0x100984f18` | 0 | 记录被 `0x10020df6c` 直接 `add` 取 |
 | `0x100984f10` | 0 | 记录被 `0x10024d0f4` 直接 `add` 取 |
 | `0x10024d0d0`（本记录指向的入口） | **3** | `0x100984f18`(`0xff8c81b8`)、`0x100984f28`(`0xff8c81a8`)、`0x100aeeb04`(`0xff75e5cc`，`__eh_frame` 的 FDE `pc_begin`) |
+
+**交叉验证（尺寸自洽）**：`0x10020dd28` 两个分支都用 `swift_allocObject` 建 **0x20 字节**闭包上下文盒（`0x10020de84 mov w1,#0x20` / `0x10020df20 mov w1,#0x20`，`w2=#7` 对齐），而 `0x100984f28` 的 `ExpectedContextSize` 正是 **0x20** —— 记录里的尺寸 = 该 Task 闭包上下文盒的尺寸，两者相等。
 
 **引用点原文（唯一）**：
 
@@ -150,7 +152,7 @@ Mach-O 段落表（`LC_SEGMENT_64` 解析，`__TEXT` vm 0x100000000 size 0xb1800
 
 **语义（事实）**：`0x10024d0d0` 是 **Task 闭包体的「引导 + 转发」壳**：它把 Task 创建时传进来的闭包上下文盒（`x20`，布局 `{+0x10 记录, +0x18 捕获}`）拆成两个实参，再用同区另一枚记录 `0x100984f10`（size 0x30）为被调函数 `0x100168cc4` 分配 async 帧，然后 `br` 过去。它本身不含业务逻辑。
 
-**同族对照**：`0x10024d060..0x10024d0d0`（size 0x70）是**完全同构**的另一枚 thunk，只是它读的记录是 `0x100984f00`（`0x10024d080 adrp 0x10097d000` → `0x10097d538`，见下注）与 `0x1000c63ac` 同 resume。**注**：`0x10024d060` 取的是 `0x10097d538`（另一页的同类记录），说明这类 trampoline 在镜像里成批生成、共享 resume thunk `0x1000c63ac`。`0x1000c63ac` 本体是 `b 0x1000ad294`（`0x1000c63ac: b 0x1000ad294`，跳板表项）。
+**同族对照**：`0x10024d060..0x10024d0d0`（size 0x70）是**完全同构**的另一枚引导 trampoline（同样 `orr x29` + `ldp x21,x20,[x20,#0x10]` + `ldr w0,[x23,#0x4]` + `bl 0x1009770c0` + `stp x22,0x1000c63ac,[x0]` + `ldrsw/add/br x3`），差别只在它取的是另一页的记录 `0x10097d538`（`0x10024d080 adrp x23,0x10097d000; 0x10024d084 add x23,x23,#0x538`），该记录字节 `f0 fb 76 ff 20 00 00 00` = `{rel32 −8979472 → 0x1000ed128, size 0x20}`（`0x1000ed128` 是 r176 函数起点，首指令 `orr x29,x29,#0x1000000000000000`）。⇒ 这类 trampoline 在镜像里成批生成、共享 resume thunk `0x1000c63ac`（本体 `0x1000c63ac: b 0x1000ad294`，跳板表项）。
 
 ### 3.2 第二级：`0x100168cc4`（通用 async 尾调转发器，0x60 B）
 
@@ -243,4 +245,83 @@ Mach-O 段落表（`LC_SEGMENT_64` 解析，`__TEXT` vm 0x100000000 size 0xb1800
 
 ---
 
-*（本文件为草稿，随后以 file_edit 追加。）*
+## 四、与既有结论的对账（含「更正」）
+
+1. **更正（补证 10/15 的措辞，非结论错误）**：补证 10 记「`0x100984f18 / 0x100984f28`（两者都在 `__const`，指向 Task closure 描述）」。本轮更正为：它们**不是"Task closure 描述符"**，而是两枚独立的 **`AsyncFunctionPointer` 记录**（`{int32 OffsetToAsyncFunction; uint32 ExpectedContextSize}`），且**两枚指向完全相同的目标**（`0x10024d0d0`，size 0x20）——**推断**（依据：两分支的闭包上下文盒类型元数据不同，`0x100b29098`/`0x100b29070`，而记录尺寸都是 0x20）是「同一个闭包体在两个分支各生成一枚记录」。
+2. **确认（补证 15）**：`0x1002b8aa0 bl 0x10020dd28` 是 `0x10020dd28` 的**全局唯一 caller**（`rg '(bl|b) 0x10020dd28' full.asm` 命中 1 条）。所以 `0x100984f28` 在业务上只服务 TXT 分页这条线（`0x1002b87d4` 的 resume 半部）。
+3. **确认（补证 15）**：`0x1002c30a8` 是 thunk，`0x1002c3164 b 0x1002b8ff4`；本轮补上「谁把 `x1` 设为 `0x100987c50`」这一环 —— `0x100168ce0 ldp w8,w0,[x1]` 读的正是这枚记录，`x1` 来自闭包盒 `+0x10`（见 3.1/3.2/3.3）。
+4. **新增**：`0x1002b8ff4`（0x20 B）是「**入口半部**」：`stp x5,x6,[x22,#0x28]; stp x3,x4,[x22,#0x18]; str x0,[x22,#0x10]; x0=0x1002b9014; b swift_task_switch` —— 即它不分配帧（帧由上游 `0x1002c30a8` 用记录 `0x100987c48` 的 size `0x40` 分配），只是把 5 个实参落进 `ctx+0x10..+0x30` 然后挂起；resume 半部 `0x1002b9014` 才是 `mov w4,#0xc8; bl 0x100223398` 那条线。
+5. **旁证 + 与补证 15 的冲突点（待验证，只作观察）**：`0x100987c28` 的 8 字节实测为 `10 0b 93 ff 10 01 00 00` = `{rel32 −7140592 → 0x1002b8738, aux = 0x110}`，布局与 1.2/1.3 的 `AsyncFunctionPointer` 记录**逐字一致**（rel32 落在 async entry、aux 为 8 的倍数），最自然的读法是「`0x1002b8738` 的记录，`ExpectedContextSize = 0x110`」。但 `adrp_index.txt` 对 `0x100987c28` **零命中**（无任何 `adrp+add/ldr` 读到它），且补证 15 已证明同区段（`0x100987bf8` 一带）是 `swift_getKeyPath` 的 keypath/Observation 数据。⇒ **本轮只记录这个"字节形如记录但无消费者"的观察，不改判补证 15**；要定论需动态确认 `0x1002b8738` 的帧尺寸是否为 0x110（见第八节建议 3）。
+   同区另两枚（本轮实测，供后续轮次对照）：`0x100987c48 = ac 13 93 ff 40 00 00 00` = `{→0x1002b8ff4, 0x40}`、`0x100987c50 = 58 b4 93 ff 20 00 00 00` = `{→0x1002c30a8, 0x20}`（补证 15 记的这两组数值本轮复核一致）。
+
+---
+
+## 五、顺带闭合：补证 15「未证实 5」（`0x10020dd28` 的 Swift API 形态）
+
+**闭合程度：形态已闭合（是编译器 `Task { }` 造任务惯用式的 out-of-line 实例 + 泛型优先级入参）；标准库 API 名仍未证实。**
+
+### 5.1 入参与作用（逐条指令原文）
+
+| 指令 | 解释 |
+|---|---|
+| `10020dd44 mov x19,x4` / `10020dd48 mov x22,x3` / `10020dd4c mov x21,x2` / `10020dd50 mov x23,x1` / `10020dd54 mov x24,x0` | 5 个入参落寄存器：**x0/x1 = 一个 Swift `String`（两字）**、x2 = 泛型值、x3 = `AsyncFunctionPointer` 记录、x4 = 闭包上下文盒 |
+| `10020de68 mov x0,x24` / `10020de6c mov x1,x23` / `10020de70 bl 0x100974b34` | `0x100974b34` = `$sSS11utf8CStrings15ContiguousArrayVys4Int8VGvg`（`String.utf8CString` getter）→ 把「x0/x1 那个 String」转成 C 字符串数组；`0x10020de78 add x26,x0,#0x20` 取到元素首地址。**⇒ x0/x1 是一个 String（任务名）**。分页调用点传的是 `mov x0,#0; mov x1,#0` = 空串（无名） |
+| `10020de64 cbz x23, 0x10020df18` | 任务名第二字为 0（空串）→ 走「不加名字选项」的分支 B；否则分支 A 把 C 串指针塞进栈块 |
+| `10020dd70 bl 0x1000260c8` + `10020dd84..dd90` | `0x1000260c8(0x100b6e2f0, 0x10097b470)` 取泛型元数据，读 `[meta−8]+0x40` 的 VWT size 做**动态栈分配**（`sub x20,x9,x8; mov sp,x20`）：把 x2 那个泛型值拷进临时缓冲（`10020ddac bl 0x100029c5c`） |
+| `10020ddb0 mov x0,#0` / `10020ddb4 bl 0x10097508c` | `0x10097508c` 的 GOT 槽 `0x100b1e000` bind 名 = **`_$sScPMa`**（`Swift.RawRepresentable` 的协议元数据访问器） |
+| `10020ddc0 ldr x8,[x26,#0x30]` / `10020ddd0 blr x8` / `10020dde0 cmp w25,#1` | 对临时缓冲做一次协议 witness 调用（返回值与 1 比较，像 tag 判定） |
+| `10020de08 bl 0x100975080` | `$sScP8rawValues5UInt8Vvg`（`RawRepresentable.rawValues`，UInt8 版）→ 取到那位 UInt8 |
+| `10020de20 mov w21,#0x1000` / `10020de24 bfxil x21,x25,#0,#8` | **flags = 0x1000 且低 8 位被替换成该 UInt8**（`cmp w25,#1` 的相等分支则 flags = 0x1000 纯值，`10020de00`） |
+| `10020de28 ldp x26,x25,[x19,#0x10]` | 从调用方闭包盒 `+0x10/+0x18` 取两字：`x26` = 一个对象（**actor 实例**）、`x25` = 另一个字 |
+| `10020de44 bl 0x100976ec8`（`swift_getObjectType`）+ `10020de50 bl 0x100975008`（`$sScA15unownedExecutorScevgTj` = `Actor.unownedExecutor`） | x26 非空 ⇒ 取出该 actor 的 `(identity, executor)` 二元组（x20/x25）；`cbz x26 → 0x10020df0c` 时二元组置 0 |
+| `10020de8c / 10020df28 bl 0x100976ca0`（`swift_allocObject`） | 两个分支各建一个 **0x20 字节闭包上下文盒**：分支 A 元数据 `0x100b29098`、分支 B 元数据 `0x100b29070`（`w1=#0x20, w2=#7`） |
+| `10020de94 / 10020df30 stp x22,x19,[x0,#0x10]` | 盒 `+0x10 = x22`（= 入参 x3 记录）、`+0x18 = x19`（= 入参 x4 盒）—— 正是 `0x10024d0d0` 的 `ldp x21,x20,[x20,#0x10]` 要读的两个字 |
+| `10020ded0..10020ded4` / `10020df54..10020df60` | 栈上 `TaskOptionRecord` 形块：分支 A `{w9=7, x8(→执行器二元组), x26(任务名 cstring)}`；分支 B `{0,0,x20,x25}` |
+| `10020deec` / `10020df78 bl 0x1009770cc`（`swift_task_create`） | 两次创建：`x0 = flags(0x1000|priority)`, `x1 = 栈块`, `x2 = 0x1000260c8 返回值`, `x3 = 记录`, `x4 = 闭包盒`；返回 task 指针（`10020df04/10020df7c`） |
+
+### 5.2 与全镜像同类站点的比对
+
+* `full.asm` 里 `bl 0x1009770cc`（`swift_task_create`）共 **63 处**（`bl` 站点计数）：其中 **29 处**在调用前 14 条指令内出现 `mov w9, #0x7` + `stp x9, x8, [x29, #-0xa8]` 这种 **`TaskOptionRecord` 形栈块**（即 x1 指向 `{kind=7, ptr, value}`，与 `0x10020dd28` 内 `0x10020ded0..0x10020ded4` 完全同形）；另有 **33 处**直接 `mov x1, #0x0`（无选项块）；两类互不重叠（0 处同时出现）。⇒ 该「`{kind=7,…}` 栈块 + `x3=记录` + `x4=闭包盒`」是全镜像通用的 **Task 创建惯用式**，`0x10020dd28` 只是它的一个 out-of-line 实例。
+  ⇒ **`0x10020dd28` 不是标准库里的 `Task.init` 本体，也不像 `TaskGroup.addTask`（后者要 TaskGroup 实例入参，本函数 5 个入参里没有）**；唯一特殊点是把「优先级」做成泛型 `RawRepresentable where RawValue == UInt8` 入参（因此多了 VWT 动态栈缓冲 + `rawValues` 取字节 + `bfxil` 拼 flags 三段）。
+* 由此可得**事实**：`0x100984f18/0x100984f28` 这两枚记录就是该「子 Task 创建」惯用式的闭包入口登记，落到 `0x10024d0d0`。
+* **仍未证实**：该「子 Task」在 Swift 源级是 `Task { }`、`Task.detached { }` 还是别的包装（`flags` 常值 `0x1000` 对应的 bit 语义没有可查符号，无 `swift-demangle`/stdlib 可对照）。
+
+---
+
+## 六、本轮未证实
+
+1. **`0x10020dd28` 的源级 API 名**（`Task { }` / `Task.detached` / 其它）：形态已定（5.1/5.2），但 `flags` 的 `0x1000` 位语义、栈块 `kind=7` 的 `TaskOptionRecord` 枚举含义没有可对照的符号或常量表，无法判定是哪种 Task 构造。已查：`stubmap.json`（该地址无名字，属内部函数）、`r171_fixups.pkl`（非 bind）、全部 63 个 `bl swift_task_create` 的上下文。
+2. **`0x10097508c` → `_$sScPMa` 那次 witness 调用的语义**（`ldr x8,[x26,#0x30]` + `blr x8(x0=缓冲, w1=1, x2=…)` 返回值与 1 比较）：只确认了 stub 的 GOT 绑定名，没有还原它到底在判定什么（推测与「优先级是否为某特殊值」有关，推断依据：紧随其后就是 `rawValues` 取 UInt8 并写入 flags 低 8 位）。
+3. **`0x1000260c8`（`(0x100b76060, 0x100984f20)`）的返回值**：作为 `swift_task_create` 的 x2 传入。顺带观测：`0x100984f20` 的 8 字节是 `{rel32 → 0x100a6d34c, aux = 0x9}`，目标字节 `53 61 79 02 c0 ae 0a 00 47` 既不是 async 入口（首指令不是 `orr x29`）也不是合法 conformance descriptor 字段布局，**其类型未证实**。
+4. **两个闭包上下文盒类型 `0x100b29098` / `0x100b29070` 的源级名**：只知是 0x20 字节、align 7 的编译器生成闭包上下文类型（无名字表可查）。
+5. **`0x1000c63ac`（`b 0x1000ad294`）与 `0x100168d24`（resume 跳板）的内部**：本轮只按「跳板表项 / resume 入口」记录，未展开。
+6. `0x10024d0d0` 家族（`0x10024d060 / 0x10024d0d0 / 0x10024d214 / 0x10024d344`，均 0x70 B、均 `orr x29` + `ldp x21,x20,[x20,#0x10]` + `bl swift_task_alloc` + `br x3`）除本链用到的 `0x10024d0d0` 外，其余成员的创建点未逐一回查。
+
+---
+
+## 七、证据索引（可复核）
+
+| 主题 | 地址 | 关键原文 / 事实 |
+|---|---|---|
+| 记录本体 | `0x100984f28` | `a8 81 8c ff 20 00 00 00` = `{rel32 −7568984 → 0x10024d0d0, ExpectedContextSize 0x20}` |
+| 所在节 | `__TEXT,__const` | `0x100979200 + 0xbd28`，fileoff `0x984f28` |
+| 唯一静态引用 | `0x10020ded8/0x10020dedc` | `adrp x3,0x100984000` / `add x3,x3,#0xf28` |
+| Task 创建调用 | `0x10020deec` | `bl 0x1009770cc`，stubmap = `swift_task_create`；`x0=flags, x1=栈块, x2=0x1000260c8 结果, x3=记录, x4=闭包盒` |
+| 兄弟记录 | `0x100984f18` | `b8 81 8c ff 20 00 00 00` → 同目标 `0x10024d0d0`、同 0x20；引用点 `0x10020df68/0x10020df6c` |
+| 引用扫描（3 类 0 命中） | 全镜像 | 4 字节 rel32 = 0；chained fixup rebase/bind = 0；`adrp+ldr` = 0 |
+| 落点 1 | `0x10024d0d0`（0x70 B） | `ldp x21,x20,[x20,#0x10]`；用记录 `0x100984f10`（size 0x30）`swift_task_alloc`；`stp x22,0x1000c63ac,[x0]`；`br x3`→`0x100168cc4` |
+| 落点 2 | `0x100168cc4`（0x60 B） | `ldp w8,w0,[x1]` 读记录；`add x1,x8,x1`；`swift_task_alloc(w0)`；`stp x22,0x100168d24,[x0]`；`br x1` |
+| 第二枚记录 | `0x100987c50` | `{rel32 −7097256 → 0x1002c30a8, 0x20}`；由 `0x1002b8a88/0x1002b8a8c` 物化后经 `0x10020dd28` 写进闭包盒 `+0x10` |
+| 落点 3 | `0x1002c30a8` | `ldp x21,x23,[x20,#0x10]`；`ldr w0,[x8,#0xc4c]`（记录 `0x100987c48` 的 size `0x40`）；`b 0x1002b8ff4`（`0x1002c3164`） |
+| 落点 4 | `0x1002b8ff4`（0x20 B） | `stp x5,x6,[x22,#0x28]`…`x0=0x1002b9014; b 0x100977114`（`swift_task_switch`） |
+| resume | `0x1002b9014`（0x40 B） | `mov w4,#0xc8; bl 0x100223398`；返回 `str x0,[x20]`；`br x0` |
+| 真分页 | `0x100223398`（0x568 B） | 内含 `0x1002236a0 bl 0x100245ddc` |
+| 脚注 | `0x100aeeb04` | 4 字节 rel32 → `0x10024d0d0`（`__eh_frame` 的 FDE `pc_begin`，非代码引用） |
+
+---
+
+## 八、下一步建议
+
+1. 想确认「`0x10020dd28` 是哪种 Task 构造」，最小成本是在 `0x10020deec / 0x10020df78` 下断点，回读 `x0`（flags）实值：`0x1000` 之外若出现别的 bit（如 0x2000/0x4000），再对照 `swift_task_create` 的 flags 定义即可判定。
+2. `0x10024d0d0` 这类「引导 trampoline + 通用转发器 `0x100168cc4`」的家族可以整批归类：凡记录 `{rel32 → 0x10024d0xx, size}` 就是 Task 闭包引导壳，凡被 `0x100168cc4` 用 `ldp w8,w0,[x1]` 读的记录就是闭包真实体。
+3. `0x100987c28`（`{→0x1002b8738, 0x110}`）无静态消费者这一点值得在下一轮用「动态读 `0x1002b8738` 的 ctx 大小/帧」确认：若运行时确实按 0x110 分配，则它也是 `AsyncFunctionPointer` 记录，补证 10 未证实 1 随之闭合。
