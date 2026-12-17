@@ -8,9 +8,11 @@
 
 ## 0. 结论速览
 
-1. **【更正 · 关键】FieldDescriptor 的实测布局不是「头 0x18 + 记录 12 B = [名][类型][flags]」，而是「头 0x14 + 记录 12 B = [+0] mangled 类型 rel / [+4] 字段名 rel / [+8] flags」**。依据：EbookReaderView 的 FieldDescriptor `0x100aa3018`（NumFields=70）按此布局解出 70/70 个可读标识符字段名（`book`、`_settings`、`onProgressChange`、`onOpened`、…、`_themeRevision`），类型字全部落在 `__TEXT,__swift5_typeref` 的符号化记录上（`yyc`、`ySbc`、`[02]…`）。同一布局在 PageCurlReaderView（`0x100aaa474`）上复现：记录 0 的名字字在 `0x100aaa48c`，rel 指向 `0x100a99107` = 原文 `pageMode`（与 `EPUB-完整实现-补证20.md` §2.7 记的「第 1 条名字落在 0x100a99107」**同一地址**，即该轮实际读到的是每条的**第 2 个字**，把 flags 当成了类型）。这一条同时解释了补证 20 §2.8 的 5 处「类型串与跨度矛盾」——那是**错位一格的假矛盾**（详见 §2.5）。
+1. **【更正 · 关键】FieldDescriptor 的实测布局不是「头 0x18 + 记录 12 B = [名][类型][flags]」，而是「记录数组自 fd+0x10 起、每条 12 B：`fd+0x10+12i+4` = 类型 rel、`fd+0x10+12i+8` = 字段名 rel、`fd+0x10+12i` = 0/2 小整数（FieldRecordFlags 位，即 flags 在前、类型/名在后；详见 §2.2 的边界证明）」**。依据：EbookReaderView 的 FieldDescriptor `0x100aa3018`（NumFields=70）按此布局解出 70/70 个可读标识符字段名（`book`、`_settings`、`onProgressChange`、`onOpened`、…、`_themeRevision`），类型字全部落在 `__TEXT,__swift5_typeref` 的符号化记录上（`yyc`、`ySbc`、`[02]…`）。同一布局在 PageCurlReaderView（`0x100aaa474`）上复现：记录 0 的名字字在 `0x100aaa48c`，rel 指向 `0x100a99107` = 原文 `pageMode`（与 `EPUB-完整实现-补证20.md` §2.7 记的「第 1 条名字落在 0x100a99107」**同一地址**，即该轮实际读到的是每条的**第 2 个字**，把 flags 当成了类型）。这一条同时解释了补证 20 §2.8 的 5 处「类型串与跨度矛盾」——那是**错位一格的假矛盾**（详见 §2.5）。
 2. **`0x10002d448` 的 `ldrsw x8,[x0,#0xcc]`（x0=EbookReaderView 元数据）对应字段向量下标 47**：（`(0xcc − 0x10)/4 = 0xbc/4 = 47`）⇒ **EbookReaderView 第 47 号字段 = `_searchReturnWindow`**（`@State var searchReturnWindow` 的存储属性，类型 = `State<X>`，`X` 为 56 B 结构体）。70 个字段名已全解（§2.3）。
-3. **元数据侧证实「偏移向量静态为 0」**：EbookReaderView 的类型上下文描述符 = `0x1009d7d74`（name `0x10097ba50` = "EbookReaderView"，accessor `0x1000a1a40`，Fields rel `0x000cb294` → `0x100aa3018`，NumFields `0x46`=70，FieldOffsetVectorOffset `2`）；其元数据模板在 `0x100b6e810`（kind `0x200` = Struct，+0x08 rebase → 描述符），**+0x10 起 70 个 u32 全为 0**。⇒ 该结构体的字段字节偏移不是静态常量，而是运行时由 `swift_getSingletonMetadata`（stubmap 实证：`0x100976eec = swift_getSingletonMetadata`，被共享访问器 thunk `0x10002aad8` 尾调）完成布局后写入。**所以「第 47 号字段的字节偏移」不能从静态镜像直接读出，必须按 70 个字段类型逐个算布局**（§2.6 给出已算出的结果与两种交叉验证）。
+3. **元数据侧证实「偏移向量静态为 0」**：EbookReaderView 的类型上下文描述符 = `0x1009d7d74`（name `0x10097ba50` = "EbookReaderView"，accessor `0x1000a1a40`，Fields rel `0x000cb294` → `0x100aa3018`，NumFields `0x46`=70，FieldOffsetVectorOffset `2`）；其元数据模板在 `0x100b6e810`（kind `0x200` = Struct，+0x08 rebase → 描述符），**+0x10 起 70 个 u32 全为 0**。⇒ 该结构体的字段字节偏移不是静态常量，而是运行时由 `swift_getSingletonMetadata`（stubmap 实证：`0x100976eec = swift_getSingletonMetadata`，被共享访问器 thunk `0x10002aad8` 尾调）完成布局后写入。**所以「第 47 号字段的字节偏移」不能从静态镜像直接读出，必须按 70 个字段类型逐个算布局**（§2.6 给出实测原值；注：只算出了 `ReaderSearchReturnWindow` 的偏移表，EbookReaderView 70 字段偏移表因第 2 条原因未算）。
+4. **56 字节捕获块 = 一个 `State<ReaderSearchReturnWindow?>` 值**，逐字含义：`+0x00 distance: Double`（8 B）｜`+0x08 lastPosition: Position?`（0x20 = 32 B，含 tag）｜`+0x28 scrollPositions: [String: Double]`（8 B，**Swift Dictionary = bridge 对象** ⇒ 对应 `swift_bridgeObjectRetain`）｜`+0x30` 第 7 字 = **类引用**（被 `swift_retain` 无条件持有；两种解释见 §2.8，列入未证实）。`ReaderSearchReturnWindow` 自身 3 字段 48 B（VWT 实测 size 0x30 / stride 0x30 / flags 0x30007）。
+5. **`EbookPreviewView` 是值类型（Kind 17 Struct），不存在 `swift_allocObject`/`__allocating_init` 式实例创建**：其「创建」= 把访问器 `0x1000b7a60` 当 **x2** 传给两个**本镜像私有值拷贝 thunk** `0x100029670`（走 `vwt[0x10]`）/ `0x10002962c`（走 `vwt[0x20]`），7 处 `adrp+add` 引用全是这两个调用的 x2 实参（§3.2 三处逐指令实证）。`0x10005c9b4`/`0x10005e498`/`0x1000601f4` 里的 `swift_allocObject`（`0x10005d134`/`0x10005d574`/`0x10005e688`/`0x100060298`）分配的是**闭包上下文**（x0 = `0x100b22220`/`0x100b22248`/`0x100b220b8`，size 由 VWT flags 高位算出），不是视图实例。
 
 ## 1. 方法（可复算）
 
@@ -307,6 +309,65 @@
 
 - `/tmp/txtr/r185_lib.py`：`asm_range(lo,hi)`（二分索引 `r185_asm.idx`，避免 101 MB 全量载入）、`u8/u16/u32/s32/u64/rd/cstr`、`dis()`。
 - `/tmp/txtr/r185_fields.txt`：EbookReaderView 70 条 FieldRecord 原文（地址 / type rel / name rel / flags / 字段名 / 类型原文）。
+
+## 7. 追加（时间延长后补做的取证，含一处重大更正）
+
+### 7.1 【更正】补证 18 §2.2 的 `_ContiguousArrayStorage<BookNoteGroup>` 是**算错地址**的产物，正确类型 = `SwiftUI.State<ReaderSearchReturnWindow?>`
+
+- 补证 18 §2.2 原文：`0x10002d4d8 adrp x1,0x10097b000 ; add x1,x1,#0xf18 → holder 0x10097ff18`。
+  **复算**：`0x10097b000 + 0xf18 = 0x10097bf18`（不是 `0x10097ff18`）。补证 18 后续所有解码都建立在 `0x10097ff18` 这 8 个字节上，因此那条「`_ContiguousArrayStorage<BookNoteGroup>`」的类型名结论**不成立**。
+- 用**正确 holder `0x10097bf18`** 重解（本轮实测）：
+  ```
+  0x10097bf18: 48 15 0e 00 0e 00 00 00   ⇒ rel = 0x0e1548 = 922952，len = 14
+  名字地址 = 0x10097bf18 + 922952 = 0x100a5d460
+  0x100a5d460: 02 07 ec 0b 00 | 79 | 02 11 af 0b 00 | 53 67 | 47
+               └ bind#1681 SwiftUI.State ┘    └ rebase→0x1009d908c ReaderSearchReturnWindow ┘ Sg G
+  ```
+  ⇒ **`SwiftUI.State<ReaderSearchReturnWindow?>`**。
+- 这正好与 §2.4 解出的**第 47 号字段 `_searchReturnWindow` 的类型字是同一个地址 `0x100a5d460`**（两条独立路径——字段描述符的类型指针 与 惰性元数据 holder——落到同一条符号化记录）⇒ 类型判定**双证成立**：`_searchReturnWindow: SwiftUI.State<ReaderSearchReturnWindow?>`。
+- 语义也随之对上：`0x10002d448` 在 `obj+0x108` 存的就是这个 `State<R?>` 的元数据，而配套销毁闭包 `0x10002d510` 在 `0x10002d578` 调 `$s7SwiftUI5StateV12wrappedValuexvs`（`State.wrappedValue.setter`）时正是把 `x1 = x24 = [obj+0x108]` 当**元数据**传入（`newValue` = `x23`，`self` = `x20`）⇒ 完全自洽。补证 18 说的「`_ContiguousArrayStorage<BookNoteGroup>` 元数据被存进 +0x108」应作废。
+
+### 7.2 新增：`searchReturnWindow` 的写入方（`0x100043bfc`）与「48 B newValue」
+
+函数 `0x100043bfc`（0x148 B，函数内 `0x100043c1c bl 0x1000a1a40` = 取 EbookReaderView 元数据）原文：
+```
+100043cdc  ldrsw x8,[x21,#0xcc]        ; 字段 47 偏移
+100043ce0  add   x8,x19,x8             ; self + off
+100043ce4  ldr   x9,[x8,#0x30]
+100043ce8  ldp   q0,q1,[x8]            ; +0x00..+0x1f
+100043cec  stp   q0,q1,[sp,#0x50]      ; → 栈上 self 副本（State<R?> 值）
+100043cf0  ldr   q0,[x8,#0x20]         ; +0x20..+0x2f
+100043cf4  str   q0,[sp,#0x70]
+100043cf8  str   x9,[sp,#0x80]         ; +0x30（第 7 字）→ sp+0x80
+                                        ; ⇒ 合计 0x50..0x87 = 56 字节整块拷贝
+100043cfc  movi.16b v0,#0
+100043d00  stp   q0,q0,[sp,#0x10]
+100043d04  str   q0,[sp]               ; 清零 0x00..0x2f = 48 字节（newValue 缓冲）
+100043d08  adrp  x0,0x100b7d000 ; add x0,#0x130   ; 缓存槽 0x100b7d130
+100043d10  adrp  x1,0x10097b000 ; add x1,#0xf18   ; holder 0x10097bf18（=§7.1 的 State<R?>）
+100043d18  bl    0x1000260c8                       ; x0 = State<R?> 元数据
+100043d1c  mov   x1,x0
+100043d20  mov   x0,sp                             ; newValue
+100043d24  add   x20,sp,#0x50                      ; self（swiftself 约定 x20）
+100043d28  bl    0x1009740f0  ; $s7SwiftUI5StateV12wrappedValuexvs
+```
+⇒ 这里在把 `State<R?>.wrappedValue` 置成**一个 48 字节的新值**（栈上清零 0x00..0x2f），即 `searchReturnWindow = ReaderSearchReturnWindow()`（48 B = `R` 本身；`R` 的 VWT size 实测 0x30 = 48，§2.6）。**注意**：若 `Value` 真的是 `R?`（56 B），编译器应清零 56 B；实测只清零 48 B ⇒ 与 §2.8 的矛盾同源（见 7.3）。
+
+### 7.3 §2.8 的进一步证据与仍然未定的点
+
+新增三条「第 7 字 = 无条件类引用」的硬证据（都由编译器在**同一类型**上生成，全部无 tag 判断）：
+
+| 地址 | 函数角色 | 指令原文 | 结论 |
+|---|---|---|---|
+| `0x1000ac6b0` 内 `0x1000acea0..b4` | EbookReaderView 析构（同函数 `0x1000ac6d4 bl 0x1000a1a40` 取元数据） | `ldr x0,[x20,#0x28]; bl swift_bridgeObjectRelease` / `ldr x0,[x20,#0x30]; bl swift_release` | `+0x28` 无条件 bridge 释放、`+0x30` **无条件**类引用释放（对照：第 52 号字段 `_displayedNightMode: State<Bool?>` 的析构在 `0x1000acec0..c8` 有 `cbz` 守卫） |
+| `0x1000a70e4..0x1000a7134` | EbookReaderView 值拷贝/赋值 | 拷 `d0(+0x00)`、`q0(+0x08)`、`q1(+0x11)`（覆盖到 `+0x20`）、`+0x28` bridge retain、`+0x30` → `swift_retain`；并 release 目标旧值 `+0x30` | 与析构一致：`+0x30` 是类引用；有效字节只到 `+0x20`（`Position?` 的 tag）与 `+0x28`、`+0x30` ⇒ 块内 `+0x21..+0x27` 是填充 |
+| `0x1000a3c2c..0x1000a3c40` | 另一处同型析构（函数 `0x1000a3484`，未见 accessor 调用，疑为内联/别的类型副本） | `ldr x0,[x23,#0x28]; bl swift_bridgeObjectRelease` / `ldr x0,[x23,#0x30]; bl swift_release` | 同型 |
+
+⇒ 事实仍是「56 B 值 = `R`(48 B) + 8 B 无条件类引用 @+0x30」，而类型字是 `State<R?>`。**本轮仍未定案**，只剩两种读法（与前 §2.8 相同，但边界更清楚）：
+- **A**：字段就是 `State<R?>`，`State<Value>` = `{_value: Value}`（56 B）⇒ `+0x30` 是 `Optional` 的 tag；但编译器在析构/拷贝里把它当类引用无条件 retain/release —— 与 A 直接冲突（除非 tag 位所在字另有含义）。
+- **B**：字段是 `State<R>`，`State<Value>` = `{_value: Value(48), _location: 类(8)}`（56 B）⇒ 析构/拷贝/宽度全部吻合，唯一不解是类型字里的 `Sg`（以及 §7.2 只清零 48 B 这一点其实**支持 B**：newValue 就是 48 B 的 `R`）。
+- 倾向性：`B` 能解释 4 条数据（56 B 宽度、`+0x30` 无条件 release、`+0x28` bridge、`+0x30` retain-on-copy 与 §7.2 的 48 B newValue），`A` 只能解释宽度。因此**推断（非证实）**：`SwiftUI.State<Value>` 在此 SDK 是「`_value` + 一个非可选类字段 `_location`(8 B)」的两成员结构，第 47 号字段的真实类型为 `State<ReaderSearchReturnWindow>`；`0x100a5d460` 记录末尾的 `Sg` 归属**未证实**（可能是同一记录被后续记录复用/相邻记录粘连，需再核 `__swift5_typeref` 记录切分规则）。
+- 未证实处已在 §4 第 1 条登记；判定法见 §5.1（再加一条：找 `State<Bool>` 字段的析构，看是否有 8 B 的 `_location` 被 release —— 若有，B 立即成立）。
 
 ## 2. `0x10002d448` 的 56 字节捕获块：字段解码
 
