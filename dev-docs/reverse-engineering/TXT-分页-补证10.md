@@ -254,4 +254,77 @@
 
 **中文解释。** 另一分支把 `unownedExecutor` 存到 `ctx+0xc8` 并 `b swift_task_switch` 挂起，续体是 `0x1002b8c48`（另一个函数起点，LC_FUNCTION_STARTS 内可查，本轮未展开）。
 
+## 三、谁创建 / 调用 `0x1002b87d4`
+
+**结论：静态唯一"投递者"是 `0x1002b8738` 这条 async entry 的 `swift_task_switch`；不存在 `bl 0x1002b87d4`，也没有任何数据/描述符字段直接指向 `0x1002b87d4`。**
+
+| 引用类型 | 结果 |
+|---|---|
+| `bl 0x1002b87d4`（代码直调） | 0 处（`full.asm`） |
+| 4 字节相对指针 → `0x1002b87d4` | 全文件仅 1 处：`0x100aef2c4`（属 `__TEXT,__eh_frame` 0x100ae1790..0x100b111e4，即它自己的 FDE 的 `pc_begin`）。故第 9 轮"只找到 eh_frame FDE"得到解释：不是遗漏，而是客观上无其他指针 |
+| `adrp+add` 物化 `0x1002b87d4` | 全 `__text` 仅 2 个命中点，同属一条指令对：`0x1002b87b4/0x1002b87b8`（在 entry 内） |
+| 绝对 64 位指针 | 0 处 |
+| 指向 entry `0x1002b8738` 的引用 | 3 处：`0x100987c28`（`__TEXT,__const`，rel32）、`0x100ac7cb8`（`__TEXT,__swift_as_entry` 表项，rel32）、`0x100aef29c`（自身 FDE）；`adrp+add` 0 处、`bl 0x1002b8738` 0 处 |
+
+**中文解释。**
+
+1. 创建/进入路径只有一条：`0x1002b8738`（entry，156 字节）→ `swift_task_alloc` 建帧并写入 x3/x4/x5 到 `ctx+0x60/0x68/0x70` → `MainActor.shared`/`Actor.unownedExecutor` 写入 `ctx+0x78..0x98` → `0x1002b87b4/78` 取 `0x1002b87d4` → `0x1002b87d0 b 0x100977114`（`swift_task_switch`）。即运行时按 Swift 并发 ABI 调用 entry，entry 再把 resume 地址交给 `swift_task_switch`；二进制中不存在手写对 `0x1002b87d4` 的调用。
+2. entry 的对外登记只有两处静态载体：`__swift_as_entry` 表项 `0x100ac7cb8`（表内相邻项指向 `0x1002b8ff4 / 0x1002b9054 / 0x1002b9168 / 0x1002b9c34 …`，说明 `0x1002b8xxx` 这一段是成批的 async 函数 entry）与 `__const` 的 `0x100987c28` 记录字段。
+3. **重要更正（对 `0x100987c28` 的用途）**：`0x100987c28` 往前 0x24 字节处的 `0x100987bf8` 被 12 处 `adrp+add` 引用，这些引用点均把该地址交给 `0x100976e98`（stub 解析为 **`swift_getKeyPath`**），随后 `0x100972b48`（`Observation.ObservationRegistrar.access(_:_:keyPath:)`）。即 `0x100987bf8` 一带是 **Swift key path pattern / Observation 的 `@Observable` 属性访问数据**，不是"方法描述符表"。因此 `0x100987c28` 命中的 `rel32→0x1002b8738` 本轮只能确认字面命中、**不能确认它被代码读取**（该 struct 字段语义未证实，列入未证实项）。`0x100ac7cb8` 的 `__swift_as_entry` 命中则是确定的（整表均为指向 async entry 的 rel32）。
+
+## 四、`ReaderPaginationJobs`（actor，type descriptor 0x100ac5460）：实现地址、方法与槽
+
+### 1. 本轮复核到的原始字节（class descriptor `0x1009d9990`，由 `__swift5_types` `0x100ac5460` rel32 指向）
+
+```text
+0x1009d9990 81800050          flags（kind 字段 0x10；补证4 已记 actor/并发标志）
+0x1009d9994 ffffd8d0  rel->0x1009d7264   parent context
+0x1009d9998 fffaaa68  rel->0x100984400   name（mangled）
+0x1009d999c ff857ac8  rel->0x100231464   access function
+0x1009d99a0 000ccacc  rel->0x100aa646c   field descriptor（$defaultActor, jobs）
+0x1009d99e4 00000010                     槽标志（紧邻槽 A）
+0x1009d99e8 ff8570d0  rel->0x100230ab8   ★ actor 主实现（槽 +0x58）
+0x1009d99ec 00000010                     槽标志（紧邻槽 B）
+0x1009d99f0 ff8577d8  rel->0x1002311c8   ★ 第二实现（槽 +0x60）
+0x1009d9a10 ff857e40  rel->0x100231850   metadata accessor（槽 +0x80）
+0x1009d9a28 ff857e3c  rel->0x100231864   辅助入口（槽 +0x98）
+```
+
+**中文解释。** 全文件相对指针扫描：`0x100230ab8` 只被 `0x1009d99e8` 引用，`0x1002311c8` 只被 `0x1009d99f0`，`0x100231850` 只被 `0x1009d9a10`，`0x100231864` 只被 `0x1009d9a28`。故槽位与实现一一对应。
+
+### 2. 方法/槽清单（含 witness 槽）
+
+| 槽（数据位置） | 实现地址 | 机器码依据 / 语义 |
+|---|---|---|
+| descriptor +0x58 → `0x1009d99e8` | `0x100230ab8` | **actor 主方法**。唯一 direct caller 是 async 恢复包装 `0x100230aa0 bl 0x100230ab8`（`w4=#1`）。主体：`0x100230c48 bl 0x100976cf4 swift_beginAccess`（`+0x70` jobs 字段）→ `0x100230d30 bl Foundation.UUID.==` → 命中回调 `0x100230d98 blr x25`（实参 x28,w1=0,w2=1,x3=x19）→ 取消分支 `0x100230fc8` 调 Swift `cancel` → 新任务 `0x100230ed8 bl swift_allocObject`、`0x100230f30 bl 0x1000c8334`（沿用补证5 已闭合项，本轮复核地址） |
+| descriptor +0x60 → `0x1009d99f0` | `0x1002311c8` | 第二实现槽：`stp x28,x27,[sp,#-0x60]!` … `x22=x0; x19=x1; x26=x2; x21=x20`(self 在 x20) → `bl 0x1000260c8(0x100b6e480, 0x100984560)` lazy conformance → `ldur x8,[x0,#-8]; ldr x8,[x8,#0x40]` 取 VWT size。类方法形如 `(x0,x1,x2)+self(x20)`；与 enqueue/cancel/回调的对应**未证实** |
+| descriptor +0x80 → `0x1009d9a10` | `0x100231850` | metadata accessor thunk：`adrp x1,0x100b758f0; adrp x2,0x1009d9a04; b 0x10002aad8` |
+| descriptor +0x98 → `0x1009d9a28` | `0x100231864` | 通用桥接/缓存入口（`mov w0,#0x13f; bl 0x100972824; cmp x1,#0x3f …`，与 `0x1002acb1c` 同模板），语义未证实 |
+| 独立 async 包装（非槽） | `0x100230a7c..0x100230ab4` | `orr x29,…; ldp x2,x3,[x22,#0x28]; ldp x0,x1,[x22,#0x18]; ldr x20,[x22,#0x10]; mov w4,#0x1; bl 0x100230ab8; ldr x0,[x22,#0x8]; … br x0`：从 async context 取 4 参数 + self 调主方法，再 `br` 回续体 |
+| jobs 字段描述符 | `0x100aa646c` | 字段名 `$defaultActor, jobs`（既有结论，沿用） |
+
+### 3. 与 `swift_task_create` / 真分页的关系边界（本轮不改判）
+
+* `_swift_task_create` 的确认来自本函数体 `0x1002b8aa0 bl 0x10020dd28` → `0x10020deec / 0x10020df78 bl 0x1009770cc`（stub 解析 `_swift_task_create`），描述符 `0x100984f28 / 0x100984f18`。这是 `0x1002b87d4` 自己派生子 Task，**不是** `ReaderPaginationJobs` 的调用。
+* `0x100230ab8`/`0x100230a7c` 内没有 `bl 0x100245ddc`、`bl 0x1002b8738`、`bl 0x1002b87d4`。故 `ReaderPaginationJobs → 0x1002b87d4` 与 `ReaderPaginationJobs → 0x100245ddc` 仍**未证实**；本轮闭合的是 `0x1002b87d4` 的性质及其 entry / as_entry / 子 Task 创建关系。
+
+## 五、未证实
+
+1. `0x100987c28` 所在结构的类型与字段语义：仅知 `0x100987bf8` 是 `swift_getKeyPath` 参数（12 处 `adrp+add` 均喂给 `swift_getKeyPath`）；`0x100987c28` 的 `rel32→0x1002b8738` 是否被任何代码当函数指针读取**未证实**，不能作为 entry 的指针记录证据。
+2. `__swift_as_entry` 表项 `0x100ac7cb8` 的消费者：未找到对该表项或表段内地址的 `adrp+add/ldr` 引用；`0x1002b8738` 的静态 caller 未定位（无 `bl`、无 `adrp+add`）。
+3. `0x1009740e4`（stub 解析 `SwiftUI.State.wrappedValue` getter）在本函数 C 段的参数用法（x8=x23）与语义不符常规，**未证实**该解析正确，需独立复核该 stub 的 GOT bind。
+4. `0x100029670 / 0x10002962c / 0x100029a38 / 0x10002aad8` 等通用搬运/桥接 helper 的精确语义（拷贝构造/销毁/装箱）未逐条还原。
+5. `0x1002b8bd8`（onCancel 闭包）与 `0x1002b8c48`（挂起续体）两个函数体、以及 `0x1002b8b78` 尾调 `withTaskCancellationHandler` 的 operation 闭包实际落点，未展开。
+6. `ReaderPaginationJobs`：槽 `+0x60`→`0x1002311c8` 与 enqueue/结果回调的对应关系、`Actor` 协议 witness 表（`unownedExecutor` 等）位置、并发数、UUID 去重语义均未证实。
+7. `0x1002b8738` 的 3 个入参（x3/x4/x5）业务语义（哪个是 jobs/self、哪些是 key/回调）未证实。
+
+## 六、脚本与产物（/tmp/txtr/r170_*）
+
+| 文件 | 作用 |
+|---|---|
+| `/tmp/txtr/r170_refs.py` | 全文件扫 4 字节相对指针（目标=字段地址+值）与 8 字节绝对指针，回答"谁引用某地址" |
+| `/tmp/txtr/r170_adrp.py` | 扫 `__text` 全量 ADRP（解码 immhi/immlo）并按页做 `adrp+add` 配对，回答"代码是否物化某地址" |
+| `/tmp/txtr/r170_fn_2b87d4.asm` | `0x1002b87d4..0x1002b8bd8` 的 257 条反汇编（取自 `full.asm`） |
+| 复用 | `r168_fs.py` / `r168_fs_starts.json`（LC_FUNCTION_STARTS 30460 起点）、`r168_stub.py`（stub→GOT bind 名解析）、`r165/r166/r168` 既有脚本、`full.asm` |
+
 
