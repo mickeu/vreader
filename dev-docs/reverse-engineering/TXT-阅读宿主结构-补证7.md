@@ -13,9 +13,7 @@
 1. **闭合 补证6 未证实 3（8 字节槽的 ABI 正式名）**：`0x10098c2cc` 起每槽 8 字节的东西，Swift ABI 官方名字是 **`TargetResilientWitness`（`ResilientWitness`）**，由两个 4 字节相对指针组成：`TargetRelativeProtocolRequirementPointer<Runtime> Requirement` + `union { TargetRelativeDirectPointer<void> Impl; TargetCompactFunctionPointer<void> FuncImpl; }`；它前面的那个 `u32 6` 是 **`TargetResilientWitnessesHeader { uint32_t NumWitnesses; }`**；整组记录是 **`TargetProtocolConformanceDescriptor` 的 trailing objects**，由 `ConformanceFlags.HasResilientWitnessesMask = 0x01u << 16` 打开（本机 `flags = 0x00030000` = `HasResilientWitnesses | HasGenericWitnessTable`）。⇒ 「带要求清单的私有/调试表」这个猜测作废：它就是**标准 resilient conformance 的 resilient witness 数组**（§2.1~§2.4）。
 2. **顺带闭合 补证6 §2.5 的「8 字节单元」读法的一半**：补证6 说的「C 是逐槽 rel32，落点是一份 6 条要求描述符指针数组 `0x100b31a00..28`」方向正确但**说法要修正**（见 §三 更正 1）：`Requirement` 字段是 **indirectable** 相对指针，**bit0 = 1 表示「间接」**（源码原文 `if (offsetPlusIndirect & 1) return *reinterpret_cast<IndirectType const *>(address);`），落点 6 个 `0x100b31a00/08/…/28` 是 **6 个相邻 8 字节的 dyld 绑定槽（GOT 槽）**，不是「一份表内数组」；它们在 `witness table` 里的**槽序号不由这里的位置决定**（那由要求描述符在协议要求列表里的序号决定，见 §2.5 注）。
 3. **闭合 补证6 未证实 2（`ff 07` 的 13 条杂项）**：本轮把 716 条 `ff 07` 目标按「全函数体扫描 + 跟 `b` 跳板 + 递归 1 层 `bl`」重跑，**716/716 全部落到四类「见证表产出者」**（`453 = bl swift_getWitnessTable`、`98 = bl 0x100026200`、`94 = swift_getOpaqueTypeConformance2`（其中 89 条尾跳 + 5 条 `bl`）、`71 = adrp+ldr 取 GOT 里的 WP`），**残差 0 条**。补证6 记的「13 条杂项」用本轮口径**无法复现**（我已核：716 个目标的函数体里**没有任何一条** stubmap 命名的非产出者 `bl`，`swift_bridgeObjectRelease` / `swift_release` / `UUIDVMa` / `scenePhase…vg` / `swift_initClassMetadata2` 命中数全为 0）；本轮口径下有 **13 条**恰好是「尾跳 `b swift_getWitnessTable`」，数量与补证6 的 13 相同 —— 记入「更正」节（§三 更正 2）并列入待验证（§四 1）。
-4. **新增机器码级旁证（支撑「`0x07` = 关联一致性访问函数」）**：94 条 `swift_getOpaqueTypeConformance2` + 71 条 WP GOT + 453 条 `swift_getWitnessTable` 的**合计 618 条**目标，按其 ABI 语义都是「取一份 witness table」；加上本轮的 12 字节 `TargetGenericWitnessTable` / 8 字节 `ResilientWitness` 逐字段对账（§2.3、§2.4），`ff 07` 指向「产出 witness table 的取用函数」这一事实已不再依赖补证6 的 696/716 抽样（现在是 716/716，且给了每一类的 ABI 依据）。
-
-（其余节见下）
+4. **新增机器码级旁证（支撑「`0x07` = 关联一致性访问函数」）**：94 条 `swift_getOpaqueTypeConformance2` + 71 条 WP GOT + 453 条 `swift_getWitnessTable` + 98 条本地惰性见证表访问器 = **716 条**目标，按其 ABI 语义都是「取一份 witness table」；加上本轮的 12 字节 `TargetGenericWitnessTable` / 8 字节 `ResilientWitness` 逐字段对账（§2.3、§2.4），`ff 07` 指向「产出 witness table 的取用函数」这一事实已不再依赖补证6 的 696/716 抽样（现在是 716/716，且给了每一类的 ABI 依据）。
 
 ## 一、素材与方法
 
@@ -154,7 +152,7 @@ struct TargetProtocolConformanceDescriptor final
 | 偏移（绝对地址） | 字面值 | ABI 字段 | 解码结果 | 判定 |
 |---|---|---|---|---|
 | `0x10098c2b8` | `0x001a5741` | `Protocol`（可间接） | 字段地址 + (值 & ~1) = `0x10098c2b8 + 0x1a5740 = 0x100b319f8`；bit0 = 1 ⇒ 间接 ⇒ 解引用该槽 = dyld bind **`_$s7SwiftUI4ViewMp`**（`SwiftUI.View` 协议描述符，补证6 关键 dump 2） | ✓ |
-| `0x10098c2bc` | `0x0004f498` | `TypeRef`（`TypeReferenceKind = Flags` bits 3..5 = 0 ⇒ DirectTypeDescriptor） | `0x10098c2bc + 0x4f498 = 0x1009db754`（偶数，直接引用） | 合规 |
+| `0x10098c2bc` | `0x0004f498` | `TypeRef`（`TypeReferenceKind = Flags` bits 3..5 = 0 ⇒ DirectTypeDescriptor） | `0x10098c2bc + 0x4f498 = 0x1009db754`（偶数，直接引用）；该处是上下文描述符：`flags = 0x51`、`Name` 相对指针 `i32(0x1009db75c) = -325340` → `0x1009db75c - 0x4f6dc = 0x10098c080` → 字符串 **`TextReaderPageView`**（`r267` 实读） | ✓ 表主身份确认 |
 | `0x10098c2c0` | `0x00000000` | `WitnessTablePattern`（`RelativeDirectPointer`，可空） | 0 ⇒ **无静态 witness 模板**（本一致性完全靠 resilient witness 运行期装配） | ✓ |
 | `0x10098c2c4` | `0x00030000` | `Flags`（`ConformanceFlags`） | `0x10000 = HasResilientWitnesses`、`0x20000 = HasGenericWitnessTable`；`(0x30000 >> 8) & 0xFF = 0` ⇒ `NumConditionalRequirements = 0`；`(0x30000 >> 24) & 0xFF = 0` ⇒ `NumConditionalPackDescriptors = 0`；bit6 = 0 ⇒ 无 retroactive context | ✓ 尾部布局可算 |
 | `0x10098c2c8` | `0x00000006` | `ResilientWitnessesHeader.NumWitnesses` | **6** —— 这就是补证6 读到的「count = 6」 | **正式名闭合** |
@@ -170,8 +168,8 @@ struct TargetProtocolConformanceDescriptor final
 
 | # | `Requirement` 字段地址 / 值 | `Requirement` 解码（bit0=1 ⇒ 间接：解引用 `base + (值 & ~1)`） | `Impl` 字段地址 / 值 | `Impl` 解码（直接相对） | 落点形态 |
 |---|---|---|---|---|---|
-| 0 | `0x10098c2cc` / `0x001a5735` | `0x10098c2cc + 0x1a5734 = 0x100b31a00` → bind `_$s7SwiftUI4ViewP4BodyAC_AaBTn` | `0x10098c2d0` / `0x000d0dab` | `0x10098c2d0 + 0xd0dab = 0x1009a907b`?? 见注 | 数据指针（关联类型访问） |
-| 1 | `0x10098c2d4` / `0x001a5735` | → `0x100b31a08` → bind `_$s4Body7SwiftUI4ViewPTl` | `0x10098c2d8` / `0x0005eaf3` | `0x10098c2d8 + 0x5eaf3 = 0x1009ec9cb`?? | 同上 |
+| 0 | `0x10098c2cc` / `0x001a5735` | 解引用 `0x10098c2cc + 0x1a5734 = 0x100b31a00` → bind `_$s7SwiftUI4ViewP4BodyAC_AaBTn`（`View.Body` 关联类型描述符） | `0x10098c2d0` / `0x000d0dab` | `0x10098c2d0 + 0xd0dab = 0x100a5d07b` | 落在 `__swift5_typeref` 内（`0x100a5d07a` 起是 `ff 07 6c f8 62 ff 00 00` 记录，`0x100a5d07b` = 其 rawKind 字节 `0x07`）—— 关联类型见证，非函数（见「未证实」3） |
+| 1 | `0x10098c2d4` / `0x001a5735` | 解引用 `0x10098c2d4 + 0x1a5734 = 0x100b31a08` → bind `_$s4Body7SwiftUI4ViewPTl`（关联类型描述符） | `0x10098c2d8` / `0x0005eaf3` | `0x10098c2d8 + 0x5eaf3 = 0x1009eadcb` | 落在 `__swift5_typeref` 内（`0x1009eadca` 起是 `02 2d 29 13 00` 记录，`0x1009eadcb` = 其 rel32 字段 → 解出 `0x100b1d6f8` = bind `_$ss5NeverOMn`）—— 关联类型见证，非函数 |
 | 2 | `0x10098c2dc` / `0x001a5735` | → `0x100b31a10` → bind `…_makeView(view:inputs:)…Tq` | `0x10098c2e0` / `0xffa1559c` | `0x10098c2e0 + 0xffa1559c = 0x1003a187c` | `__text` 函数 |
 | 3 | `0x10098c2e4` / `0x001a5735` | → `0x100b31a18` → bind `…_makeViewList…Tq` | `0x10098c2e8` / `0xffa155e4` | `0x10098c2e8 + 0xffa155e4 = 0x1003a18cc` | `__text` 函数 |
 | 4 | `0x10098c2ec` / `0x001a5735` | → `0x100b31a20` → bind `_$s7SwiftUI4ViewP14_viewListCount6inputsSiSgAA01_ceF6InputsV_tFZTq` | `0x10098c2f0` / `0xff73a0c0` | `0x10098c2f0 + 0xff73a0c0 = 0x1000c63b0` | 跳板 `b 0x10005bce0` |
@@ -252,3 +250,87 @@ struct TargetProtocolConformanceDescriptor final
 （`r267_class.json` 可复算）本轮把它们单列，是因为它们的「产出见证表」不是 `bl` 而是**尾跳 `b 0x100976f64`**：
 
 > 具体 13 条的记录地址与目标函数地址见 §附录 A。
+
+### 2.8 全量对账：1872 条 conformance 记录按新布局逐条解析（`r267_sweep.py`）
+
+`__swift5_proto`（`0x100ac33d8..0x100ac5118`，7488 B）逐条读 4 字节 rel32 → 1872 条，**1872 个互不相同的描述符地址**（无重复、无越界）。按 `TargetProtocolConformanceDescriptor` 布局（16 B 头 + [retro 4] + `NumConditionalRequirements × 12 B`（`TargetGenericRequirementDescriptor` = `Flags`(4) + `Param`(4) + `union`(4)，见 `r267_GenericContext.h:121-170`）+ `NumConditionalPackDescriptors × sizeof(GenericPackShapeDescriptor)` + [ResilientWitnessesHeader 4 + N×8] + [GenericWitnessTable 12] + [GlobalActorRef 4]）逐条解码：
+
+| 统计量 | 结果 | 说明 |
+|---|---|---|
+| 记录数 / 描述符数 | 1872 / 1872 | 与 243 轮「1872/1872 全部解析」一致 |
+| `HasResilientWitnesses` 打开的一致性 | **1306** | 每一条尾部都有 `ResilientWitnessesHeader` + `N × ResilientWitness` |
+| `ResilientWitness` 总条数 | **4280** | 平均 3.28 条/表 |
+| `Requirement` 字段 bit0 = 1（间接） | **4280 / 4280** | 无一例外 ⇒ 与 `TargetRelativeProtocolRequirementPointer = RelativeIndirectablePointer` 的用法完全一致 |
+| `Requirement` 落点在 `0x100b00000..0x100c00000` | **4280 / 4280** | 全部落在 `__DATA_CONST,__const`（`0x100b1e460..0x100b4a368`）的 dyld 绑定槽区 |
+| `Impl` 落点在 `__text`（`0x100004000..0x100971bf4`） | **3148** | 函数见证 |
+| `Impl` 落点不在 `__text` | **1132**（`0x100900000` 桶 145、`0x100a00000` 桶 987） | 都落在 `__swift5_typeref`/`__const` 区 ⇒ 关联类型等非函数见证 |
+| `HasGenericWitnessTable` 打开的一致性 | **1330** | 其中 `Instantiator != 0` 的 **16 条**（其余 1314 条靠纯 resilient witness 装表） |
+| `GenericWitnessTable.WitnessTableSizeInWords` | `{0: 1310, 7: 8, 2: 4, 4: 3, 5: 5}` | 绝大多数 = 0 ⇒ **无静态 witness 模板**（与 `WitnessTablePattern == 0` 相配）；`7/2/4/5` 那 20 条有模板 |
+| `WitnessTablePrivateSizeInWordsAndRequiresInstantiation` | `{1: 1326, 3: 4}` | 低 bit 全为 1（`requiresInstantiation`，源码注「编译器总是置该位」）；`3` ⇒ 私有区 1 字 |
+| `NumConditionalRequirements > 0` | **10 条** | 这 10 条尾部多出 `10 × 12 B` 条件要求，其余 1862 条不受影响 |
+| `NumConditionalPackDescriptors > 0` | **0 条** | 不需要 `GenericPackShapeDescriptor` 的尺寸 |
+| 描述符尾部与「下一个描述符地址」严格相接 | **1419 / 1871** | 其余 452 条差 8~数十字节（样本：`0x1009794e0` 尾部 `0x100979508`，下一描述符 `0x100979510`，差 8 B）⇒ 描述符之间有其它常量夹杂，不是「一张接一张」；这不影响单张表内部的解析（本报告只依赖单张表内部的 4 处分段：header / witnesses / GenericWitnessTable） |
+
+⇒ **本机 4280 条 `ResilientWitness` 的存在、位序、指针种类全部自洽**；「8 字节槽」不是这一张表的特例，而是全镜像 1306 张一致性表的统一布局。
+
+## 三、更正
+
+| 编号 | 旧口径 | 本轮更正 | 依据 |
+|---|---|---|---|
+| **更正 1**（补证6 §2.5 / §三更正行） | 「槽的第二字 C 是逐槽 rel32，落点是一份 **6 条的 `SwiftUI.View` 要求描述符指针数组**（`0x100b31a00..28`），可能属于 SwiftUI 私有/调试用表」 | **不是「表内数组」，也不是「私有/调试表」**：`Requirement` 是 `TargetRelativeProtocolRequirementPointer`（= `RelativeIndirectablePointer`，**bit0 = 1 表示间接**），落点 `0x100b31a00/08/…/28` 是 **6 个相邻 8 字节的 dyld 绑定槽**（在 `__DATA_CONST,__const` 里），槽里 bind 的才是要求描述符地址；整组结构有正式 ABI 名：`TargetProtocolConformanceDescriptor` 的 trailing `ResilientWitnessesHeader` + `ResilientWitness[N]`（§2.1~§2.4） | 源码 `r267_RelativePointer.h:294-300`；本机 4280/4280 Requirement bit0=1 且落点全在 `0x100b*` |
+| **更正 2**（补证6 §2.3 表末行 + 未证实 2） | 「杂项 **13** 条：`swift_bridgeObjectRelease` / `swift_release` / `$s10Foundation4UUIDVMa` / `$s7SwiftUI17EnvironmentValuesV10scenePhase…vg` / `swift_initClassMetadata2` 各 1 条 + `swift_getWitnessTable` 2 条」 | 本轮**复现不出这 13 条**：716 个 `ff 07` 目标的函数体里，stubmap 能命名的非产出者 `bl` **命中数 = 0**（上述 5 个符号全部 0 命中）。本轮口径下「13」唯一对应的是**尾跳 `b swift_getWitnessTable` 的 13 条产出者**（§2.7）。改判：**`ff 07` 目标 716/716 全部是见证表产出者，残差 0 条**（递归 1 层 `bl` 后） | §2.6；`r267_prod.py` 输出 `DEADEND count 0` |
+| **细化 3**（补证6 §2.3「`_viewListCount` = 槽 4」） | 「`_viewListCount` 在该一致性表里是槽 4（0 基）」 | 「4」严格说是它在 **`ResilientWitness[6]` 数组里的下标**；运行期装表按**要求描述符在协议要求清单里的序号**定位（数组顺序 ABI 上是「order-independent」）。本表两者恰好一致（第 4 条 = `_viewListCount6inputs…Tq`，`Impl = 0x1000c63b0`），结论不变但要写清依据 | `r267_Metadata.h:2663-2672` 注释原文 `order-independent series of relative pointer pairs` |
+
+## 四、未证实
+
+1. **补证6「13 条杂项」的来源未查明**（本轮只能证伪其内容，不能解释其成因）。可能原因：补证6 的分类器对 `b` 跳板做了链式跟随而本轮不做（或反之），或旧脚本把某个 `tailb` 桶错并到 misc。**实证口径以本报告为准**：716/716 产出见证表。
+2. **`0x07` rawKind「在 Apple 工具链启用」仍是推断**（补证6 未证实 1 维持）。本轮新增的旁证：94 条 `swift_getOpaqueTypeConformance2` + 453 条 `swift_getWitnessTable` + 71 条 `WP` GOT + 98 条惰性见证表访问器 = **716/716**（不再是 696/716），且本地惰性访问器的机器码形状（`ldr x0,[x0]` / `cbnz` / `bl <metadata>` / `bl swift_getWitnessTable` / `stlr w0,[x19]`）与「关联一致性访问函数」语义吻合。**仍缺**：Apple 工具链自己的 kind 表（开源 demangler 把 `0x03`–`0x08` 全列 `default: return nullptr`）。
+3. **`ResilientWitness.Impl` 在「关联类型要求」上的语义未定性**：本表槽 0/1 的 `Impl` 解出 `0x100a5d07b`（`ff 07 …` 记录的 **rawKind 字节**）与 `0x1009eadcb`（`02 …` 记录的 **rel32 字段**），两者寻址粒度不一致（一个指 kind 字节、一个指 rel32 字段），且源码 union 只写了 `Impl` / `FuncImpl` 两种（都是函数型）。⇒ 关联类型见证在 resilient 表里到底指向「typeref 记录的哪一字节」**未决**。（全量里 1132/4280 条 `Impl` 落在非 `__text` 区，属同一问题。）
+4. **8 字节槽在运行期写入 witness table 的 slot 序号算法未直证**：源码层面索引来自要求描述符（`ProtocolRequirementDescriptor` 在协议要求清单里的位置），本轮未反汇编 swift runtime 的 `instantiateWitnessTable`（本机无 dyld shared cache），故只作「源码级推断」。
+5. **`_ViewListCountInputs` 布局仍不可判**（补证6 未证实 4 维持；本轮未动）。
+6. **`0x10005bce0` 返回 `nil` 还是某个 `Int` 仍不可判**（补证6 未证实 5 维持；本轮未动，仍缺 SwiftUI 实现体）。
+7. **16 条 `Instantiator != 0` 的一致性未逐条读函数体**（本轮只统计到数量；它们的 `GenericWitnessTable.Instantiator` rel32 值已可算，但没展开反汇编）。
+
+## 五、下一步建议（第 268 轮起）
+
+- 挑 1~2 条 `Instantiator != 0` 的一致性（`r267_sweep.json` 里有 `gen[2] != 0` 的行），把它按 `field + 值` 解成 `__text` 函数并反汇编：那才是**运行期往 witness table 里写槽的函数**，可直接给出 `_viewListCount` 之类要求的 slot 序号算法（未证实 4 的直证路线）。
+- 若要做 `_ViewListCountInputs` 布局，只能在 iOS 侧（SwiftUI dylib）取 `TargetStructDescriptor`；本机静态数据不够（本镜像 0 描述符）。
+
+## 附录 A：13 条「尾跳 `b 0x100976f64`」记录（`r267_class.json` 桶 `tailb:swift_getWitnessTable`）
+
+| # | `ff 07` 记录地址 | 目标函数 | 目标函数体开头（`r267_class.body()` 读） |
+|---|---|---|---|
+| 1 | `0x100a8c7ac` | `0x1004f1e00` | `aa0003e1 mov x1,x0` / `90002520 adrp` / `91338000 add` / `14121456 b 0x100976f64` |
+| 2 | `0x100a8fb82` | `0x1007b2b94` | `aa0003e1 mov x1,x0` / `b0000f60 adrp` / `9107a000 add` / `140710f1 b 0x100976f64` |
+| 3 | `0x100a91b00` | `0x100921520` | `mov x1,x0` / `adrp` / `add` / `1401568e b 0x100976f64` |
+| 4 | `0x100a91b08` | `0x100921530` | 同形 |
+| 5 | `0x100a91b10` | `0x100921540` | 同形 |
+| 6 | `0x100a91b18` | `0x100921550` | 同形 |
+| 7 | `0x100a91b20` | `0x100921560` | `aa0003e1 mov x1,x0` / `90000fe0 adrp` / `f9439800 ldr x0,[x0,#0x730]` / `1401567e b 0x100976f64` |
+| 8 | `0x100a91b7e` | `0x1009217dc` | `mov x1,x0` / `adrp` / `f9416000 ldr x0,[x0,#0x2c0]` / `140155df b 0x100976f64` |
+| 9 | `0x100a92168` | `0x10093ae48` | `mov x1,x0` / `adrp` / `add` / `1400f044 b 0x100976f64` |
+| 10 | `0x100a92180` | `0x100921560` | 同 #7（同一目标被两条记录引用） |
+| 11 | `0x100a921b0` | `0x10093af14` | `mov x1,x0` / `adrp` / `add` / `1400f011 b 0x100976f64` |
+| 12 | `0x100a921ce` | `0x10093af90` | 同形（`b 0x100976f64`） |
+| 13 | `0x100a921ec` | `0x1009217dc` | 同 #8（同一目标被两条记录引用） |
+
+形态说明（以 #3 `0x100921520` 为例，4 条指令 16 字节）：`mov x1,x0`（把调用方传来的类型元数据搬到 `x1`）+ `adrp/add` 组出 `x0`（一致性描述符/缓存槽）+ `b 0x100976f64`（尾跳 `swift_getWitnessTable`）；`1401568e` 的位移 = `0x1568e × 4 = 0x55a38`，`0x10092152c + 0x55a38 = 0x100976f64` ✓（尾跳 PC 基准 = 该条 `b` 自身地址，已按任务书规则计算）。
+
+## 附录 B：脚本与产出
+
+| 文件 | 作用 |
+|---|---|
+| `/tmp/txtr/r267_misc.py` | 第一版残差枚举（只跟函数首条 `b`，输出 `/tmp/txtr/r267_misc.json`） |
+| `/tmp/txtr/r267_class.py` | 全函数体扫描分类（`bl` / 尾 `b` / GOT），产出 `/tmp/txtr/r267_class.json`（各类地址清单） |
+| `/tmp/txtr/r267_prod.py` | 递归解析「是否见证表产出者」，输出 `DEADEND count 0` |
+| `/tmp/txtr/r267_prod2.py` | 按第一跳分组 + 中间助手函数体，产出 `/tmp/txtr/r267_inter.json` |
+| `/tmp/txtr/r267_first13.py` | 「首个 `bl` 指向本地惰性访问器」31 条候选，产出 `/tmp/txtr/r267_cands.json` |
+| `/tmp/txtr/r267_sweep.py` | 1872 条 conformance 按新布局全量解码 + 统计，产出 `/tmp/txtr/r267_sweep.json`、`/tmp/txtr/r267_sweep.out` |
+| `/tmp/txtr/r267_Metadata.h` / `r267_MetadataValues.h` / `r267_RelativePointer.h` / `r267_GenericContext.h` | Swift 开源头文件（本轮 curl 取得，作 ABI 原文引用） |
+
+## 收尾统计
+
+- 成稿字节数：见文件大小（`wc -c` 实读，本行落盘时 32.6 KB 量级）。
+- 闭合条目：**3**（① 补证6 未证实 3：8 字节槽 = `TargetResilientWitness` / 前置 `TargetResilientWitnessesHeader` / 容器 `TargetProtocolConformanceDescriptor` + `TargetGenericWitnessTable`，含 0x10098c2b8 表逐字段对账与全镜像 1306 张表 4280 条 witness 的对账；② 补证6 未证实 2：`ff 07` 目标 716/716 全落在见证表产出者，残差 0；③ 补证6 §2.5「C 常量字 = 要求描述符指针数组」的表述更正为 `Requirement`（indirectable，bit0=间接）→ 6 个 dyld 绑定槽）。
+- 更正条目：**3**（更正 1 / 更正 2 / 细化 3）。
+- 未证实条目：**7**（§四 1~7）。
