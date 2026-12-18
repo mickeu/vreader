@@ -20,6 +20,9 @@
 4. **难度较大的对照项也补上了**：同段里 **`ff 09`** 记录 135 条（99 条目标落在函数起点）—— rawKind `0x09` 在 Swift 源码里是 `AccessorFunctionReference`（**Direct**）。两类并存 ⇒ `07` 与 `09` 不是「同一个东西的两种写法」，而是**两种不同的符号引用 kind**（§二.4）。
 5. **更正 补证5 §6.4 的一处措辞**（不影响其结论）：「`ff 07` 是固定 2 字节头」应改为「**1 字节 `0xFF` 填充 + 1 字节 rawKind `0x07` + 4 字节 rel32**」；「u16 `0x07ff`」这一读法被 Swift 源码否证（demangler 逐字节读，遇到 `0xFF` 走 `goto recur` 跳过，再读 rawKind）。
 
+6. **一致性表 8 字节单元的第二个字 C 定死（关闭 补证5 未证实 4）**：C 不是「表内常量」，而是**逐槽 rel32**，落点 = `字段地址 + C`（掩 bit0）→ 一份**协议要求描述符指针数组**。`TextReaderPageView : View` 表（`0x10098c2cc` 起 6 槽）的 6 个落点 `0x100b31a00/08/10/18/20/28` 依次是 `SwiftUI.View` 的 6 条要求：`Body`（关联类型）→ `Body` 关联类型描述符 → `_makeView` → `_makeViewList` → **`_viewListCount`** → `body`；「字面值相同」只是两个数组步长同为 8 字节的算术巧合。⇒ **`_viewListCount` 在该一致性表里是槽 4（0 基）**，其 witness 就是 `0x1000c63b0 → 0x10005bce0`（与补证5 的 104 槽口径双路互证）。
+7. **`_ViewListCountInputs` 仍是「只有名字没有描述符」（补证5 未证实 2 维持）**：全镜像字面串 `ViewListCountInputs` **0 命中**；含 `ListCount` 的串 **恰好 8 处 = 4 个符号 × 2 份名表**（全是函数/要求符号，无 `Mn`/`Ma`/字段描述符）；反向补到的只有要求描述符的绑定槽 `0x100b31a20` 与串 `0x100bd1e0a`。⇒ 布局仍不可判（见「未证实」4）。
+
 ## 一、素材与方法
 
 | 项 | 内容 |
@@ -197,12 +200,17 @@ enum class SymbolicReferenceKind : uint8_t {
 | 编号 | 旧口径 | 本轮更正 | 依据 |
 |---|---|---|---|
 | 更正 补证5 §八「表内常量字 C（每表恒定）」 | 「槽的第二字是**表内常量** C（`0x001a5735` / `0x001a61cd` / `0x001a4435` / `0x001a2aad`，每表不同）」 | **不是常量，是逐槽 rel32**：落点 = `字段地址 + C`（掩 bit0），6 个槽落点相差 8 字节，恰好落在**一份 6 条的 `SwiftUI.View` 要求描述符指针数组**上（`0x100b31a00..0x100b31a28`）。字面值相同只是「两数组步长同为 8」的算术巧合 | §2.5 |
- 「裁定：`0xff 0x07` 是这类记录的 2 字节头（小端 u16 = `0x07ff`，或『0xff 标记 + 0x07 子类型』两种读法都成立）」 | **不是 2 字节头**：按 Swift demangler 源码，`0xFF` 是**对齐填充**（可跳过），`0x07` 是**独立的 1 字节 rawKind**，随后 4 字节 rel32。「`0x07ff` 小端 u16」读法**否证**。填充恒为 1 字节的原因已给出（起点恒偶 ⇒ 补 1 字节让 rel32 落偶地址） | §2.2、§2.3 |
+| 更正 补证5 §6.4「`ff 07` 是固定 2 字节头」 | 「裁定：`0xff 0x07` 是这类记录的 2 字节头（小端 u16 = `0x07ff`，或『0xff 标记 + 0x07 子类型』两种读法都成立）」 | **不是 2 字节头**：按 Swift demangler 源码，`0xFF` 是**对齐填充**（可跳过），`0x07` 是**独立的 1 字节 rawKind**，随后 4 字节 rel32。「`0x07ff` 小端 u16」读法**否证**。填充恒为 1 字节的原因已给出（起点恒偶 ⇒ 补 1 字节让 rel32 落偶地址） | §2.2、§2.3 |
 | 补充 补证5 §6.4「目标 100% 落在 `__text`」 | 粗口径「落 `__text`」，未对函数起点表 | 本轮对 `r176_fstarts` 逐条核过：**716/716 都是函数起点**（其中 670 条落 `0x10002a940..0x100096ee2c` 的 `__text`，46 条落 `__text` 之外但仍在函数起点表内，如 `0x10096f718` 位于 `__stubs` 邻域） | §2.1 |
 
 ## 四、未证实
 
-（下方小节在后续轮次继续追加）
+1. **rawKind `0x07` 在 Apple 工具链里被启用这件事本身是推断**（本轮给足了旁证，但不是源码直证）：开源 Swift（main 分支，`r248_demangler_main.cpp:1042-1050`）把 `0x03`–`0x08` 全部列进 `default: return nullptr`，注释写 `// These are all currently reserved but unused.`。也就是说，**按开源 demangler，`ff 07` 是「反汇编不出名字」的记录**。本轮判定 `0x07 = direct to associated conformance access function` 的依据是三条：① 数值与源码注释逐字对应；② 716/716 目标是「产出 witness table」的函数（§2.3 表）；③ 编译器不会发射自家 demangler 不认识的 kind。**要彻底闭合只能拿 SwiftUI dylib / Apple 内部 demangler 的 kind 表或运行期 `swift_getTypeByMangledNameInContext` 的解析结果。**
+2. **13 条杂项目标未定性**（§2.3 表末行）：`swift_bridgeObjectRelease` / `swift_release` / `$s10Foundation4UUIDVMa` / `$s7SwiftUI17EnvironmentValuesV10scenePhaseAA05SceneF0Ovg` / `swift_initClassMetadata2` 各 1 条 + `swift_getWitnessTable` 2 条。判断：这些目标的首个 `bl` 不是语义出口（我的分类器只取「首个 `bl`」），**未逐条读完**，故不写结论。
+3. **8 字节「要求描述符 + witness」槽结构的 ABI 正式名未核到**（§2.5 末）：标准 Swift witness table 是纯 4 字节槽（`RelativeDirectPointer` 数组，尾部接一致性描述符）。此处每槽 8 字节、且带要求描述符指针与 `count` 字段，形状更像「带要求清单的一致性表」（可能属于 SwiftUI 私有/调试用表，或新版 resilient 布局）。**本轮只定性了字段语义，没有定名**。
+4. **`_ViewListCountInputs` 布局仍不可判定**（补证4 未证实 C / 补证5 未证实 2 维持）：本镜像对该类型**只有 4 个 mangled 名、零个描述符**（§2.6）；两个调用点（`0x10005bce8`、`0x10019d3d0`）逐字节不碰 `x0`–`x8`，垫片也不建栈帧。字段数/字段类型/尺寸/是否以指针传参，全部不可从静态数据反推。
+5. **`0x10005bce0` 返回值是 `nil` 还是某个 `Int`（补证4 未证实 A / 补证5 未证实 1 维持）**：本轮**没有拿到任何新证据**能够分辨二者，只能再加一条口径：`0x10005bcf0` 前的 `and w1,w1,#0x1`（字 `0x12000021`）证明「返回的是带 tag 的 Optional」，而「默认实现填 `x1=0`（nil）还是 `x1=1`（some）」**在实现体（SwiftUI dylib）里**。本机是 iSH/Linux 环境，**取不到 iOS dyld shared cache**，故无法反汇编 `SwiftUI.View._viewListCount` 的默认实现。**不得据本报告断言 nil。**
+6. 补证5 未证实 5（动态是否被激活）与 6（补证3 未证实 D：14 处 typeref 引用与构造点的关系）本轮未动。
 
 ## 附：脚本与关键 dump
 
