@@ -20,7 +20,8 @@
    - `0x100035a90`（0x3a4 B）= **自动播放收尾**：`_autoRunning`(64) 为真则 `_autoCanResume`(65)=false；再以 `_isVisible`(34)/`_readerReady`(25)/`!_controlsVisible`(50)/`!Book.isFinished`/`!_markedFinished`(35) 为条件，写 `_markedFinished`=true、`blr` 调 **`onFinish`（Book→EbookReaderView 字段 5 的闭包）**、`withAnimation(.spring…)` 建 `Task` 写回 `_finishAnimationTask`(37)；
    - `0x100035248`（0x848 B）= **`Book.format == EPUB` 判定的主题/设置应用闭包**（头部 `0x1000353e4…0x1000354a4` 直接给出 format 枚举→小串映射并与 `"EPUB"` 比较），后段批量读写 `_hasRenderedEPUBPage`(26)/`_scenePhase`(10)/`_settings`(1)/`_displayedNightMode`(52)/`_epubSnapshot`(54)/`_foregroundCanvas`(55)/`_foregroundPaintTask`(56)/`_previousThemeSettings`(68)/`_themeRevealTask`(67)/`_themeRevision`(69)/`_finishAnimationTask`(37)。
 4. **更正 3 条**（§2）：`0x97fdf8` 的「holder」定性（改为名称描述符）；24b §5.3 说 `0x100035e34` 里能读到 `swift_getKeyPath`——**本轮 0xa0 B 全量 dump 未见该导入**，实际是「`0x1000260c8` 取 `State<Int>` 元数据 + `State.wrappedValue.setter`」；24b §5.12 的「四个闭包目标均未读业务语义」现已消解（并补上 `0x1000260c8` 的正式定名：类型元数据缓存 thunk，调 `swift_getTypeByMangledNameInContext2`）。
-5. 仍未证实者 6 条（§3），其中 2 条是「函数只读了一部分」的诚实缺口，4 条是运行时数据依赖。
+5. **附带半闭合 24b §5.11**（§1.4）：`0x10002f860`（0x150 B）=「`_displayedNightMode`（`State<Bool?>`）`== .some(true)` 才继续」的 Bool 取用器；函数体内**无 `swift_once`**，故 24b 记的两个静态值只可能在调用方 `0x10003c148` 里。同时给出新类型事实：`EbookReaderView._settings: Binding<ReaderSettings>`。
+6. 仍未证实者 7 条（§3），其中 5 条是「函数只读了一部分」的诚实缺口，2 条是运行时数据依赖；24b §5 的 §5.4/§5.6/§5.7/§5.8/§5.9/§5.10 六项本轮未动（§3 末表已对账）。
 
 ---
 
@@ -435,6 +436,38 @@ if self._isVisible.wrappedValue,
 - ⇒ **推断**：这是「主题（夜间模式/背景/字号）变更时把新设置应用到 EPUB 画布」的闭包：先存当前画布快照到 `_epubSnapshot`，取消上一次重绘/过渡任务，按新 `_displayedNightMode` 重绘前景画布并起一次 `Task` 做过渡（`_themeRevision` 作版本号）。**未读**的是 `0x1000354ec` 之后每个分支的具体数值来源（§3 未证实 1）。
 
 ---
+### 1.4 附带（部分闭合 24b §5.11）：`0x10002f860`（0x150 B）= 读 `_displayedNightMode == true` 的 Bool 取用器
+
+```
+10002f880  bl    0x1000a1a40          ; EbookReaderView 元数据
+10002f888  ldrsw x8, [x0, #0xe0]      ; FieldOffsets[52] = _displayedNightMode
+10002f890  ldrb  w9, [x8] ; ldr x8, [x8, #0x8]   ; 取 16 B State 值
+10002f8a0  adrp x0,0x100b6e000 ; add x0,x0,#0xcb0    ; 缓存 0x100b6ecb0
+10002f8a8  adrp x1,0x10097b000 ; add x1,x1,#0xee0    ; 描述符 0x10097bee0 = State<Bool?>
+10002f8b0  bl    0x1000260c8
+10002f8bc  bl    0x1009740e4          ; State.wrappedValue.getter
+10002f8c4  cmp   w8, #0x2
+10002f8c8  b.ne  0x10002f994          ; != .some(true) → 直接返回
+10002f8d0  ldrsw x8, [x21, #0x14]     ; FieldOffsets[1] = _settings
+10002f8d8..0x10002f914  按 0x20/0x40/0x60/0x80/0xa0/0xc0 + 一个 u16 拷贝 _settings 到栈（共约 0xD2 B）
+10002f918  adrp x0,0x100b6e000 ; add x0,x0,#0x6f0    ; 缓存 0x100b6e6f0
+10002f920  adrp x1,0x10097b000 ; add x1,x1,#0x9e0    ; 描述符 0x10097b9e0 = Binding<ReaderSettings>
+10002f928  bl    0x1000260c8
+10002f934  bl    0x1009741d4          ; Binding.wrappedValue.getter（读 ReaderSettings 全量到栈）
+10002f98c  bl    0x10009c7b8          ; 0x34 B：经 x1 = 0x100b26478 的见证表做一次调用
+10002f990  ldurb w8, [x29, #-0xb5]
+10002f994  and   w0, w8, #0x1         ; 返回 Bool
+```
+描述符解码（`r246_jd.py`）：
+- `0x10097bee0` → `<sym 0x100b1c068 bind _$s7SwiftUI5StateVMn> "ySbSgG"` = **`SwiftUI.State<Swift.Bool?>`**
+- `0x10097b9e0` → `<sym 0x100b1c1d0 bind _$s7SwiftUI7BindingVMn> "y" <sym 0x100b180c8 rebase 0x1009d8e38> "G"`，而 `0x1009d8e38` 的描述符 = **`ReaderSettings`**（flags `0x51` → Struct）⇒ **`Binding<ReaderSettings>`**
+**中文解释**：
+- `cmp w8,#0x2` 对 `Bool?` 就是「`== .some(true)`」——`Optional<Bool>` 用 extra-inhabitants 打包进 1 字节：`0 = nil`、`1 = false`、`2 = true`。
+- **新事实**：`EbookReaderView._settings` 的类型 = **`Binding<ReaderSettings>`**（字段 1；由「拷贝源 = `FieldOffsets[1]`」+「随后对这份副本调 `Binding.wrappedValue.getter`」两点合成，属强推断），其中 `ReaderSettings` 描述符 = `0x1009d8e38`（flags `0x51` → Struct），按拷贝字节数推算 `ReaderSettings ≈ 0xC2 B`、`Binding<ReaderSettings> ≈ 0xD2 B`；`_displayedNightMode` = **`State<Bool?>`**（字段 52，三态：未设定/关/开）。
+- **事实**：`0x10002f860` 的 **0x150 B 全量读完，函数体内没有任何 `swift_once`**。⇒ 24b §5.11 记的「两个 `swift_once` 静态值（`0x100bd8cb8` / `0x100bd8c58`，初始化 `0x10019eba4` / `0x10019e288`）」**不在本函数体内**，只能在调用方 `0x10003c148`（`0x10003c400 bl 0x10002f860` 之后的分支）里。
+- **未证实**：返回的 `w8 & 1` 是哪一位、`0x10009c7b8` 见证表调用干了什么，本轮未读全（列入 §3）。24b「两种外观 ShapeStyle」的猜测**在本函数内找不到直接证据**（既无 `swift_once`，也无 Color/ShapeStyle 元数据引用）。
+
+---
 
 ## 2. 更正
 
@@ -460,6 +493,7 @@ if self._isVisible.wrappedValue,
 
 5. **`0x10097fe00…0x10097fe30` 六个兄弟名称描述符的引用点未追**（§1.2.4 只做解码）。目前只是「解码记录」，语义（尤其 `_ContiguousArrayStorage<(String, NSBundle)>` 那两条）属推断。
 6. **`Book` 字段 #26 `deletedAt` 的 flags 字 = `0xfff6f432` 异常**（§1.1.1 注）：若按「相对指针」解会落到 `0x1001394de`（__text 内），不构成合法 FieldRecordFlags。字段名/类型/计数都自洽，只有这一格 flags 的语义未解（不能排除该位置被别的数据覆盖/共用）。
+7. **`0x10002f860` 的返回值语义**（§1.4）：只证「读 `_displayedNightMode: State<Bool?>`，`cmp w8,#0x2`（=`.some(true)`）才走构造分支，最后 `and w0,w8,#0x1` 返回 Bool」；`0x10009c7b8` 那次「经 `0x100b26478` 见证表的调用」干了什么、返回值是哪一位，未读全。另外 `ReaderSettings`（`0x1009d8e38`）的字段表本轮未 dump（只取了名字/kind/尺寸估算）。
 
 **前轮遗留、本轮未动（照抄 24b §5 编号，便于对账）**
 
@@ -471,7 +505,7 @@ if self._isVisible.wrappedValue,
 | §5.8 | `0x10018b264` 相等分支是否真冗余 | 未动 |
 | §5.9 | Button#2 英文串 count 比可见字符多 1 | 未动 |
 | §5.10 | Button#3 action `0x100036d50`、`0x1000b2f9c`/`0x1000510f0`、Button#1 的 4 个清理函数、`0x10043a530` | 只新增一处佐证：`0x100049a6c`（0x36c B）在 `0x100035a90` 里紧跟 `onFinish()` 被调用，仍未读体 |
-| §5.11 | `0x10002f860`（0x150 B）与其两个 `swift_once` 静态值 | 未动 |
+| §5.11 | `0x10002f860`（0x150 B）与其两个 `swift_once` 静态值 | **部分闭合**：函数体已读全（§1.4），两个 `swift_once` 不在函数体内，只能在调用方；返回值的位语义仍未定 |
 
 另：`0x10002f768`（0xf8 B，在 `0x100035a90` 里被 `_autoRunning==true` 分支调用）、`0x10003b9b8`（0x12c B）、`0x1000c8334`（0x29c B，Task 体）、`0x10043a55c`（0x208 B）本轮**只给地址与调用位点，未定性**。
 
@@ -507,6 +541,8 @@ python3 /tmp/txtr/r214_fast.py 0x10004ea90 0x10004eb10 # 0x10004e654 读 book.ti
 python3 /tmp/txtr/r214_fast.py 0x1000260c8 0x10002610c # 元数据 thunk 本体
 python3 /tmp/txtr/r214_fast.py 0x10002aad8 0x10002ab08 # swift_getSingletonMetadata 访问器
 python3 /tmp/txtr/r214_fast.py 0x1001bf3b0 0x1001bf3c4 # Book 元数据访问器 thunk
+python3 /tmp/txtr/r246_jd.py 0x10097bee0 0x10097b9e0  # State<Bool?> 与 Binding<ReaderSettings>
+python3 /tmp/txtr/r214_fast.py 0x10002f860 0x10002f9b0 # §1.4 的 0x150 B 函数全量
 ```
 
 ### 4.3 关键字节证据（可复现）
@@ -539,5 +575,7 @@ python3 /tmp/txtr/r214_fast.py 0x1001bf3b0 0x1001bf3c4 # Book 元数据访问器
 | `0x100035e34` | 0xa0 | 写 `_pageCount`（`State<Int>`），再调 `0x100035ed4` | §1.3.2 |
 | `0x100035a90` | 0x3a4 | 自动播放结束收尾：`_markedFinished=true` + `onFinish()` + spring 动画 Task | §1.3.3 |
 | `0x100035248` | 0x848 | `Book.format == EPUB` 判定的主题/设置应用闭包 | §1.3.4 |
+| `0x10002f860` | 0x150 | Bool 取用器：`_displayedNightMode == .some(true)`（`State<Bool?>`）时取 `_settings`（`Binding<ReaderSettings>`）的 wrappedValue | §1.4 |
+| `0x1009d8e38` | — | `ReaderSettings` 上下文描述符（Struct，约 0xC2 B） | §1.4 |
 
 （全文完。本轮所有结论均可由 §4.2 列表中的命令在 `/tmp/txtr` 复算。）
