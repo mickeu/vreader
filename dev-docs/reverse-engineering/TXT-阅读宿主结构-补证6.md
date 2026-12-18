@@ -13,7 +13,7 @@
 3. **716 个目标函数 = 清一色「返回 witness table 的取用函数」**（本轮逐条跟 `b` 跳板链后分类，无一条例外落在别的形态）：
    - **71** 条 = `adrp + ldr` 直接取 GOT 槽，**71/71 的 chained-fixup bind 名以 `WP` 结尾**（如 `_$ss5NeverO7SwiftUI4ViewACWP`、`_$sSSSHsWP`、`_$sSiSLsWP`）；
    - **366** 条 = `bl swift_getWitnessTable`（`0x100976f64`）；
-   - **196** 条 = `bl 0x100026200`（本地「惰性 witness table 取用器」外壳，内层走 `swift_getWitnessTable`）；
+   - **196** 条 = `bl 0x100026200`（本地「惰性 witness table 取用器」外壳（`0x100026200`，size `0x40` = 16 条指令：`ldr x0,[x0]` 读缓存不中则 `blr x2` 生成、再 `bl 0x100976f64 swift_getWitnessTable`））；
    - **70** 条 = `adrp/adrp+add x1 <一致性描述符> / mov w2,#1 / b 0x100976ed4 swift_getOpaqueTypeConformance2`（尾跳，`x0` 保留调用方传入 = 类型元数据）；
    - 剩 **13** 条为杂项（`swift_bridgeObjectRelease` / `swift_release` / `$s10Foundation4UUIDVMa` / `$s7SwiftUI17EnvironmentValuesV10scenePhase…vg` / `swift_initClassMetadata2` / `swift_getWitnessTable`×2）。
    ⇒ **「`0xFF 07` = 指向『关联一致性取用函数』(associated conformance access function) 的符号引用」有了机器码级证据**：Swift 开源 demangler 的 rawKind 表里 **`0x07` 的注释原文就是 `direct to associated conformance access function`**（§二.3），而本机 716/716 的目标确实返回 witness table。
@@ -122,7 +122,7 @@ enum class SymbolicReferenceKind : uint8_t {
 |---|---|---|---|
 | `adrp+ldr` 取 GOT 槽 | **71** | 例 `0x10008c8e8`: `adrp x0,0x100b1c000` / `ldr x0,[x0,#0x420]` → GOT `0x100b1c420` = bind `_$ss5NeverO7SwiftUI4ViewACWP`（`Never : SwiftUI.View` 的 witness table pattern）；`0x100029054` → `_$sSSSHsWP`（`String : Hashable`） | **71/71 是**（bind 名后缀 `WP` 71/71） |
 | `bl swift_getWitnessTable` | 366 | `0x100976f64`（stubmap：`swift_getWitnessTable`） | 是（函数本体即「取一致性」） |
-| `bl 0x100026200` | 196 | `0x100026200` = 本地惰性 witness table 取用器（40 条指令，内层 `swift_getWitnessTable`） | 是 |
+| `bl 0x100026200` | 196 | `0x100026200` = 本地惰性 witness table 取用器（size `0x40` = 16 条指令，内层 `bl 0x100976f64 swift_getWitnessTable`） | 是 |
 | 尾跳 `b 0x100976ed4` | 70 | 首 4 条：`adrp x1,<conf desc>` / `add x1,x1,#imm` / `mov w2,#1` / `b 0x100976ed4`（stubmap：`swift_getOpaqueTypeConformance2`），`x0` 不写 = 用调用方传进来的类型元数据 | 是 |
 | 杂项 | 13 | `swift_bridgeObjectRelease`×1、`swift_release`×1、`$s10Foundation4UUIDVMa`×1、`$s7SwiftUI17EnvironmentValuesV10scenePhaseAA05SceneF0Ovg`×1、`swift_initClassMetadata2`×1、`swift_getWitnessTable`×2，等 | 未定性（见「未证实」） |
 
@@ -201,7 +201,7 @@ enum class SymbolicReferenceKind : uint8_t {
 |---|---|---|---|
 | 更正 补证5 §八「表内常量字 C（每表恒定）」 | 「槽的第二字是**表内常量** C（`0x001a5735` / `0x001a61cd` / `0x001a4435` / `0x001a2aad`，每表不同）」 | **不是常量，是逐槽 rel32**：落点 = `字段地址 + C`（掩 bit0），6 个槽落点相差 8 字节，恰好落在**一份 6 条的 `SwiftUI.View` 要求描述符指针数组**上（`0x100b31a00..0x100b31a28`）。字面值相同只是「两数组步长同为 8」的算术巧合 | §2.5 |
 | 更正 补证5 §6.4「`ff 07` 是固定 2 字节头」 | 「裁定：`0xff 0x07` 是这类记录的 2 字节头（小端 u16 = `0x07ff`，或『0xff 标记 + 0x07 子类型』两种读法都成立）」 | **不是 2 字节头**：按 Swift demangler 源码，`0xFF` 是**对齐填充**（可跳过），`0x07` 是**独立的 1 字节 rawKind**，随后 4 字节 rel32。「`0x07ff` 小端 u16」读法**否证**。填充恒为 1 字节的原因已给出（起点恒偶 ⇒ 补 1 字节让 rel32 落偶地址） | §2.2、§2.3 |
-| 补充 补证5 §6.4「目标 100% 落在 `__text`」 | 粗口径「落 `__text`」，未对函数起点表 | 本轮对 `r176_fstarts` 逐条核过：**716/716 都是函数起点**（其中 670 条落 `0x10002a940..0x100096ee2c` 的 `__text`，46 条落 `__text` 之外但仍在函数起点表内，如 `0x10096f718` 位于 `__stubs` 邻域） | §2.1 |
+| 补充 补证5 §6.4「目标 100% 落在 `__text`」 | 粗口径「落 `__text`」，未对函数起点表 | 本轮对 `r176_fstarts` 逐条核过：**716/716 都是函数起点**（`r182_lib.secs` 读数：`__text` = `0x100004000`..`0x100971bf4`；716/716 全部落在此区间内，最小目标 `0x100027d88`、最大 `0x10096f718`） | §2.1 |
 
 ## 四、未证实
 
@@ -216,4 +216,50 @@ enum class SymbolicReferenceKind : uint8_t {
 
 - `/tmp/txtr/r248_ff07.py` —— 716 条全量形态统计 + 目标 GOT 形态判定。
 - `/tmp/txtr/r248_classify.py` —— 716 个目标跟 `b` 链后分类（call / gotload / no-bl）。
-- `/tmp/txtr/r248_demangler_main.cpp` —— Swift main 分支 `lib/Demangling/Demangler.cpp`（`demangleSymbolicReference` 的 kind 表在 1003~1050 行）。
+- `/tmp/txtr/r248_demangler_main.cpp` —— Swift main 分支 `lib/Demangling/Demangler.cpp`（`demangleSymbolicReference` 的 kind 表在 1003~1050 行，`case 0xFF` 填充说明在 1117~1124 行）。
+- `/tmp/txtr/r248_ff07_refs.json` —— 716 条记录的 rel32 反向引用扫描结果（本轮只作旁证，未展开：全镜像只有 75 条记录被直接 rel32 引用，且多在 `__text`/`__swift5_typeref` 内自指，说明这些记录主要被**相对指针槽**（`__swift5_proto` 一致性记录 / 一致性表）引用，且部分引用带 bit0 indirectable 位）。
+
+### 关键 dump 1：`0x10098c2b0` 起 96 字节（`TextReaderPageView: SwiftUI.View` 一致性表）
+
+```
+0x10098c2b0  00 00 00 00  ec 2e 23 00  41 57 1a 00  98 f4 04 00
+0x10098c2c0  00 00 00 00  00 00 03 00  06 00 00 00  35 57 1a 00
+0x10098c2d0  ab 0d 0d 00  35 57 1a 00  f3 ea 05 00  35 57 1a 00
+0x10098c2e0  9c 55 a1 ff  35 57 1a 00  e4 55 a1 ff  35 57 1a 00
+0x10098c2f0  c0 a0 73 ff  35 57 1a 00  24 56 a1 ff  00 00 01 00
+0x10098c300  00 00 00 00  1c 2f 23 00  29 57 1a 00  48 f4 04 00
+```
+
+### 关键 dump 2：`0x100b319f0` 一带的 dyld 绑定槽（要求描述符指针数组的两份）
+
+```
+0x100b319f8  bind _$s7SwiftUI4ViewMp                       （SwiftUI.View 协议描述符）
+0x100b31a00  bind _$s7SwiftUI4ViewP4BodyAC_AaBTn
+0x100b31a08  bind _$s4Body7SwiftUI4ViewPTl
+0x100b31a10  bind _$s7SwiftUI4ViewP05_makeC04view6inputsAA01_C7OutputsVAA11_GraphValueVyxG_AA01_C6InputsVtFZTq
+0x100b31a18  bind _$s7SwiftUI4ViewP05_makeC4List4view6inputsAA01_cE7OutputsVAA11_GraphValueVyxG_AA01_cE6InputsVtFZTq
+0x100b31a20  bind _$s7SwiftUI4ViewP14_viewListCount6inputsSiSgAA01_ceF6InputsV_tFZTq
+0x100b31a28  bind _$s7SwiftUI4ViewP4body4BodyQzvgTq
+0x100b31a30  bind _$s7SwiftUI19UIViewRepresentableMp
+```
+
+（另一族 `EbookTextSearchView` 表用的是 `0x100b23c5c` 起的同内容数组，实测 `0x100b23c79 = …_makeViewList…Tq`、`0x100b23c89 = …body…Tq`。）
+
+### 关键 dump 3：`ff 07` 记录片段 + 6 字节 `01` 记录对照
+
+```
+0x1009ea6e2  01 5d ce fe ff 00        （rawKind 01 = Context Direct，6 字节）
+0x1009ea6e8  01 a7 ce fe ff 00
+0x1009ea6ee  ff 07 9c e8 63 ff 00 00  （0xFF 填充 + rawKind 07 + rel32 + 00 00）
+0x1009ea6f6  ff 07 c0 e8 63 ff 00 00
+```
+
+### 关键 dump 4：`ff 07` 目标的三种机器码形状
+
+```
+（A）GOT 直取：0x10008c8e8  adrp x0,0x100b1c000 ; ldr x0,[x0,#0x420]   → _$ss5NeverO7SwiftUI4ViewACWP
+                      0x100029054  adrp x0,0x100b1c000 ; ldr x0,[x0,#0x948]   → _$sSSSHsWP
+（B）bl 取用器：0x100028f8c  stp/mov ; adrp+add x0 ; adrp+add x1 ; adrp+add x2 ; bl 0x100026200 ; ldp ; ret
+（C）尾跳：   0x1000aac2c  adrp x1,<一致性描述符> ; add x1,x1,#imm ; mov w2,#1 ; b 0x100976ed4 (swift_getOpaqueTypeConformance2)
+```
+
