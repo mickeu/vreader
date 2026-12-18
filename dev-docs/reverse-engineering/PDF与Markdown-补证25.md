@@ -168,7 +168,7 @@ descriptor 0x1009d8f2c flags=0x10051 kind=17 name='Book' accessFn=0x1001bf3b0 fi
 10003540c  mov   x10, #-0x1c00000000000000  ; 0xE4… 小串长度 4
 100035410  mov   w11, #0x4f4d ; movk w11, #0x4942, lsl #16   ; → "MOBI"
 100035418  csel  x20, x8, x10, eq
-10003541c  csel  x0, x9, w11, eq
+10003541c  csel  x0, x9, x11, eq
 …
 100035424  cbz   w8, 0x100035458       ; case 0 → "TXT"（0x5854 / 0x54 → "TXT"）
 100035428  cmp   w8, #0x1
@@ -348,6 +348,8 @@ if !self._controlsVisible.wrappedValue {          // 刚被隐藏
 ```
 100035ab8  bl    0x1000a1a40           ; EbookReaderView 元数据
 100035aec  …  描述符 0x10097b470 = "ScPSg"  → Optional<_Concurrency.TaskPriority> 栈临时量
+              （证据：__stubs 里 `_$sScP13userInitiatedScPvgZ` / `_$sScP8rawValues5UInt8Vvg` /
+               `_$s7SwiftUI4ViewPAAE4task8priority_QrScP_yyYaYbctF` ⇒ `ScP` = TaskPriority；`Sg` = Optional 后缀）
 100035b28  ldrsw x8, [x22, #0x110]     ; FieldOffsets[64] = _autoRunning
 100035b40  …  描述符 0x10097be70 = State<Bool>（缓存 0x100b710f0）
 100035b60  bl    0x1009740e4           ; _autoRunning.wrappedValue.getter
@@ -433,3 +435,109 @@ if self._isVisible.wrappedValue,
 - ⇒ **推断**：这是「主题（夜间模式/背景/字号）变更时把新设置应用到 EPUB 画布」的闭包：先存当前画布快照到 `_epubSnapshot`，取消上一次重绘/过渡任务，按新 `_displayedNightMode` 重绘前景画布并起一次 `Task` 做过渡（`_themeRevision` 作版本号）。**未读**的是 `0x1000354ec` 之后每个分支的具体数值来源（§3 未证实 1）。
 
 ---
+
+## 2. 更正
+
+1. **更正 24b §5.5 / §5.13 对 `0x10097fdf8` 的定性**（「字典类型元数据 holder」）。它**不是 holder**，而是 `0x1000260c8` 吃的**名称描述符** `{int32 relOff; uint32 len}`；缓存槽另有其人：`0x100b72b58`（`0x10018c1c4/c8`）。依据：`0x1000260c8` 的 `ldr x9,[x1]; asr x8,x9,#32; add x0,x1,w9,sxtw` 直接证明 x1 是「{rel32,len} + 名字在 desc+relOff」；`0x10097fdf8+0x93cac = 0x100a13aa4` 处的 21 字节 = `02 …` + `"ySSSo8NSBundleCG"`，语义与 `len` 精确吻合（5 + 16 = 21）。结论本身（`[String: Bundle]`）不变，且本轮升级为带 mangled 名的硬证据（`_DictionaryStorage<String, NSBundle>`）。
+2. **更正 24b §5.3 的一句**：「`0x100035e34` 可读到 `swift_getKeyPath` + …」——**该函数里没有 `swift_getKeyPath`**。依据：`0x100035e34`（0xa0 B）全量 4 条 `bl` = `0x1000a1a40`（EbookReaderView 元数据）、`0x1000260c8`（类型元数据缓存 thunk，此处取 `State<Int>`）、`0x1009740f0`（`$s7SwiftUI5StateV12wrappedValuexvs` = State.wrappedValue setter）、`0x100035ed4`；另外 `rg -c 'getKeyPath' /tmp/txtr/full.asm` **0 命中**，`stubmap.json` 里 11 个 KeyPath 相关导入中只有 `swift_getAtKeyPath`（`0x100976e44`），**没有 `swift_getKeyPath` 这个导入**。取 State 元数据的真实路径是 `0x1000260c8` + 名称描述符 `0x1009895a0`（=`State<Int>`）。
+3. **补正 24b §2.3 / §5.12 的「四个闭包目标均未读业务语义」**：本轮已给出四个目标的业务语义（§1.3.1–1.3.4），并顺带给出**两条前轮没有的定位事实**：
+   - `0x1000b6708` / `0x1000b671c` 的落点不是直接尾跳，而是 `0x1000ae360`（0x40 B）——它「调元数据访问器 → 取 value witness 里的大小（`ldrb w8,[x8,#0x50]` 那套 `(size+0x10)&~mask` 计算）→ 把 `x20` 当 SwiftSelf 上下文 → `blr x19`」，即「只捕获 self 的闭包派发」；
+   - `0x1000b6730` 落 `0x1000ac5a0`（0x5c B）= 同类的「上下文放 x2」派发（`br x3`），`0x100035e34` 正是从 x2 取视图值的。
+4. **补充 24b §2.3 的第 2 个槽**：`0x1000aef58 → 0x1000c6690`（0x14 B）→ `bl 0x1000aefb0`（0x18 B）→ `ldr x0,[x20,#0x10]; bl 0x10004dcc4`。即最外层跳板只做「从上下文 +0x10 取 self 传给 `0x10004dcc4`」（`0x10004dcc4` 的视图指针在 x0，不在 x20）。
+
+---
+
+## 3. 未证实 / 待验证
+
+**本轮新增缺口（4 条）**
+
+1. **`0x100035248` 的中段分支语义**（`0x1000354ec` 之后）：本轮只读了「format switch + 与 `"EPUB"` 比较 + 12 个状态槽读写面 + 调用面」（529 条指令里已定位全部 `ldrsw`/`bl`）。为何 `0x100035418/0x10003541c` 要用 `csel` 在 `"MD"`/`"MOBI"` 之间选、以及 `0x1000354ec` 之后「非 EPUB 路径」到底做什么，未逐条读，未定论。
+2. **`Book` 27 字段的运行期真实字节偏移**：本轮只证「槽位序号 → 字段名」和「声明类型与消费宽度一致」（§1.1.2）；这些偏移值本身是 `swift_getSingletonMetadata` 在运行期写进 `0x100b73880` 指向的元数据的（镜像里没有落地副本）。要拿精确布局（例如 `title` 是否恰好在 `0x10`）必须在设备上读该元数据。
+3. **`0x10004e654` 的 `x0` 与 `x25` 哪个才是 `Book` 值本体**：24b §5.2 的疑问在「取值路径 = Book 字段偏移」这一层已闭合（§1.1.3），但 `x0 → x25` 的入口转存链（是该函数把 x0 直接搬到 x25，还是 x25 来自另一次解引用）本轮未逐条追，故「实参是内联 Book 拷贝还是 Book 指针」仍标待验证。
+4. **`0x100035ed4`（0x6e0 B）语义未读全**：只做了标记扫描（`r246_35ed4.txt`，439 条；读写面 = `Book.format` 比较、`_pageCount`/`_readerReady`/`_state`/`_saveTask`/`_openingPageHasChanged`，加 `MainActor.shared`+Task）。⇒ 「页数落地 + 保存调度」是**推断**，未逐分支确认。
+
+**本轮顺带产生的待验证（2 条）**
+
+5. **`0x10097fe00…0x10097fe30` 六个兄弟名称描述符的引用点未追**（§1.2.4 只做解码）。目前只是「解码记录」，语义（尤其 `_ContiguousArrayStorage<(String, NSBundle)>` 那两条）属推断。
+6. **`Book` 字段 #26 `deletedAt` 的 flags 字 = `0xfff6f432` 异常**（§1.1.1 注）：若按「相对指针」解会落到 `0x1001394de`（__text 内），不构成合法 FieldRecordFlags。字段名/类型/计数都自洽，只有这一格 flags 的语义未解（不能排除该位置被别的数据覆盖/共用）。
+
+**前轮遗留、本轮未动（照抄 24b §5 编号，便于对账）**
+
+| 24b §5 编号 | 事项 | 本轮状态 |
+|---|---|---|
+| §5.4 | `0x1000312f8` 里 `0x1000b6510` 枚举 payload 的枚举类型与分支条件 | 未动 |
+| §5.6 | `0x10018aafc` 的 Swift 源级参数形态 | 未动 |
+| §5.7 | `0x10019cc70`（0x20c B）归属与语义 | 未动 |
+| §5.8 | `0x10018b264` 相等分支是否真冗余 | 未动 |
+| §5.9 | Button#2 英文串 count 比可见字符多 1 | 未动 |
+| §5.10 | Button#3 action `0x100036d50`、`0x1000b2f9c`/`0x1000510f0`、Button#1 的 4 个清理函数、`0x10043a530` | 只新增一处佐证：`0x100049a6c`（0x36c B）在 `0x100035a90` 里紧跟 `onFinish()` 被调用，仍未读体 |
+| §5.11 | `0x10002f860`（0x150 B）与其两个 `swift_once` 静态值 | 未动 |
+
+另：`0x10002f768`（0xf8 B，在 `0x100035a90` 里被 `_autoRunning==true` 分支调用）、`0x10003b9b8`（0x12c B）、`0x1000c8334`（0x29c B，Task 体）、`0x10043a55c`（0x208 B）本轮**只给地址与调用位点，未定性**。
+
+---
+
+## 4. 附：脚本与关键 dump
+
+### 4.1 本轮脚本（/tmp/txtr/）
+
+- `/tmp/txtr/r246_jd.py`：`desc(va)` 解 `{int32 relOff; uint32 len}` 名称描述符；`ren(ptr)` 把名字里的 `0x01`/`0x02` 符号引用解成 `__got` bind 名（经 `r172_symref.slot_decode`）。
+  复算：
+  ```
+  python3 /tmp/txtr/r246_jd.py 0x10097fdf8 0x10097be70 0x1009895a0 0x10097b470 0x10097be80
+  desc 0x10097fdf8 … | <sym 0x100b1d3b8 bind _$ss18_DictionaryStorageCMn> "ySSSo8NSBundleCG"
+  desc 0x10097be70 … | <sym 0x100b1c068 bind _$s7SwiftUI5StateVMn> "ySbG"
+  desc 0x1009895a0 … | <sym 0x100b1c068 bind _$s7SwiftUI5StateVMn> "ySiG"
+  desc 0x10097b470 … | "ScPSg"
+  desc 0x10097be80 … | <sym 0x100b1c068 bind _$s7SwiftUI5StateVMn> "yScTyyt" <sym 0x100b1d6f8 bind _$ss5NeverOMn> "GSgG"
+  ```
+- `/tmp/txtr/r246_bookscan.py`：扫 `bl 0x1001bf3b0` 后的 `ldrsw …, #slot`。输出：`bl sites = 348  distinct slots = 16`（16 槽全表见 §1.1.2）。
+- `/tmp/txtr/r246_35248.txt`（529 条）、`/tmp/txtr/r246_35ed4.txt`（439 条）：`0x100035248` / `0x100035ed4` 的区间注解 dump（`r214_fast.py` + `r197_dump2.py`）。
+- 复用：`r238_fields.py 0x1009d8f2c`（Book 27 字段）、`r238_fields.py 0x1009d7d74`（EbookReaderView 70 字段）。
+
+### 4.2 复算命令清单
+
+```
+rg -c 'bl\s+0x1001bf3b0\b' /tmp/txtr/full.asm          # 695  （Book 元数据访问器调用点）
+rg -c 'bl\s+0x1000260c8\b' /tmp/txtr/full.asm          # 9275 （类型元数据缓存 thunk）
+rg -n  '97fdf8' /tmp/txtr/adrp_index.txt               # 3 处：0x10018c1d0 / 0x10018ce18 / 0x10018fe88
+python3 /tmp/txtr/r238_fields.py 0x1009d8f2c           # Book：27 字段
+python3 /tmp/txtr/r238_fields.py 0x1009d7d74           # EbookReaderView：70 字段
+python3 /tmp/txtr/r214_fast.py 0x10004ea90 0x10004eb10 # 0x10004e654 读 book.title 的取值序列
+python3 /tmp/txtr/r214_fast.py 0x1000260c8 0x10002610c # 元数据 thunk 本体
+python3 /tmp/txtr/r214_fast.py 0x10002aad8 0x10002ab08 # swift_getSingletonMetadata 访问器
+python3 /tmp/txtr/r214_fast.py 0x1001bf3b0 0x1001bf3c4 # Book 元数据访问器 thunk
+```
+
+### 4.3 关键字节证据（可复现）
+
+```
+# 名称描述符 0x10097fdf8 → _DictionaryStorage<String, NSBundle>
+0x10097fdf8: ac 3c 09 00 15 00 00 00
+0x100a13aa4: 02 13 99 10 00 79 53 53 53 6f 38 4e 53 42 75 6e 64 6c 65 43 47
+             ^02 ^rel32=0x109913(->0x100b1d3b8, bind _$ss18_DictionaryStorageCMn)  ^"ySSSo8NSBundleCG"
+
+# Book FieldDescriptor（27 条记录，步长 12，起始 0x100aa4f6c）
+0x100aa4f58: 54 4f 0a 00 ...   (FieldDescriptor 头: kind=0, recordSize=12, numFields=27)
+
+# Book.format 的类型描述符（0x1009ead52 的 0x01 直接符号引用落点）
+0x1009d9118: flags=0x52 (kind=18 Enum)  name="BookFormat"
+```
+
+### 4.4 本轮定名表（新增/更新）
+
+| 地址 | 尺寸 | 定名 | 依据 |
+|---|---|---|---|
+| `0x1000260c8` | 0x44 | 类型元数据缓存 thunk（`swift_getTypeByMangledNameInContext2` + 缓存槽） | §1.2.1 |
+| `0x10002aad8` | 0x30 | 元数据访问器模板（`swift_getSingletonMetadata`） | §1.1.1 |
+| `0x1009d9118` | — | `BookFormat` 枚举上下文描述符（rawValue 0..5 + 默认 AZW3） | §1.1.4 |
+| `0x1009d7d74` | — | `EbookReaderView` 上下文描述符（70 字段） | §1.3 |
+| `0x1000ae360` | 0x40 | 「只捕获 self」闭包派发（上下文 → x20/SwiftSelf，尾跳 `blr x19`） | §2 更正 3 |
+| `0x1000ac5a0` | 0x5c | 「只捕获 self」闭包派发（上下文 → x2，尾跳 `br x3`） | §2 更正 3 |
+| `0x1000aefb0` | 0x18 | 跳板：`ldr x0,[x20,#0x10]; bl 0x10004dcc4` | §2 更正 4 |
+| `0x10004dcc4` | 0x194 | 切换 `_controlsVisible`，隐藏时清零 `_showSettings/_showDisplay/_showContents/_showBookmarks` | §1.3.1 |
+| `0x100035e34` | 0xa0 | 写 `_pageCount`（`State<Int>`），再调 `0x100035ed4` | §1.3.2 |
+| `0x100035a90` | 0x3a4 | 自动播放结束收尾：`_markedFinished=true` + `onFinish()` + spring 动画 Task | §1.3.3 |
+| `0x100035248` | 0x848 | `Book.format == EPUB` 判定的主题/设置应用闭包 | §1.3.4 |
+
+（全文完。本轮所有结论均可由 §4.2 列表中的命令在 `/tmp/txtr` 复算。）
