@@ -179,6 +179,77 @@ return std::min(rawCount, unsigned(ValueWitnessFlags::MaxNumExtraInhabitants));
 
 **结论（事实）**：`0x7fffffff` 不是「某个具体计数」，而是三处产出点共用的**上限夹取/短路值**——含义是「该类型的 extra inhabitant 数量 ≥ 2^31−1（超出 32 位有符号字段可表达），已饱和」。因此 `ReaderPageRenderData`（168 B）与 `ReaderSettings`（194 B）的 `0x7fffffff` 表示「**其内部某个字段（指针/String 等）提供了海量 extra inhabitant，数量被夹到上限**」，而不是「有 2147483647 个 extra inhabitant」。这也解释了为何这两个结构体 `flags = 0x02030007` **没有** `HasSpareBits(0x00080000)` 位却仍带 `0x7fffffff`：它们走的是「ExtraInhabitantProvidingField」路径（上引 GenRecord.h:728-735），不是 spare-bit 路径。
 
+### 闭合 5（228 未证实 5）：`ReaderSettings` 21 字段 + `TextAnnotation` 11 字段 逐字段回填（名 + 类型 + 偏移）
+
+**方法**：`__swift5_types`（`0x100ac5118` + `0x1158`，1110 条 4 B 相对指针）→ 类型描述符 → `+0x10` Fields 相对指针 → FieldDescriptor → 每条 FieldRecord 12 B = `{Flags u32 @+0, MangledTypeName rel32 @+4, FieldName rel32 @+8}`（`r255_layout.py`）。字段类型 typeref 记录：`0x01` = 上下文直指、`0x02` = 走数据槽（`r171_fixups.pkl` 的 chained fixup：`rebase` → 内建描述符；**`bind` → 外部符号的 metadata 访问器名**，本轮用它解开 stdlib/Foundation 类型）、`S?` = 标准替换（`Sd`=Double、`SS`=String、`Sb`=Bool、`Sg`=Optional 后缀）。偏移来自静态 metadata 的字段偏移向量（`metadata + FieldOffsetVectorOffset*8`；本类型 `+0x18 = 2` ⇒ `metadata+0x10`）。
+
+#### 5.1 `txt_reader.ReaderSettings`（描述符 `0x1009d8e38`，FD `0x100aa5304`，21 字段，metadata `0x100b26478`，VWT `0x100b26410`：size=194/stride=200/flags=`0x02030007`/extraInh=`0x7fffffff`/align 8）
+
+描述符头 32 B 原文（`0x1009d8e38`）：
+```
+51000100  b8e3ffff  987bfaff  ...  → flags=0x00010051 kind=17(Struct) isUnique=1
+```
+（`ContextDescriptorFlags`：`getKind() = Value & 0x1F`；`isUnique() = Value & 0x40`；`isGeneric() = Value & 0x80`；`hasInvertibleProtocols() = Value & 0x20`；`getKindSpecificFlags() = Value >> 16` —— `/tmp/txtr/r255_include_swift_ABI_MetadataValues.h:2053-2078`。`0x00010051 ⇒ kind=17 Struct、isUnique=1、isGeneric=0、kindSpecificFlags=0x0001 ⇒ MetadataInitialization=1 = SingletonMetadataInitialization`（同文件 `:2200-2220` `MetadataInitializationKind`）。**本节末尾 5.2 会用到这一点**。）
+
+**字段偏移向量（21 项，`0x100b26488` 起）**：`0, 8, 24, 32, 40, 48, 56, 64, 72, 73, 74, 75, 80, 96, 100, 104, 144, 184, 188, 192, 193`（= `0x00,0x08,0x18,0x20,0x28,0x30,0x38,0x40,0x48,0x49,0x4a,0x4b,0x50,0x60,0x64,0x68,0x90,0xb8,0xbc,0xc0,0xc1`；**与补证 23 §下一步 2 给出的前 16 项一致**，本轮补齐后 5 项 `0x90,0xb8,0xbc,0xc0,0xc1`）。
+
+| # | 字段名（reflstr 原文） | 类型（typeref 原文 → 解码依据） | 偏移 | 跨度/核对 |
+|---|---|---|---|---|
+| 0 | `fontSize` | `Sd` → **Swift.Double** | 0x00 | 8 B ✅ |
+| 1 | `fontFamily` | `SS` → **Swift.String** | 0x08 | 16 B → 0x18 ✅ |
+| 2 | `lineSpacing` | `Sd` → **Swift.Double** | 0x18 | 8 B ✅ |
+| 3 | `paragraphSpacing` | `Sd` → **Swift.Double** | 0x20 | 8 B ✅ |
+| 4 | `usesTXTSpacing` | `Sb` → **Swift.Bool** | 0x28 | 1 B + 7 填充 → 0x30 ✅ |
+| 5 | `characterSpacing` | `Sd` → **Swift.Double** | 0x30 | 8 B ✅ |
+| 6 | `firstLineIndentCharacters` | `Sd` → **Swift.Double** | 0x38 | 8 B ✅ |
+| 7 | `pageSidePadding` | `Sd` → **Swift.Double** | 0x40 | 8 B ✅ |
+| 8 | `keepScreenOn` | `Sb` → **Swift.Bool** | 0x48 | 1 B ✅ |
+| 9 | `showReadingStatusBar` | `Sb` → **Swift.Bool** | 0x49 | 1 B ✅ |
+| 10 | `showReadingProgress` | `Sb` → **Swift.Bool** | 0x4a | 1 B ✅ |
+| 11 | `nightMode` | `Sb` → **Swift.Bool** | 0x4b | 1 B + 4 填充（下一字段 String 需 8 对齐）→ 0x50 ✅ |
+| 12 | `pageMode` | `SS` → **Swift.String** | 0x50 | 16 B → 0x60 ✅（**正是补证 23 定的 `ReaderPageMode.rawValue` 那份 String；此处字段本身存 String，不是枚举**） |
+| 13 | `backgroundHex` | `0x02` 槽 `0x100b1d7f0` → bind **`_$ss6UInt32VMn`** → **Swift.UInt32** | 0x60 | 4 B ✅ |
+| 14 | `nightBackgroundHex` | 同上 → **Swift.UInt32** | 0x64 | 4 B ✅ |
+| 15 | `dayBackgroundDesign` | `0x02` 槽 `0x100b182b0` → rebase **`txt_reader.ReaderBackgroundDesign`**（结构体，40 B，见 5.3） | 0x68 | 40 B → 0x90 ✅ |
+| 16 | `nightBackgroundDesign` | 同上 → **ReaderBackgroundDesign** | 0x90 | 40 B → 0xb8 ✅ |
+| 17 | `dayTextHex` | bind **`_$ss6UInt32VMn`** → **Swift.UInt32** | 0xb8 | 4 B ✅ |
+| 18 | `nightTextHex` | 同上 → **Swift.UInt32** | 0xbc | 4 B ✅ |
+| 19 | `dayTextMatchesBackground` | `Sb` → **Swift.Bool** | 0xc0 | 1 B ✅ |
+| 20 | `nightTextMatchesBackground` | `Sb` → **Swift.Bool** | 0xc1 | 1 B → **末尾 0xc2 = size 194 严丝合缝** ✅ |
+
+⇒ **21/21 字段 + 21/21 偏移 + size 194 完全闭合**（`0xc1 + 1 = 0xc2`）。**结论强化**：`pageMode` 在设置模型里是 **`String`**（与补证 23「`ReaderPageMode.rawValue` 是 String」互为印证，且解释了为何 `ReaderSettings.pageMode` 的存储是 16 B 而不是 1 B）。
+
+#### 5.2 `txt_reader.TextAnnotation`（描述符 `0x1009d8e54`，FD `0x100aa5270`，11 字段）—— 字段表可回填，**偏移不可静态读出**
+
+描述符原文（`0x1009d8e54` 起 48 B）：
+```
+51000100 0ce4ffff 387cfaff 043c7eff 0cc40c00 0b000000 02000000
+50a71900 6ca71900 003c7eff 51000100 e4e3ffff
+```
+逐字解码：`+0x00 flags=0x00010051`（Struct、isUnique=1、kindSpecificFlags=1）；`+0x04` Parent rel `0xffffe40c` → `0x1009d7264`（模块 `txt_reader`）；`+0x08` Name rel `0xfffa7c38` → `0x100980a94`；`+0x0c` AccessFunctionPtr rel `0xff7e3c04` → **`0x1001bca64`**；`+0x10` Fields rel `0x000cc40c` → `0x100aa5270` ✅；**`+0x14 NumFields = 0x0b = 11`**；**`+0x18 FieldOffsetVectorOffset = 2`**。因 `kindSpecificFlags=1` ⇒ **SingletonMetadataInitialization**，描述符尾部紧跟两个相对指针：`+0x1c` rel `0x0019a750` → **`0x100b735c0`**（InitializationCache）、`+0x20` rel `0x0019a75c` → **`0x100b735e0`**（静态 metadata 记录本身）。
+
+静态 metadata `0x100b735e0`（Kind `0x200`、Description → 本描述符）的 VWT `0x100b73568`：**`size = 0 / stride = 0 / flags = 0x00400000 (Incomplete) / extraInhabitantCount = 0`** —— 按 `r235_MetadataValues.h` 的 `isIncomplete()` 注释「external layout is meaningless pending completion of the metadata layout」，**该类型的字段偏移向量在静态镜像里是未完成的（读出的 11 个 u32 全 0，不可用）**。这与 `txt_readerApp`（补证 23 §结论 7）完全同型。
+
+| # | 字段名 | 类型（typeref 原文 → 解码） | 静态偏移 |
+|---|---|---|---|
+| 0 | `id` | `0x02` 槽 `0x100b19738` → bind **`_$s10Foundation4UUIDVMn`** → **Foundation.UUID** | 运行时定 |
+| 1 | `bookId` | 同上 → **Foundation.UUID** | 运行时定 |
+| 2 | `startOffset` | `Si` → **Swift.Int** | 运行时定 |
+| 3 | `length` | `Si` → **Swift.Int** | 运行时定 |
+| 4 | `selectedText` | `SS` → **Swift.String** | 运行时定 |
+| 5 | `type` | `0x01` → **`txt_reader.AnnotationType`**（枚举，2 case：`highlight`/`note`，VWT `0x100b26c68` size=1/stride=1/flags=`0x00200000`(枚举)/extraInh=**254**=256−2） | 运行时定 |
+| 6 | `color` | `0x01` → **`txt_reader.AnnotationColor`**（枚举，4 case：`yellow`/`green`/`blue`/`pink`，VWT `0x100b26bd8` size=1/stride=1/flags=`0x00200000`/extraInh=**252**=256−4） | 运行时定 |
+| 7 | `note` | `SSSg` → **`Swift.Optional<Swift.String>`** | 运行时定 |
+| 8 | `chapterTitle` | `SSSg` → **`Swift.Optional<Swift.String>`** | 运行时定 |
+| 9 | `createdAt` | `0x02` 槽 `0x100b196c0` → bind **`_$s10Foundation4DateVMn`** → **Foundation.Date** | 运行时定 |
+| 10 | `updatedAt` | 同上 → **Foundation.Date** | 运行时定 |
+
+**固定事实**：`11/11` 字段名 + 类型可回填（上表）；`FieldOffsetVectorOffset = 2` 但静态 metadata 的偏移向量为 0（Incomplete）。**可定位的补完入口**：描述符 `+0x1c` 之后的 singleton 初始化数据里含一个 `__text` 内的完成函数 —— 实测 `0x1009d8e54 + 0x24` 的 rel `0xff7e3c00` 型字（`r255_layout.py` 打印的 `+0x24 rel=-8504320 → 0x1001bca78`，**`0x1001bca78` 在 `r176_fstarts.json` 内，是函数起点，下一个起点 0x1001bcb38，函数长 0xc0**）⇒ 这就是 TextAnnotation 的 **metadata 完成函数**（本轮未反汇编，列 §未证实）。
+
+#### 5.3 附加：`txt_reader.ReaderBackgroundDesign`（被 ReaderSettings #15/#16 引用，描述符 `0x1009d93a8`，FD `0x100aa5e9c`，4 字段，metadata `0x100b27810`，VWT `0x100b277a8`：size=40/stride=40/flags=`0x02030007`/extraInh=`0x7ffffffe`）
+
+偏移向量 `[0, 8, 16, 24]`；字段：`#0 style` → `0x01` → **`txt_reader.ReaderBackgroundStyle`**（枚举）@0x00；`#1 intensity` → `Sd` → **Swift.Double** @0x08；`#2 photoStrength` → `Sd` → **Swift.Double** @0x10；`#3 imageID` → `SSSg` → **`Swift.Optional<Swift.String>`** @0x18（16 B）⇒ `0x18+0x10 = 0x28 = 40` ✅ 与 size 一致。
+
 ## 未证实
 
 （本轮残余，随进度追加）
