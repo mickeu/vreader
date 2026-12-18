@@ -173,13 +173,13 @@ $ diff … ; rc=0   （同样无输出）
 
 ### 2.4 与「Incomplete」的闭环
 
-`swift_initStructMetadata` 是 `SingletonMetadataInitialization` 的 completion 函数入口（`Metadata.cpp` 的 `swift_initStructMetadata` 5 参签名，补证 25 §未证实 3 已核）；本轮从「哪些类型会调它」侧给出统计：**126 个调用点（117 + 9）覆盖全部 125 个 Incomplete 结构体 + 若干类/枚举的其它 completion 入口**（推断：差值 1 来自某个结构体被两个不同 specialization 调用，或含 1 个 `GenericStructMetadataBuilder` 站点；**待验证**，见 §未证实 1）。
+`swift_initStructMetadata` 是 `SingletonMetadataInitialization` 的 completion 函数入口（`Metadata.cpp` 的 `swift_initStructMetadata` 5 参签名，补证 25 §未证实 3 已核）。本轮从「谁在调它」侧给出统计：**全二进制 126 个调用点，全部 5 参**（`r292_ism_ctx.txt`），且都位于各类型的 completion 函数里；与 §1.2 得到的「可分类的 125 个 Incomplete 结构体」数量只差 1 —— 这个差值**未定位**（§7 未证实 2），也可能来自 §7 未证实 1 的 55 个「VWT 槽是 bind」的类型中的一个（那批里确有 Incomplete 者，只是本轮读不到其静态 flags）。`TextAnnotation` 的调用点在 `0x1001bcb14`（§1.5）。
 
 ---
 
 ## 3. 闭合 补证 27 未证实 7：`TextAnnotation.init(from:)`（`0x1001afc70`，长 `0x6c4`）
 
-### 3.1 函数骨架（`r292_initfrom.txt` + `r292_initfrom3.txt`；⚠️ 见 §5 更正 1：`r260_dump.py` 的公共前缀截断坑）
+### 3.1 函数骨架（`r292_initfrom.txt` + `r292_initfrom3.txt`，整段另有 `r292_initfrom_full.txt` 432 行；⚠️ 见 §6 更正 1：`r260_dump.py` 的公共前缀截断坑）
 
 ```
 0x1001afc70  prologue（x28..x20 保存，sp -= 0x80）
@@ -229,4 +229,176 @@ $ diff … ; rc=0   （同样无输出）
 
 ---
 
-（后续小节：§4 `keyEncodingStrategy` 取证 / §5 更正 / §6 未证实 / §7 脚本清单 —— 起草中，本轮持续追加）
+## 4. 闭合 补证 27 未证实 8：`JSONEncoder.keyEncodingStrategy` **从未被设置**（导入符号层面证明）
+
+### 4.1 本二进制导入的 Foundation JSON 符号全集（`syms.txt`，`nm` 全量 11 条）
+
+```
+$ rg 'JSONEncoder|JSONDecoder' syms.txt
+*UND* _$s10Foundation11JSONDecoderC6decode_4fromxxm_AA4DataVtKSeRzlFTj
+*UND* _$s10Foundation11JSONDecoderCACycfc
+*UND* _$s10Foundation11JSONDecoderCMa
+*UND* _$s10Foundation11JSONEncoderC16OutputFormattingV10sortedKeysAEvgZ
+*UND* _$s10Foundation11JSONEncoderC16OutputFormattingVMa
+*UND* _$s10Foundation11JSONEncoderC16OutputFormattingVMn
+*UND* _$s10Foundation11JSONEncoderC16OutputFormattingVs10SetAlgebraAAMc
+*UND* _$s10Foundation11JSONEncoderC16outputFormattingAC06OutputD0VvsTj
+*UND* _$s10Foundation11JSONEncoderC6encodeyAA4DataVxKSERzlFTj
+*UND* _$s10Foundation11JSONEncoderCACycfc
+*UND* _$s10Foundation11JSONEncoderCMa
+```
+
+| 符号 | 含义 | 是否出现 |
+|---|---|---|
+| `…JSONEncoderCACycfc` / `…CMa` | `JSONEncoder.init()` / metadata accessor | 出现（22 个实例） |
+| `…JSONEncoderC6encodeyAA4DataVxKSERzlFTj` | `encode<T: Encodable>(_:)` | 出现（22 个站点） |
+| `…JSONEncoderC16outputFormatting…vsTj` / `…OutputFormattingV10sortedKeysAEvgZ` | `outputFormatting = ` / `.sortedKeys` | 出现（2 组） |
+| `…JSONDecoderC6decode_4from…` / `CACycfc` / `CMa` | 解码路径 | 出现（39 / 39 / 36） |
+| **`…JSONEncoderC19keyEncodingStrategy…`**（setter `…Ovs`） | **键编码策略** | **0 次** |
+| **`…JSONDecoderC19keyDecodingStrategy…`**（setter） | **键解码策略** | **0 次** |
+
+⇒ 任何被静态链接进本镜像的代码要设置键策略，都必须导入对应的 setter（Swift 无 ObjC KVC 旁路：`JSONEncoder`/`JSONDecoder` 是 Swift struct/class，非 `@objc`，不能 `setValue(_:forKey:)`）——**未导入 = 从未调用** ⇒ 所有 22 个 `JSONEncoder` 实例都是默认 **`.useDefaultKeys`**（Foundation 文档语义），`JSONDecoder` 同理默认 `.useDefaultKeys`。
+
+### 4.2 反证：四个关键字符串在 13,414,976 B 二进制内 **0 命中**
+
+```
+$ for s in keyEncodingStrategy keyDecodingStrategy convertToSnakeCase useDefaultKeys; do rg -a -c "$s" Payload/txt-reader.app/txt-reader; done
+keyEncodingStrategy    0
+keyDecodingStrategy    0
+convertToSnakeCase     0
+useDefaultKeys         0
+$ rg -a -c JSONEncoder …  → 2 ；  JSONDecoder … → 2      （只出现在导入符号名里）
+```
+
+（`rg -a` 扫整个 Mach-O，含 `__LINKEDIT` 的符号字符串表；若引用过 setter 或枚举成员名，符号名必然命中文档化的 mangled 片段，这里全 0。）
+
+### 4.3 真正被配置的只有 `outputFormatting = [.sortedKeys]`（2 个站点，逐指令）
+
+| 站点 | 指令 | 解释 |
+|---|---|---|
+| `0x100084a48` | `bl 0x100971df8`（`…OutputFormattingV10sortedKeysAEvgZ`） | 取静态成员 `.sortedKeys` |
+| `0x100084ae0` | `bl 0x100971e10`（`…C16outputFormattingAC06OutputD0VvsTj`） | `encoder.outputFormatting = [.sortedKeys]`（前面 `0x100084ad8..0x100084adc mov x0,x21` 传 encoder） |
+| `0x100084b38` | `bl 0x100971e1c` | `encoder.encode(_:)` |
+| `0x1000f90a4` / `0x1000f9140` / `0x1000f91a0` | 同上三连 | 第二处（函数 `0x1000f8148`，长 `0x1890`） |
+
+所属函数（`r176_fstarts.json` 二分）：`0x100084a48` → `0x100084548`（长 `0xb50`）；`0x1000f90a4` → `0x1000f8148`（长 `0x1890`）。
+⇒ 本二进制对 `JSONEncoder` 的唯一配置是 **`.sortedKeys`**（决定键的输出顺序，不改键名）。
+
+### 4.4 结论（闭合 补证 27 未证实 8）
+
+- `TextAnnotation`（以及本 App 的其它 `Codable` 类型）的 JSON 键名 = **`CodingKeys.stringValue` = 属性名**（补证 26 §2.2 的 11/11 对照成立），**不存在 `convertToSnakeCase` 之类的改名**（既没有 setter 符号，也没有 `useDefaultKeys`/`convertToSnakeCase` 字符串）。
+- 补证 26 §2.2 / 补证 27 §4.3 的「键名 = 属性名」由「推断」升级为「**静态事实**」（证据：导入符号集 + 全文件字符串 0 命中）。
+
+---
+
+## 5. 收窄 补证 27 未证实 9：`bookId` 的 JSON 形态完全交给 Foundation 的 `UUID: Encodable`
+
+### 5.1 encode 侧：11 个站点逐条（本轮重 dump `r292_encode.txt`，与补证 27 §4.3 一致，另补出类型实参）
+
+`x25` = `TextAnnotation` metadata（`0x1001afa00 bl 0x1001bca64` 取得，**同时是 FOV 的来源**），`x19` = `KeyedEncodingContainer`，`x24` = `self`。
+
+| tag | 站点 | 调用符号（原文） | FOV / 取值 | 类型实参（x3=metadata, x4=witness/conformance） |
+|---|---|---|---|---|
+| 0 | `0x1001af9f0` | `$ss22KeyedEncodingContainerV6encode_6forKeyyqd___xtKSERd__lF` | `mov x0,x24`（偏移 0） | x3=`$s10Foundation4UUIDVMa`(0x1001af9b0/0x1001af9b4)，x4=`$s10Foundation4UUIDVSEAAMc` @`0x100b19740`（`0x1001af9c8 ldr x2,[x2,#0x740]`） |
+| 1 | `0x1001afa30` | 同上 | `0x1001afa08 ldrsw x8,[x25,#0x14]`（FOV[1]=0x10） | **同一对 x3/x4（UUID + Encodable 一致性）被原样复用** |
+| 2 | `0x1001afa5c` | `…encode_6forKeyySi_xtKF` | FOV[2] `[x25,#0x18]`，`ldr x0,[x24,x8]` | Int |
+| 3 | `0x1001afa88` | 同（Int） | FOV[3] `[x25,#0x1c]` | Int |
+| 4 | `0x1001afab8` | `…encode_6forKeyySS_xtKF` | FOV[4] `[x25,#0x20]`，`ldp x0,x1,[x8]` | String（两寄存器） |
+| 5 | `0x1001afafc` | `…encode_6forKeyyqd___xtKSE…` | FOV[5] `[x25,#0x24]`，`ldrb w8,[x24,x8]`→`sturb [x29,#-0x46]` | x4=`0x1001d2d44`（`AnnotationType` accessor），x3=`0x100b260ce8`（其 Encodable 一致性） |
+| 6 | `0x1001afb40` | 同 | FOV[6] `[x25,#0x28]` | x4=`0x1001d2d84`（`AnnotationColor` accessor），x3=`0x100b260c58` |
+| 7 | `0x1001afb70` | **`$ss22KeyedEncodingContainerV15encodeIfPresent_6forKeyySSSg_xtKF`** | FOV[7] `[x25,#0x2c]`，`ldp x0,x1,[x8]`（16 B Optional<String>） | String? |
+| 8 | `0x1001afba0` | **同上** | FOV[8] `[x25,#0x30]` | String? |
+| 9 | `0x1001afc00` | `…encode_6forKeyyqd___xtKSE…` | FOV[9] `[x25,#0x34]`（`ldrsw x20,[x25,#0x34]` @`0x1001afbac`） | x3=`$s10Foundation4DateVMa`（`0x1001afbc0/0x1001afbc4`），x4=`$s10Foundation4DateVSEAAMc` @`0x100b196c8` |
+| 10 | `0x1001afc34` | 同 | FOV[10] `[x25,#0x38]` | 同 Date |
+
+⇒ **11/11 站点、tag 0…10 与 FOV index 0…10 完全对齐**（与 §3.2 的 decode 侧同一规律），并额外确认：
+- `bookId`（FOV[1]）与 `id`（FOV[0]）**同用 `$s10Foundation4UUIDVSEAAMc`** ⇒ `bookId` 是 `UUID`（不是 `String`），补证 27 §未证实 9 的类型判断在本轮得到 encode 侧的独立复核；
+- `SEAAMc` = **S**wift **E**ncodable 一致性；decode 侧的 `SeAAMc`（`0x1001afe38` / `$s10Foundation4UUIDVSeAAMc` @`0x100b19758`）= **S**wift **D**ecodable 一致性（`SE` / `Se` 仅大小写之差，mangled 区分）。
+
+### 5.2 为什么仍「未证实」的那一半
+
+`$s10Foundation4UUIDVSEAAMc` 是 `*UND*`（`syms.txt`）⇒ 该一致性的实现体在 **Foundation dylib**（本机在 dyld shared cache 内，无法从该镜像读取）。故「`UUID` 在 JSON 里长什么样」（大小写、是否带连字符、是否走 `uuidString`）**不在本镜像的字节里**，不能声称已证实。能证实的只是：**本二进制在这两个站点上没有任何自研的 UUID↔String 转换**（除了把 16 B 值交给通用 `encode<qd__>(_:forKey:)` 之外没有额外指令）。
+
+---
+
+## 6. 更正
+
+| # | 原表述（位置） | 更正（附证据） |
+|---|---|---|
+| 1 | 工具说明：「`python3 /tmp/txtr/r260_dump.py <lo> <hi>` 首选」 | **该脚本在 lo/hi 的公共十六进制前缀 < 5 位时会静默截断**：`stream()` 取 `pref = s[:max(k,5)]` 后 `rg '^pref'`，凡地址前 5 位与 `lo` 不同者全部漏掉。实例：`r260_dump.py 0x1001afc70 0x1001b0334` 只回了 `≤0x1001afffc` 的指令（`pref='1001a'`），**0x1001b0000 之后的 205 条指令被吃掉了**；补 dump 后才是完整 `0x6c4` 的函数体。⇒ 本轮新增 `r292_dump2.py`（按地址过滤，不依赖前缀）。**跨 0x1000 边界或跨 0x10000 边界的 dump 必须核对行数 ≠ 函数字节数/4 时重新分段。** |
+| 2 | 补证 27 §4.3 表 #2：「前置 `0x1001afa00 bl 0x1001bca64` = TextAnnotation 的 metadata accessor」被当作「#2 的类型实参来源」 | 精确化：`0x1001afa00` 的 `0x1001bca64` 取的是 **`TextAnnotation` 自身 metadata（x25）**，只用于读 FOV[1]（`0x1001afa08 ldrsw x8,[x25,#0x14]`）；**真正的字段类型实参是 x3 = `$s10Foundation4UUIDVMa`（`0x1001af9b0`）与 x4 = `$s10Foundation4UUIDVSEAAMc`（`0x1001af9d0`）**，由 #1 站点（`id`）算好后**复用寄存器**（`0x1001afa20 mov x3,x26` / `0x1001afa24 mov x4,x27`）。结论（bookId 是 UUID）不变，来源改写。 |
+| 3 | 补证 25 §闭合 2：Incomplete 结构体「前缀静态」只举 5 例，未给比例 | 本轮全量：`__swift5_types` 共 481 个 struct 描述符 → 468 个有静态 metadata 槽 → **413 个可读 VWT（125 Incomplete）**；其余 55 个的 VWT 槽是 dyld **bind**（如 `_$sBbWV+0x729`、`_$sytWV+0x9b0`），读不到静态 VWT flags（见 §未证实 1）。125 中 **119 prefix + 6 单字段 `[0]`，异常 0**。 |
+| 4 | 补证 25 §未证实 3 / 补证 27 §未证实 6：「`swift_initStructMetadata` 可能是 6.3 且算法有改动」 | **6.2 与 6.2.1 的 `Metadata.cpp`（8225 行）与 `MetadataValues.h`（3061 行）`diff` 为空**；工具链 `DTXcode=2611 / 17B100 / iphoneos26.1`（Xcode 26.1）⇒ 不存在「6.3 且算法被改」的可疑面。 |
+
+## 7. 未证实
+
+1. **55 个 struct 描述符无法静态分类**（覆盖度缺口）：`0x1009d9000 ReaderSettingsProfiles`、`0x1009d8654 OfflineHTTPClient`、`0x1009d8c98 SystemSwipeBackEnabler`、`0x1009d7488 URLResourceKey`、`0x1009da144 FinishedStatusPill` 等；它们的 metadata 记录（Kind `0x200`、Description 指向对应描述符）**VWT 槽是 dyld bind 到外部 VWT 符号**（`md-8` 处如 `('bind', 1833, '_$sBbWV')`、`('bind', 2480, '_$sytWV')`），因此读不到 `size/stride/flags` ⇒ 无法判断是否 Incomplete、也无法核 静态偏移向量。**待验证**：这些可能是「VWT 由外部 dylib 提供」的特殊类型（或 `meta_of` 启发式的假阳性槽），需用 `__swift5_types` 的 「relocated metadata」或 `__swift5_type_metadata` 段另路解析。
+2. **126 个 `swift_initStructMetadata` 调用点 vs 125 个 Incomplete 结构体的 1 个差值未定位**（推测：某个结构体被两个 specialization 各调一次，或其中有 1 个属泛型化结构体）。
+3. **补证 27 未证实 2–5 本轮未推进**：`0x1001ce9bc`（byFormat/v1 双键读取入口）、`0x1001ccb88`（数值夹取上下界公式）、`0x100029a38`（`0x1001cd6c8` 处是 assert 还是占位）、`usesTXTSpacing`（`ReaderSettings + 0x28`）的运行期默认值。**未证实 1（`0x1001f27c8` 语义）已收敛到「NSFileManager 目录清理、不写 UserDefaults」**（§9），残留「传入字典的用途」与「被枚举目录的 `NSSearchPathDirectory` 实参」两点。
+4. **`bookId` 的 UUID → JSON 字符串形态**（补证 27 未证实 9 的残留）：一致性实现体是 `*UND*`（Foundation），本镜像只能证「零自研转换」（§5.2）。若需钉死，必须看 Foundation 的 `UUID.encode(to:)`（swift-corelibs-foundation 源码里是 `uuidString` 大写形式，属文档/源码级证据，不是本二进制）。
+5. **`TextAnnotation` 到底由 22 个 `JSONEncoder` 实例中的哪一个编码未定**：22 个 `encode` 站点里只有 2 个额外设了 `.sortedKeys`（`0x100084548`、`0x1000f8148`），一个在 `0x1001b5118`（长 `0x6cc`，其 `0x1001b53c4 bl 0x100971e1c`）；从 `0x1001b5118` 的指令看向一个带 `x0 = 0x100b73c48`（某类型的 metadata）+ `0x1001d60b70`（某 `Encodable` witness）的泛化封装，**尚未确认它编码的是不是 `TextAnnotation`**（需解开 `0x1001d60b70` 与 `0x1001d6xx` 这批"见证表/函数"归属）。
+6. **`keyEncodingStrategy` 的结论依赖「符号未导入」这一静态事实**：Swift 里没有 ObjC 旁路（`JSONEncoder` 非 `@objc`），但如果有人通过 `Mirror`/`unsafeBitCast` 改实例内存也不是不可能——本报告在「正常 Swift 代码」范围内结论成立（**推断**：无任何符号引用即无任何合法调用点）。
+
+## 8. 本轮脚本与关键命令
+
+```sh
+cd /tmp/txtr
+# ① 前缀静态全量量化（§1）
+python3 r292_prefixstatic.py            # 413 struct（288 full / 125 Incomplete）→ 119 prefix + 6 单字段，ANOMALY 0
+# ② swift_initStructMetadata 调用点 + flags（§2.2）
+rg -N --no-heading -B4 'bl\s+0x100976fb8' full.asm > r292_ism_ctx.txt   # 126 块；w1=0x100 ×117，x1=0x0 ×9
+# ③ Mach-O / Info.plist 版本取证（§2.1）
+python3 -c "…struct.unpack_from('<IIIIIIII',d,0)…"   # LC_BUILD_VERSION platform=2 minos=17.0.0 sdk=26.1.0
+python3 -c "import plistlib;plistlib.load(open('/tmp/txtr/Payload/txt-reader.app/Info.plist','rb'))"   # DTXcode 2611 / 17B100
+# ④ swift-6.2 vs 6.2.1 源码一致性（§2.3）
+diff r262_Metadata_swift-6.2-RELEASE.cpp r262_Metadata_swift-6.2.1-RELEASE.cpp   # rc=0（8225 行全同）
+diff r262_MV_swift-6.2-RELEASE.h      r262_MV_swift-6.2.1-RELEASE.h            # rc=0（3061 行全同）
+# ⑤ TextAnnotation.init(from:) 逐指令（§3，注意 r260_dump 截断坑）
+python3 r260_dump.py 0x1001afc70 0x1001b0000 /tmp/txtr/r292_initfrom.txt
+python3 r292_dump2.py 0x1001b0000 0x1001b0334 > /tmp/txtr/r292_initfrom3.txt
+# ⑥ encode(to:) 复核（§5.1）
+python3 r260_dump.py 0x1001af900 0x1001afc70 /tmp/txtr/r292_encode.txt
+# ⑦ JSONEncoder 导入符号 + 全文件字符串反证（§4）
+rg 'JSONEncoder|JSONDecoder' syms.txt
+for s in keyEncodingStrategy keyDecodingStrategy convertToSnakeCase useDefaultKeys; do rg -a -c "$s" Payload/txt-reader.app/txt-reader; done
+rg -N --no-heading 'bl\s+0x100971df8|bl\s+0x100971e10|bl\s+0x100971e1c' full.asm
+```
+
+**本轮新增脚本（`/tmp/txtr/`）**
+- `r292_prefixstatic.py`：`__swift5_types` 全量 struct 静态偏移向量模式分类（full/prefix/ANOMALY/no-zero）+ 首个 0 字段类型分布。
+- `r292_dump2.py`：按地址区间直接过滤 `full.asm` 的 dump（修 `r260_dump.py` 前缀截断坑）。
+- 行内一次性：`r292_ism_ctx.txt` 统计、Mach-O/Info.plist 解析、`r292_initfrom3.txt`、`r292_encode.txt` 复核、stub→call 站点统计（`stubmap.json`）。
+
+**本轮 dump 文件（`/tmp/txtr/`）**：`r292_initfrom.txt`（`0x1001afc70..0x1001b0000`）、`r292_initfrom3.txt`（`0x1001b0000..0x1001b0334`）、`r292_initfrom_full.txt`（整段 432 行，`r292_dump2.py` 产物）、`r292_encode.txt`（`0x1001af900..0x1001afc70`）、`r292_f27c8.txt`（`0x1001f27c8..0x1001f2f40`，§9）、`r292_ism_ctx.txt`（126 个 `swift_initStructMetadata` 调用点上下文）、`r292_enc_sites.txt`（22 个 `JSONEncoder.encode` 站点）。
+**本轮抓取的 swift 源码（`/tmp/txtr/`）**：`r292_GenStruct.cpp`（swift-6.2-RELEASE `lib/IRGen/GenStruct.cpp`，1767 行）、`r292_StructLayout.h`（`lib/IRGen/StructLayout.h`，492 行）。
+
+---
+
+## 9. 附带收敛（补证 27 未证实 1 的一半）：写端尾段 `0x1001f27c8` 是**文件系统清理函数**，不写 `UserDefaults`
+
+- 体量：`0x1001f27c8..0x1001f2f40`（长 `0x778`），本轮整段 dump `r292_f27c8.txt`（477 行）。
+- **它引用的全部 ObjC selector（4 个，穷举）**：经 `ldr x1,[…]` → `rebase->0x100ab…` 读出字符串原文：
+
+```
+0x100ab633e  defaultManager                                        （×3）
+0x100ab57b0  URLsForDirectory:inDomains:
+0x100ab60c5  contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error:
+0x100ab81bd  removeItemAtURL:error:
+```
+
+  ⇒ 是 `FileManager` 枚举目录 + 删除条目的套路；**没有 `setObject:forKey:` / `objectForKey:` / `NSUserDefaults` 的任何 selector**（4 个之外再无别的 `objc_msgSend` selector 载荷）⇒ **不可能写 `reader.settings.v1`**。
+
+- **它用到的 Swift 符号**（`r292_f27c8.txt` 全部 `bl`）：
+  - `$s10Foundation3URLVMa` / `…URLV22appendingPathComponent_11isDirectoryACSS_SbtF`（`0x1001f2aa4`）/ `…URLV19_bridgeToObjectiveCSo5NSURLCyF`（`0x1001f2abc`、`0x1001f2de4`）/ `…URLV17lastPathComponentSSvg`（`0x1001f2bac`、`0x1001f2d00`）；
+  - `$s10Foundation4DateVACycfC`（`0x1001f2910`、`0x1001f2998`）+ `…DateV17timeIntervalSinceySdACF`（`0x1001f2960`）⇒ **按时间差过滤**；
+  - `$sSS9hasSuffixySbSSF`（`0x1001f2bcc`）+ `$sSS5index_8offsetBy07limitedC0…`（`0x1001f2c18`）+ `$sSSySsSnySS5IndexVGcig` + `$sSS14_fromSubstringySSSshFZ`（`0x1001f2c60`）⇒ **按后缀裁掉扩展名**；
+  - `$s10Foundation4UUIDV10uuidStringACSgSSh_tcfC`（`0x1001f2c84`）⇒ 把某字符串按 `UUID(uuidString:)` 解析（失败为 nil）；
+  - `$ss6HasherV5_seedABSi_tcfC` / `$sSS4hash4intoys6HasherVz_tF` / `$ss6HasherV9_finalizeSiyF` / `$ss27_stringCompareWithSmolCheck__9expecting…`（`0x1001f2d24..0x1001f2d90`）⇒ **String 的哈希查找**（Set/Dictionary 命中判定）；
+  - `$sSa10FoundationE36_unconditionallyBridgeFromObjectiveCySayxGSo7NSArrayCSgFZ`（`0x1001f2a40`、`0x1001f2b1c`）⇒ 把 `NSArray` 结果桥成 Swift 数组（目录条目）；
+  - 错误路径：`$s10Foundation22_convertNSErrorToErrorys0E0_pSo0C0CSgF` + `swift_willThrow`（`0x1001f2e30/0x1001f2e40`、`0x1001f2ec4/0x1001f2ed4`）。
+- **推断（依据：以上符号组合 + 调用点传入的 `[String:String]`）**：这是「**枚举目录 → 取文件名 → 去扩展名 → `UUID(uuidString:)` 解析 → 用哈希集合（很可能就是传入的字典的 keys）判定 → `timeIntervalSince` 判过期 → `removeItemAtURL:error:` 删除**」的**清理/GC** 例程；补证 27 §1.7 尾段「`defaults === .standard` 时把首个格式的 ReaderSettings 派生成 `[String:String]` 再交给它」因此更可能是「**顺手清掉不属于当前集合的残留文件**」，而不是「旧档镜像」。
+- **仍未证实**：传入字典的确切用途（保留名单 vs 名字映射）、被枚举的具体目录常量（`URLsForDirectory:inDomains:` 的 `NSSearchPathDirectory` 实参在 `0x1001f29d4..0x1001f2a24` 的 `objc_msgSend` 之前构造，本轮未逐指令展开）。
+
+---
+
+**本轮闭合 / 未证实计数**：闭合 **5** 条（补证 25 未证实 3、4；补证 27 未证实 6、7、8），另把补证 27 未证实 1 收敛到「非 UserDefaults 写入、是文件清理」（未完全闭合，记入未证实）。未证实 **6** 条（补证 27 未证实 1（已收敛一半）、2、3、4、5、9（收窄））+ 本轮新增 **3** 条（§7 第 1、2、5 条）= **9 条**。
