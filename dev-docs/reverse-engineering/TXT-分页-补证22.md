@@ -3,9 +3,10 @@
 **样本**：`/tmp/txtr/Payload/txt-reader.app/txt-reader`（arm64，VA = 0x100000000 + fileoff）。
 **轮次/时间**：第 264 轮，2025-12-18 22:36–23:2x LCL。
 **函数边界**：只用 `/tmp/txtr/r176_fstarts.json`（30,460 条）+ `bisect`（`r256_fn.py` / `r261_dump.py`）。
-**本轮主攻**（补证 21 §八 未证实 1 / 2，共两件事，全部闭合）：
-- **A.** arg3 的**源码类型名**（补证 21 §八-1）→ **`[TextBlock]`**，并把它锚到 `BookTextSearchView` 的存储属性 `_workingTextBlocks` / `textBlocks`（§一）。
+**本轮主攻**（补证 21 §八 未证实 1 / 2，共两件事，全部闭合）：- **A.** arg3 的**源码类型名**（补证 21 §八-1）→ **`[TextBlock]`**，并把它锚到 `BookTextSearchView` 的存储属性 `_workingTextBlocks` / `textBlocks`（§一）。
 - **B.** **`_$sSayxGSksMc` 的协议身份**（补证 21 §八-2）→ **`Swift.Array<A> : Swift.RandomAccessCollection` 一致性描述符**（§二），并把它同族 6 个候选串全部定名（§二 B-4）。
+
+**成稿统计**：33,699 字节；**闭合 2 条**（§八-1、§八-2）、**部分闭合 1 条**（§八-3，附赠）、**未证实 6 条**（§四 A–F）。
 
 **结论速览**
 
@@ -13,7 +14,7 @@
 |---|---|---|
 | §八-1 arg3 源码类型名 | **闭合：`[TextBlock]`**（`Swift.Array<TextBlock>` 的缓冲区指针；来源 `BookTextSearchView._workingTextBlocks: State<[TextBlock]?>` 的 `wrappedValue`，nil 时回退 `textBlocks: [TextBlock]`） | 字段描述符 `0x100aa7314` 字段名 + 类型串；typeref `0x100987c40` = `State<[TextBlock]?>`；元素类型描述符 `0x1009d8ecc` 双处同址 |
 | §八-2 `_$sSayxGSksMc` 协议身份 | **闭合：`RandomAccessCollection`** | 本镜像导入的 `_$sSkMp` / `_$sSkSKTb` / `_$sSk5index_8offsetBy…Tq` / `_$sSk8distance4from2to…Tq` / `_$sSksE5index_8offsetBy07limitedC0…` 五条锚点 |
-| §八-3 `0x1002b5c40` 上游 | **本轮未涉及**（主攻只有两件事，见 §四 未证实 A） | — |
+| §八-3 `0x1002b5c40` 上游 | **部分闭合（附赠）**：3 个同步 `bl` 调用点，都在 `BookTextSearchView` 代码里（§二·补）；`w2` 语义未证实 | `rg '0x1002b5c40'` 3 条；`1002b6b70` 起读字段 #10 `_inputDraft` |
 
 ---
 
@@ -213,7 +214,7 @@ rg -n -A4 'adrp\s+x[0-9]+, 0x100987000' full.asm  →  r264_adrp987.txt（4869 �
 |---|---|---|
 | `0x1002b87d4` 自己的 `x22` 槽 `+0x68/+0x70` → 捕获 #3 | 由 `1002b898c ldp x26, x9, [x22, #0x70]` + `1002b8990 ldr x8, [x22, #0x68]` + `1002b8994 stp x8, x9, [sp, #0x8]` 搬进箱 | 捕获 #3 = (ctx+0x68, ctx+0x70)，被调侧当 (x1=x4? 见下) |
 | `0x1002230b8` 调用者 0x1002b9014 的 arg 映射 | `1002b9028 ldp x2, x3, [x22, #0x28]`；`1002b902c ldp x0, x1, [x22, #0x18]` | x0 = Book 值址、x1 = 捕获#3 低字、x2 = 捕获#3 高字、x3 = 捕获#4 = arg3、w4 = 0xc8 |
-| 捕获 #1（box+0x10）= 恒 0 的 16 B | `1002b8a54 stp xzr, xzr, [x0, #0x10]`，并且 `0x10020dd28` 里 `10020de28 ldp x26, x25, [x19, #0x10]` 也把它当 `Optional<any Actor>` 读（`10020de3c cbz x26` → 零就跳过），即 **isolation 捕获 = nil** | 解释补证 21 §八-4「x1/x2 被丢弃」：它俩就是这对恒 0 的 isolation 槽 |
+| 捕获 #1（box+0x10）= 恒 0 的 16 B | `1002b8a54 stp xzr, xzr, [x0, #0x10]`；`0x10020dd28` 里 `10020de28 ldp x26, x25, [x19, #0x10]` 取这对字，`10020de3c cbz x26` 为零就跳过；非零路径走 `10020de44 bl 0x100976ec8`（`swift_getObjectType`）+ `10020de50 bl 0x100975008`（`$sScA15unownedExecutorScevgTj`） | 事实：16 B 全零 + 消费侧按「对象+伴随字」处理并以 `cbz` 判空。**推断**（标注）：这是 `isolated (any Actor)?` 形态的 isolation 参数；据此解释补证 21 §八-4「x1/x2 被丢弃」= 它俩就是这对恒 0 槽 |
 
 ---
 
@@ -234,7 +235,7 @@ _$s  Sa y x G  Sk  s  Mc
  +----------------------- $s  = Swift 符号前缀
 ```
 
-### B-2 本镜像自身导入表里的 6 个锚点（全部来自 `r172_symref.IMPORTS`，即 binary 的 bind 表原文）
+### B-2 本镜像自身导入表里的锚点（`r172_symref.IMPORTS` = binary bind 表原文；用它定 6 个标准替换码）
 
 ```text
 _$sSkMp                                              Sk 的协议描述符
@@ -305,23 +306,68 @@ _$sST12makeIterator0B0QzyFTj                         ST 的要求：makeIterator
 
 ---
 
+## 二·补、附赠：`0x1002b5c40` 的 3 个直接调用点（补证 21 §八-3 的「上游」，部分闭合）
+
+`rg -n '0x1002b5c40\b' full.asm` → **3 条，全是同步 `bl`**（不是 async 记录/`swift_task_create` 链）：
+
+```text
+1002b1158  bl 0x1002b5c40   (在 fn 0x1002b0c20..0x1002b1334, size 0x714 内)
+1002b6c20  bl 0x1002b5c40   (在 fn 0x1002b6b54..0x1002b6c40, size 0xec 内)
+1002ba6c0  bl 0x1002b5c40   (在 fn 0x1002ba140..0x1002ba81c, size 0x6dc 内)
+```
+
+**调用点 2 原文（fn `0x1002b6b54`，size 0xec，最短所以最清楚）**：
+
+```text
+1002b6b6c  mov  x0, #0x0
+1002b6b70  bl   0x1002acb1c            ; BookTextSearchView 元数据
+1002b6b74  ldrsw x8, [x0, #0x38]       ; ★ 字段 index 10（(0x38-0x10)/4）= _inputDraft
+1002b6b78  add  x8, x19, x8
+1002b6b7c  ldp  x9, x8, [x8]           ; 取该 State 的 16 B
+1002b6b80  stp  x9, x8, [sp, #0x10]
+1002b6b84..1002b6b94  lazyGetMeta(cache 0x100b787c0, typeref 0x100987bf0)
+1002b6b98  add  x8, sp, #0x8           ; sret
+1002b6b9c  add  x20, sp, #0x10         ; self = State 存储
+1002b6ba0  bl   0x1009740e4            ; State.wrappedValue.getter
+1002b6ba4  ldr  x21, [sp, #0x8]        ; 取回 1 个字（引用）
+1002b6ba8..b0  adrp x0,0x100987000 / add x0,x0,#0xbf8 / bl 0x100976e98  ; swift_getKeyPath
+1002b6be4..bf0  Observation.Registrar.access(_:keyPath:)（0x100972b48）
+1002b6bfc  ldp  x20, x22, [x21, #0x10] ; 从该对象 +0x10 起取 2 个字
+1002b6c04  bl   0x100976d18            ; swift_bridgeObjectRetain(x22)
+1002b6c0c  bl   0x100977030            ; swift_release(x21)
+1002b6c10  mov  x0, x20
+1002b6c14  mov  x1, x22
+1002b6c18  mov  w2, #0x1
+1002b6c20  bl   0x1002b5c40            ; ★ 调用
+```
+
+- typeref `0x100987bf0` = `State< <01 → 0x1009da33c> >`，`desc_name(0x1009da33c) = (0x80010050, 'BookSearchInputDraft')` ⇒ 字段 #10 `_inputDraft: State<BookSearchInputDraft>`。
+- 调用点 1（`0x1002b1158`）紧接 `1002b1144 bl 0x1009740f0`（`SwiftUI.State.wrappedValue.setter`）之后，传 `(x27, x26, w2 = 0)`；
+- 调用点 3（`0x1002ba6c0`）与调用点 2 同形（Observation access + `ldp x20, x23, [x24, #0x10]` + `swift_bridgeObjectRetain`），传 `(x20, x23, w2 = 1)`。
+
+**中文解释**：`0x1002b5c40` 是一个**同步函数**（入口不是 async、也没有 AF 记录），实参是「两字值（String 形态，被 `swift_bridgeObjectRetain` 保留）+ 一个 `w2` 开关（0 / 1）」，体内自己 `swift_task_create`（补证 21 A-3 已记）。⇒ 补证 21 §八-3 的「上游」答案：**3 个同步调用点，全部在 `BookTextSearchView` 的代码里**（其中一处紧跟「给 `@State` 赋值」之后，另两处跟在 `@Observable` 的 `Observation.Registrar.access` 之后）。`w2` 的语义本轮未定（0 / 1 两个取值，标未证实）。
+
+---
+
 ## 三、更正
 
 1. **更正补证 21 §六-1 的字段名**：那段「`self.book`（`@State var book: Book?`）取值 + nil 判定」应读作 **`_workingBook`**（`BookTextSearchView` 字段 #13，`State<Book?>`，`[x0,#0x44]` → index 13）。
    依据：FieldDescriptor `0x100aa7314`（父描述符 `0x1009da400` = `BookTextSearchView`）第 13 条名字串 = `_workingBook`，类型串 `0x100a5d348` = `State<Book?>`；第 0 条名字串 = `book`，类型串 `0x100a5d3e8` 开头 `02 bf af 0b 00`（Book）无 `Sg` ⇒ `book: Book`（非 Optional）。`book` 的旧读法来自「字段号没落到描述符上」。
 2. **补证 21 §八-1 闭合**：arg3 源码类型 = **`[TextBlock]`**（§一）；「是 `Book.pages`/`Book.textBlocks` 这类数组还是某个分页结果结构」二选一，取 **`[TextBlock]`**，且它是 `BookTextSearchView` 的 `@State`（`_workingTextBlocks`）派生值，**不是** `Book` 的字段。
 3. **补证 21 §八-2 闭合**：`_$sSayxGSksMc` = `Array : RandomAccessCollection`（§二）；同族 6 串全部定名（§二 B-4）。补证 21 里「它是 `ForEach.init` 唯一的 Data 见证表…标为推断」的推断，现在升级为**结论**。
-4. **补证 21 §八-4 附带解释（非更正）**：`0x1002b8ff4` 丢弃 `x1/x2` 的原因——`0x1002c30a8` 传给它的 `x1/x2` 来自捕获 #1（`box+0x10` 的 16 B，**恒 0**，`stp xzr, xzr` 写入，被 `0x10020dd28` 当 `Optional<any Actor>` isolation 读），所以是恒零的死值，不需要保存。仍未逐条核对「为何还要 mov 一遍」的编译器动机（属代码生成细节）。
+4. **补证 21 §八-4 附带解释（非更正，含推断）**：`0x1002b8ff4` 丢弃 `x1/x2` 的原因——`0x1002c30a8` 传给它的 `x1/x2` 来自捕获 #1（`box+0x10` 的 16 B，**恒 0**，`stp xzr, xzr` 写入），是恒零的死值，所以不需要保存（**事实层**）。`0x10020dd28` 里同一对字按「对象 + 伴随字」消费并以 `cbz` 判空、非零走 `swift_getObjectType` + `unownedExecutor` ⇒ **推断**它是 `isolated (any Actor)?` isolation 槽（标未证实）。「为何还要 mov 一遍」属代码生成细节，未逐条核对。
 
 ---
 
 ## 四、未证实 / 待验证
 
-- **A.（补证 21 §八-3）`0x1002b5c40` 的上游**：本轮未涉及（主攻只有两件事）。已知事实不变：`r256_rel32.py 0x1002b5c40` = 0 命中（它不是任何 AF 记录的 rel 目标）⇒ 它不是通过 `Task {}` 记录起起来，若被 `bl` 直呼其上层仍可查（下一步：`rg 'bl\s+0x1002b5c40'` 找直接调用点 / 找它的 swiftasync 上下文大小）。
+- **A.（补证 21 §八-3）`0x1002b5c40` 的上游**：**已找到全部 3 个直接调用点（§二·补）**，都是同步 `bl`（`0x1002b1158` / `0x1002b6c20` / `0x1002ba6c0`），所以它不是 async 记录链起起来的（与 `r256_rel32.py 0x1002b5c40` = 0 命中一致）。
+  **仍未证实**：① `0x1002b5c40` 第 3 个参数 `w2`（调用点 1 传 0，调用点 2/3 传 1）的语义；② 3 个调用点各自所属函数的源码身份（调用点 2 的 fn `0x1002b6b54` 已确认读 `_inputDraft: State<BookSearchInputDraft>`；调用点 1 的 fn `0x1002b0c20` 紧跟 `State.wrappedValue.setter`；调用点 3 的 fn `0x1002ba140` 与调用点 2 同形）——三者是「按钮 action / onSubmit / onChange 闭包」中的哪一个，未定。
 - **B.** 捕获 #3 = `(ctx+0x68, ctx+0x70)`（被调侧当 `x1:x2` = 「needle String」）的**上游取值**本轮未追：它来自 `0x1002b87d4` 自己 async 上下文的 `+0x68/+0x70`，需回到 `0x1002b8738` 的 async 入口看 `x4/x5` 是从哪个调用点的哪两个寄存器写进来的（补证 21 A-2 只记到 `0x1002b8738` 的「x3→ctx+0x60, x4/x5→ctx+0x68」）。**下一步建议**：dump `0x1002b8738..0x1002b87d4` 全文 + 找 `0x1002b8738` 的调用点（`0x1002c2ee4 b 0x1002b8738` 那一条已知，回看 `0x1002c2e38` 的 `x1..x5` 来自哪里）。
-- **C.** `BoxTextBlock` 之外：`0x1002230b8` 里 `add x9, x8, #0x20`（元素区起点常量 0x20）与 `_ContiguousArrayStorage` 头部字节数的对应关系未在镜像内证实（未找到「建一个 `[TextBlock]` 数组」的分配点来比 size 常量）。只按指令事实记录：`count @ +0x10`、元素区 `+ alignUp(0x20, align)`。
+- **C.** 补充：`0x1002230b8` 里 `add x9, x8, #0x20`（元素区起点常量 0x20）与 `_ContiguousArrayStorage` 头部字节数的对应关系未在镜像内证实（未找到「建一个 `[TextBlock]` 数组」的分配点来比 size 常量）。只按指令事实记录：`count @ +0x10`、元素区 `+ alignUp(0x20, align)`。
 - **D.** `0x10020dd28` 的准确源码身份（`Task.init` 还是 `Task.detached` 还是 `_Concurrency` 的某个特化）未定名：它体内两次 `bl swift_task_create`，且从 `x8 = [x0+0x10]`（state dump）分叉；本轮只用到「它就是以 box 为 context 起 Task」这一事实。
 - **E.** `TextBlock` 的字段 #3 / #4 名字（区间判据用的两个）本轮未取名（`r264_fields.py 1009d8ecc` 可解得，留给下一轮或按需）。
+- **F.** 捕获 #1（`box+0x10` 的恒零 16 B）是 `isolated (any Actor)?` isolation 槽的**推断**未证实（依据只有 `0x10020dd28` 的 `cbz` + `swift_getObjectType` + `unownedExecutor` 三处消费形状）。
 
 ---
 
@@ -332,6 +378,10 @@ _$sST12makeIterator0B0QzyFTj                         ST 的要求：makeIterator
 - `r264_fields.py <type_desc>`：结构体描述符 → FieldDescriptor → 25 条字段名 + 类型串原始 hex。
 - `r264_mn.py <name_addr>`：解带符号引用（`01/02` + rel32）的 mangled 类型串。
 - 中间产物：`r264_adrp987.txt`（`rg -A4 'adrp xN, 0x100987000' full.asm`，4869 行）、`r264_2230b8.txt`（`python3 r261_dump.py fn 1002230b8`，184 行）。
+
+**校准（本轮踩坑，留给下一轮）**
+- `python3 r261_dump.py rg <lo> <hi>` **本机被 OOM 杀掉**（`exit code 137`，它会把 `r261_lineidx.pkl`(12 MB) + `r261_lineaddr.pkl`(17 MB) 两个 pickle 全加载成 Python 列表）；短区间一律改用 `r260_dump.py <lo> <hi>`（流式 rg，稳定）。`r261_dump.py fn <addr>` 本轮也跑过一次成功（1 个函数），但不是稳的路径。
+- `rg -U`（multiline）对 101 MB full.asm 可用：本轮用它统计 `add x?,x?,#0x??` + `bic` 两行模板的常量分布（#0x20 924 次 / #0x10 720 次 / #0x18 80 次），说明「值区起点 0x20」是这个工具链最常用的常量；未据此下任何结论。
 
 **关键扫描/解码输出原文**
 
