@@ -20,9 +20,9 @@
    - 读端 **`0x1001ccd34..0x1001ce790`**（长 `0x1a5c`）读 20 个字段键（含 `pageSidePadding`，说明它是写端漏写、读端照读的不对称），缺键回落策略见 §1.4：数值键走 `0x1001b4598`（**缺键/类型不符/NaN → 默认值；越界 → 夹到 `[lo, hi]`**），布尔键缺键回落 **legacy `reader.xxx` 前缀键（UserDefaults 直读）**，再不行取硬默认（例：`showReadingStatusBar` 默认 **true**，`0x1001cd6e0 mov w8,#0x1`）。
    - **容器级回落**：`0x1001ccd34+0x1fc`（`0x1001ccf30`）：入参字典为空 ⇒ `UserDefaults.dictionaryForKey("reader.settings.v1")`（selector `0x100ab63d8 = dictionaryForKey:`，键 `0x1009b9a90`）当字典用（旧版全局档）。**字段级回落**：7 个字段有 `reader.` 前缀旧键（`reader.showReadingStatusBar` / `reader.showReadingProgress` / `reader.firstLineIndentCharacters` / `reader.lightBackgroundHex` / `reader.nightBackgroundHex` / `reader.dayTextHex` / `reader.nightTextHex`）。
    - **新老版本闸门**：`backgroundAppearanceVersion`（`0x1009b9c40`）在 `0x1001cdca4` 读出 → `integerValue`（selector `0x100ab6e37`）→ `cmp x21,#0x1` / `b.ne 0x1001cdd30`：**`== 1` 才走 `dayBackgroundDesign/nightBackgroundDesign` 复合对象路径，否则退回 `reader.*Hex` 旧键路径**。
-2. **（闭合 补证 26 未证实 3）枚举描述符 28 字节不是差距，是上一轮的字段命名写错了**：Swift 6.2 ABI 的 `TargetEnumDescriptor` 在 20 B type 前缀之后**只有 2 个 u32**（`NumPayloadCasesAndPayloadSizeOffset` @`+0x14`、`NumEmptyCases` @`+0x18`，合计 28 B，`r262_Metadata62.h:4957-4962` 原文），**没有 `NumFields`**；`TargetStructDescriptor` 才是 `NumFields` + `FieldOffsetVectorOffset`（同样 28 B）。前一轮的 `+0x18 == FD.NumFields` 是「无载荷枚举下 `NumEmptyCases == NumFields`」的巧合（实测 **219/227** 成立）。
-3. **（补证 26 未证实 2，部分闭合）`TextAnnotation` 的编码键策略**：见 §3（写端合成 `encode(to:)` 形态核验）。
-4. **（补证 25 未证实 4/3）「前缀静态」与 `swift_initStructMetadata`**：见 §4。
+2. **（闭合 补证 26 未证实 3）枚举描述符 28 字节不是差距，是上一轮的字段命名写错了**：Swift 6.2 ABI 的 `TargetEnumDescriptor` 在 20 B type 前缀之后**只有 2 个 u32**（`NumPayloadCasesAndPayloadSizeOffset` @`+0x14`、`NumEmptyCases` @`+0x18`，合计 28 B，`r262_Metadata62.h:4957-4962` 原文），**没有 `NumFields`**；`TargetStructDescriptor` 才是 `NumFields` + `FieldOffsetVectorOffset`（同样 28 B）。前一轮的 `+0x18 == FD.NumFields` 是「无载荷枚举下 `NumEmptyCases == NumFields`」的巧合（实测 **220/227** 成立）。
+3. **（补证 26 未证实 2 → 闭合到「同构证据级」）`TextAnnotation` 的 encode 侧是编译器合成、无自定义键映射**：`Encodable` 见证 thunk `0x1001b03d0` → `0x1001af900`（长 `0x370`），**11 个 encode 站点**逐个对应 11 个 CodingKeys（顺序 = 字段顺序），唯一的分支是 `try` 错误传播（`cbnz x21, 0x1001afc3c`）；**`note`/`chapterTitle` 两个 `String?` 用 `encodeIfPresent`（nil 时不写键）**，其余 9 个无条件写。⇒ 没有改名、没有选择性省略（除两个 optional）。**残留**：`JSONEncoder.keyEncodingStrategy` 是否被改成 `.convertToSnakeCase` 仍未定（见 §未证实 5）。见 §4。
+4. **（补证 25 未证实 4/3）「前缀静态」与 `swift_initStructMetadata` 版本**：本轮**未推进**（时间用在 §1 与 §5）。已顺带记录：`TextAnnotation` 静态 metadata `0x100b735e0` 的 VWT `0x100b73568` 仍是占位 `flags=0x00400000 (Incomplete)`、`size=0 stride=0`、11 个字段偏移全 0（`r255_layout.py 0x1009d8e54` 输出），与补证 25 §1 的「运行期补全」一致；但「前缀静态」的一般规律本轮没有加新样本。
 
 ---
 
@@ -255,8 +255,8 @@ double readDouble(/*x0:x1*/ String key, /*d0*/ double def, /*d1*/ double lo, /*d
 
 | 判据 | 结果 |
 |---|---|
-| `NumPayloadCases + NumEmptyCases == FD.NumFields`（且 FD.Kind==2） | **205 / 227** 直接成立；把「FD.Kind 非 2 但数相等」的 14 个（`TimeFragment`/`LocalizedString`/`Asset`/`FileSystemError`/`JSONValue`/`JSONError`/`PendingAttrValue`/`Backing`/`FastQueryPlan`/`PendingTableCharacter`/`XMLError`/`EPUBParserError`/`Node`/`Kind`/`Variant` 等）另计 ⇒ **219 / 227** 数值相等 |
-| 数值不等 | **8** 个：`UIUserInterfaceStyle`(0+3/NF=0)、`NavigationDirection`(0+2/NF=0)、`RouteSharingPolicy`(0+4/NF=0)、`NSLinguisticTaggerUnit`(0+4/NF=0)、`NLTokenUnit`(0+4/NF=0)、`InterruptionType`(0+2/NF=0)、`AuthChallengeDisposition`(0+4/NF=0)、——**全部是 `FD.NumFields == 0` 且 `FD.RecordSize == 0` 的「无字段记录」枚举**（前 6 个是 ObjC/Clang 导入：`FD.Kind = 3/4`；`NavigationDirection` 是 `FD.Kind=2` 但 `RecordSize=0`、`NumFields=0`）。⇒ **不是 ABI 不符，而是这些枚举本来就没有 FieldRecord**（枚举起自 ObjC 或 SDK 接口，成员表不在本镜像） |
+| `NumPayloadCases + NumEmptyCases == FD.NumFields`（且 FD.Kind==2） | **205 / 227** 直接成立；把「FD.Kind 非 2 但数相等」的 14 个（`TimeFragment`/`LocalizedString`/`Asset`/`FileSystemError`/`JSONValue`/`JSONError`/`PendingAttrValue`/`Backing`/`FastQueryPlan`/`PendingTableCharacter`/`XMLError`/`EPUBParserError`/`Node`/`Kind`/`Variant` 等）另计 ⇒ **220 / 227** 数值相等 |
+| 数值不等 | **7** 个：`UIUserInterfaceStyle`(0+3/NF=0)、`NavigationDirection`(0+2/NF=0)、`RouteSharingPolicy`(0+4/NF=0)、`NSLinguisticTaggerUnit`(0+4/NF=0)、`NLTokenUnit`(0+4/NF=0)、`InterruptionType`(0+2/NF=0)、`AuthChallengeDisposition`(0+4/NF=0)——**全部是 `FD.NumFields == 0` 且 `FD.RecordSize == 0` 的「无字段记录」枚举**（前 6 个是 ObjC/Clang 导入：`FD.Kind = 3/4`；`NavigationDirection` 是 `FD.Kind=2` 但 `RecordSize=0`、`NumFields=0`）。⇒ **不是 ABI 不符，而是这些枚举本来就没有 FieldRecord**（枚举起自 ObjC 或 SDK 接口，成员表不在本镜像） |
 | 有载荷枚举（`NumPayloadCases > 0`）抽样 | `EbookError` payload=1/empty=10/NF=11；`HTTPError` payload=10/empty=2/NF=12；`State` 3+2=5；`Role` 2+2=4；`Variant` 2+5=7；`FastQueryPlan` 12+2=14 —— **全部 `payload+empty == NumFields`** |
 | `payloadSizeOffset`（高 8 位）| 出现 `2`（`ContentProtectionOpenError`/`Role`/`SearchError`/`ReadError`…）与 `4`（`Either`），即「payload 大小槽在 metadata 里偏移 2/4 字」 |
 
@@ -265,6 +265,56 @@ double readDouble(/*x0:x1*/ String key, /*d0*/ double def, /*d1*/ double lo, /*d
 `r271_enum.py` 把 `kind==3` 当枚举（应为 18），并读 `+0x1c/+0x20` 当 `NumPayloadCases/NumEmptyCases`（应为 `+0x14/+0x18`）⇒ 该脚本对枚举**没有打出过正确的 ABI 字段**（报告 26 §1.2 的「列」是手工按 `+0x14/+0x18/+0x18` 读的字节表，结论数值没错，**列名错**）。本轮 `r283_enumabi.py` 按 ABI 重读。
 
 ---
+
+## 4. 部分闭合 补证 26 未证实 2：`TextAnnotation` 的 encode 侧（合成、11/11、两个 `encodeIfPresent`）
+
+### 4.1 见证定位（`r283_ta.py`，`__swift5_proto` 全量 1872 条）
+
+`0x1009d8e54`（`TextAnnotation`）的协议一致性 4 条（全部 `ConformanceFlags = 0x30000` = `HasResilientWitnesses | HasGenericWitnessTable`）：
+
+| slot | conf | 协议 | 说明 |
+|---|---|---|---|
+| `0x100ac373c` | `0x100980f60` | `_$sSQMp` = `Equatable` | witness impl `0x1001b03e4 → b 0x1001c8fbc`（长 `0x218`）= 合成的 `==` |
+| `0x100ac3740` | `0x100980f88` | `_$sSEMp` = `Encodable` | 1 条 resilient witness：`req=0x1a669d`(bit0=1 间接) / `impl_rel=-8195024 → 0x1001b03d0` |
+| `0x100ac3744` | `0x100980fb0` | `_$sSeMp` = `Decodable` | 1 条：`impl → 0x1001b03bc` |
+| `0x100ac3748` | `0x100980fd8` | `_$ss12IdentifiableMp` | 3 条（Identifiable 的 `id` 等） |
+
+`CodingKeys`（`0x1009d8fe4`）的一致性 5 条：`CustomStringConvertible` / `CustomDebugStringConvertible` / `Hashable` / `Equatable` / **`_$ss9CodingKeyMp`（CodingKey）** ⇒ 与「编译器合成 `CodingKeys: String, CodingKey`」完全符合。
+
+### 4.2 两个 thunk（`0x1001b03bc..0x1001b03e4`）
+
+```
+0x1001b03bc stp x29,x30,[sp,#-0x10]! ; 0x1001b03c4 bl 0x1001afc70   ; Decodable: init(from:) 长 0x6c4
+0x1001b03d0 stp x29,x30,[sp,#-0x10]! ; 0x1001b03d8 bl 0x1001af900   ; Encodable: encode(to:) 长 0x370
+0x1001b03e4 b 0x1001c8fbc                                            ; Equatable
+```
+（`0x1001b03d8 bl 0x1001af900`：见证函数体 = **`0x1001af900..0x1001afc70`**。）
+
+### 4.3 `encode(to:)` 的 11 个 encode 站点（顺序 = 字段顺序 = CodingKeys 顺序）
+
+`0x1001af980 bl 0x1001d2c84` = 取 `CodingKeys` 的 metadata（同一个 accessor 在 `0x1001b03a4` 被 `CodingKey.description` 见证复用）→ `0x1001af9a0 bl Encoder.container(keyedBy:)`。
+
+| # | 站点地址 | 调用（符号） | 字段（`r255_layout.py 0x1009d8e54`） | 键 |
+|---|---|---|---|---|
+| 1 | `0x1001af9f0` | `KeyedEncodingContainer.encode<qd__>(_:forKey:)`，前置 `0x1001af9ac bl 0x100972824 = $s10Foundation4UUIDVMa` | `id`（UUID）@0x00 | `id` |
+| 2 | `0x1001afa30` | `encode<qd__>`（前置 `0x1001afa00 bl 0x1001bca64` = **TextAnnotation 的 metadata accessor**，`adrp x1,0x100b735c0 / add x2,0x1009d8e54 / b 0x10002aad8`） | `bookId`（**UUID**，不是 String）@0x10 | `bookId` |
+| 3 | `0x1001afa5c` | `encode<Si>(_:forKey:)`（`$ss22KeyedEncodingContainerV6encode_6forKeyySi_xtKF`） | `startOffset`（Int）@0x20 | `startOffset` |
+| 4 | `0x1001afa88` | 同上（`Si`） | `length`（Int）@0x28 | `length` |
+| 5 | `0x1001afab8` | `encode<SS>(_:forKey:)`（`…encode_6forKeyySS_xtKF`） | `selectedText`（String）@0x30 | `selectedText` |
+| 6 | `0x1001afafc` | `encode<qd__>`（前置 `0x1001afad8 bl 0x1001d2d44` = `AnnotationType` 的 metadata accessor） | `type`（enum `AnnotationType`）@0x40 | `type` |
+| 7 | `0x1001afb40` | `encode<qd__>`（前置 `0x1001afb1c bl 0x1001d2d84` = `AnnotationColor` 的 accessor） | `color`（enum `AnnotationColor`）@0x41 | `color` |
+| 8 | `0x1001afb70` | **`encodeIfPresent<SS?>(_:forKey:)`**（`$ss22KeyedEncodingContainerV15encodeIfPresent_6forKeyySSSg_xtKF`） | `note`（`String?`，flags `SSSg`）@0x48 | `note` |
+| 9 | `0x1001afba0` | **`encodeIfPresent<SS?>`** | `chapterTitle`（`String?`）@0x58 | `chapterTitle` |
+| 10 | `0x1001afc00` | `encode<qd__>`（前置 `0x1001afbbc bl 0x1009727c4 = $s10Foundation4DateVMa`） | `createdAt`（Date）@0x68 | `createdAt` |
+| 11 | `0x1001afc34` | `encode<qd__>`（Date） | `updatedAt`（Date）@0x70 | `updatedAt` |
+
+**分支核查**：全函数只有 10 条条件跳转，全部是 `cbnz x21, 0x1001afc3c`（`0x1001af9f8 / 0x1001afa38 / 0x1001afa64 / 0x1001afa90 / 0x1001afac0 / 0x1001afb04 / 0x1001afb48 / 0x1001afb78 / 0x1001afba8 / 0x1001afc08`），即每次 `try` 之后的错误传播；**没有任何数据相关分支**。⇒
+
+- **11/11 个键都写**（顺序 = `CodingKeys` 声明序 = 结构体字段序），无改名、无 skip、无自定义 `encode(to:)` 逻辑（不是手写）。
+- **唯一「可省略」的键是 `note` 和 `chapterTitle`**：`encodeIfPresent` ⇒ 值为 `nil` 时**该键整体不出现**（不是 `null`）。其余 9 个键永远存在（`bookId` 是 UUID 而非 Optional，所以它必写）。
+- 键名取值仍为 `CodingKeys.stringValue`（= 属性名，补证 26 §2.2 的 11/11 对照）；**`JSONEncoder.keyEncodingStrategy` 未查**（见 §未证实 5）。
+
+**顺带事实**：`AnnotationType`（accessor `0x1001d2d44`，长 `0x40`）与 `AnnotationColor`（accessor `0x1001d2d84`，长 `0x40`）是两个独立枚举类型，**都在 `TextAnnotation` 之外**（不是嵌套类型），分别是 `type` / `color` 字段的类型。`TextAnnotation` 的静态 metadata `0x100b735e0` 的 VWT `0x100b73568` 仍是占位（`size=0 stride=0 flags=0x00400000(Incomplete) extraInh=0`，`r255_layout.py` 输出）——即运行期才由 `0x1001bca78` 系列初始化（补证 25 §1）。
 
 ## 更正
 
@@ -282,7 +332,10 @@ double readDouble(/*x0:x1*/ String key, /*d0*/ double def, /*d1*/ double lo, /*d
 3. **`0x1001ccb88` 的上下界公式**（`pageSidePadding`/`fontSize` 等夹取区间）未展开。
 4. **`0x1001cd6c8` 处 `0x100029a38` 是 assert/trap 还是纯占位**未定（`w1=0x100b6d590` / `w2=0x10097e690` 这一对常量还在其它 4 处出现）。
 5. **`usesTXTSpacing` 的运行期默认值**未定（只知道不落盘/不读回；默认值由构造 `ReaderSettings` 的地方决定，本轮未查）。
-6. **`TextAnnotation` 编码器键策略**（补证 26 未证实 2）与 **「前缀静态」/`initStructMetadata` 版本**（补证 25 未证实 3/4）：本轮**未推进**（时间用在了 §1 的整条持久化链上），仍挂在未证实清单。
+6. **「前缀静态」/`swift_initStructMetadata` 版本**（补证 25 未证实 3/4）：本轮**未推进**（时间用在了 §1 与 §5）。
+7. **`TextAnnotation` 的 `init(from:)`（`0x1001afc70`，长 `0x6c4`）未逐指令展开**：只确认了 `Decodable` 见证链（§4.2）。它是否对缺键回退默认值 / 是否 `decodeIfPresent` 未核（`0x1001afc70` 体量 1732 B，需分段 dump）。
+8. **`JSONEncoder` / `JSONDecoder` 实例的 `keyEncodingStrategy`（补证 26 未证实 2 的残留）**：本轮只证「合成的 CodingKeys + 合成 encode(to:) 无改名」，**未查**编解码入口处的 encoder 配置（`.useDefaultKeys` 还是 `.convertToSnakeCase`）。下一步：从 `TextAnnotation` 的 `encode(to:)` 反查调用方（在本文件外搜 `bl 0x1001af900` 只会有 thunk），或搜 `JSONEncoder` 的 `keyEncodingStrategy` setter（`$s10Foundation11JSONEncoderC…`）。
+9. **`bookId` 字段类型是 `UUID` 而不是 `String`** —— 这是本轮读 `r255_layout.py 0x1009d8e54` 得到的（`[1] bookId off=0x0 flags=0x0 «_$s10Foundation4UUIDVMn»[bind]`，偏移向量全 0 是 Incomplete 占位，真实偏移取自补证 25 §1 的 `0x10`），与「`bookId` 听起来像字符串」的直觉相反；对 JSON 形态的影响：`bookId` 编码为 UUID 的字符串形式（Foundation 的 UUID Encodable 实现），本报告不对其字符串形态下结论（未证实）。
 
 ## 脚本与复核命令
 
@@ -297,7 +350,9 @@ python3 r283_keyctx.py r283_rd_1001cd534.txt              # 每个 bl 0x10018c2f
 python3 r283_smolscan.py usesTXTSpacing pageSidePadding   # 全量 101MB 扫 smol 键（~70s）
 rg -N --no-heading -e 'bl\s+0x1001b46b4' -e 'bl\s+0x1001a5990' full.asm   # 调用者（0.3s）
 python3 r255_layout.py 0x1009d8e38                        # ReaderSettings 21 字段 + 类型
-python3 r271_ck.py                                        # CodingKeys 对照（前轮）
+python3 r283_ta.py                                        # TextAnnotation 的 4 条一致性 + 见证
+python3 r260_dump.py 0x1001af900 0x1001afc70 /tmp/txtr/r283_encode.txt    # encode(to:)
+rg -n 'bl |cbz|cbnz|tbz|tbnz' /tmp/txtr/r283_encode.txt   # 11 个 encode 站点 + 10 条 try 分支
 ```
 
 **本轮新脚本（`/tmp/txtr/`）**
@@ -305,3 +360,9 @@ python3 r271_ck.py                                        # CodingKeys 对照（
 - `r283_keys2.py`：轻量符号求值，在 `bl 0x10018c2f4`（`[String:Any].index(forKey:)`）处解码 Swift 16 B `String` 常量（smol `0xE/0xA`、LIT 大串 `count|0xD0` + `ptr|0x8000…`）。
 - `r283_keyctx.py`：打印每个 `bl <tgt>` 前 14 条指令的上下文。
 - `r283_smolscan.py`：单趟扫 101 MB `full.asm`，符号化重建 movz/movk 的 small string，报告命中目标串的站点。
+- `r283_ta.py`：在 `__swift5_proto`（`0x100ac33d8 + 0x1d40`，1872 条）里筛出 type == `TextAnnotation` / `CodingKeys` 的一致性记录（依赖 `r243_proto.py` + `r228_typeref.py`）。
+- 行内一次性脚本：解析一致性记录尾部的 `NumWitnesses` + ResilientWitness（`+0x10` 起 8 B/条）得到 `0x1001b03bc/0x1001b03d0/0x1001b03e4`（§4.1）。
+
+**本轮 dump 文件（`/tmp/txtr/`）**：`r283_w46b4.txt`（写端 `0x1001b46b4`）、`r283_w5990.txt`（写入口 `0x1001a5990`）、`r283_fa3c28.txt`（格式名 switch）、`r283_f9fd44.txt`（`[(String,Any)]→[String:Any]`）、`r283_f4598.txt`（数值键 helper）、`r283_rd_1001ccd34.txt / r283_rd_1001cd534.txt / r283_rd_1001cdd34.txt / r283_rd_1001ce534.txt`（读端四段）、`r283_f9a5cc.txt`、`r283_f96a58.txt`、`r283_ta.txt`（无输出，见行内版）、`r283_thunk.txt`（Codable 见证 thunk）、`r283_encode.txt`（`encode(to:)`）。
+
+**本轮闭合 / 未证实计数**：闭合 **3** 条（补证 26 未证实 1 —— 到「20/21 字段 + 缺键回落」级；补证 26 未证实 2 —— 到「合成 encode、11/11、两个 encodeIfPresent」级；补证 26 未证实 3 —— 完全闭合），新增/残留未证实 **9** 条（§未证实 1–9）。
