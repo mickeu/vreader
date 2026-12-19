@@ -127,6 +127,71 @@
 - 没有独立的「rawValue 表」（`__swift5_reflstr` 里没有 case 名字符串的原始表；case 名只出现在 cstring x2 与内联立即数里）。
 - **未证**：5 条 `__TEXT.__const` rel32 记录（`0x10098181c/854/894`、`0x10098211c/144`）逐条定性；`__swift5_proto` 中未找到指向 `0x1009d90fc` 的 rel32（一致性记录的 TypeRef 编码未定，§四-2）。
 
+### 2.3 条目 3：`0x100223398` 的本地化键名（**闭合：无 `search.` 前缀，键就是中文字面量「正文」**）+ `0x10021b5dc` 缓存键段序（**闭合**）
+
+**A. `0x100223398` 的两条本地化路径**
+
+`r369_blprof.py 0x100223398`（size 0x568）里与本地化有关的 bl 只有两处：`0x100223748 bl 0x10019c810`（`localizedStringForKey:value:table:` 包装）与 `0x100223758 bl 0x1001ae56c`。读这两处的实参：
+
+| 地址 | 指令原文 | 解释 |
+|---|---|---|
+| `0x1002236f4..0x100223708` | `mov x0,#0x0`；`bl 0x1001bdce0`；`ldur x8,[x0,#-0x8]`；`ldr x8,[x8,#0x30]`；`mov w1,#0x1`；`blr x8` | 调某协议见证方法（vtable 槽 +0x30），w1=1（可能是 `isEqual` 类判断） |
+| `0x10022370c/0x100223710` | `cmp w0,#0x1`；`b.ne 0x100223758` | 返回 1 走本地化常量路；否则走枚举展示名路 |
+| **`0x100223724`** | `mov x0,#0xade6`；`movk x0,#0xe6a3,lsl #16`；`movk x0,#0x8796,lsl #32` | x0 = 0x008796e6a3ade6 → 小端 6 字节 `e6 ad a3 e6 96 87` = **「正文」** |
+| `0x100223730` | `mov x1,#-0x5a00000000000000` | = `0xA600000000000000`：小字符串 count = 6（与「正文」6 字节吻合） |
+| `0x100223734/0x100223738` | `mov w2,#0x6554`；`movk w2,#0x7478,lsl #16` | 0x74786554 → 4 字节 `54 65 78 74` = **"Text"** |
+| `0x10022373c` | `mov x3,#-0x1c00000000000000` | = `0xE400000000000000`：count = 4 |
+| `0x100223740/0x100223744` | `mov x4,#0x0`；`mov x5,#0x0` | table = nil |
+| **`0x100223748`** | `bl 0x10019c810` | `localizedStringForKey:value:table:`(key=**"正文"**, value=**"Text"**, table=nil) |
+| `0x100223758` | `bl 0x1001ae56c` | 另一条路：枚举展示名助手（见下） |
+
+⇒ **`0x100223398` 用的本地化 key 是中文字面量「正文」，fallback value 是 "Text"，不是 `search.xxx` 形态的键**。补证14 §四-4「若出现 `search.` 前缀即可升为已证实」——**判据结果为否**。
+
+**B. `0x1001ae56c`（size 0x1e4，17 个调用者，其中 `0x100223758` 在 `0x100223398` 内）** = 「字符串 → 本地化文案」助手
+
+| 地址 | 指令原文 | 解释 |
+|---|---|---|
+| `0x1001ae5c8..0x1001ae5dc` | （BlockType 小字符串 `autoBlock` 物化，见 §2.2）`bl 0x100975ea8` | 与 `"autoBlock"` 比较（`_stringCompareWithSmolCheck`） |
+| `0x1001ae5ec` | `tbz w21,#0x0, 0x1001ae654` | 不等 → 另一分支 |
+| `0x1001ae5f0..0x1001ae5f8` | `mov x2,#0xade6`；`movk x2,#0xe6a3,lsl #16`；`movk x2,#0x8796,lsl #32` | 常量 = **「正文」** |
+| `0x1001ae5fc..0x1001ae610` | `ldrsw x8,[x19,#0x18]`；`add x8,x20,x8`；`ldp x21,x22,[x8]`；`cmp x21,x2`；`mov x8,#-0x5a00000000000000`；`ccmp x22,x8,#0x0,eq` | 取实参 String（元数据偏移 +0x18）并与「正文」逐字比较 |
+| `0x1001ae628` | `bl 0x100975ea8` | 慢路 String 比较 |
+| `0x1001ae638..0x1001ae64c` | `mov w2,#0x6554`；`movk w2,#0x7478,lsl #16`；`mov x3,#-0x1c00000000000000`；`mov x4,#0x0`；`mov x5,#0x0`；`bl 0x10019c810` | 等于「正文」⇒ `localizedStringForKey:value:table:`(key=该串, value="Text", table=nil) |
+| `0x1001ae66c` 起 | 另一分支（走 `String(format:locale:arguments:)` 包装 `0x10019cc70` / `CustomStringConvertible.description`） | 非「正文」时的格式化展示 |
+
+⇒ 结论：本地化键体系里 **只有中文字面量键**（「正文」→"Text"；见下 C 的「无法读取本地图书正文，请重新导入该文件。」），**没有任何 `search.` 前缀键**。
+
+**C. 顺带取到的其它本地化键（`0x10021b5dc` 内的 `0x10021b978 bl 0x10019c810`）**
+
+| 地址 | 实参 | 字符串（实测字节） |
+|---|---|---|
+| `0x10021b960/0x10021b964` + `0x10021b944..0x10021b948` | `mov x0,#0x3c; movk x0,#0x1000,lsl#48`（count 60）；`adrp 0x1009bb000 + 0x9e0 - 0x20` → 指针 `0x1009bb9c0` | 正文在 `0x1009bb9e0`（+0x20）：**「无法读取本地图书正文，请重新导入该文件。」**（60 B） |
+| `0x10021b968/0x10021b96c` + `0x10021b950..0x10021b954` | `mov x2,#0x37; movk x2,#0xd000,lsl#48`；`adrp 0x1009bb000 + 0x990 - 0x20` | `0x1009bb990`：**"%@ files are not supported in this version. Please import a TXT file."**（69 B） |
+| `0x10021ba94..0x10021bab8` | `0x10019cc70` = `String(format:locale:arguments:)` 包装，格式串 `0x1009bb950`（57 B） | **「当前版本不支持 %@ 格式，请导入 TXT 文件。」** |
+
+**D. `0x10021b5dc` 的缓存键（`r379b_d21b5dc_a.asm`；fn size 0x728）**
+
+函数入口先把「格式枚举」映射成短串（`0x10021b600 mov w22,#0x4450 / movk w22,#0x46,lsl #16` → `50 44 46` = **"PDF"**），判别字节 `w26 = ldrb [x24 + [x25+0x5c]]`（元数据偏移 0x5c 处字段），switch 表：
+- `w26==1` → **"PDF"**（`0x10021b730 csel x0,x22,x10,eq`，x22="PDF"，x10=`0x10021b724 mov w10,#0x5045 / movk #0x4255,lsl16` → `45 50 55 42` = "EPUB"）
+- `w26==2` → **"EPUB"**；`w26==3` → **"MD"**（`0x10021b740?` 见 `0x10021b6ec mov w11,#0x444d` = `4D 44`）；`w26==4` → **"MOBI"**（`0x10021b6f4/6f8 mov w13,#0x4f4d / movk #0x4942,lsl16` = `4D 4F 42 49`）；`w26==5` → **"AZW"**（`0x10021b6c8/6cc mov w9,#0x5a41 / movk #0x57,lsl16` = `41 5A 57`）；其余 → **"AZW3"**（`0x10021b6d4/6d8 mov w11,#0x5a41 / movk #0x3357,lsl16` = `41 5A 57 33`）。
+- 随后 `0x10021b734..0x10021b748`：`mov w2,#0x5854; movk w2,#0x54,lsl #16`（`54 58 54` = **"TXT"**，count 3 = `0xE300000000000000`）+ `bl 0x100975ea8` ⇒ **「是否 TXT」判定**，`0x10021b758 tbnz w20,#0x0,0x10021b7e8` 分流。
+
+**TXT 支路的缓存键（`0x10021b7f8..0x10021b8c8` 逐条）**：
+
+| 步 | 地址 + 指令原文 | 追加内容 |
+|---|---|---|
+| 0 | `0x10021b808 bl 0x1009727dc`（`_$s10Foundation4UUIDV10uuidStringSSvg` 见 `stubmap.json`）；`0x10021b80c stp x0,x1,[x29,#-0x60]` | 键缓冲 = **`UUID.uuidString`** |
+| 1 | `0x10021b814 mov w0,#0x2d`；`0x10021b818 mov x1,#-0x1f00000000000000`；`0x10021b81c bl 0x100974c60`（`_$sSS6appendyySSF` = `String.append(_:String)`） | 追加 **`"-"`** |
+| 2 | `0x10021b820 ldrsw x8,[x25,#0x68]`；`0x10021b824 ldr x8,[x24,x8]`；`0x10021b82c..838` GOT 取 `[0x100b1cc78]`/`[0x100b1ccc8]`（`r171_fixups.pkl` bind = `_$sSiN` / `_$sSis23CustomStringConvertiblesWP`）；`0x10021b840 bl 0x100975ddc`；`0x10021b84c bl 0x100974c60` | 追加 **`Optional<Int>` 的 `CustomStringConvertible.description`**（元数据偏移 0x68 字段） |
+| 3 | `0x10021b858 mov w0,#0x2d` + `0x10021b860 bl 0x100974c60` | 追加 **`"-"`** |
+| 4 | `0x10021b864 mov x0,x27`；`0x10021b868 mov x1,x26`；`0x10021b86c bl 0x100974c60` | 追加 **元数据偏移 0x60 的 String**（`0x10021b7ec/0x10021b7f4 ldrsw x8,[x25,#0x60]; add x8,x24,x8; ldp x27,x26,[x8]`） |
+| 5 | `0x10021b870 mov w0,#0x2d` + `0x10021b878 bl 0x100974c60` | 追加 **`"-"`** |
+| 6 | `0x10021b87c ldrsw x8,[x25,#0x70]`；`0x10021b884 ldr x9,[x8]`；`0x10021b888 ldrb w19,[x8,#0x8]`；`0x10021b88c cmp w19,#0x0`；`0x10021b894 csel x8,xzr,x9,ne`；GOT `[0x100b1ced8]`/`[0x100b1cf08]`（bind = `_$sSuN` / `_$sSus23CustomStringConvertiblesWP`）；`0x10021b8b0 bl 0x100975ddc`；`0x10021b8bc bl 0x100974c60` | 追加 **`Optional<UInt>` 的 description**（元数据偏移 0x70 字段；8 B 载荷 + `+0x8` 1 字节标志，标志非 0 时实参取 0） |
+
+⇒ **段序（钉死）= `UUID.uuidString` + `"-"` + `desc(Int?@meta+0x68)` + `"-"` + `String@meta+0x60` + `"-"` + `desc(UInt?@meta+0x70)`**，共 4 段、3 个 `"-"` 分隔符（`0x2d` 出现在 `0x10021b814`、`0x10021b858`、`0x10021b870` 三处）。
+⇒ **更正补证14 §四-3 的段序**：第一段是 **`uuidString`**（不是格式名）；第 2/4 段是 **`Optional<Int>`/`Optional<UInt>` 的 description**（不是裸 `Int.description`/`UInt.description`）；第 3 段是**元数据偏移 0x60 的 String 字段**。格式名（PDF/EPUB/TXT/…）只用于 **「是不是 TXT」** 的分流（`0x10021b748`），**不进 TXT 支路的缓存键**。
+⇒ 非 TXT 支路（`0x10021b75c` 起）走的是另一条构造：读 `meta+0x1c` 的 String（空则 `swift_allocObject(72,7)` @`0x10021b7a0/0x10021b7a4` 建对象、按格式枚举存格式名 `0x10021ba90 stp x22,x19,[x21,#0x20]`），最后 `0x10021bab8 bl 0x10019cc70` 出格式化文案 —— 该支路返回的是**本地化提示串**（「当前版本不支持 %@ 格式，请导入 TXT 文件。」），不是缓存键（强推断，判据：该支路无 `String.append`/`NSCache` 调用）。
+
 ## 三、更正前轮
 
 （进行中）

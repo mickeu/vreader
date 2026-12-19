@@ -15,7 +15,7 @@
 
 | # | 点名条目 | 结论 | 节 |
 |---|---|---|---|
-| 1 | **U1-a1 抽样**（HasEnumWitnesses + xi=Max−1 ⇒ 字段是枚举/Optional？） | **反例成立 ⇒ 该推断不成立（判否）**，但「**绝大多数**是 Optional」这一弱化的经验规律在 7 条抽样里 **7/7 命中**。<br>① 抽样 7 条（xi=Max−1 五条：`0x10097afa8`/`0x10097b018`/`0x10097aef0`/`0x10098f738`/`0x100994f00`；xi=Max−2 两条：`0x1009a0ab8`/`0x1009a0ae8`）+ 反例 1 条（`0x10098bea0`）：**7/7 的引用字段声明类型都是 `Optional<…>`**（含嵌套可选 `String??` / `NSNumber??`）。<br>② **反例（闭合）**：`0x10098bea0`（flags `0x00210007`、xi `0x7ffffffe`）被 `ReaderCatalogList` completer `0x100400cb8` 的 `fieldTypes[5]` 引用，对应字段是 `_contentHeight: State<CGFloat>` —— **struct 不是枚举**。<br>③ **机制（源码闭合）**：`0x00200000` 这一位来自 `GenValueWitness.cpp:880-881` 的 `if (concreteType.getEnumOrBoundGenericEnum()) flags = flags.withEnumWitnesses(true);`，而记录本身走 `PrivateFixedLayouts` **按 `{size, xi, align, pod, bt}` 去重复用**（`GenValueWitness.cpp:1573/1625-1628`）——**位是「首个造这条记录的类型」的枚举性，不是「每个引用者字段」的枚举性**。`State<CGFloat>`(struct) 与 `Optional<() -> ()>`(enum) 同为 {16, Max−1, 8, nonPOD, NotBitwiseTakable}，共用一条。<br>⇒ **规则更正**：`xi=Max−1 + HasEnumWitnesses` 只能说明「**这条 24B 记录最初由某个单载荷/单空 case 枚举生成**」；判**字段**是不是枚举必须看 FieldRecord 的类型串（末尾 `Sg`）或引用者数组下标。 | §2.1 |
+| 1 | **U1-a1 抽样**（HasEnumWitnesses + xi=Max−1 ⇒ 字段是枚举/Optional？） | **反例成立 ⇒ 该推断不成立（判否）**，但「**绝大多数**是 Optional」这一弱化的经验规律在 **10 次引用命中里 10/10 成立**（7 条抽样记录 + 3 条跨引用链复验）。<br>① 抽样 7 条（xi=Max−1 五条：`0x10097afa8`/`0x10097b018`/`0x10097aef0`/`0x10098f738`/`0x100994f00`；xi=Max−2 两条：`0x1009a0ab8`/`0x1009a0ae8`）+ 反例 1 条（`0x10098bea0`）：**7/7 的引用字段声明类型都是 `Optional<…>`**（含嵌套可选 `String??` / `NSNumber??`）；再拿 3 条记录在**另一条引用链**（`ContinuousEPUBView` completer `0x10008c6f4`）复验，仍是 3/3 `Optional`（见 §2.1.6）。<br>② **反例（闭合）**：`0x10098bea0`（flags `0x00210007`、xi `0x7ffffffe`）被 `ReaderCatalogList` completer `0x100400cb8` 的 `fieldTypes[5]` 引用，对应字段是 `_contentHeight: State<CGFloat>` —— **struct 不是枚举**。<br>③ **机制（源码闭合）**：`0x00200000` 这一位来自 `GenValueWitness.cpp:880-881` 的 `if (concreteType.getEnumOrBoundGenericEnum()) flags = flags.withEnumWitnesses(true);`，而记录本身走 `PrivateFixedLayouts` **按 `{size, xi, align, pod, bt}` 去重复用**（`GenValueWitness.cpp:1573/1625-1628`）——**位是「首个造这条记录的类型」的枚举性，不是「每个引用者字段」的枚举性**。`State<CGFloat>`(struct) 与 `Optional<() -> ()>`(enum) 同为 {16, Max−1, 8, nonPOD, NotBitwiseTakable}，共用一条。<br>⇒ **规则更正**：`xi=Max−1 + HasEnumWitnesses` 只能说明「**这条 24B 记录最初由某个单载荷/单空 case 枚举生成**」；判**字段**是不是枚举必须看 FieldRecord 的类型串（末尾 `Sg`）或引用者数组下标。 | §2.1 |
 | 2 | **U3-a1**（`Array<τ_0_0>` → `_$sBbWV+0x40`） | **闭合（源码级，无待验证）**。<br>① 镜像侧：`ReaderCatalogList` completer `0x100400cb8` 的 `fieldTypes[0]` = `adrp 0x100b1c000; ldr x8,[x8,#0x528]`（r358_binds：`0x100b1c528 = _$sBbWV`）+ `add x8,x8,#0x40` → 存 `[sp]`，字段 0 正是 `items: Array<τ_0_0>`（类型串 `SayxG`）。<br>② 源码侧：`MetadataRequest.cpp:3716-3727` 的 `visitType` 级联第二条 = `getSingletonAggregateFieldType`（`GenType.cpp:2839-2875`）——**struct 恰有 1 个存储属性且非 resilient、无 clang 节点、无 `@_alignment`/`@_rawLayout` 时，字段类型布局 ≡ 该 struct 的布局**，递归上溯：`Array<Element>`（@frozen，单存储属性 `_buffer: _ArrayBuffer<Element>`）→ `_ArrayBuffer<Element>`（@frozen，单存储属性 `_buffer: Builtin.BridgeObject`）→ `Builtin.BridgeObject` 命中 `IsWellKnownBuiltinOrStructralType`（`IRGenModule.cpp:1446-1449`：`T == Context.TheBridgeObjectType`）→ `emitFromValueWitnessTable` → `&VWT+0x40` = `_$sBbWV+0x40`。<br>③ **与泛型参数无关**：递归在「取出唯一字段类型」这一步就把 `Array<τ_0_0>` 化归成 `Builtin.BridgeObject`，所以**没有任何依赖元数据的成分**，completer 可以把它当**常量**发。同镜像同构案例：`ReadiumShared.Metadata`（desc `0x1009dd760`，33 字段）completer `0x1004de8c4` 的 `fieldTypes[8]` 也是 `[GOT 0x100b1c528]+0x40`，对应字段 8 = `languages: [String]`（具体元素类型 `String`，同样走 BbWV 代理）⇒ **该代理不是「依赖元素」专属，而是 `Array` 的通用路径**。 | §2.2 |
 | 3 | **U1 尾块对齐矛盾** | **闭合（是旧报告把 post-index 写法的 `#0xf` / `#0x17` 当成了普通偏移，算错 +8）。**<br>真值（相对**尾块基址**，尾块基址 = `align8(field1 地址 + sizeof(Optional<ID>) + 7)`，本身 8 对齐）：<br>`+0x00` settings(ReaderSettings, 0xC2) / **`+0xC8`** maximumListHeight(CGFloat, 8) / **`+0xD0`** row(thick 闭包, 16) / **`+0xE0`** _contentHeight(State<CGFloat>, 16)；尾块总长 **0xF0**，整个值总长 **0x100**。<br>三个块边界全部 8 对齐，**不存在矛盾**。旧报告的 +0xD0/+0xD8/+0xE8 各偏大 8 字节。 | §2.3 |
 
@@ -23,7 +23,7 @@
 
 ## 二、逐条证据
 
-### 2.1 补证39 §2.2 U1-a1 抽样（结论：推断不成立，反例闭合；7/7 抽样字段仍是 Optional）
+### 2.1 补证39 §2.2 U1-a1 抽样（结论：推断不成立，反例闭合；10/10 引用命中仍是 Optional）
 
 #### 2.1.1 抽样池的重建（66 条与 r371 直方图吻合）
 
@@ -151,9 +151,32 @@ rec5 @0x100aa9538 flags=0x0002 '_contentHeight' type@0x100a5d470 = <SYM:_$s7Swif
 与 `getValueWitnessFlags(IGM, TI, concreteType, packing)` 的 `concreteType`（**首个**造这条记录的类型）一一对应 ⇒ **同一条记录可以被完全不同种类（enum / struct）的类型复用，`HasEnumWitnesses` 只忠实描述首个创建者**。
 `0x10098bea0` 的 key = {16, 0x7ffffffe, 8, pod=0, bt=IsNotBitwiseTakable}：`Optional<() -> ()>`（单 payload 枚举）先占了坑，`State<CGFloat>`（struct，size 16 / xi Max−1 / align 8 / non-POD / 不按位可搬）后到复用同一条 —— 与补证37（375 裁定）一致，本轮从**引用点直接反查**再次确认。
 
-#### 2.1.6 抽样小结
+#### 2.1.6 追加复验：同一批记录在另一条引用链（`ContinuousEPUBView`，18 字段 struct）上仍是 Optional
 
-- **判否**：`HasEnumWitnesses + xi=Max−1` **不能**推出「字段是枚举」。
+`r379a_who.py` 显示 `0x10097aef0` / `0x10097b018` / `0x10097afa8` 各被 3 个以上函数引用；其中 `0x10008c6f4`（`ContinuousEPUBView`，desc `0x1009d7c58`，kind 17，NumFields@+0x14=18，FOVOff=2）的 `fieldTypes[]`（`r379a_arr.py`，基址 = sp，18 槽 sp+0x00..0x88）为：
+
+```
+sp+0x78 → 0x10097aef0  →  idx 15
+sp+0x80 → 0x10097b018  →  idx 16
+sp+0x88 → 0x10097afa8  →  idx 17
+（sp+0x38..0x70 共 8 槽 = [GOT 0x100b1d968]+0x40 = _$syycWV+0x40，对应 7 个 `yyc` 闭包字段与 onChapterAnchor）
+```
+
+对应字段（`r375_fd.py 0x100aa2db4`）：
+
+```
+rec15 'canvasReference'      = <DESC:EPUBCanvasReference@0x1009d7f9c>Sg   ← 0x10097aef0  ✓ Optional
+rec16 'selectionContext'     = <?0x1009d7bcc>Sg                            ← 0x10097b018  ✓ Optional
+rec17 'onSearchReturnScroll' = ySDySSSdG_SdtcSg                            ← 0x10097afa8  ✓ Optional（thick 闭包可选）
+```
+
+⇒ 3/3 仍为 Optional；配合 §2.1.4 的反例，结论稳定：**「记录带 HasEnumWitnesses」是记录属性，「字段是 Optional」要看字段类型串；两者高度相关但不等价（同一个可选-记录被 `State<T>` 这类 struct 共用时就会脱钩）。**
+
+
+
+#### 2.1.7 抽样小结
+
+- **判否**：`HasEnumWitnesses + xi=Max−1` **不能**推出「字段是枚举」。本轮 10 次引用命中里 10 次是 `Optional`（7 条抽样记录 + 3 条跨链复验），唯一反例来自**记录被 struct 字段复用**（`State<CGFloat>`）。
 - **经验层**：66 条里 xi=Max−1 的记录绝大多数确实是「某处一个 Optional 字段的布局」（本轮 7/7 命中）；但**同一记录可以被 struct 字段（如 `State<T>`）复用**，所以任何形如「看到该 flags/xi 就判字段是 Optional」的脚本化推断都必须先查 FieldRecord 类型串（末尾 `Sg`）或引用者下标。
 - **xi 语义补充**：`xi=Max−2`（0x7ffffffd）不是「非枚举」，而是 **Optional 嵌套两层**（`String??` / `NSNumber??`）。
 
@@ -334,7 +357,7 @@ rec8 @0x100aabf24 'languages' type@0x100a8b9ec = SaySSG      ; = Array<String>
 2. **`<?0x1009d7bcc>` / `<?0x1009d7bb0>`（`selectionContext` / `selectedAnchor` 的载荷类型）未解名**：`r375_fd.py` 解到描述符地址但没给出类型名（这两个地址不是 `__swift5_types` 里的描述符，可能是 bound-generic 的匿名上下文）。只用于「是 Optional」判定，载荷名待下轮。
 3. **Swift 标准库 `Array`/`_ArrayBuffer` 的「@frozen + 唯一存储属性」声明**：`/tmp/rt_dl/` 和 `/tmp/irgen_dl/` 未含 `stdlib/public/core`，未在本机源码逐字复核（行为层已由 2.2.4 的两个镜像案例闭合）。
 4. **`ReaderCatalogList` 的 FOVOff=6 与 NumParams=2 的关系**：completer 传 `x4 = md+0x30`（= md + 8×6）而 desc `+0x24` 的 `Base.NumParams = 2`，按 359 规则「FOV 基址 = md+0x10+8×参数量」只能得到 md+0x20。**本轮不展开**（不在点名范围），记为旁证瑕疵，建议下轮用 `swift_initStructMetadata` 的实参 + 泛型签名（+0x24..）复核。
-5. **66 条记录的全量统计**：本轮只抽了 5+2 条（另加 1 条反例），没有把 66 条全部映射到字段。若要做「xi=Max−1 ⇒ Optional」的全量准确率，需要把 `r379a_arr.py` 的符号执行推广到全部引用函数（约 60+ 个）。
+5. **66 条记录的全量统计**：本轮抽了 5+2 条（另加 1 条反例 + 3 条跨链复验 = 10 次引用命中），没有把 66 条全部映射到字段。若要做「xi=Max−1 ⇒ Optional」的全量准确率，需要把 `r379a_arr.py` 的符号执行推广到全部引用函数（约 60+ 个）。
 
 ## 五、脚本清单（前缀 `r379a_`）与产物
 
