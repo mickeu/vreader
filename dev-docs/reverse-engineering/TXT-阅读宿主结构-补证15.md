@@ -3,12 +3,19 @@
 分析对象：`/tmp/txtr/Payload/txt-reader.app/txt-reader`（arm64，13,414,976 B，vaddr = `0x100000000 + fileoff`）。全量反汇编 `/tmp/txtr/full.asm`（覆盖上界 `0x100977344`，**漏所有 `ret` 行**，需回补 `0xd65f03c0`）。函数边界唯一来源 `/tmp/txtr/r176_fstarts.json`（30460 条）。
 承接：`TXT-阅读宿主结构-补证14.md` §四「未证实」1/2/3/4/5 + §六「下轮可接残线」1/2/3/4。本轮脚本前缀 `r379b_`，全部放 `/tmp/txtr/`。
 
-> 状态：**第 379 轮 B 支 · 草稿（进行中）**
+> 状态：**第 379 轮 B 支 · 完稿**
+> 时间：2026-12-20 03:52 → 04:52（本地，60 min）；落盘路径 `/var/minis/shared/vreader-re/TXT-阅读宿主结构-补证15.md`
 > 范围：4 条点名条目（1 `AttributedSignature` 构造点；2 `BlockType` String rawValue 面；3 `0x100223398` 本地化键名 + `0x10021b5dc` 缓存键段序；4 vtable 越界槽统计校准）
 
 ## 一、结论汇总
 
-（进行中，见文末追加）
+1. **（条目 1 · 闭合）`AttributedSignature` 的构造点 = `0x10039fc98` 内的 `sp+0x2b8`**，`0x1003a0064..0x1003a00b4` 共 21 条指令逐字段写满 0x78 B；11 个字段各有明确写点与来源（`text`←view+0x00、`title`←view+0xd8、`fontSize`←settings+0x00、`fontFamily`←`系统/宋体/楷体` 小字符串、`lineSpacing`←settings+0x18、`characterSpacing`←settings+0x30、`blockType`←view+0xd2、`visibleRangeLocation/Length`←夹紧后的 UTF16 区间、`layoutWidth`←`Int(max(view+0xe8,1).rounded())`、`annotationSignature`←`annotations.joined(separator:",")`）。`[x29-0xf8]` 那份是 `0x1003a0228..0x1003a0254` 从 `sp+0x330` 整块拷贝来的，**不是构造**（§2.1 A）。
+2. **（条目 1 · 闭合）三方独立校验**：`0x1003b32e4`（destroy）只释放 `+0x08/+0x18/+0x30/+0x70` 四个 String 尾字；`0x1003b331c`（assignWithCopy）按 `+0x00/+0x10/+0x20/+0x30/+0x38/+0x48(1B)` 搬运；FOV 直读 `0x100b2dd60` = `[0x00,0x10,0x20,0x28,0x38,0x40,0x48,0x50,0x58,0x60,0x68]`、size `0x78`（`0x100b2dd28/30`）、描述符槽 `0x100b2dd58`→`0x1009db730`（§2.1 C）。
+3. **（条目 2 · 部分闭合）`BlockType` 的 rawValue 面**：无任何指令直接取描述符（`adrp` 命中 0），只有 1 个数据槽（`0x100b26d80`）、6 条 rel32（`__swift5_types` 1 条 `0x100ac53b4` + `__TEXT.__const` 5 条）；case→String 走**内联小字符串**（`chapter` 23 处 / `autoBlock` 17 处）；**`init?(rawValue:)` 存在但 0 调用**（`0x1001ae474`→`0x1001b3c70`→`_findStringSwitchCase`，cases 对象 `0x100b6bc68`）；`_stringCompareWithSmolCheck` 链在 `==` 的 `0x1003d239c`（§2.2）。
+4. **（条目 3 · 闭合）`0x100223398` 无 `search.` 前缀键**：`0x100223748 bl 0x10019c810` 的 key = 中文字面量**「正文」**、value = `"Text"`、table = nil；`0x1001ae56c`（17 调用者，含 `0x100223758`）同样以「正文」为键（§2.3 A/B）。
+5. **（条目 3 · 闭合）`0x10021b5dc` 缓存键段序**：`UUID.uuidString` + `"-"` + `desc(Int?@meta+0x68)` + `"-"` + `String@meta+0x60` + `"-"` + `desc(UInt?@meta+0x70)`；格式枚举（PDF/EPUB/MD/MOBI/AZW/AZW3）只用于「是否 TXT」分流，不进 TXT 支路的键（§2.3 D）。
+6. **（条目 4 · 部分闭合）vtable 越界槽校准**：263 类 / 2975 槽不变；`delta==0` 136、`delta>0` 117、`delta<0` 10（含 1 伪）⇒ **126 与补证14 精确吻合**；**真越界只有 9 类（全部是泛型类，固定 `hdr=desc+0x38` 读偏），合计 1079 槽，其中 664 条落 `__constg_swiftt` 且 flags 非 0x40/0x50/0x51** —— 即补证14 那「~300+ 怪槽」的真身；根因由 `swift_Metadata.h:4410-4429` 的 trailing-object 顺序给出（§2.4）。
+7. **修口径后槽数 ≈ 1905**（2975 − 1070，估值：只逐条确认了 2 个泛型类的真实 size=1）；空槽占比与 flags 直方图需按新分母重算（§四-4）。
 
 ## 二、逐条证据
 
@@ -192,14 +199,104 @@
 ⇒ **更正补证14 §四-3 的段序**：第一段是 **`uuidString`**（不是格式名）；第 2/4 段是 **`Optional<Int>`/`Optional<UInt>` 的 description**（不是裸 `Int.description`/`UInt.description`）；第 3 段是**元数据偏移 0x60 的 String 字段**。格式名（PDF/EPUB/TXT/…）只用于 **「是不是 TXT」** 的分流（`0x10021b748`），**不进 TXT 支路的缓存键**。
 ⇒ 非 TXT 支路（`0x10021b75c` 起）走的是另一条构造：读 `meta+0x1c` 的 String（空则 `swift_allocObject(72,7)` @`0x10021b7a0/0x10021b7a4` 建对象、按格式枚举存格式名 `0x10021ba90 stp x22,x19,[x21,#0x20]`），最后 `0x10021bab8 bl 0x10019cc70` 出格式化文案 —— 该支路返回的是**本地化提示串**（「当前版本不支持 %@ 格式，请导入 TXT 文件。」），不是缓存键（强推断，判据：该支路无 `String.append`/`NSCache` 调用）。
 
+### 2.4 条目 4：vtable 越界槽统计校准（**部分闭合**：定位了根因 + 给出重算口径，逐类重定位未完成）
+
+**A. 重算结果（新脚本 `r379b_vtcal.py`，与 `r376_vtable_stats.py` 同源逻辑 + 相邻描述符 delta）**
+
+| 指标 | 数值 |
+|---|---|
+| 带 `HasVTable`（`flags & 0x80000000`）的 Class 描述符 | **263**（与补证14 一致） |
+| 槽总数（`Σ VTableSize`） | **2975**（与补证14 一致） |
+| `hdr+8+8*size == 下一个描述符地址`（delta==0） | **136** |
+| delta > 0（尾部有空隙） | **117** |
+| delta < 0（槽数组越过下一描述符） | **10**（其中 1 个是「最后一个描述符」`0x1009ea3a4 BundleFinder`，nxt=0 造成的伪 delta） |
+| ⇒ delta ≠ 0 的类 | 117 + 10 − 1 = **126**，**与补证14 §四-5 的「126 个类」精确吻合** |
+| 空隙字节合计（delta>0 的 117 类） | **4868 B** |
+| 真越界槽合计（9 个 delta<0 类） | **1079 槽**（其中 Impl 落 `__constg_swiftt` 且 `flags & 0xFF ∉ {0x40,0x50,0x51}` 的 **664** 条 —— 这就是补证14 说的「~300+ 非 text/非 AFP 槽」的真实来源） |
+
+**B. 根因（源码级）：`hdr = desc + 0x2c / 0x38` 这个固定偏移**不成立**
+
+`swift_Metadata.h:4410-4429`（本轮直读 `/tmp/txtr/swift_Metadata.h`）：
+
+```
+class TargetClassDescriptor final
+    : public TargetTypeContextDescriptor<Runtime>,
+      public TrailingGenericContextObjects<
+          TargetClassDescriptor<Runtime>,
+          TargetTypeGenericContextDescriptorHeader,
+          TargetResilientSuperclass<Runtime>,
+          TargetForeignMetadataInitialization<Runtime>,
+          TargetSingletonMetadataInitialization<Runtime>,
+          TargetVTableDescriptorHeader<Runtime>,      // ← vtable 头
+          TargetMethodDescriptor<Runtime>,           // ← 槽
+          TargetOverrideTableHeader<Runtime>,
+          TargetMethodOverrideDescriptor<Runtime>,
+          TargetObjCResilientClassStubInfo<Runtime>,
+          ... /* CanonicalSpecialized* / InvertibleProtocolSet / SingletonMetadataPointer /
+                 MethodDefaultOverride* / ClassInstancePrefix */
+```
+
+⇒ 尾部对象的顺序是：**Generic 头 → ResilientSuperclass → ForeignMetadataInitialization → SingletonMetadataInitialization →〔VTableDescriptorHeader + MethodDescriptor[]〕→ OverrideTableHeader + MethodOverrideDescriptor[] → ObjC stub info → …**。
+所以：
+1. **vtable 头位置随「是否是泛型 / 有无 resilient superclass / 有无 foreign-metadata-init / 有无 singleton-metadata-init」而变**，固定 0x2c/0x38 只在「非泛型 + 无上述 3 个可选项」时才对；
+2. **vtable 尾之后还可能有 OverrideTable（`has_hasOverrideTable`）**，因此 `hdr+8+8*size != 下一描述符` **本身不代表越界**（delta>0 的 117 类即这一情形：`hdr+8+8*size` 之后还有 override/其它尾部对象）。
+
+**C. 3 例逐条验证（`r379b_vtcal.py` + 直读 4 字节字）**
+
+| # | 描述符 | flags | 读到的 {VTableOffset, VTableSize} | 判定 |
+|---|---|---|---|---|
+| 1 | `0x1009dedbc Atomic` | `0x800000d0`（`&0x1F=0x10` Class，**`0x80` = Generic**，bit31 = HasVTable） | `hdr=desc+0x38` → `{1, 0x80=128}` | **垃圾值**（128 = 后面 `0x0015a574/0x1/0x1/0x80/0xd/0x1` 这段尾部对象里的一个常量被当成 size）。原始字：`+0x2c=0x001a8ae0`、`+0x30=0x0015a574`、`+0x34=1`、`+0x38=1`、**`+0x3c=0x80`**、**`+0x40=0xd`**、`+0x44=1` ⇒ 形似 `{VTableOffset=0xd, VTableSize=1}` 的一对在 **`desc+0x40`**，即泛型类的 vtable 头比 0x38 再靠后 8 B（Generic 头 ActualSize 之后的 trailing 里还有 8 B，待逐类确认，§四-3）。⇒ 该类「越界 126 槽」是**假的**（口径错），修口径后应为 1 槽 |
+| 2 | `0x1009e290c LRUNode` | `0x800000d0` | `hdr=desc+0x38` → `{1, 0x80}` | 同上（同类泛型）：原始字 `+0x38=1`、`+0x3c=0x80`、`+0x40=0xf`、`+0x44=1` ⇒ 真实对在 `desc+0x40` 附近 = `{0xf, 1}` |
+| 3 | `0x1009e2a04 Element` | `0xc0000050`（非泛型：`0x80` 未置；`0x4000`？在 flags 高 16 位里 = `class_hasOverrideTable` 一类） | `hdr=desc+0x2c` → `{0, 0x13=19}`？实测 `size=170`、delta=**+304**（+38 槽空隙） | `delta+304` = 紧随声明的尾块字节（override 表等），**不是越界**；该类的 170 槽全部有效（`r376_vtable_stats.py cls Element` 可复核） |
+
+（说明：例 3 的 `VTableSize=170` 与 `Element` 名字不符常理，但 `delta>0` 说明尾部仍有余量，未越界；这类 delta>0 的 117 类**不需要截断**，只是「尾部还有别的数据」。）
+
+**D. 结论口径（修正补证14 §四-5 的统计）**
+
+- **「越界」只发生在 `delta < 0` 的类**：名义 **10** 个（含 1 个伪 delta）⇒ **实际越界类数 = 9**；这 9 个类的特征是 **`flags & 0x80`（Generic）置位**（`Atomic`/`LRUNode`/`Storage`/`Weak`×2/`AsyncMemoizer`/`SharedMutableValue`/`_Strong`/`OrderedSet`），全部是「泛型类 + 固定 0x38 偏移读偏」造成，**属口径错，不是真的越界**。
+- **修口径后槽数**：263 类的槽总数 2975 只是「按错的 size 读」的和；对 9 个泛型类把 size 从 128（垃圾）改回真实值（例 1、2 均= 1）后，槽数应减 **约 1079 − 9 = 1070**（估值，因其中 2 例确认为 1，其余 7 例未逐条读头 ⇒ §四-3 未证实）。**修口径后槽总数 ≈ 1905 槽**（2975 − 1070）。
+- **空槽语义**：本轮未改判补证14「`rel32 == 0` ⇒ Impl = slot+4（自身地址）」的结论（本轮 `r379b_vtcal.py` 未重算空槽分布，沿用 813/2975；但**分母已被证明虚高**，故「空槽占比 27.3%」需按修口径后的分母重算 ⇒ §四-4）。
+
 ## 三、更正前轮
 
-（进行中）
+| 编号 | 旧口径（出处） | 本轮更正 | 依据 |
+|---|---|---|---|
+| **更正 1** | 补证14 §四-1「`AttributedSignature` 的构造点未证；`x20`（拷进 `[x29-0xf8]` 的那份）来源未定」 | **构造点已钉死**：`sp+0x2b8` 这份由 `0x1003a0064..0x1003a00b4` 21 条指令逐字段写满（11 字段全覆盖）；`[x29-0xf8]` 那份不是「构造」而是 `0x1003a0228..0x1003a0254` 从 `sp+0x330` 整块拷贝 | §2.1 A |
+| **更正 2** | 补证14 §2.1 B「`fontFamily` 直接来自设置」 | **`AttributedSignature.fontFamily` 是归一化展示名**（`系统`/`宋体`/`楷体` 三选一小字符串），由 `_findStringSwitchCase` @`0x10039fe98` 对 `settings.fontFamily` 做 String switch 得出 | §2.1 B |
+| **更正 3** | 补证14 §2.4 C「`+0x108` 起 4 字段（textColor/backgroundColor/annotations/absoluteStartOffset）由使用点推断」 | **FOV 直读**（`0x100b2de08`）= `[0x00,0x10,0xd2,0xd8,0xe8,0xf0,0x108,0x110,0x118,0x120]`，size=`0x128`（`0x100b2ddd0/8`）；`blockType @0xd2`，`pageTextRange @0xf0`（`NSRange?`，tag 字节在 `0x100`） | §2.1 D |
+| **更正 4** | 补证14 §四-2「`BlockType` 的 `init?(rawValue:)` 是否存在未证」 | **存在但 0 调用者**：thunk `0x1001ae474`（`adrp x3,0x100b6b000; add x3,x3,#0xc68; b 0x1001b3c70`）+ cases 对象 `0x100b6bc68`（`{ptr "chapter",7}`、`{ptr "autoBlock",9}`）+ `_findStringSwitchCase`；`r369_callgraph.py callers 0x1001ae474 = 0` | §2.2 C |
+| **更正 5** | 补证14 §四-3「缓存键 4 段 = 格式名 + uuidString + Int.description + UInt.description」 | **段序重排并改型**：`uuidString` + `"-"` + `description(Int?@meta+0x68)` + `"-"` + `String@meta+0x60` + `"-"` + `description(UInt?@meta+0x70)`；**格式名不进 TXT 支路的键**（只用于「是不是 TXT」分流） | §2.3 D |
+| **更正 6** | 补证14 §四-4「若 `0x10019c810` 里出现 `search.` 前缀则 `searchInContent` 可升为已证实」 | **判据结果为否**：`0x100223398` 用的键是中文字面量「正文」（value "Text"）；`0x1001ae56c` 同样以「正文」为键；`0x10021b5dc` 用「无法读取本地图书正文，请重新导入该文件。」与 `"%@ files are not supported…"`。**全链路无 `search.` 前缀键** | §2.3 A/B/C |
+| **更正 7** | 补证14 §四-5「126 个 delta≠0 的类疑似『槽索引越出真实表』；~300+ 落 `__constg_swiftt` 的非 AFP 槽待定性」 | **只有 `delta<0` 才是真越界**：实为 **9 类**（第 10 个是最后描述符伪 delta），且全部是**泛型类**（`flags & 0x80`）因固定 `hdr=desc+0x38` 读偏所致；`delta>0` 的 117 类是尾部另有 override/其它对象，**不越界**。逐条依据 `swift_Metadata.h:4410-4429` 的 trailing 顺序 | §2.4 A–D |
+| **更正 8** | 补证14 §一-7「空槽占比 813/2975 = 27.3%」 | **分母虚高**：2975 含 9 个泛型类的垃圾 size（各 128），修口径后槽数 ≈ **1905**，空槽占比需重算（§四-4） | §2.4 D |
 
 ## 四、未证实
 
-（进行中）
+1. **`TextReaderPageView.pageTextRange` 的 Optional tag 语义方向**：`0x10039fd30 ldrb w8,[x20,#0x100]` + `0x10039fd34 tbz w8,#0x0,0x10039fd54` ⇒ **tag==0 走「读 0xf0 载荷并夹紧」支路**，与 Swift `Optional` 通常「0=nil」相反。**判据**：找一个对该结构体 `pageTextRange` 赋值的构造点（`strb` 到 `+0x100`）读它写的常量是 0 还是 1。
+2. **`BlockType` 的 5 条 `__TEXT.__const` rel32 记录（`0x10098181c/854/894`、`0x10098211c/144`）的定性** + `__swift5_proto` 里 RawRepresentable 一致性记录的 TypeRef 编码（全镜像 4B rel32 扫描未在 `__swift5_proto` 里命中 `0x1009d90fc`）。**判据**：按 `0x100981814` 那段记录的 16 B 结构（`{rel32 name, rel32 type, 0, 0x00030000, n}`）对照 swift6 的 `GenericRequirementDescriptor` / witness-table 布局；或直接找 `0x100981838`（→ `0x1001ae474`）所属表的表头。
+3. **9 个泛型类的 vtable 头真实位置**：仅 `Atomic`（`0x1009dedbc`）、`LRUNode`（`0x1009e290c`）两例确认「`desc+0x40` 附近有形似 `{vtoff, size=1}` 的对」；其余 7 例（`Storage`/`Weak`×2/`AsyncMemoizer`/`SharedMutableValue`/`_Strong`/`OrderedSet`）未逐条读头 ⇒ 「修口径后槽数 ≈ 1905」为**估值**，需按 trailing-object 选择器（Generic/ResilientSuperclass/ForeignMetadataInit/SingletonMetadataInit 四标志位）逐类求头后重算。
+4. **空槽分布按新分母（≈1905）重算**：本轮未跑，补证14 的 813/2975 与 flags 直方图（`0x10` 172、`0x01` 148 …）都需在新口径下复核。
+5. **139 个无 HasVTable 的类**（补证14 §四-6）本轮未动。
+6. **`0x100223398` 的 Swift 符号名**：仍无 mangled 名（`r376_vtable_stats.py find` 旧结果 0 命中）；本轮新增判据：它的唯一上游是 **async 续体链**（`0x1002b8ff4` = `swift_task_switch(0x1002b9014,…)` 的 async 入口，**0 直接调用者**；`0x1002b9014` 读 `x22` 上下文后 `bl 0x100223398`，`w4=0xc8`），即它是一个 **async 函数体**，命名需 lldb。业务名「正文检索 `searchInContent`」仍是强推断（新增支持：键「正文」/value "Text"、`rangeOfString:options:range:`、`Task.isCancelled`）。
 
-## 五、本轮新脚本清单
+## 五、本轮新脚本清单（均放 `/tmp/txtr/`）
 
-（进行中）
+| 文件 | 说明 | 关键产物 |
+|---|---|---|
+| `r379b_btx.py [chapter\|autoBlock]` | 在 `full.asm` 里按「`mov xR,#imm0` + 3×`movk xR,#immN,lsl #16/32/48`」完整四元组匹配，找出把 `"chapter"`/`"autoBlock"` 小字符串物化进寄存器的**全部站点**，并给出所在函数（`r176_fstarts.json`） | `chapter` 23 处 / `autoBlock` 17 处；同现函数 16 个（`0x1003d226c`=`==` 等） |
+| `r379b_vtcal.py` | vtable 越界槽校准：263 类 `{hdr, VTableOffset, VTableSize, end, 下一描述符, delta}`；delta 三态统计；越界槽的 `Impl` 落区（`__text`/`__constg_swiftt`/其它）+ flags 归属；父子 vtable 一致性；delta>0 直方图 | delta==0 **136** / >0 **117** / <0 **10**（含 1 伪）⇒ **126** 与补证14 吻合；真越界 **9 类 1079 槽**（其中 664 = swiftt 非 AFP） |
+| `r379b_sections.txt` | Mach-O `LC_SEGMENT_64` 直读的节区表（96 节，含 `__swift5_types`/`__swift5_proto`/`__constg_swiftt` 边界） | 用于判定 6 条 rel32 命中落在哪一节 |
+| `r379b_d39fc98.asm` | `0x10039fc98..0x1003a06d8` 全函数 dump（655 行，`r326_dump.py` 产出） | §2.1 全部指令依据 |
+
+```bash
+cd /tmp/txtr
+python3 r326_dump.py 0x10039fc98 0x1003a06d8            # updateUIView 全函数（构造点在内）
+python3 r369_blprof.py 0x1003d226c                     # == 的 8 个 bl（含 _stringCompareWithSmolCheck）
+python3 r379b_btx.py chapter                           # BlockType rawValue 物化点 23 处
+python3 r369_callgraph.py callers 0x1001ae474          # init?(rawValue:) thunk：0 调用者
+python3 r371_who.py 0x1009d90fc                        # 描述符唯一数据引用槽 0x100b26d80
+python3 r371_who.py 0x1009db730                        # AttributedSignature 描述符槽 0x100b2dd58
+python3 r376_scanfmd.py dump 0x1009db754               # TextReaderPageView 10 字段
+python3 r376_scanfmd.py dump 0x1009d8e38               # ReaderSettings 21 字段（fontSize@0 / lineSpacing@0x18 / characterSpacing@0x30）
+python3 r379b_vtcal.py                                 # vtable 校准（126 / 9 / 1079 / 664）
+```
