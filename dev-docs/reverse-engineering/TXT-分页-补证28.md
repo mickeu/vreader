@@ -12,7 +12,7 @@
   4. `TextBlock` 字段 #6 `type` 的类型 = `txt_reader.BlockType`（enum，两个空 case `chapter` / `autoBlock`）—— 闭合（314 遗留）
   5. 三函数「引用面」重扫：`0x1002b1bb0` 有 1 条 `adrp+add` 引用（此前记为 0 引用）—— 闭合（含更正 1）
 - 更正：**2 项**（§六）
-- 未证实：**4 项**（§七）
+- 未证实：**6 项**（§七）
 
 ## 一、判据换轨：三路引用面重扫（先排除「死代码」这个可能）
 
@@ -121,10 +121,12 @@
 5. `self._isApplyingEdit.wrappedValue = true`（`sturb w8=1` → `bl 0x1009740f0` setter）；
 6. `self._searchTask`（字段槽 #17，`md+0x54`；`ldr q0,[x21,x8]` 一次搬 16B = `State<Task<Void, Never>?>`）/ 取 `State<Task<Void, Never>?>.wrappedValue`，非空则 `Task.cancel()`（`$sScT6cancelyyF`）+ `swift_release`；
 7. `self._isSearching.wrappedValue = false`（字段槽 #15，`ldrsw x8,[x19,#0x4c]`，`sturb wzr` → setter）；
-8. 读 `self.textBlocks`（字段槽 #1，`md+0x14`）相关的两段（`ldr x9, [x8]` + `ldrb w8, [x8,#0x8]`）；
-9. 新建 `MainActor` 相关元数据（`$sScMMa` / `$sScM6sharedScMvgZ` = `MainActor.shared`）、构造泛型元数据（`0x100026200`），分配闭包上下文（`swift_allocObject`，metadata `0x100b2b398`），写入 `{MainActor.shared, 元数据}` 与 `{word, byte}` 捕获；
-10. `bl 0x1000c8334`（= 补证 26 §七 已定稿的 **async task 启动器**，实参表：x2 = `TaskPriority?`、x3 = async 函数指针）→ 起一个 `Task`；
-11. `swift_release` → 尾声。
+8. 读 `self.currentReadingOffset`（字段槽 #3，`ldrsw x8,[x19,#0x1c]`；`State<Int>` 两段：`ldr x9,[x8]` 8B + `ldrb w8,[x8,#0x8]` 1B）留作异步任务的捕获值；
+9. 在 VLA#3（`Optional<ScP>`）上 `StoreEnumTagSinglePayload(空 case)`（`0x10097508c` 取 Optional 元数据 + `VWT+0x38`），即**执行器偏好 = nil**；
+10. 把 self 与入参 `PendingTXTEdit` 各 `InitializeWithTake` 进 VLA#2 / VLA#1（供异步体捕获）；
+11. 新建 `MainActor` 相关元数据（`$sScMMa` / `$sScM6sharedScMvgZ` = `MainActor.shared`）、构造泛型元数据（`0x100026200`），分配闭包上下文（`swift_allocObject`，metadata `0x100b2b398`），写入 `{MainActor.shared, 元数据}` 与 `{currentReadingOffset(8B+1B)}` 捕获；
+12. `bl 0x1000c8334`（= 补证 26 §七 已定稿的 **async task 启动器**）：`x0 = 0`、`x1 = 0`、`x2 = x19`（VLA#3 = `Optional<ScP>` 的空 case）、`x3 = 0x100987ca8`（async 函数记录）、`x4 = x23`（新上下文）⇒ 起一个 `Task`；
+13. `swift_release` → 尾声。
 
 ⇒ 业务读法：**这是一次「确认应用编辑」的入口：只有在没有正在应用中的编辑、且 `_workingBook` / 预览任务与入参 `PendingTXTEdit` 的 book 对得上时才继续；进入时置 `_isApplyingEdit=true`、取消现有 `_searchTask`、退出 `_isSearching`，然后起一个 MainActor 上的异步任务去真正落盘**（异步体不在本函数内）。
 
@@ -150,18 +152,18 @@
 | `1002b1f20..f24` | `mov x8, x28; bl 0x1009740e4` | 取 `_workingBook.wrappedValue` → `Book?` 落 x28（VLA#6） |
 | `1002b1f28..f38` | `ldr x25,[x25,#0x30]`（VWT+0x30）+ `mov x0,x28 / mov w1,#1 / mov x2,x19 / blr x25` | **`GetEnumTagSinglePayload(Book? 值, numEmptyCases=1, md)`** → w0 = tag |
 | `1002b1f3c..f4c` | `cmp w0,#1` / `stur x22,[x29,#-0x98]` / `adrp x2, 0x1001bf000+0x3b0`（= 0x1001bf3b0）/ `b.ne 0x1002b1f90` | 分两支：`tag == 1` ⇒ 走 `0x1002b1f50`；否则 `0x1002b1f90` |
-| `1002b1f50..f58` | `mov x0,x22; mov x1,x26; bl 0x100029670` | 0x100029670 = `VWT+0x10` 折叠体 → `InitializeWithCopy(dest=x26, src=self, md)`（把 self 拷进 VLA#8） |
-| `1002b1f90..f98` | `mov x0,x28; mov x1,x26; bl 0x10002962c` | 0x10002962c = `VWT+0x20` 折叠体 → `InitializeWithTake(dest=x26, src=x28, md)`（把 `Book?` 搬进 VLA#8） |
-| `1002b1f9c..fac` | `ldr x8,[x27,#0x10]`（VWT(UUID)+0x10）+ `mov x0,x24 / mov x1,x26 / mov x2,x21 / blr x8` | `InitializeWithCopy(dest=x24(UUID 缓冲), src=x26, md=UUID)` —— 从 VLA#8 头 16 字节取出一个 UUID |
-| `1002b1fb0..fbc` | `mov x0,x26; mov x1,0x1001bf3b0; bl 0x1000295f0` | 0x1000295f0 = `VWT+0x08` 折叠体 → `Destroy(x26, md)` |
-| `1002b1fc0..fc8` | `ldp x8,x9,[x29,#-0x90]; ldrsw x8,[x8,#0x14]; add x26,x9,x8` | x8 = md(`PendingTXTEdit`)、x9 = 入参 x0 ⇒ 字段槽 `#(0x14-0x10)/4 = #1`，`PendingTXTEdit` 字段 #1 = **`book`**（FD `0x100aa72bc`：id/book/query/replacement/result/matchCount）；x26 = `&arg.book` |
-| `1002b1fcc..fd4` | `bl 0x1009727f4`（`$s10Foundation4UUIDV2eeoiySbAC_ACtFZ`） | **`Foundation.UUID.==`**：x0 = 上一步取出的 UUID，x1 = `&arg.book` 处取到的 UUID |
+| `1002b1f50..f58` | `mov x0,x22; mov x1,x26; bl 0x100029670` | 0x100029670 = `VWT+0x10` 折叠体 → `InitializeWithCopy(dest=x26, src=self, md=Book)`。**源写的是 self（没有加偏移）= `&self.book`（`BookTextSearchView` 字段 #0，偏移 0）** ⇒ `??` 的「无 workingBook」支 |
+| `1002b1f90..f98` | `mov x0,x28; mov x1,x26; bl 0x10002962c` | 0x10002962c = `VWT+0x20` 折叠体 → `InitializeWithTake(dest=x26, src=x28, md=Book)`（搬 `_workingBook` 的值）⇒ `??` 的「有 workingBook」支 |
+| `1002b1f9c..fac` | `ldr x8,[x27,#0x10]`（VWT(UUID)+0x10）+ `mov x0,x24 / mov x1,x26 / mov x2,x21 / blr x8` | `InitializeWithCopy(dest=x24(UUID 缓冲), src=x26(Book), md=UUID)` → **取 `Book` 头 16 字节 = `Book.id`**（`Book` 字段 #0 = `id : UUID`） |
+| `1002b1fb0..fbc` | `mov x0,x26; mov x1,0x1001bf3b0; bl 0x1000295f0` | 0x1000295f0 = `VWT+0x08` 折叠体 → `Destroy(x26, md=Book)` |
+| `1002b1fc0..fc8` | `ldp x8,x9,[x29,#-0x90]; ldrsw x8,[x8,#0x14]; add x26,x9,x8` | x8 = md(`PendingTXTEdit`)、x9 = 入参 x0 ⇒ 字段槽 `#(0x14-0x10)/4 = #1` = **`book : Book`**（FD `0x100aa72bc`，`r320_typeref.py 1009da38c` 输出 `[1] book DESC(Book kind=17)`）；x26 = `&arg.book`；因 `Book` 字段 #0 `id` 偏移 0，`&arg.book` 即 `&arg.book.id` |
+| `1002b1fcc..fd4` | `bl 0x1009727f4`（`$s10Foundation4UUIDV2eeoiySbAC_ACtFZ`） | **`Foundation.UUID.==`**：x0 = `effectiveBook.id` 副本、x1 = `&arg.book`（头部 16B = `arg.book.id`）⇒ 比较「当前书的 id」与「待应用编辑的目标书 id」 |
 | `1002b1fdc..fe8` | `ldr x8,[x27,#0x8]`（VWT+0x08 = Destroy）+ `blr x8` | 销毁 UUID 临时值 |
 | `1002b1fec..ff0` | `ldur x21,[x29,#-0x98]; tbz w20,#0x0, 0x1002b22b4` | **比对不等 ⇒ `return`** |
 | `1002b1ff4..ffc` | `ldp x0,x8,[x29,#-0x100]; add x20,x21,x8` | x20 = `&self._workingBook`（md 与偏移来自前面 `stp`）；`ldur x22,[x29,#-0xa0]` = VLA#5 基址 |
 | `1002b2000..2014` | `mov x8,x22; bl 0x1009740e4` + 又一次 `blr x25`（VWT+0x30） | 再取一次 `_workingBook.wrappedValue` → `Book?` 落 VLA#5，并再判一次 tag |
-| `1002b2020..2090` | 同样两支 `InitializeWithCopy/InitializeWithTake` 到 x23（VLA#7）、`Destroy` | 得到第二个 `Book` 值（x23） |
-| `1002b207c..20a4` | `ldrsw x8,[x19,#0x68]; ldr x20,[x23,x8]; ...; ldrsw x8,[x19,#0x68]; ldr x8,[x26,x8]; cmp x20,x8; b.ne 0x1002b22b4` | 字段槽 `#(0x68-0x10)/4 = #22` = **`_editPreviewTask`**；两个来源的同槽值 `cmp`，不等 ⇒ `return` |
+| `1002b2020..2090` | 同样两支 `InitializeWithCopy(self→x23)` / `InitializeWithTake(x22→x23)`、`Destroy(x23)` | 第二轮 `effectiveBook`（落在 VLA#7，x23） |
+| `1002b207c..20a4` | `ldrsw x8,[x19,#0x68]; ldr x20,[x23,x8]; …; ldrsw x8,[x19,#0x68]; ldr x8,[x26,x8]; cmp x20,x8; b.ne 0x1002b22b4` | **x19 = md(`Book`)**（0x1001bf3b0），故槽 `md+0x68` = 字段 `#(0x68-0x10)/4 = #22` = **`contentVersion : Int`**（`r320_typeref 1009d8f2c` 输出 `[22] contentVersion Si`）；比 `effectiveBook.contentVersion` 与 `arg.book.contentVersion`，不等 ⇒ `return` |
 | `1002b20a8..20cc` | `ldur w8,[x29,#-0xec]; sturb w8,[x29,#-0x70]` … `mov w8,#1; sturb w8,[x29,#-0x78]` → `bl 0x1009740f0` | 把先前读到的 `State<Bool>` 拷到 `[x29-0x70]`，把新值 **1** 写 `[x29-0x78]`，调 `State.wrappedValue.setter` ⇒ **`self._isApplyingEdit.wrappedValue = true`** |
 | `1002b20d0..20dc` | `ldrsw x8,[x8,#0x54]; ldr q0,[x21,x8]; stur q0,[x29,#-0x70]` | 字段槽 `#(0x54-0x10)/4 = #17` = **`_searchTask`**；`ldr q0` 一次搬 16B = `State<Task<Void, Never>?>` 整体 |
 | `1002b20e0..20f0` | `0x100b6ec50` + `0x10097be80` → `bl 0x1000260c8` | `r324_mname 10097be80` → `<State>yScTyyt<Never>GSgG` = **`State<Task<Void, Never>?>`** |
@@ -178,7 +180,7 @@
 | `1002b2294..22b0` | `adrp x3, 0x100987000 + 0xca8`；`mov x0,#0; mov x1,#0; mov x2,x19; mov x4,x23; bl 0x1000c8334` + `swift_release` | **`0x1000c8334` = 补证 26 §七 定稿的 async task 启动器**：x0/x1 = 0（flags/priority 走零值路径）、x2 = `TaskPriority?` 缓冲（此处 x19 = 上一处 VLA 缓冲）、x3 = async 函数指针记录 `0x100987ca8`、x4 = 闭包上下文 x23 ⇒ **起一个 `Task`** |
 | `1002b22b4..22cc` | `sub sp,x29,#0x50` + 恢复 + （`ret`） | 尾声 |
 
-**未闭合细节**：`0x1002b1f44`/`0x1002b1f60` 两处 `b.ne`/`b.eq` 的 tag 分支里各有一组 `0x100029670` / `0x10002962c` / `0x100029a38`，我按「`tag==1` 取 self 副本、否则取 `Book?` 值副本」记录（指令顺序如上表），但**是否正好对应 `Book? == nil` 的两支**见 §七 未证实 2。
+**关于 `??` 两支的判定**：`tag == 1`（1 个空 case = nil）支的 `InitializeWithCopy(dest=x26, src=self, md=Book)` 源写的是 **self 而不加偏移**——这不可能是「拷整个 `BookTextSearchView`」（VLA#8 只有 `Size(Book)` 宽）。唯一自洽解：`BookTextSearchView` 的字段 #0 就是 `book : Book` 且**偏移为 0**，于是 `&self.book == self`，编译器折叠掉了加偏移那一步（同型证据：第二轮 `ldrsw x8,[x19,#0x68]` 也是只加了 `arg`(PendingTXTEdit) 的字段 #1 偏移就当作 `&arg.book.id` 用）。⇒ 两支即 `self._workingBook ?? self.book`（**推断**，依据是这一条偏移折叠 + `State<Book?>` 的 tag 检查，标注见 §七-2）。
 
 ## 四、闭合：`0x10020dd28` = `swift_task_create` 包装（把「TXT 全文搜索」起成一个 `Task<[BookTextSearchResult], Never>`，带执行器偏好 + 非小串 utf8 直传）
 
@@ -229,6 +231,8 @@
 
 **两条 async 记录的目标**（`r324_sym.py 100984f18 100984f28`）：两条 rel32 都指向 **`0x10024d0d0`** —— 同一个 async 函数（两条记录只是「有/无 utf8 + 执行器」的等价入口）。
 
+**`ScP` 是什么**：本轮只拿到两条硬事实 ——（a）mangled 类型串 `ScPSg`（`ScP` 在 Swift 标准库模块里，`Sg` = Optional）；（b）本函数调 `$sScP8rawValues5UInt8Vvg`（`ScP.rawValues`，`UInt8`），并把它塞进 `swift_task_create` 的 flags 低 8 位。它与补证 26 §七 记的「x2 = `TaskPriority?`」是同一个实参位（`0x1000c8334` 的 x2），但本轮没拿到 `ScP` 的源码名 ⇒ 见 §七-5，**不把 `ScP` 写成 `TaskPriority`**。
+
 ## 五、闭合（314 遗留）：`TextBlock` 字段 #6 `type` = `txt_reader.BlockType`（enum，两个空 case）
 
 `TextBlock` 描述符 `0x1009d8ecc`（kind 17 Struct，FD `0x100aa5114`，recSize 12，NumFields 9）字段 #6 的 typeref 是 **direct 符号引用**，`r320_typeref.py 1009d8ecc` 输出 `DIRECT@0x1009d90fc`，`r172_symref.desc_name(0x1009d90fc)` = **`BlockType`**（flags `0x52`，kind 18 = **Enum**，父模块 `txt_reader`）。
@@ -248,6 +252,36 @@ desc 0x1009d90fc  flags=0x00000052 (kind 18 = Enum, IsUnique=1)
 
 （同一批顺带确认：`0x1009d9118` = `BookFormat`，kind 18 Enum，`NumEmptyCases = 7`，FD `0x100aa5410` 的 7 条记录 = `txt / pdf / epub / markdown / mobi / azw / azw3`，全部无载荷 —— 与 `BookFormat` 语义吻合，同时反向验证了「kind 18 = Enum，`+0x18` = NumEmptyCases」「`+0x14` + FD.NumFields 对应 = Struct」这套字段解码规则。）
 
+### 5-2 同批产出：本轮为定 `0x1002b1cd4` 语义而读出的两张字段表（`r320_typeref.py`，可复算）
+
+```text
+PendingTXTEdit   desc 0x1009da38c  flags 0x10051(kind 17 Struct)  FD 0x100aa72bc  nf=6  FOVOffset=2
+  #0 id          Foundation.UUID
+  #1 book        Book（struct，desc 0x1009d8f2c）
+  #2 query       String
+  #3 replacement String
+  #4 result      BookTextSearchResult?
+  #5 matchCount  Int
+
+Book             desc 0x1009d8f2c  flags 0x10051(kind 17 Struct)  FD 0x100aa4f58  nf=27 FOVOffset=2
+  #0 id                  Foundation.UUID      #1 title               String
+  #2 author              String               #3 intro               String
+  #4 progress            Double               #5 fileSizeMB          Double
+  #6 importedAt          Date                 #7 lastReadAt          Date
+  #8 openCount           Int                  #9 totalMinutes        Int
+  #10 longestSession     Int                  #11 isFinished         Bool
+  #12 finishedAt         Date?                #13 totalReadingSeconds  Int?
+  #14 legacyReadingSeconds Int?               #15 rating              Int
+  #16 review             String               #17 accentHex           UInt32
+  #18 accent             SwiftUI.Color        #19 format              BookFormat(enum)
+  #20 contentPath        String?              #21 originalContentPath String?
+  #22 contentVersion     Int  ★              #23 fileSignature      String?
+  #24 textEncodingRawValue UInt?              #25 readingOffset      UInt64?
+  #26 deletedAt          Date?
+```
+
+⇒ 本轮两个守卫用到的 `Book` 字段：`#0 id`（UUID.==）与 `#22 contentVersion`（Int 相等）。`#22 contentVersion` 是「内容版本」，与补证 21/23 里「重新导入/换编码会让 contentVersion 变」的读法一致（本轮只证到「被当作陈旧编辑守卫的比较键」）。
+
 ## 六、更正
 
 1. **更正 补证 27 §5-2(b) / §六-6（「`0x1002b1bb0` rel32 引用 0 条 ⇒ 无载体」）**：rel32 扫描确实 0 条，但**「引用面」不止 rel32**。本轮用 `adrp_index.txt` 页基折叠扫出 1 条 `adrp+add` 取址：`0x1002c3ba0 adrp x2, 0x1002b1000` + `0x1002c3ba4 add x2, x2, #0xbb0` → `x2 = 0x1002b1bb0`，该站点在转接体 `0x1002c3b90` 内，经 `0x1002c0354` 的 `br x2` 进入本体（§二-2）。**「源码名无载体」的结论不变**（名字确实不在镜像里），但「0 引用 = 死代码」的读法必须废弃：`0x1002b1bb0` 是活代码。
@@ -257,11 +291,13 @@ desc 0x1009d90fc  flags=0x00000052 (kind 18 = Enum, IsUnique=1)
 
 1. **`0x1002b1bb0` / `0x1002b1cd4` / `0x10020dd28` 的源码名**：仍为负结果（符号表已 strip；三者的 rel32 引用 0 条）。本轮给出的是**业务语义**，不是名字。要拿名字只剩 Swift 反射/`swift_demangle` 带上下文跑，静态不可得。
 2. **两处「struct 元数据 + enum-tag 见证」的异常**（`0x1002b1bb0` 的 `VWT+0x38 StoreEnumTagSinglePayload(md=PendingTXTEdit)`、`0x1002b1cd4` 的 `VWT+0x30 GetEnumTagSinglePayload(md=Book)`）：
-   - 事实：`0x1002a11b0` 的描述符 = `0x1009da38c` = `PendingTXTEdit`（struct，kind 17，NumFields 6）；`0x1001bf3b0` 的描述符 = `0x1009d8f2c` = `Book`（struct，kind 17）。而两份元数据被当成「1 个空 case 的 enum」来用（`w1 = 1`、`w1 = 1 / w2 = 1`）。
+   - 事实：`0x1002a11b0` 的描述符 = `0x1009da38c` = `PendingTXTEdit`（struct，kind 17，NumFields 6）；`0x1001bf3b0` 的描述符 = `0x1009d8f2c` = `Book`（struct，kind 17，NumFields 27）；两者只经 `b 0x10002aad8` → `swift_getSingletonMetadata`（`stubmap 0x100976eec`）返回**载荷类型**自己的元数据。而这两份元数据被当成「1 个空 case 的 enum」来用（`w1 = 1`、`w1 = 1 / w2 = 1`）。
    - 常规读法应是 `Optional<PendingTXTEdit>` / `Optional<Book>` 的元数据。**本轮不猜**：要么本镜像的 Swift 版本对「payload 有 spare bits 的 Optional」把 enum-tag 见证挂在载荷类型元数据上，要么这两枚本地访问器还有我没读到的语义。定论要 dyld shared cache 里 `swift_getSingletonMetadata` + IRGen 行为（本机无共享缓存）。
-   - **不影响 §二/§三 的业务结论**：这两处只用来判/写「Optional 的空 case」（`w1=1` 是全镜像 988 处同形站点的共识形状，`r324_vwt38.py`）。
+   - **不影响 §二/§三 的业务结论**：这两处只用来判/写「Optional 的空 case」（`w1=1` / `w1=1,w2=1` 是全镜像 988 处同形站点的共识形状，`r324_vwt38.py`），且与 `??` 的整体形状（取 Optional → 判 tag → 两支各搬一遍载荷）自洽。
 3. **`0x10024d0d0`（`0x10020dd28` 起出来的 async 函数体）**：本轮只确认「两条 async 记录都指向它」「结果类型 = `Array<BookTextSearchResult>`」，**函数体未逐条读**（它才是真正跑搜索的地方）。
 4. **`0x1002b5c40` 相关未闭合小项**：本轮未动（时间全部投在三函数本体 + TextBlock #6），挂账沿用补证 27 §七；`State`/`Binding` 访问器内部仍需 dyld（补证 27 §七-1，不投入）。
+5. **`ScP` 的源码名**：`0x10020dd28` 的 flags 低 8 位来自 `ScP.rawValues : UInt8`，类型串 `ScPSg`；与补证 26 §七 的 `TaskPriority?` 同位。候选（未证实，仅列不计入结论）：`Swift.TaskPriority` / 某个执行器种类枚举。要定名需标准库 `.swiftinterface` 或 dyld 共享缓存。
+6. **`BookTextSearchView` 字段 #0 `book` 的偏移是否真为 0**：§三 的 `??` 读法依赖这一条（代码里 `&self.book` 折叠成 `self`）。`FOVOffset = 2` ⇒ 字段槽 = `md+0x10+4*i`，但**槽里装的是运行时填的偏移值**（静态镜像里该向量为 0），所以只能靠「代码没加偏移」间接证明，不能直接读到 0。要硬证需在真机/模拟器上 dump 该元数据的字段偏移向量。
 
 ## 八、脚本清单（`/tmp/txtr/`，前缀 `r324_`）
 
