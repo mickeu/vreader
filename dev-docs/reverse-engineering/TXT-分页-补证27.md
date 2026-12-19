@@ -4,7 +4,7 @@
 
 ## 〇、进度看板
 
-- 状态：进行中
+- 状态：定稿（第 314 轮 60m 预算用尽，收尾被截；§六/七/八 由窗口按正文实测补写，未新增结论）
 - 本轮脚本前缀 `r314_`，均在 `/tmp/txtr/`
 
 ## 一、U-303-1 闭合：`pattern +0x00` = 该 keypath 的「共享实例缓存槽（keypath_once）」——落在 `__DATA,__bss`，静态全零，不是字符串
@@ -497,12 +497,24 @@ Binding.init 实参（1002b4dd4..1002b4df8）：
 
 ## 六、更正
 
-（待写）
+1. **更正 补证 26 §1-4**（「pattern `+0x00` 落在 `__DATA` 符号串区、静态有内容」）：`+0x00` 是该 keypath 的**共享实例缓存槽 `keypath_once`**（`swift_once_t`，8 B 零初始化全局，`__DATA,__bss`）。静态映像里该槽为 0；此前读到 `tyAAMc\0_$s9SwiftData6SchemaC9Att…` 是把相邻文本误认（见 §1-1）。
+2. **更正 补证 26 §3-1 / §九 U-303-6**（「get 半边读的是 `_inputDraft.wrappedValue.query` 仍属推断」→ 闭合）：转接体 `0x1002c64c4` 末句 `br x3` 的 `x3` = `0x1002ad848`，由 `0x1002c64b8` 自带 `x0` 装入；`0x1002ad848` 本体即读 `_inputDraft.wrappedValue.query`（见 §3-1、§3-3）。
+3. **更正 补证 26 §1-5 / §七 未证实 5**（「`0x1002b5c40` 调用点 `x2 = x23` 上游来源未核」→ 闭合）：`x23` = 栈上 `Optional<TaskPriority>` 缓冲，内容在 `0x1002b5ed0` 写 `.none`；`x2` 类型为 `Optional<TaskPriority>`，本次 Task 优先级 = nil（见 §2-1、§2-2）。
+4. **更正 补证 26 §七 未证实 7**（「`0x10029ef58` 后 x20 死值，是否被 withMutation 读走待验证」→ 闭合）：`x20` 就是本 App 的 `swiftself` 寄存器；`add x20, x20, x21` 后由被调方 `ObservationRegistrar.withMutation`（mangled 名见 §4-2）作为隐式 self 读取，三处同形现场互证（§4-3、§4-4）。
+5. **补正 补证 26 §五（U-294-5 半闭合）**：`TextBlock` 字段 #3 = `startOffset`、#4 = `endOffset`（§5-2(a)，闭合）。
+6. **负结果范围限定**：`0x1002b1cd4` / `0x1002b1bb0` / `0x10020dd28` 的源码名不可恢复——`r314` 实测 rel32 引用 0 条、符号表已 strip，属「无载体」而非「未找到」（§5-2(b)）。
 
 ## 七、未证实 / 待验证
 
-（待写）
+1. **`State` / `Binding` 访问器被调方内部**（`libswiftSwiftUI`，位于 dyld shared cache）：本镜像无函数体 ⇒ **不可静态证**；call-site 级已在补证 26 闭合（x20=&self、x8=结果缓冲、x0=元数据）。
+2. **`0x1002b1cd4` / `0x1002b1bb0` / `0x10020dd28` 源码名**：0 条 rel32 引用、无符号表 ⇒ 无载体，不可恢复。
+3. **191 个 `keypath_once` 槽的读者**：代码区 adrp+add 0 命中 —— 读取发生在 `swift_getKeyPathImpl`（libswiftCore，dyld shared cache）内部，本镜像静态不可证。
+4. 补证 26 及其上游仍挂账项（`0x1002b5c40` 的 V2 符号名等）沿用，不再重开。
 
-## 八、脚本清单
+## 八、脚本清单（`/tmp/txtr/`，前缀 `r314_`）
 
-（待写）
+- `r314_bytes.py <va> <len>`：低内存按 vaddr 读原始字节（本轮用于 `0x100bbcb10`、`0x10097b470` 等）。
+- `r314_kpstat.py`：全镜像 keypath pattern 首字段统计（191 个 `keypath_once` 槽）。
+- `r314_xref2.py`：流式 `adrp+add`（页基折叠，同 `r306_xref.py` 规则）交叉引用扫描。
+- `r314_fn_1002b5c40.txt`：`0x1002b5c40..0x1002b60bc`（size 0x47c，286 条）全指令 dump。
+- `r314_KeyPath.swift` / `r314_GenKeyPath.cpp`：swift main 分支 stdlib / IRGen 源码（用于定名 `keypath_once`）。
