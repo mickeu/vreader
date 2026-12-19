@@ -8,7 +8,7 @@
 
 ---
 
-## 〇、方法（开工记录，正文随后逐节 file_edit 追加）
+## 〇、方法（开工 5 分钟落草稿，随后逐节 file_edit）
 
 1. **素材与规则**：先读 `PDF与Markdown-补证34.md`（§四 未证实 1–5、§五 脚本）与 `任务书-下一会话续跑.md`「关键 ABI / 解码规则」「379 起新增/更正规则」。取用的既有规则：
    - `__swift5_typeref`：`0x01`=Context/Direct（rel32 → 本镜像描述符）、`0x02`=Context/Indirect（rel32 → GOT 槽）、`0x07`=关联一致性访问函数、`0x09`=metadata 访问函数、`0xFF`=对齐填充；rel32 基准 = **该 rel32 字段自身地址**。
@@ -437,7 +437,7 @@ $ python3 r369_callgraph.py callers 0x10018b480   → 1 条：0x10019cba4 in fn 
 
 1. **（保留）`Foundation.UUID` / `Foundation.Date` 的 VWT size/stride/flags**：补证34 §2.5 的结论不变（dyld 导入符号 + 镜像内 96 个类型的静态元数据是 size=0 pattern）。本轮未碰，仍需设备 lldb。
 2. **（新，低优先）`0x10019c810`（本地化助手）的语义**：`0x10018a6a4` 的 slot 0x00 用 `bl 0x10019c810(跟随系统, System Default, nil, nil)` 产出本族语名。已知它吃 2 个串 + 2 个 nil（弱符号/可变参形态），但**未读它的函数体**（不在本轮 4 条点名范围）。下一步：`python3 r326_dump.py 0x10019c810 0x10019c840` + `r369_blprof.py 0x10019c810`。
-3. **（新，低优先）`0x1001c2ed0` 的 x1「键」与 `Document.index` 同寄存器**：`0x100020000 mov x1,x26` 与 `0x10001ff90 str x26,[x19,#0x330]`（Document.index@0x00）是同一个 x26 ⇒ 键 = `document.index`。此为强推断（寄存器同源），未验证 x26 在两条指令之间是否被改写（区间内无写点，`/tmp/r381a_fn.txt` 可核）。
+3. **（新）`0x1001c2ed0` 的键 = `Document.index`**：`0x100020000 mov x1,x26` 与 `0x10001ff90 str x26,[x19,#0x330]`（`Document.index` @+0x00）是同一寄存器；已核 `0x10001ff90..0x100020000` 区间**对 x26 无任何写点**（`/tmp/r381a_fn.txt` 全区间只有 `10001ff90 str x26,[x19,#0x330]` 与 `100020000 mov x1,x26` 两条提到 x26）⇒ 字典键 = `document.index`（本轮由强推断升为「已核」）。
 4. **（降级为可选旁证）`0x1000083b0` x0 的设备侧路径样本**：本轮已静态闭合，设备样本只作交叉验证（可选）。
 
 ---
@@ -467,6 +467,15 @@ python3 r381a_lang.py 0 40                                      # 36 槽本族�
 python3 r371_who.py 0x10019cb94                                 # 唯一 adrp+add 引用（0x10018b348）
 python3 r369_callgraph.py callers 0x10018b480                   # 唯一 bl 调用者 0x10019cba4
 ```
+
+---
+
+## 六、下轮可接残线
+
+1. **`0x10019c810`（本地化助手）语义**：`0x10018a6a4` 槽 0x00 用 `bl 0x10019c810(跟随系统, System Default, nil, nil)`。下一步 `python3 r326_dump.py 0x10019c810 0x10019c840` + `python3 r369_blprof.py 0x10019c810`（一条命令即可，低优先）。
+2. **`Document` 的构造方 = `0x10001f17c`（0x4058 B，HTML/打印流水线）**：本轮只解了 Document 的落槽段（`0x10001ff90..0x100020004`）。该函数还含 `<head>/<body>/<p>/<h1|2>/<link>` 正则（cstring `0x1009aa1c0..0x1009aa240`）、`jingye-print-v1` 打印样式（`0x1009aa2a0..0x1009aa390`）、`<dict>` 与 `Dictionary<Int,Document>` 累积（`0x100019f3e0` 族）。若要写「PDF/打印导出」专题，这是入口。
+3. **`0x10018b264` 的「相等则跳 `0x10018b37c`」路径是否写 UserDefaults**：本轮已确认它落到 `0x10018b38c` 的直写分支（含 `setObject:forKey:`）；补证34 §六.4 的残线**可删**。
+4. **`Foundation.UUID`/`Date` VWT**（补证34 §四.3）仍需设备 lldb，本环境无解。
 
 ---
 
