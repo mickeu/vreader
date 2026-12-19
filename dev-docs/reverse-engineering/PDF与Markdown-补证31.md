@@ -14,7 +14,7 @@
 | ① `EPUBPrintSource.length == 0` 可达性 | **解码端已闭合**：`EbookPublication.init(from:)`=**0x10001af08**（合成）与 `EPUBPrintSource.init(from:)`=**0x100024b54**（合成）逐指令读完，`length` 走 `decode(Double.self, forKey: .length)`（**必填**，不是 `decodeIfPresent`），解析出的 `d9` **直接进结果结构，无任何 `fcmp/fmax/判零` 过滤**。生产者（谁写 `printSources`）本轮未定位 ⇒ 「JSON 里真的会出现 length:0」这一半保留 | 半闭合 |
 | ② `0x10019b728` 完整 raw 表 | **闭合**：raw **0x01..0x23 共 35 项全部取出**（见 §1.2 表），raw `0x07` 有 `"id"` 与 `"in"` 两个别名（`0x10019be28 mov w0,#0x6e69`），`0x24` = 未识别哨兵。**交叉互证**：35 项与应用包的 **35 个 `.lproj` 目录逐一对应** | 闭合 |
 | ③ `0x10018a4b0` 其余 17 个 `bl` | **闭合**：全二进制 **19** 个调用点，全部落在「语言枚举自身方法（`==`/`hash`/`hashValue`/`code 名`）+ Observable 属性 getter」里，入参一律是 `ldrb` 出来的**枚举值字节**；两条能产出 `0x24` 的解析路径（`0x10018abcc`、`0x10018b99c`）**都在使用前显式拦 `0x24`**。且 `0x24` 若真被喂进 `0x10018a4b0`，跳表 slot `0x24`→entry 0→`0x10018a4e0` = **"zh-Hans"**（不崩、不越界） | 闭合 |
-| ④ 289 §4.4 遗留（`0x100017b38`） | **闭合**：`0x100017b38` = 「把 `EbookReadingState` JSON 化后写到 `<dir>/readonly-reading-state.json`」；文件名 cstring **0x1009aa590**（27 字符）；`EbookReadingState.CodingKeys` = **{0:`printCompatibilityVersion`, 1:`bookmarks`, 2:`location`}**（`0x100017f30` 三个 `csel` 逐条复原），且**键 0 走 `encodeIfPresent<Int?>`**（`0x100017d68 sturb wzr → [x29,#-0xf0]`） ⇒ `printCompatibilityVersion: Int?` 与 JSON 键名**对齐成立** | 闭合 |
+| ④ 289 §4.4 遗留（`0x100017b38`） | **闭合**：`0x100017b38` = 「把 `EbookReadingState` JSON 化后写到 `<dir>/readonly-reading-state.json`」；文件名 cstring **0x1009aa590**（27 字符）；`EbookReadingState.CodingKeys` = **{0:`printCompatibilityVersion`, 1:`location`, 2:`bookmarks`}**（`0x100017f30` 三个 `csel` 逐条复原 + 反向 `init?(stringValue:)`=**0x100025a7c** 独立互证，未命中=3），且**键 0 走 `encodeIfPresent<Int?>`**（`0x100017d68 sturb wzr → [x29,#-0xf0]`） ⇒ `printCompatibilityVersion: Int?` 与 JSON 键名**对齐成立** | 闭合 |
 | ⑤ `Foundation.UUID`/`Date` VWT | **负结果（不可静态证）**：两者都是 import stub（`0x100972824`/`0x1009727c4`），元数据与 VWT 在 dyld shared cache；本机（iSH=Linux）无该缓存。**换代证**：`EbookLocation` 的 0x41 与 `String` 的 0x10 已由构造代码直证（§1.5），仅 `Date`/`UUID` 的尺寸仍属推断 | 负结果 |
 
 ---
@@ -319,13 +319,29 @@ slot 0x24 → entry  0 → 0x10018a4e0                            ⇒ ★ "zh-Ha
 100017f8c  csel x1, x10, x9,  eq
 ```
 
-**⇒ `EbookReadingState.CodingKeys` = {0: `printCompatibilityVersion`, 1: `bookmarks`, 2: `location`}**（注意与字段声明序 `printCompatibilityVersion / location / bookmarks` **不同** ⇒ 该 CodingKeys 是手写而非合成 ⇒ `EbookReadingState` 的 Codable 也可能是手写的，但 `encode(to:)` 体形态与合成极像，只是键序被重排；两者都不影响「键名对齐」结论）。
+⇒ 实测该表的 `csel` 操作数序（`csel Rd, Rn, Rm, cond` ⇒ `Rd = cond ? Rn : Rm`）逐条代入：
+tag==1 时 `x11` 保持入口预置的 **"location"**（`100017f40..100017f4c`），tag≠1 时才换成 `x14` = "bookmark"（+ `x13` 的 `'s'`/count 9 = "bookmarks"）；`cmp w8,#0x0` 后 tag==0 取 `x12/x10` = **"printCompatibilityVersion"**（count 25）。
+**⇒ `EbookReadingState.CodingKeys` = {0: `printCompatibilityVersion`, 1: `location`, 2: `bookmarks`}**，**与字段声明序完全一致**（`r310_fld.py 0x100aa2464`：`#0 printCompatibilityVersion / #1 location / #2 bookmarks`）⇒ 键枚举是**合成**的，`encode(to:)` 也是合成的。
 
-**字段表**（描述符 `0x1009d7728`：flags `0x51`、name→`0x10097a420`、FD `0x100aa2464`、NumFields 3、FOVOff 2）：
-`#0 printCompatibilityVersion`（类型串 `SiSg` = `Int?`）、`#1 location`（`0x1009ea5f4`）、`#2 bookmarks`（`0x1009eaa26`）。
+**反向映射 `init?(stringValue:)` = `0x100025a7c`（0x128 B）**（唯一调用点 `0x100017fa4`，宿主 `0x100017f94` = 该见证的 thunk：`bl 0x100025a7c` → `strb w0,[x19]`）：
+
+```
+100025a90  mov  x8, #0x19 ; movk x8,#0xd000,lsl #48     ; count 25
+100025a98  adrp x9, 0x1009aa000 ; add x9,#0x570         ; 0x1009aa570 'printCompatibilityVersion'
+100025aa4  orr  x1, x9, #0x8000000000000000
+100025aa8  cmp  x0, x8 ; b.ne 0x100025ab8               ; 先比内联、再走 _stringCompareWithSmolCheck
+100025ad4..100025adc  mov w0, #0x0                      ; ★ 命中 → 0
+100025aec..100025afc  x0 = "location"（0x6f6c/0x6163/0x6974/0x6e6f）
+100025b04  mov  x8, #-0x1800000000000000                ; 0xE8…（count 8）
+100025b28..100025b30  mov w0, #0x1                      ; ★ 命中 → 1
+100025b38..100025b50  x0 = "bookmark" + 0xE9…'s'        ; "bookmarks"
+100025b60..100025b68  mov w0, #0x2                      ; ★ 命中 → 2
+100025b94  tst  w20, #0x1 ; mov w8, #0x2 ; cinc w0, w8, eq   ; 未命中 → 2+1 = 3（= nil 哨兵）
+```
+⇒ 正向/反向映射**完全一致**（0/1/2 = printCompatibilityVersion / location / bookmarks，未命中 = 3），可作为键名对齐的第二个独立证据。
 
 **对齐结论（289 §4.4② / 28 §3-7 的入参语义）**：
-`readonly-reading-state.json` 的 JSON 顶层键 = `printCompatibilityVersion`（Int?，nil 时**缺键**）、`bookmarks`、`location`；`EbookPublication` 的第 11 个键同样是 `printCompatibilityVersion`（case 10，`0x1000049fc` 取 `0x1009aa570`），二者共用**同一个 cstring**（`0x1009aa570`），另外 `EbookPublication.CodingKeys.init?(stringValue:)`（`0x10001ab2c`）也在 `0x10001acd0`/`0x10001ad18`/`0x10001ae5c` 三处比对这三个长键 ⇒ 键名对齐**成立**。
+`readonly-reading-state.json` 的 JSON 顶层键 = `printCompatibilityVersion`（Int?，nil 时**缺键**）、`location`、`bookmarks`；`EbookPublication` 的第 11 个键同样是 `printCompatibilityVersion`（case 10，`0x1000049fc` 取 `0x1009aa570`），二者共用**同一个 cstring**（`0x1009aa570`），另外 `EbookPublication.CodingKeys.init?(stringValue:)`（`0x10001ab2c`）也在 `0x10001acd0`/`0x10001ad18`/`0x10001ae5c` 三处比对这三个长键 ⇒ 键名对齐**成立**。
 
 ---
 
@@ -378,9 +394,10 @@ slot 0x24 → entry  0 → 0x10018a4e0                            ⇒ ★ "zh-Ha
 ## 2. 更正
 
 1. **更正 307 §1.4(b) 对 `0x10019b728` 覆盖面的描述**（原文：「本轮读到 raw 1..0x12 一带，未逐条解完 0x10e8 字节的全部 case」）。
-   实测：该函数的 String→raw 映射共 **35** 个 case（0x10019baf0 … 0x10019c780，步长 `0x54`），已在 §1.2 全部列出；除 307 已记的 1..0x12 外，0x13..0x23 = `nb fi pl ar he cs el hu ro sk hr sl tr ms uk et lv`。
+   实测：该函数的 String→raw 映射共 **35** 个 case（命中出口 `0x10019baf0` … `0x10019c780`，出口地址间隔不等距：raw 1/3 的 zh 分支多一次 `Locale.Language.script` 比对所以间隔更大），已在 §1.2 全部列出；除 307 已记的 1..0x12 外，0x13..0x23 = `nb fi pl ar he cs el hu ro sk hr sl tr ms uk et lv`。
 2. **补充/更正 307 对「语言解析只有 `0x10019b728` 一个入口」的隐含假设**：还有第二个解析器 **`0x10019b6bc`**（108 B，`_findStringSwitchCaseWithCache` + `min(index,0x24)`，3 个调用点 `0x10018b078`/`0x10018b890`/`0x10018b99c`），未命中同样返回 `0x24`。307 §1.4(c) 把 `0x10018aafc` 的结果直接送进 `0x10019b6bc` 的那条链（`0x10018b980 bl 0x10018aafc` → `0x10018b99c bl 0x10019b6bc`）正是「代码串 → 索引」的反向解析，属 **307 未记录的第二跳**。
 3. **补正 307 §1.4(a)「121 个零槽 = 未使用槽」的表述**：122? 准确数是 **121 零槽 / 135 非零槽**，且 **0x25 以上仍有非零槽**（`0x26=30、0x28=108、0x2e=71、0x30=149…`）。所以不能把「跳表 = 只有 0x00..0x23 有效」当作已证事实；本轮只逐槽核过 `0x00..0x24`（结果见 §1.3 ③），高位槽待解。
+4. **本轮自纠（重要，后续轮次复用）**：`csel Rd, Rn, Rm, cond` 是 **`Rd = cond ? Rn : Rm`**（不是「cond ? Rm : Rn」）。我第一遍把 `0x100017f30` 的 `100017f7c csel x11, x11, x14, eq` 读成了「tag==1 ⇒ x14("bookmark")」，据此在草稿里写成「1=bookmarks、2=location」。**正确读法**：tag==1 ⇒ `x11` 保持入口预置的 "location"；tag≠1 才换成 x14/"bookmarks"。经 `0x100025a7c`（`init?(stringValue:)`，命中 0/1/2、未命中 3）独立互证后，**真值 = {0:`printCompatibilityVersion`, 1:`location`, 2:`bookmarks`}**（= 字段声明序）。报告中 §0 ④ 与 §1.4(c) 已按真值改正。
 
 ---
 
@@ -447,6 +464,9 @@ python3 r304_ann.py 0x10018acdc 0x10018ae60  # == / hash / hashValue
 python3 r304_ann.py 0x100017b38 0x100017cbc  # 写 readonly-reading-state.json
 python3 r304_ann.py 0x100017cbc 0x100017f30  # EbookReadingState.encode(to:)
 python3 r304_ann.py 0x100017f30 0x100017f94  # CodingKeys.stringValue（3 case）
+python3 r304_ann.py 0x100025a7c 0x100025ba4  # ★ CodingKeys.init?(stringValue:)（0/1/2、未命中 3）
+python3 r304_ann.py 0x100017f94 0x100017fb8  # init?(stringValue:) 见证 thunk（bl 0x100025a7c → strb w0,[x19]）
+python3 r316_relref.py 0x100017f30           # → __TEXT,__const+0x19f0（CodingKey 见证表 stringValue 槽）
 python3 - <<'EOF'
 B=open('/tmp/txtr/Payload/txt-reader.app/txt-reader','rb').read(); BASE=0x100000000
 def c(a):
@@ -473,6 +493,8 @@ EOF
 - ⚠ **enum 描述符的 +0x14 / +0x18 与 struct 不同**：struct 是 `NumFields / FOVOffset`，enum 是 `NumPayloadCases（有载荷 case 数）/ NumEmptyCases（空 case 数）`。EbookPublication.CodingKeys 的 `+0x14=0、+0x18=0xc` 不是「0 字段」，12 个 case 在 `+0x18`。
 - ⚠ **嵌套类型的父描述符是 Anonymous(0x42) 一跳**：`CodingKeys` 的 parent 指向一个 8 字节匿名描述符（`0x42` + parent→外层类型），不是直接指向外层类型；只按「parent 必须等于外层描述符」会判成「找不到宿主」。
 - ⚠ **全盘 `find /` 会超时**（本轮 900 s 全用在找 dyld cache）：只在 `/System/Library/dyld`、`/private/var/db/dyld`、`/var/minis/mounts/*` 三个已知位置用 `ls` 探查即可。
+- ⚠ **`csel Rd, Rn, Rm, cond` 的操作数序 = `Rd = cond ? Rn : Rm`**（本轮 §2-4 自纠）：读 Swift 的 branchless `stringValue`/`rawValue` 取字串链时全靠 `csel`，搞反会得到「键序错乱」的假结论。**校验法**：同一枚举必有一份 `init?(stringValue:)`（`bl` 到一个 `cmp` 串再 `mov w0,#k` 的函数）可做独立互证（本轮 0x100025a7c 就是这样抓出错误）。
+- ⚠ **enum 的 `init?(stringValue:)` 未命中哨兵不是 0xFF 而是「case 数」**：本轮 `0x100025b94 tst w20,#1 / mov w8,#0x2 / cinc w0, w8, eq` ⇒ 3 个 case 时未命中 = **3**。同理 `0x100004e08 mov w9,#0xc / strb w9,[x8]`（**推断**，依据：该 thunk 紧跟 `0x100004de4`（init?(stringValue:)）之后、且常量 0xc = EbookPublication.CodingKeys 的 case 数）= 「12 个 case 的 CodingKeys 的 `init?(intValue:)` 恒 nil」。
 
 ---
 
