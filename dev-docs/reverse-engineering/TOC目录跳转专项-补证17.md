@@ -102,7 +102,6 @@ func sourceToken(_ s: String?) -> String {           // 返回 "jingye-source-<n
 ```
 
 > 注：`r320_typeref.py` 原样输出的 mangling 串：字段 7 `ySi_SStc`（`Si`=Int、`SS`=String、`_` 参数分隔、末 `c` = 返回 Void ⇒ 读作 `(Int, String) -> Void`；尾部 `t` 的确切含义待 demangler 复核，故**不**主张可选性）、字段 17 `ySDySSSdG_SdtcSg`（含 `Dictionary<String, Double>`，未解完）。其余 `yyc`=`() -> Void`、`ySSc`=`(String) -> Void`、`ySdc`=`(Double) -> Void`、`ySi_SStc` 的两参形式与 `ySSc` 同族。
-```
 
 **据此把补证16 §6 的 7 个闭包上下文落到属性名**
 
@@ -117,7 +116,7 @@ func sourceToken(_ s: String?) -> String {           // 返回 "jingye-source-<n
 | `0x100b22158` | `LocalPublicationView` 字段 17 | **`onError`** | `0x1000c2890` → `0x1000c2ad4` → `0x10005f0ac`（补证15 §4） |
 
 **TOC 相关的新字段事实（补证16 未列）**
-- `ContinuousEPUBView` 字段 7 **`onChapterAnchor`** 类型 `ySi_SStc`：**`(Int, String?) -> Void`** —— 与目录跳转（章节序号 + 可选锚点串）签名完全对应的回调槽。
+- `ContinuousEPUBView` 字段 7 **`onChapterAnchor`** 类型串 `ySi_SStc`：两参函数类型，读作 **`(Int, String) -> Void`** —— 与目录跳转（章节序号 + 锚点串）签名对应的回调槽（`LocalPublicationView` 侧的同名字段则是单参 `(String) -> Void`）。
 - `LocalPublicationView` 字段 11 **`onChapterAnchor`** 类型 `ySSc`：`(String) -> Void`；字段 10 **`catalogFragments: [String]`**。
 - `ContinuousEPUBView` 字段 12 **`onMove`** 类型 `y<EbookLocation>c`：`(EbookLocation) -> Void`（补证16 U-16-G 的 onMove 字段名 = 字段 12）。
 
