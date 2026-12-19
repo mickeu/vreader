@@ -278,7 +278,7 @@ func resolveLanguageCode(_ candidates: [String], _ setting: UInt8) -> String {
 
 ### 1.5 【半闭合 289 §3-①】`EPUBPrintSource.length == 0`：函数内无守卫（确证），后果已逐指令定死
 
-**结论 A（事实）**：`0x1000251e0` 全函数（0x288 B，161 条）对 `d10 = el.length` **没有任何 `fcmp`/`cbz` 守卫**。全函数 `fcmp` 只有 4 处：`0x1000253ac`（倒扫 `start > pos`）、`0x1000253ec`（`fdiv` 后 `min 1`）、`0x1000253f4`（`max 0`）、以及钳位段 `0x100025250/0x100025258`（`chapterFraction` 归一化）。
+**结论 A（事实）**：`0x1000251e0` 全函数（0x288 B，161 条，落盘 `/tmp/txtr/r307_251e0.txt`）对 `d10 = el.length` **没有任何 `fcmp`/`cbz` 守卫**。全函数 `fcmp` 只有 5 处：`0x100025250` / `0x100025258`（`chapterFraction` 归一化的钳位段）、`0x1000253ac`（倒扫 `start > pos`）、`0x1000253ec`（`fdiv` 后 `min 1`）、`0x1000253f4`（`max 0`）。`d10` 只被 `0x1000253d0 ldr d10,[x9]` 装载后直接进 `0x1000253e4 fdiv`，中间无任何判零。
 
 **结论 B（后果，逐指令算死）**
 
