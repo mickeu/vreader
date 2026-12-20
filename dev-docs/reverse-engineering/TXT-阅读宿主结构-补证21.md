@@ -3,7 +3,7 @@
 分析对象：`/tmp/txtr/Payload/txt-reader.app/txt-reader`（arm64，vaddr = `0x100000000 + fileoff`）。全量反汇编 `/tmp/txtr/full.asm`（上界 `0x100977344`，漏 `ret`=`0xd65f03c0`，已用 `r308_raw.py` 回补）。函数边界唯一来源 `/tmp/txtr/r176_fstarts.json`。
 承接：`TXT-阅读宿主结构-补证20.md` §四 未证实 1/3/4/5/6。本轮脚本前缀 `r398c_`，全部放 `/tmp/txtr/`。
 
-> 状态：**第 398 轮 · 进行中（草稿已落盘，逐节 file_edit 追加）**
+> 状态：**第 398 轮 C 支 · 完成**（条目1 闭合 / 条目2 闭合（判据边界钉死，private 仍属强推断）/ 条目3 闭合（排除 352/353）/ 条目4 计数闭合、`isUnique` 运行时消费未证实）
 > 落盘路径 `/var/minis/shared/vreader-re/TXT-阅读宿主结构-补证21.md`
 > 范围：4 条点名条目（1 6 条非 0x42 的 kind=2 记录；2 未命中 P33 集合的 89 个类型；3 353 处 `_swift_dynamicCast` 是否投向 Hashable；4 146/629/628 计数复核 + Anonymous `isUnique` 运行时消费）
 
@@ -13,14 +13,15 @@
 |---|---|---|---|
 | 1 | 6 条非 0x42 的 kind=2 记录（§四-3） | **闭合** | **2 个 0xC2 是真 Anonymous（isGeneric，带 0x18 B 泛型签名，子类型在 +0x20）**：`0x1009dac00`→`DailyMonthStatsView<T: View>`（Struct flags 0xd1）、`0x1009e85f0`→`ObfuscationAlgorithm`（Protocol flags 0x10043）；**4 个 0x02 全是假阳性**（`0x1009dc91c`/`0x1009e1674`/`0x1009e7c7c`/`0x1009e8c58`）= 前一条 0x1C 类型描述符的**第 7 字**（Struct 的 `FieldOffsetVectorOffset=2` / Enum 的 `NumEmptyCases=2`），恰好紧跟一个 Module 描述符 ⇒ `Parent rel32=0` 落到 `+4` 即 Module 起点 |
 | 2 | 未命中 P33 集合的 89 个类型（§四-4） | **闭合（判据边界已钉死）** | 89 = **83 Struct + 6 Enum**，全镜像内各自**名字只出现 1 次**（就是描述符 Name 的 cstring），**无任何 mangled/ObjC 名** ⇒ 可观测不到判别符；镜像内私有判别符**只有 `P33_<32hex>` 一种形态**（103 个不同 hex）⇒ 「不同判别符」不成立；判别符测试在 Class 上 100% 分辨（Anon 组 **50/50 命中** vs 直连 Module 组 **247/247 不命中**）⇒ 89 个的 private 判定只能靠规则（强推断），不是扫描漏 |
-| 3 | 353 处 `_swift_dynamicCast` 是否投向 Hashable（§四-1） | 见 §2.3 | — |
-| 4 | 146/629/628 计数复核 + `isUnique` 运行时消费（§四-5/6） | 见 §2.4 | — |
+| 3 | 353 处 `_swift_dynamicCast` 是否投向 Hashable（§四-1） | **闭合（排除 352/353）** | ABI 是 5 参，目标类型在 **x3**（不是 x2）；353 站全量符号模拟：89 站 bind 元数据（String 46 / Bool 19 / _MergeError 7 / Double 7 / Int 4 / Data 2 / UInt 2 / UInt64 1 / **AnyHashable 1**）、61 站指向 6 个静态元数据（TXTEditError 49 / ArchiveError 5+3 / ZIP64ExtendedInformation 1+1 / EndOfRange 2）、203 站动态。**0 站以 Hashable 协议/存在型/`__SwiftValue` 为目标**；唯一 Hashable 系目标 = `AnyHashable`，**1 站** `0x1004c29d4`（x3=`[0x100b1d080]`=`_$ss11AnyHashableVN`，w4=7，字典桥接语境）⇒ 「倾向死元数据」再加强，残余只剩这 1 站 |
+| 4 | 146/629/628 计数复核 + `isUnique` 运行时消费（§四-5/6） | **计数闭合 / 运行时消费未证实** | 权威分母 `__swift5_types` **1110** 条：直连 Module **620**、Parent=Anonymous **225**（=146+77+2，与补证20 三分严格对账）、其它 265；扫描 629 = 620 + **6 条未登记的良构描述符**（EbookWebRuntime/ReadiumEPUBSearch/LibraryTXTFilter/ReaderBackgroundCropGeometry/AppUpdateService/DER）+ **3 条垃圾假阳性**（清单见 §2.4 B）；628 与 629 差的那 1 条只能在上表 9 条内。Anonymous 引用面：223 个 0x42 记录**各被引用恰 1 次**（221 处在类型描述符 Parent 字段 + 2 处在另一个 Anonymous 的 Parent 字段），fixups 0、代码 adrp+add 0 ⇒ **镜像内零代码直接取用 Anonymous**，`isUnique` 的消费者只能在 libswiftCore（未证实） |
 
 ## 一附、方法
 
 - 只读 `/tmp/txtr/full.asm`、二进制原字节、`/tmp/txtr/r176_fstarts.json`、`r171_fixups.pkl`、`r368_stubmap.json`、`r358_binds.json`；源码只读 `/tmp/irgen_dl/`、`/tmp/rt_dl/`。不改 `进度.md`、不碰 `/tmp/vr-tools`。
 - 地址换算 `fileoff = vaddr - 0x100000000`（Python 算）。反汇编 `python3 /tmp/txtr/r326_dump.py <start> <end>`。
 - 扫描区：`__TEXT.__constg_swiftt`；非泛型类型描述符恰 0x1C B；该版本 ABI 的类型描述符不含 mangled 名。
+- 本轮新增权威分母：`__TEXT.__swift5_types`（`0x100ac5118`，4440 B = 1110 条 rel32，指向类型描述符）与 `__swift5_protos`（`0x100ac9520`，416 B = 104 条）；`swift_dynamicCast` 取**5 参 ABI**（`/tmp/irgen_dl/GenCast.cpp:81-101`，目标类型在 x3）。
 
 ## 二、逐条证据
 
@@ -294,12 +295,43 @@ r171_fixups rev: 以 Anonymous 为目标的槽 = 0
 
 ## 三、更正
 
-（待写）
+| 编号 | 旧口径（出处） | **本轮更正** | 依据 |
+|---|---|---|---|
+| **更正 1** | 补证20 §四-3「6 个非 0x42 的 kind=2：`0xC2` 与 `addGenericSignature()` 相符（未逐条落名）；`0x02` 判为假阳性但**未逐条排除**」 | **闭合到条**：2 个 `0xC2`（`0x1009dac00` / `0x1009e85f0`）是**真 Anonymous+isGeneric**，各带 0x18 B 泛型签名，子类型在 **+0x20**：`DailyMonthStatsView`（Struct flags 0xd1，约束 `T: SwiftUI.View`）与 `ObfuscationAlgorithm`（Protocol flags 0x10043，在 `__swift5_protos` 内）；4 个 `0x02` 全是**前一条 0x1C 描述符的第 7 字**（Struct 的 `FieldOffsetVectorOffset=2` / Enum 的 `NumEmptyCases=2`），并给出逐条前驱描述符与后继 Module 的地址 | §2.1 A-D |
+| **更正 2** | 补证20 §一附 / §2.1 C「**629** 个直连 Module 类型；差 1 个未定位来源；对 0/629 无影响」 | **权威分母给到 `__swift5_types`**：登记在册的直连 Module 类型 **620**（+6 条未登记的良构描述符 = 626 条真实描述符，+3 条垃圾 = 扫描 629）。9 条差集逐条列名（§2.4 B 表）。「0/629」应改述为「**0/620（登记）/ 0/626（含未登记）/ 0/247 个 Class**」 | §2.4 A-B |
+| **更正 3** | 补证20 §2.3 C「残余不确定：镜像有 353 处 `bl _swift_dynamicCast`，libswiftCore 内部在投向 `any Hashable` 会走 `swift_conformsToProtocol`」 | **参数位纠正 + 目标类型已全量反查**：本镜像 `swift_dynamicCast` 是 5 参（`x0 dest / x1 src / **x2 srcMetadata** / **x3 targetMetadata** / x4 flags），补证20 记的「x2 参数」不是目标类型。353 站 x3 分布见 §2.3：**0 站 Hashable、0 站 `__SwiftValue`**，唯一 Hashable 系目标 `AnyHashable` 仅 **1 站**（`0x1004c29d4`）⇒ 残余路径从「353 站」缩到「**1 站**」 | §2.3 A-C |
+| **更正 4** | 补证20 §2.1 C「146 组：57 命中 P33 / 629 组：0 命中（38.9% vs 0%）」 | **分层后才是决定性数字**：Class **50/50 命中**（Anon 组）vs **0/247 命中**（Module 组）；Struct 仅 7/90 命中；Enum 0/6。⇒ P33 判别符只能从 **ObjC 名表**观测（随 Class 出现），89 个未命中就是「无任何 mangled/ObjC 名（名字全镜像只出现 1 次）」的 83 Struct + 6 Enum，**不是换了判别符**（全镜像只有 `P33_` 一种形态） | §2.2 |
+| **更正 5** | 补证20 §2.1 C「144/146… 的 226 全量 0x42：146+77+2+1」 | 与权威表对账成立且在**类型侧**闭合：Parent=Anonymous 的类型 225 = 146（Parent=Module）+ 77（Parent=外层类型）+ 2（Parent=0xC2 匿名）；Anonymous 记录侧 0x42 共 223（146+77），另 2 个 0x42 父为 Anon、1 个父越界仍按补证20 保留 | §2.1 A、§2.4 A |
+| **更正 6** | 补证20 §2.3 D / §四-1 对「353 处 dynamicCast 是残余路径」只作定性描述 | 「353 站的 x2/x3 目标元数据反查」本轮补做并给出**可复算的目标类型清单**（89 bind + 61 常量 + 203 动态）；同时给出 4 个 `swift_getTypeByMangledNameInContext*` stub 的**唯一 1 个调用点**地址与形态（懒元数据访问器包装，体内无 `SH`/`SHAASQ` 字面量） | §2.3 A-C |
 
 ## 四、未证实
 
-（待写）
+1. **`isUnique` 的运行时消费**：镜像内 223 个 `0x42` Anonymous 记录**零代码引用**（4B rel32 各 1 处全在 Parent 字段、2 处在另一个 Anonymous 的 Parent 字段；fixups 0；`adrp+add` 0）。位语义（bit6）与 `AnonymousContextDescriptorFlags` 的读者只能在 libswiftCore（`MetadataLookup` / `swift_getTypeByMangledName*`）；本轮只能闭合「镜像内零引用面」，**消费点未证实**。
+2. **`0x1004c29d4` 的 `AnyHashable` 转换在运行期是否会碰到 `BlockType`**：静态只能定死目标为 `_$ss11AnyHashableVN`、flags=7、位于字典哈希/键桥接语境（`rbit/clz`）；运行期若确实有 `BlockType` 值流经此处，libswiftCore 才可能为 `BlockType` 查 `Hashable` 一致性（进而可能扫 `__swift5_proto` 的 `0x100ac3784 → 0x100981850`）。判据：在 `0x1004c29d4` 下断点 + 看 x26 源元数据是否为 `BlockType`；或对 `0x100981850` 下 watchpoint。
+3. **6 条良构但未登记 `__swift5_types` 的描述符**（`EbookWebRuntime` / `ReadiumEPUBSearch` / `LibraryTXTFilter` / `ReaderBackgroundCropGeometry` / `AppUpdateService` / `DER`）的 IRGen 未登记条件未挖（是「仅内部引用不注册」还是「懒注册」需读 `GenMeta.cpp` 的 `addTypeDescriptor` 触发器）。
+4. **628 vs 629 的那 1 条**：本轮已把 629 的 9 条非表项全部列出（6 良构 + 3 垃圾），旧脚本不可复现 ⇒ 无法指认补证19 当时排掉的是哪一条；对结论无影响。
+5. **libswiftCore 的 `DynamicCast.swift_dynamicCast → AnyHashable` 分支是否调用 `swift_conformsToProtocol`**：本轮 `/tmp/rt_dl` 只有 `Metadata.cpp`/`MetadataLookup.cpp`（无 `DynamicCast.cpp`），只能按上游语义推断。
+6. **89 个类型的 `private/fileprivate` 属性**仍只能由 §2.1 的规则推出（强推断），本镜像内无第二个 access-level 观测面。
 
-## 五、本轮新脚本清单（前缀 `r398c_`）
+## 五、本轮新脚本清单（前缀 `r398c_`，均放 `/tmp/txtr/`）
 
-（待写）
+| 文件 | 说明 | 关键产物 |
+|---|---|---|
+| `/tmp/txtr/r398c_anon6.py` | **条目 1**：`__constg_swiftt` 内在 `(flags&0x1f)==2` 且 `Parent` 解出严格 Module 的位置中筛出 6 条非 0x42 | 6 条地址 + 分类（0xC2 真 Anonymous / 0x02 前驱描述符尾字） |
+| `/tmp/txtr/r398c_types.py` | **条目 2/4 权威分母**：`__swift5_types` 1110 条全解 + 与扫描集合做差集 + `__swift5_protos` 104 条 | 620 / 225 / 265 三分；`T - 扫描合集`=265；kind 与 flags 分布 |
+| `/tmp/txtr/r398c_p33miss.py` | **条目 2**：146 组内 57 命中 / 89 未命中；对 89 个逐个搜全镜像字形出处并分类是否带判别符 | 89 全 = 「仅描述符名出现 1 次」；分层统计 Class 50/50 命中 vs 0/247 |
+| `/tmp/txtr/r398c_cast.py` | **条目 3**：353 处 `bl 0x100976dcc` 的 x3 前向符号模拟（`full.asm` 2,477,266 行、`r176_fstarts` 限界、`r171_fixups`/`r358_binds`/`r368_stubmap` 查名） | `/tmp/txtr/r398c_cast.json`（353 条逐站 x3/x4/det）；89 bind + 61 常量 + 203 动态；AnyHashable 1 站 |
+| `/tmp/txtr/r398c_cnt.py` | **条目 4**：689 类型计数差集 + 223 Anonymous 的引用面（rel32 全扫 / fixups rev / 代码 `adrp+add` 合成） | 9 条差集清单；223 记录各 1 处引用（221+2）；fixups 0、代码 0 |
+
+复现命令：
+
+```bash
+cd /tmp/txtr
+python3 r398c_anon6.py                 # 条目1：6 条非 0x42 记录
+python3 r398c_types.py                 # 条目2/4：__swift5_types 1110 条 → 620/225/265
+python3 r398c_p33miss.py               # 条目2：57 命中 / 89 未命中 + 判别符出处
+python3 r398c_cast.py                  # 条目3：353 站 x3 反查（约 4 分钟，产出 r398c_cast.json）
+python3 r398c_cnt.py                   # 条目4：计数差集 + Anonymous 引用面
+```
+
+（报告完 · 第 398 轮 C 支 · 补证21）
