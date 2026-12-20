@@ -408,7 +408,26 @@ completion-fn 候选总数: 243（去重 236）
 rebase slots -> []     rel32 refs -> []
 ```
 
-即 `0x1004f4c30` 既不挂在 `__swift5_types` 任何描述符的补全函数槽上，也没有任何数据指针/相对指针指向它（可能经 `__swift5_reflstr`/`__swift5_fieldmd` 之外的机制，或它本身是被另一个函数直接 `bl` 的 helper）。其宿主结构体名列为**未证实**（见 §四）。
+即 `0x1004f4c30` 既不挂在 `__swift5_types` 任何描述符的补全函数槽上，也没有任何数据指针/相对指针指向它。
+
+**补查：它是被两个 `b` 尾跳 thunk 共用的 helper**（`full.asm:1294343` / `:1295122`，逐字）：
+
+```
+1004f3fec: adrp x8, 0x100b1c000
+1004f3ff0: ldr  x8, [x8, #0x528]        ; GOT 0x100b1c528 → 某个类型元数据指针
+1004f3ff4: adrp x3, 0x100995000
+1004f3ff8: add  x3, x3, #0xec8          ; x3 = 0x100995ec8（24B TypeLayout 常量）
+1004f3ffc: add  x4, x8, #0x40           ; x4 = md[-8]+0x40 = 该类型的 TypeLayout
+1004f4000: b    0x1004f4c30             ; → fieldTypes = [layout(@0x13f), 0x100995ec8, layout(GOT), 0x100995f18]
+
+1004f4c1c: ldr  x8, [x8, #0x528]        ; 同一个 GOT 槽
+1004f4c20: adrp x4, 0x100995000
+1004f4c24: add  x4, x4, #0xf48          ; x4 = 0x100995f48
+1004f4c28: add  x3, x8, #0x40
+1004f4c2c: b    0x1004f4c30             ; → fieldTypes = [layout(@0x13f), layout(GOT), 0x100995f48, 0x100995f18]
+```
+
+⇒ `0x1004f4c30` 是两个 **4 字段结构体/特化实例**共用的「带两个 resilient 字段布局入参」的补全 helper：两者都把 `0x100995f18` 放在 `fieldTypes[3]`（第 4 个存储属性），只是 x3/x4 两个布局的次序对调。两个 thunk 自身也未出现在 `__swift5_types` 的补全函数槽里（`desc+0x24`/class `desc+0x34`/泛型 `pattern+4` 三路扫描 0 命中；14 个泛型 struct/enum 的 `pattern+4` 值分别为 0x100988ec4 / 0x1002f8e44 / 0x10031f890 / 0x10098d41c / 0x100400cb8 / 0x10045e100 / 0x100995fac / 0x10055339c / 0x1005bc070 / 0x10099f2bc / 0x1008afb48 / 0x100921900 / 0x10092209c / 0x10093a9f0）。其宿主结构体名仍列**未证实**（见 §四-1）。
 
 ---
 
@@ -472,7 +491,7 @@ arg struct 0x1009d82b8 EPUBCanvasSnapshot flags=0x51 NumFields=2 FOVOff=2
 
 ## 四、未证实 / 待验证
 
-1. **`0x1004f4c30` 的宿主 struct**：描述符扫描 0 命中、rebase/rel32 全扫 0 命中；已知它做 `swift_initStructMetadata(md, 0x100, 4, [layout(md@0x13f), x3, x4, 0x100995f18], md+0x10)`。下一步：在 `full.asm` 里反查 `bl 0x1004f4c30`，或读 `0x1004bdc00`（`w0=0x13f` 的元数据访问器）定位第 0 个字段类型，从而定名。
+1. **`0x1004f4c30` 的宿主 struct**：描述符扫描 0 命中、rebase/rel32 全扫 0 命中；已定位它是 `0x1004f4000` / `0x1004f4c2c` 两个尾跳 thunk 的共用 helper（见 §2.3(c) 补查），两者 x3/x4 = {`0x100995ec8`, `layout(GOT 0x100b1c528)`} 与 {`layout(GOT 0x100b1c528)`, `0x100995f48`}。下一步：用 `r358_binds.json` 解 `0x100b1c528` 的绑定符号 + `r384b_fov/r375_fd` 解 `0x100994ec8`(=`0x100995ec8`)/`0x100995f48` 两条 24 B 记录，并读元数据访问器 `0x1004bdc00`（`w0=0x13f`）定位 `fieldTypes[0]` 类型，即可定名两个宿主 struct。
 2. **`protocolRequiresWitnessTable(protocol)` 的判定细节**：函数体在 `SIL/TypeLowering`（未下载），因此「kind 0 恒占槽」只在**本镜像 15/15 实测**层面成立（全部 `key=1`），并非源码层面的普适结论。
 3. **两条记录的具体类型**：`0x100995f18`（size 0x10 / flags 0x02210007 / xi 0x7ffffffe）与 `0x1009a3af0`（size 8 / flags 0x00210007 / xi 0x7ffffffe）只判到「与 `Optional<...>` 同族」。下一步：解 `0x1009ddd50`（`Role`）与 `0x1009e8ad4`（`ReadiumWebPubParserError`）的 FieldDescriptor 载荷类型串，以及 `0x1004f4c30` 宿主 struct 的第 4 字段类型串。
 4. **条目 4 已在 §2.4 闭合**（`SwiftUI.State<Optional<EPUBCanvasSnapshot>>`）；遗留的只是 `EPUBCanvasSnapshot` 的 VWT（size/stride）未取，不影响本条目结论。
