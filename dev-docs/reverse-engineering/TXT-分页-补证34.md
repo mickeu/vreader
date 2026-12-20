@@ -15,7 +15,7 @@
 | 点名项 | 本轮结论 |
 |---|---|
 | 1 `onChange(of:)` 观察值字段（补证33 §四-1） | **闭合**：观察值 V = **`BookTextSearchView.initialQueryID : Foundation.UUID`**（字段 #5）。三条独立实据：① `[x29,#-0xf8]` 的**唯一**写点 = `0x1002ade98 stp x8, x0, [x29, #-0x100]`（写 x0 = 函数体尾 `bl 0x1000260c8(0x100b78748, 0x100987b98)` 解得 = **body 返回类型（那个巨型 `some View`）的元数据**）⇒ **x4 = 返回类型元数据，不是观察值**；② `0x1002ae7a0 mov x0,#0; bl 0x100972824` → GOT `0x100b19730` = `_$s10Foundation4UUIDVMa` ⇒ **x5 = UUID 元数据**；`0x1002ae818..82c` 取 GOT `0x100b19750` = `_$s10Foundation4UUIDVSQAAMc`（UUID: Equatable 一致性描述符）+ x1 = UUID.Ma ⇒ `0x100026200` 得 **x7 = UUID: Equatable 见证表**；③ `0x1002ae83c add x0, x23, x28`，x23 = **self（BookTextSearchView 值）**、x28 = `0x1002ae74c ldrsw x28, [md,#0x24]` = FOV 下标 **5**（FOV 基址 md+0x10，见 §2-1(e) 校准）⇒ x0 = **&self.initialQueryID**。（§2-1） |
-| 2 `0x1002b6b54` 第三调用者语义（补证33 §四-3） | 见 §2-2 |
+| 2 `0x1002b6b54` 第三调用者语义（补证33 §四-3） | **闭合**：= **`.onSubmit(of: .text)` 键盘 return / 搜索键动作**。链：`0x1002b6b54` 读 `_inputDraft`（FOV idx 10）→ @Observable 属性内联（`0x1002b6bf0 bl 0x100972b48` = `ObservationRegistrar.access`）取 `draft.text` → `0x1002b6c10..c20 mov w2,#0x1` → `bl 0x1002b5c40(query, markSubmitted:true, self)`；唯一上游 `0x1002c6308 bl`（跳板 `0x1002c62e4`，从闭包盒 x20 重算 self）← `0x1002c65c4 b`（fstart）← fn `0x1002b4660`（搜索输入框构造器）`0x1002b5298/9c adrp+add #0x5c4` + `0x1002b526c bl 0x100973190`（`SubmitTriggers.text`）+ `0x1002b52d0 bl 0x100973f70`（`View.onSubmit(of:_:)`）。**不是提交按钮**：同函数里的 Button（`0x1002b54a0 bl 0x10097412c` = `Button(action:label:)`，action = `0x1002c65c8` → `0x1002b60bc`）把 `draft.text` 置空 + `0x1002b58bc(self,"")`，是**清空按钮**。（§2-2） |
 | 3 `_AppearanceActionModifier` 两字段次序（补证33 §四-2） | 见 §2-3 |
 | 4 `0x1002b5c40` State 读写全表 + View 归属 | 见 §2-4 |
 
@@ -158,7 +158,24 @@ $ python3 r391b_slot.py 1002ada84 -0xf8 -0x100 -0xf0
 
 **结论（闭合）**：`0x1002b6b54` 不是提交按钮，**是键盘 return / 搜索键**：`TextField` 上挂的 `.onSubmit(of: .text) { applyQuery(draft.text, markSubmitted: true) }`。三条证据链：FOV 10 读 `_inputDraft`（@Observable 属性内联 `ObservationRegistrar.access`）→ `markSubmitted = true`（`mov w2,#0x1`）→ 唯一上游是 `View.onSubmit(of: SubmitTriggers.text, …)`（`0x1002b52d0 bl 0x100973f70`）。
 
-**旁支（未证实，见 §四-2）**：同页另有一枚**二参闭包** `0x1002c6574`（物化点 `0x1002b5010/5014`，`stp x8, x20, [x29, #-0xf8]` 存 {fn, ctx}），其体为 `bl 0x1002b58bc(x0,x1)` → `1002c65c4` → 尾调 `0x1002c62e4`（同样走到 `0x1002b6b54`，也带 `markSubmitted = true`）。它的消费点未追完。
+**旁支（部分闭合，见 §四-2）**：同页另有一枚**二参闭包** `0x1002c6574`（物化点 `0x1002b5010/5014`，`stp x8, x20, [x29, #-0xf8]` 存 {fn, ctx}），其体为 `bl 0x1002b58bc(x0,x1)` → `1002c65c4` → 尾调 `0x1002c62e4`（同样走到 `0x1002b6b54`，也带 `markSubmitted = true`）。**x0/x1 = 两字（16 B）值 ⇒ 形参是 `String`**（`0x1002b58bc` 序言 `1002b58dc mov x19,x20`（self）/`1002b58e0 mov x20,x1`/`1002b58e4 mov x21,x0` ⇒ (String, self)）⇒ 这枚闭包是「**文本被改写时**」的回调（String 走 x0/x1），疑为 `Binding(get:set:)` 的 setter 或 `TextField` 的 onEditingChanged 形；**它的消费点仍未定**（值被逐级拷进 `[x29,#-0x90]` / `[x29,#-0x70]` 的大结构，见 §四-2）。
+
+**（e）对照：本函数里的「按钮」不是提交键**（同一 fn `0x1002b4660` 内）
+
+| 地址 | 指令原文 | 解释 |
+|---|---|---|
+| `1002b5478..547c` | `adrp x0,0x1002c6000` / `add x0,x0,#0x5c8` | **Button action 闭包 = `0x1002c65c8`** |
+| `1002b5480..5484` | `adrp x2,0x1002c6000` / `add x2,x2,#0x5dc` | label 闭包 = `0x1002c65dc`（`1002c65dc ldr x0,[x20,#0x10]; b 0x1002b6140`） |
+| `1002b54a0` | `bl 0x10097412c` | `_$s7SwiftUI6ButtonV6action5labelACyxGyyc_xyXEtcfC` = **`Button(action:label:)`**（随后 `1002b54b4 bl 0x100973274` = `PlainButtonStyle()` + `buttonStyle`） |
+| `1002c65c8..65d8` | `adrp x0,0x1002ac000; add x0,#0xb1c` / `adrp x1,0x1002b6000; add x1,#0xbc` / `b 0x1000c0bfc` | 通用跳板（补证33 §2-1(c)）⇒ 尾调 **`0x1002b60bc`** |
+| `1002b60d8..6104` | `ldrsw x8,[x0,#0x38]` / `bl 0x1009740e4` | 读 `_inputDraft`（FOV idx 10）→ draft 对象 |
+| `1002b610c..6114` | `mov x0,#0x0` / `mov x1,#-0x2000000000000000` / `bl 0x10029ee74` | 用**空内联串 `""`** 调 draft 的 `text` setter ⇒ **清空输入框** |
+| `1002b6120..612c` | `mov x0,#0x0` / `mov x1,#-0x2000000000000000` / `bl 0x1002b58bc` | 再以 `""` 调 `0x1002b58bc(self, "")`（与上表二参闭包同一函数）⇒ **清空检索/重置** |
+
+⇒ **提交键 = `0x1002b6b54`（`.onSubmit(of: .text)`）；本视图里的 Button = 「清空」按钮（`0x1002b60bc`，把 draft.text 置空 + 调 `0x1002b58bc(self,"")`）**。二者路径不同，互不混淆。
+
+**（f）`0x1002b58bc`（`0x1002b58bc..0x1002b5c40`，900 B）是 `0x1002b5c40` 的同族兄弟**：`r369_blprof` 显示它同样走 `CharacterSet.whitespacesAndNewlines` → `trimmingCharacters(in:)`、**7 个 `State.wrappedValue.getter` + 6 个 `State.wrappedValue.setter`**、`Task.cancel()`(0x1002b5a74)；签名同型 `(query: String, self)`。它被「清空按钮」以 `""` 调用、被“文本改写”二参闭包以新文本调用 ⇒ 语义 = **「按给定文本更新草稿/查询状态并重置检索」**（细节未逐站点展开，见 §四-4）。
+
 
 ### 2-3 点名项 3：`_AppearanceActionModifier` 两字段次序（强推断，字段名对应未证实）
 
@@ -257,9 +274,9 @@ func applyQuery(_ query: String, markSubmitted: Bool) {       // 0x1002b5c40
 ## 四、未证实
 
 1. **`_AppearanceActionModifier` 字段的 SwiftUI 内部字面命名**（appear/disappear）：SwiftUI swiftinterface 拉不到（HTTP 404），镜像里只有 `Mn`/`N`/`WP` 三个符号、无带标签 init ⇒ 只能证明「字段 0 装出现闭包、字段 1 装消失闭包」（强推断，§2-3(c)(d)），不能证明字段名字面是 `appear`/`disappear`。
-2. **二参闭包 `0x1002c6574` 的消费点**：物化点 `0x1002b5010/5014`（`stp x8, x20, [x29, #-0xf8]`，与 `sturb w9,[x29,#-0x100]`、`stp x22,x19,[x29,#-0xe8]`、`stur x0,[x29,#-0xd8]` 一同构造成一个更大的值），其体 = `bl 0x1002b58bc(x0,x1)` → `1002c65c4` → `0x1002c62e4` → `0x1002b6b54`（同样 `markSubmitted=true`）。读点 `0x1002b50c4 ldp q0,q1,[x29,#-0x100]` 之后的消费者（疑似 `TextField` 的 onCommit/EditingChanged 一类二参回调）未读完 ⇒ **待验证**。
+2. **二参闭包 `0x1002c6574` 究竟喂给哪个 SwiftUI 形参**：本轮已定 = 形参是 **String（两字，x0/x1）**、体 = `0x1002b58bc(newText, self)` 再尾调 `0x1002c62e4` → `0x1002b6b54`（`markSubmitted = true`）；物化点 `0x1002b5010/5014`（与 `sturb w9,[x29,#-0x100]`、`stp x22,x19,[x29,#-0xe8]`、`stur x0,[x29,#-0xd8]` 同属一个约 40 B 的栈上值，随后 `0x1002b50c4 ldp q0,q1,[x29,#-0x100]` 拷进 `[x29,#-0x90]` / `[x29,#-0x70]`）。**未定** = 这个 40 B 值最终传给哪个 API（候选：`Binding(get:set:)` 的 setter / `TextField` 的 `onEditingChanged` 或 `onCommit` 累加器）。判据：只需在 fn `0x1002b4660` 内追 `[x29,#-0x90]` 之后的大结构到第一个 `bl` 的形参名（`r369_blprof` 里该函数未出现 `TextField` 符号，故要看 `[?? 0x1002b4c60]`/`[?? 0x1002b4c7c]` 这两处被 blprof 误打的目的地）。
 3. **本次 `onChange` 调用里 `self` 的寄存器位**（推测与 sret 缓冲合一，见 §2-1 末尾）。不影响字段结论。
-4. **fn `0x1002b58bc` 的语义**未读（它是 `0x1002b4660` 的下一 fstart，被 `0x1002c6574` 调用）。
+4. **fn `0x1002b58bc`（`0x1002b58bc..0x1002b5c40`，900 B）的逐站点 State 表未展开**：已定签名为 `(query: String, self)`、与 `0x1002b5c40` 同族（`trimmingCharacters` + 7 读 / 6 写 State + 1 次 `Task.cancel()` @`0x1002b5a74`），被「清空按钮」以 `""` 调用、被二参闭包 `0x1002c6574` 以新文本调用 ⇒ 语义 = 「按给定文本更新草稿/查询状态并重置检索」。未做的是它的 13 个 State 站点逐条对应字段（用 `r380b_states.py` 对 `r326_dump.py 1002b58bc 1002b5c40` 的输出跑一遍即可补齐）。
 
 ## 五、脚本清单（本轮新增，前缀 `r391b_`，均在 `/tmp/txtr/`）
 
