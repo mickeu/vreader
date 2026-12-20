@@ -27,7 +27,11 @@
 | **2. `0x10018a6a4` slot 0x00 链路复核** | **闭合，且更正措辞**：slot 0x00 是**唯一**调用 `0x10019c810` 的槽（全函数仅 `0x10018a72c` 一个站点），参数 = `("跟随系统", "System Default", "")`；产物**不是固定的双语字面量**，而是**随当前界面语言变化的本地化文案**：zh-Hans → 返回 `跟随系统`；其它语言 → `xx.lproj/Localizable` 里的 `System Default` 键（缺表回退 `System Default`） | **闭合**（1 个槽 + 1 个站点） |
 | **3. §四-1 / §四-4 一行判定** | §四-1（`Foundation.UUID`/`Date` 的 VWT size/stride/flags）= **外部 resilient ABI，lldb 域，不深挖**（本轮未碰，结论不变）；§四-4（`0x1000083b0` 设备路径样本）= **已静态闭合，可选旁证，不做** | 一行判定已完成 |
 
-**关键数字**：`0x10019c810` 全 App 调用点 **465 = 451 `bl` + 14 尾调 `b`**，分布在 **301 个所属函数**；其中 **462 个站点第三参 = 空串**（`mov x4,#0; mov x5,#0` 或等价零值），**仅 3 个站点给出非空第三参**（`0x10013a53c/0x10013a580/0x10013a5c4`，全部在函数 `0x10013a4b4` 内，尾调，第三参 = `tab.Library` / `tab.Records` / `tab.Settings`）。**没有任何站点传 nil / 可选值 / 变参**。
+**关键数字**：`0x10019c810` 全 App 调用点 **465 = 451 `bl` + 14 尾调 `b`**，分布在 **301 个所属函数**；其中 **461 个站点第三参 = 空串**（`mov x4,#0; mov x5,#0` 或等价零值），**仅 4 个站点给出非空第三参**，且 4 个都是**显式查表键**：
+- `0x10013a53c` / `0x10013a580` / `0x10013a5c4`（同属 `0x10013a4b4`，三条尾调 `b`）：`tab.Library` / `tab.Records` / `tab.Settings`；
+- `0x100339a80`（属 `0x100339a0c`，`bl`）：`privacy.localData`（17 B，数据在 `0x1009be3b0`），配套 a = 212 字符中文隐私文案（`0x1009be1e0`）、b = 231 字符英文对照（`0x1009be2a0` 起，含 `"Imported TXT, EPUB, PDF, and …"`）。
+
+**没有任何站点传 nil / 可选值 / 变参**。
 
 ---
 
@@ -62,195 +66,195 @@
 #### (b) 全函数指令（annotated，189 条，逐行）
 
 ```
-10019c810  sub      sp, sp, #0x80                                       
-10019c814  stp      x28, x27, [sp, #0x20]                               
-10019c818  stp      x26, x25, [sp, #0x30]                               
-10019c81c  stp      x24, x23, [sp, #0x40]                               
-10019c820  stp      x22, x21, [sp, #0x50]                               
-10019c824  stp      x20, x19, [sp, #0x60]                               
-10019c828  stp      x29, x30, [sp, #0x70]                               
-10019c82c  add      x29, sp, #0x70                                      
-10019c830  stp      x4, x5, [sp]                                        
-10019c834  str      x3, [sp, #0x10]                                     
-10019c838  mov      x19, x2                                             
-10019c83c  mov      x25, x1                                             
-10019c840  mov      x24, x0                                             
-10019c844  adrp     x8, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>   
-10019c848  ldr      x8, [x8, #0x930]                                    
-10019c84c  cmn      x8, #0x1                                            
-10019c850  b.ne     0x10019cad8 <__text+0x198ad8>                       
-10019c854  mov      x27, #0x687a            ; =26746                    
-10019c858  movk     x27, #0x482d, lsl #16                               
-10019c85c  movk     x27, #0x6e61, lsl #32                               
-10019c860  movk     x27, #0x73, lsl #48                                 
-10019c864  adrp     x8, 0x100bd8000 <_xmlXPathRegisterNs+0x100bd8000>   
-10019c868  ldr      x23, [x8, #0xc48]                                   
-10019c86c  adrp     x0, 0x10097f000 <_xmlXPathRegisterNs+0x10097f000>   
-10019c870  add      x0, x0, #0xda8                                      
-10019c874  bl       0x100976e98 <_xmlXPathRegisterNs+0x100976e98>          ; _swift_getKeyPath
-10019c878  mov      x26, x0                                             
-10019c87c  adrp     x8, 0x100b72000 <_xmlXPathRegisterNs+0x100b72000>   
-10019c880  ldr      x22, [x8, #0xa78]                                   
-10019c884  str      x23, [sp, #0x18]                                    
-10019c888  adrp     x0, 0x100b7f000 <_xmlXPathRegisterNs+0x100b7f000>   
-10019c88c  add      x0, x0, #0x1a0                                      
-10019c890  adrp     x1, 0x10018b000 <__text+0x187000>                   
-10019c894  add      x1, x1, #0xaf4                                      
-10019c898  adrp     x2, 0x10097f000 <_xmlXPathRegisterNs+0x10097f000>   
-10019c89c  add      x2, x2, #0xd88                                      
-10019c8a0  bl       0x100026200 <__text+0x22200>                           ; (local/other) 0x100026200
-10019c8a4  mov      x28, x0                                             
-10019c8a8  add      x0, sp, #0x18                                       
-10019c8ac  add      x20, x23, x22                                       
-10019c8b0  mov      x1, x26                                             
-10019c8b4  mov      x2, x28                                             
-10019c8b8  bl       0x100972b48 <_xmlXPathRegisterNs+0x100972b48>          ; _$s11Observation0A9RegistrarV6access_7keyPathyx_s03KeyE0Cyxq_GtAA10ObservableRzr0_lF
-10019c8bc  mov      x0, x26                                             
-10019c8c0  bl       0x100977030 <_xmlXPathRegisterNs+0x100977030>          ; _swift_release
-10019c8c4  ldrb     w26, [x23, #0x10]                                   
-10019c8c8  adrp     x0, 0x10097f000 <_xmlXPathRegisterNs+0x10097f000>   
-10019c8cc  add      x0, x0, #0xdd0                                      
-10019c8d0  bl       0x100976e98 <_xmlXPathRegisterNs+0x100976e98>          ; _swift_getKeyPath
-10019c8d4  mov      x21, x0                                             
-10019c8d8  str      x23, [sp, #0x18]                                    
-10019c8dc  add      x0, sp, #0x18                                       
-10019c8e0  add      x20, x23, x22                                       
-10019c8e4  mov      x1, x21                                             
-10019c8e8  mov      x2, x28                                             
-10019c8ec  bl       0x100972b48 <_xmlXPathRegisterNs+0x100972b48>          ; _$s11Observation0A9RegistrarV6access_7keyPathyx_s03KeyE0Cyxq_GtAA10ObservableRzr0_lF
-10019c8f0  mov      x0, x21                                             
-10019c8f4  bl       0x100977030 <_xmlXPathRegisterNs+0x100977030>          ; _swift_release
-10019c8f8  ldr      x21, [x23, #0x18]                                   
-10019c8fc  mov      x0, x21                                             
-10019c900  bl       0x100976d18 <_xmlXPathRegisterNs+0x100976d18>          ; _swift_bridgeObjectRetain
-10019c904  mov      x1, x26                                             
-10019c908  bl       0x10018aafc <__text+0x186afc>                          ; (local/other) 0x10018aafc
-10019c90c  mov      x20, x0                                             
-10019c910  mov      x26, x1                                             
-10019c914  mov      x0, x21                                             
-10019c918  bl       0x100976d00 <_xmlXPathRegisterNs+0x100976d00>          ; _swift_bridgeObjectRelease
-10019c91c  cmp      x20, x27                                            
-10019c920  mov      x8, #-0x1900000000000000 ; =-1801439850948198400    
-10019c924  ccmp     x26, x8, #0x0, eq                                   
-10019c928  b.eq     0x10019c948 <__text+0x198948>                       
-10019c92c  mov      x0, x20                                             
-10019c930  mov      x1, x26                                             
-10019c934  mov      x2, x27                                             
-10019c938  mov      x3, #-0x1900000000000000 ; =-1801439850948198400    
-10019c93c  mov      w4, #0x0                ; =0                        
-10019c940  bl       0x100975ea8 <_xmlXPathRegisterNs+0x100975ea8>          ; _$ss27_stringCompareWithSmolCheck__9expectingSbs11_StringGutsV_ADs01_G16ComparisonResultOtF
-10019c944  tbz      w0, #0x0, 0x10019c980 <__text+0x198980>             
-10019c948  mov      x0, x25                                             
-10019c94c  bl       0x100976d18 <_xmlXPathRegisterNs+0x100976d18>          ; _swift_bridgeObjectRetain
-10019c950  mov      x0, x26                                             
-10019c954  bl       0x100976d00 <_xmlXPathRegisterNs+0x100976d00>          ; _swift_bridgeObjectRelease
-10019c958  mov      x0, x24                                             
-10019c95c  mov      x1, x25                                             
-10019c960  ldp      x29, x30, [sp, #0x70]                               
-10019c964  ldp      x20, x19, [sp, #0x60]                               
-10019c968  ldp      x22, x21, [sp, #0x50]                               
-10019c96c  ldp      x24, x23, [sp, #0x40]                               
-10019c970  ldp      x26, x25, [sp, #0x30]                               
-10019c974  ldp      x28, x27, [sp, #0x20]                               
-10019c978  add      sp, sp, #0x80                                       
-10019c980  adrp     x8, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>   
-10019c984  ldr      x8, [x8, #0x938]                                    
-10019c988  cmn      x8, #0x1                                            
-10019c98c  b.ne     0x10019caf0 <__text+0x198af0>                       
-10019c990  adrp     x8, 0x100b72000 <_xmlXPathRegisterNs+0x100b72000>   
-10019c994  ldr      x24, [x8, #0xa70]                                   
-10019c998  ldr      x8, [x24, #0x10]                                    
-10019c99c  ldr      x25, [sp, #0x10]                                    
-10019c9a0  cbz      x8, 0x10019cab0 <__text+0x198ab0>                   
-10019c9a4  mov      x0, x24                                             
-10019c9a8  bl       0x100976d18 <_xmlXPathRegisterNs+0x100976d18>          ; _swift_bridgeObjectRetain
-10019c9ac  adrp     x2, 0x100b1c000 <_xmlXPathRegisterNs+0x100b1c000>   
-10019c9b0  ldr      x2, [x2, #0x7d0]                                    
-10019c9b4  adrp     x3, 0x100018000 <__text+0x14000>                    
-10019c9b8  add      x3, x3, #0xe88                                      
-10019c9bc  mov      x0, x20                                             
-10019c9c0  mov      x1, x26                                             
-10019c9c4  mov      x20, x24                                            
-10019c9c8  bl       0x10018c6c0 <__text+0x1886c0>                          ; (local/other) 0x10018c6c0
-10019c9cc  tbz      w1, #0x0, 0x10019cab8 <__text+0x198ab8>             
-10019c9d0  ldr      x8, [x24, #0x38]                                    
-10019c9d4  ldr      x8, [x8, x0, lsl #3]                                
-10019c9d8  bl       0x100976b2c <_xmlXPathRegisterNs+0x100976b2c>          ; _objc_retain_x8
-10019c9dc  mov      x20, x0                                             
-10019c9e0  mov      x0, x26                                             
-10019c9e4  bl       0x100976d00 <_xmlXPathRegisterNs+0x100976d00>          ; _swift_bridgeObjectRelease
-10019c9e8  mov      x0, x24                                             
-10019c9ec  bl       0x100976d00 <_xmlXPathRegisterNs+0x100976d00>          ; _swift_bridgeObjectRelease
-10019c9f0  ldp      x22, x21, [sp]                                      
-10019c9f4  mov      x24, x21                                            
-10019c9f8  cbnz     x21, 0x10019ca0c <__text+0x198a0c>                  
-10019c9fc  mov      x0, x25                                             
-10019ca00  bl       0x100976d18 <_xmlXPathRegisterNs+0x100976d18>          ; _swift_bridgeObjectRetain
-10019ca04  mov      x22, x19                                            
-10019ca08  mov      x24, x25                                            
-10019ca0c  mov      x0, x21                                             
-10019ca10  bl       0x100976d18 <_xmlXPathRegisterNs+0x100976d18>          ; _swift_bridgeObjectRetain
-10019ca14  mov      x0, x22                                             
-10019ca18  mov      x1, x24                                             
-10019ca1c  bl       0x100974948 <_xmlXPathRegisterNs+0x100974948>          ; _$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF
-10019ca20  mov      x21, x0                                             
-10019ca24  mov      x0, x24                                             
-10019ca28  bl       0x100976d00 <_xmlXPathRegisterNs+0x100976d00>          ; _swift_bridgeObjectRelease
-10019ca2c  mov      x0, x19                                             
-10019ca30  mov      x1, x25                                             
-10019ca34  bl       0x100974948 <_xmlXPathRegisterNs+0x100974948>          ; _$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF
-10019ca38  mov      x19, x0                                             
-10019ca3c  mov      x0, #0x6f4c             ; =28492                    
-10019ca40  movk     x0, #0x6163, lsl #16                                
-10019ca44  movk     x0, #0x696c, lsl #32                                
-10019ca48  movk     x0, #0x617a, lsl #48                                
-10019ca4c  mov      x1, #0x6c62             ; =27746                    
-10019ca50  movk     x1, #0x65, lsl #16                                  
-10019ca54  movk     x1, #0xeb00, lsl #48                                
-10019ca58  bl       0x100974948 <_xmlXPathRegisterNs+0x100974948>          ; _$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF
-10019ca5c  mov      x22, x0                                             
-10019ca60  adrp     x8, 0x100b64000 <_xmlXPathRegisterNs+0x100b64000>   
-10019ca64  ldr      x1, [x8, #0xee8]                                    
-10019ca68  mov      x0, x20                                             
-10019ca6c  mov      x2, x21                                             
-10019ca70  mov      x3, x19                                             
-10019ca74  mov      x4, x22                                             
-10019ca78  bl       0x100976964 <_xmlXPathRegisterNs+0x100976964>          ; _objc_msgSend
-10019ca7c  mov      x29, x29                                            
-10019ca80  bl       0x100976a54 <_xmlXPathRegisterNs+0x100976a54>          ; _objc_retainAutoreleasedReturnValue
-10019ca84  mov      x23, x0                                             
-10019ca88  bl       0x1009769b8 <_xmlXPathRegisterNs+0x1009769b8>          ; _objc_release_x20
-10019ca8c  bl       0x1009769c4 <_xmlXPathRegisterNs+0x1009769c4>          ; _objc_release_x21
-10019ca90  bl       0x1009769a0 <_xmlXPathRegisterNs+0x1009769a0>          ; _objc_release_x19
-10019ca94  bl       0x1009769d0 <_xmlXPathRegisterNs+0x1009769d0>          ; _objc_release_x22
-10019ca98  mov      x0, x23                                             
-10019ca9c  bl       0x10097496c <_xmlXPathRegisterNs+0x10097496c>          ; _$sSS10FoundationE36_unconditionallyBridgeFromObjectiveCySSSo8NSStringCSgFZ
-10019caa0  mov      x24, x0                                             
-10019caa4  mov      x25, x1                                             
-10019caa8  bl       0x1009769dc <_xmlXPathRegisterNs+0x1009769dc>          ; _objc_release_x23
-10019caac  b        0x10019c958 <__text+0x198958>                       
-10019cab0  mov      x0, x26                                             
-10019cab4  b        0x10019cac4 <__text+0x198ac4>                       
-10019cab8  mov      x0, x26                                             
-10019cabc  bl       0x100976d00 <_xmlXPathRegisterNs+0x100976d00>          ; _swift_bridgeObjectRelease
-10019cac0  mov      x0, x24                                             
-10019cac4  bl       0x100976d00 <_xmlXPathRegisterNs+0x100976d00>          ; _swift_bridgeObjectRelease
-10019cac8  mov      x0, x25                                             
-10019cacc  bl       0x100976d18 <_xmlXPathRegisterNs+0x100976d18>          ; _swift_bridgeObjectRetain
-10019cad0  mov      x24, x19                                            
-10019cad4  b        0x10019c958 <__text+0x198958>                       
-10019cad8  adrp     x0, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>   
-10019cadc  add      x0, x0, #0x930                                      
-10019cae0  adrp     x1, 0x10018b000 <__text+0x187000>                   
-10019cae4  add      x1, x1, #0xf4                                       
-10019cae8  bl       0x100977018 <_xmlXPathRegisterNs+0x100977018>          ; _swift_once
-10019caec  b        0x10019c854 <__text+0x198854>                       
-10019caf0  adrp     x0, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>   
-10019caf4  add      x0, x0, #0x938                                      
-10019caf8  adrp     x1, 0x10018b000 <__text+0x187000>                   
-10019cafc  add      x1, x1, #0xd98                                      
-10019cb00  bl       0x100977018 <_xmlXPathRegisterNs+0x100977018>          ; _swift_once
-10019cb04  b        0x10019c990 <__text+0x198990>                       
+10019c810 sub sp, sp, #0x80
+10019c814 stp x28, x27, [sp, #0x20]
+10019c818 stp x26, x25, [sp, #0x30]
+10019c81c stp x24, x23, [sp, #0x40]
+10019c820 stp x22, x21, [sp, #0x50]
+10019c824 stp x20, x19, [sp, #0x60]
+10019c828 stp x29, x30, [sp, #0x70]
+10019c82c add x29, sp, #0x70
+10019c830 stp x4, x5, [sp]
+10019c834 str x3, [sp, #0x10]
+10019c838 mov x19, x2
+10019c83c mov x25, x1
+10019c840 mov x24, x0
+10019c844 adrp x8, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>
+10019c848 ldr x8, [x8, #0x930]
+10019c84c cmn x8, #0x1
+10019c850 b.ne 0x10019cad8 <__text+0x198ad8>
+10019c854 mov x27, #0x687a ; =26746
+10019c858 movk x27, #0x482d, lsl #16
+10019c85c movk x27, #0x6e61, lsl #32
+10019c860 movk x27, #0x73, lsl #48
+10019c864 adrp x8, 0x100bd8000 <_xmlXPathRegisterNs+0x100bd8000>
+10019c868 ldr x23, [x8, #0xc48]
+10019c86c adrp x0, 0x10097f000 <_xmlXPathRegisterNs+0x10097f000>
+10019c870 add x0, x0, #0xda8
+10019c874 bl 0x100976e98 <_xmlXPathRegisterNs+0x100976e98> ; _swift_getKeyPath
+10019c878 mov x26, x0
+10019c87c adrp x8, 0x100b72000 <_xmlXPathRegisterNs+0x100b72000>
+10019c880 ldr x22, [x8, #0xa78]
+10019c884 str x23, [sp, #0x18]
+10019c888 adrp x0, 0x100b7f000 <_xmlXPathRegisterNs+0x100b7f000>
+10019c88c add x0, x0, #0x1a0
+10019c890 adrp x1, 0x10018b000 <__text+0x187000>
+10019c894 add x1, x1, #0xaf4
+10019c898 adrp x2, 0x10097f000 <_xmlXPathRegisterNs+0x10097f000>
+10019c89c add x2, x2, #0xd88
+10019c8a0 bl 0x100026200 <__text+0x22200> ; (local/other) 0x100026200
+10019c8a4 mov x28, x0
+10019c8a8 add x0, sp, #0x18
+10019c8ac add x20, x23, x22
+10019c8b0 mov x1, x26
+10019c8b4 mov x2, x28
+10019c8b8 bl 0x100972b48 <_xmlXPathRegisterNs+0x100972b48> ; _$s11Observation0A9RegistrarV6access_7keyPathyx_s03KeyE0Cyxq_GtAA10ObservableRzr0_lF
+10019c8bc mov x0, x26
+10019c8c0 bl 0x100977030 <_xmlXPathRegisterNs+0x100977030> ; _swift_release
+10019c8c4 ldrb w26, [x23, #0x10]
+10019c8c8 adrp x0, 0x10097f000 <_xmlXPathRegisterNs+0x10097f000>
+10019c8cc add x0, x0, #0xdd0
+10019c8d0 bl 0x100976e98 <_xmlXPathRegisterNs+0x100976e98> ; _swift_getKeyPath
+10019c8d4 mov x21, x0
+10019c8d8 str x23, [sp, #0x18]
+10019c8dc add x0, sp, #0x18
+10019c8e0 add x20, x23, x22
+10019c8e4 mov x1, x21
+10019c8e8 mov x2, x28
+10019c8ec bl 0x100972b48 <_xmlXPathRegisterNs+0x100972b48> ; _$s11Observation0A9RegistrarV6access_7keyPathyx_s03KeyE0Cyxq_GtAA10ObservableRzr0_lF
+10019c8f0 mov x0, x21
+10019c8f4 bl 0x100977030 <_xmlXPathRegisterNs+0x100977030> ; _swift_release
+10019c8f8 ldr x21, [x23, #0x18]
+10019c8fc mov x0, x21
+10019c900 bl 0x100976d18 <_xmlXPathRegisterNs+0x100976d18> ; _swift_bridgeObjectRetain
+10019c904 mov x1, x26
+10019c908 bl 0x10018aafc <__text+0x186afc> ; (local/other) 0x10018aafc
+10019c90c mov x20, x0
+10019c910 mov x26, x1
+10019c914 mov x0, x21
+10019c918 bl 0x100976d00 <_xmlXPathRegisterNs+0x100976d00> ; _swift_bridgeObjectRelease
+10019c91c cmp x20, x27
+10019c920 mov x8, #-0x1900000000000000 ; =-1801439850948198400
+10019c924 ccmp x26, x8, #0x0, eq
+10019c928 b.eq 0x10019c948 <__text+0x198948>
+10019c92c mov x0, x20
+10019c930 mov x1, x26
+10019c934 mov x2, x27
+10019c938 mov x3, #-0x1900000000000000 ; =-1801439850948198400
+10019c93c mov w4, #0x0 ; =0
+10019c940 bl 0x100975ea8 <_xmlXPathRegisterNs+0x100975ea8> ; _$ss27_stringCompareWithSmolCheck__9expectingSbs11_StringGutsV_ADs01_G16ComparisonResultOtF
+10019c944 tbz w0, #0x0, 0x10019c980 <__text+0x198980>
+10019c948 mov x0, x25
+10019c94c bl 0x100976d18 <_xmlXPathRegisterNs+0x100976d18> ; _swift_bridgeObjectRetain
+10019c950 mov x0, x26
+10019c954 bl 0x100976d00 <_xmlXPathRegisterNs+0x100976d00> ; _swift_bridgeObjectRelease
+10019c958 mov x0, x24
+10019c95c mov x1, x25
+10019c960 ldp x29, x30, [sp, #0x70]
+10019c964 ldp x20, x19, [sp, #0x60]
+10019c968 ldp x22, x21, [sp, #0x50]
+10019c96c ldp x24, x23, [sp, #0x40]
+10019c970 ldp x26, x25, [sp, #0x30]
+10019c974 ldp x28, x27, [sp, #0x20]
+10019c978 add sp, sp, #0x80
+10019c980 adrp x8, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>
+10019c984 ldr x8, [x8, #0x938]
+10019c988 cmn x8, #0x1
+10019c98c b.ne 0x10019caf0 <__text+0x198af0>
+10019c990 adrp x8, 0x100b72000 <_xmlXPathRegisterNs+0x100b72000>
+10019c994 ldr x24, [x8, #0xa70]
+10019c998 ldr x8, [x24, #0x10]
+10019c99c ldr x25, [sp, #0x10]
+10019c9a0 cbz x8, 0x10019cab0 <__text+0x198ab0>
+10019c9a4 mov x0, x24
+10019c9a8 bl 0x100976d18 <_xmlXPathRegisterNs+0x100976d18> ; _swift_bridgeObjectRetain
+10019c9ac adrp x2, 0x100b1c000 <_xmlXPathRegisterNs+0x100b1c000>
+10019c9b0 ldr x2, [x2, #0x7d0]
+10019c9b4 adrp x3, 0x100018000 <__text+0x14000>
+10019c9b8 add x3, x3, #0xe88
+10019c9bc mov x0, x20
+10019c9c0 mov x1, x26
+10019c9c4 mov x20, x24
+10019c9c8 bl 0x10018c6c0 <__text+0x1886c0> ; (local/other) 0x10018c6c0
+10019c9cc tbz w1, #0x0, 0x10019cab8 <__text+0x198ab8>
+10019c9d0 ldr x8, [x24, #0x38]
+10019c9d4 ldr x8, [x8, x0, lsl #3]
+10019c9d8 bl 0x100976b2c <_xmlXPathRegisterNs+0x100976b2c> ; _objc_retain_x8
+10019c9dc mov x20, x0
+10019c9e0 mov x0, x26
+10019c9e4 bl 0x100976d00 <_xmlXPathRegisterNs+0x100976d00> ; _swift_bridgeObjectRelease
+10019c9e8 mov x0, x24
+10019c9ec bl 0x100976d00 <_xmlXPathRegisterNs+0x100976d00> ; _swift_bridgeObjectRelease
+10019c9f0 ldp x22, x21, [sp]
+10019c9f4 mov x24, x21
+10019c9f8 cbnz x21, 0x10019ca0c <__text+0x198a0c>
+10019c9fc mov x0, x25
+10019ca00 bl 0x100976d18 <_xmlXPathRegisterNs+0x100976d18> ; _swift_bridgeObjectRetain
+10019ca04 mov x22, x19
+10019ca08 mov x24, x25
+10019ca0c mov x0, x21
+10019ca10 bl 0x100976d18 <_xmlXPathRegisterNs+0x100976d18> ; _swift_bridgeObjectRetain
+10019ca14 mov x0, x22
+10019ca18 mov x1, x24
+10019ca1c bl 0x100974948 <_xmlXPathRegisterNs+0x100974948> ; _$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF
+10019ca20 mov x21, x0
+10019ca24 mov x0, x24
+10019ca28 bl 0x100976d00 <_xmlXPathRegisterNs+0x100976d00> ; _swift_bridgeObjectRelease
+10019ca2c mov x0, x19
+10019ca30 mov x1, x25
+10019ca34 bl 0x100974948 <_xmlXPathRegisterNs+0x100974948> ; _$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF
+10019ca38 mov x19, x0
+10019ca3c mov x0, #0x6f4c ; =28492
+10019ca40 movk x0, #0x6163, lsl #16
+10019ca44 movk x0, #0x696c, lsl #32
+10019ca48 movk x0, #0x617a, lsl #48
+10019ca4c mov x1, #0x6c62 ; =27746
+10019ca50 movk x1, #0x65, lsl #16
+10019ca54 movk x1, #0xeb00, lsl #48
+10019ca58 bl 0x100974948 <_xmlXPathRegisterNs+0x100974948> ; _$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF
+10019ca5c mov x22, x0
+10019ca60 adrp x8, 0x100b64000 <_xmlXPathRegisterNs+0x100b64000>
+10019ca64 ldr x1, [x8, #0xee8]
+10019ca68 mov x0, x20
+10019ca6c mov x2, x21
+10019ca70 mov x3, x19
+10019ca74 mov x4, x22
+10019ca78 bl 0x100976964 <_xmlXPathRegisterNs+0x100976964> ; _objc_msgSend
+10019ca7c mov x29, x29
+10019ca80 bl 0x100976a54 <_xmlXPathRegisterNs+0x100976a54> ; _objc_retainAutoreleasedReturnValue
+10019ca84 mov x23, x0
+10019ca88 bl 0x1009769b8 <_xmlXPathRegisterNs+0x1009769b8> ; _objc_release_x20
+10019ca8c bl 0x1009769c4 <_xmlXPathRegisterNs+0x1009769c4> ; _objc_release_x21
+10019ca90 bl 0x1009769a0 <_xmlXPathRegisterNs+0x1009769a0> ; _objc_release_x19
+10019ca94 bl 0x1009769d0 <_xmlXPathRegisterNs+0x1009769d0> ; _objc_release_x22
+10019ca98 mov x0, x23
+10019ca9c bl 0x10097496c <_xmlXPathRegisterNs+0x10097496c> ; _$sSS10FoundationE36_unconditionallyBridgeFromObjectiveCySSSo8NSStringCSgFZ
+10019caa0 mov x24, x0
+10019caa4 mov x25, x1
+10019caa8 bl 0x1009769dc <_xmlXPathRegisterNs+0x1009769dc> ; _objc_release_x23
+10019caac b 0x10019c958 <__text+0x198958>
+10019cab0 mov x0, x26
+10019cab4 b 0x10019cac4 <__text+0x198ac4>
+10019cab8 mov x0, x26
+10019cabc bl 0x100976d00 <_xmlXPathRegisterNs+0x100976d00> ; _swift_bridgeObjectRelease
+10019cac0 mov x0, x24
+10019cac4 bl 0x100976d00 <_xmlXPathRegisterNs+0x100976d00> ; _swift_bridgeObjectRelease
+10019cac8 mov x0, x25
+10019cacc bl 0x100976d18 <_xmlXPathRegisterNs+0x100976d18> ; _swift_bridgeObjectRetain
+10019cad0 mov x24, x19
+10019cad4 b 0x10019c958 <__text+0x198958>
+10019cad8 adrp x0, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>
+10019cadc add x0, x0, #0x930
+10019cae0 adrp x1, 0x10018b000 <__text+0x187000>
+10019cae4 add x1, x1, #0xf4
+10019cae8 bl 0x100977018 <_xmlXPathRegisterNs+0x100977018> ; _swift_once
+10019caec b 0x10019c854 <__text+0x198854>
+10019caf0 adrp x0, 0x100b6a000 <_xmlXPathRegisterNs+0x100b6a000>
+10019caf4 add x0, x0, #0x938
+10019caf8 adrp x1, 0x10018b000 <__text+0x187000>
+10019cafc add x1, x1, #0xd98
+10019cb00 bl 0x100977018 <_xmlXPathRegisterNs+0x100977018> ; _swift_once
+10019cb04 b 0x10019c990 <__text+0x198990>
 ```
 
 #### (c) 控制流与数据流逐段解读（闭合）
@@ -495,11 +499,12 @@ func L(_ zh: String, _ en: String, _ key: String = "") -> String {
 |---|---|---|
 | 站点总数 | **465** | 451 `bl` + 14 尾调 `b`（与任务书「451 处调用」对 `bl` 完全一致，尾调是本轮补的） |
 | 所属函数数 | **301** | 按 `r176_fstarts.json` 归属；最多的：`0x100320eec`(7)、`0x10032f674`(7)、`0x1000856e8`(6)、`0x1001e1264`(6)、`0x100297dd0`(6)、`0x10039f4e4`(6) |
-| `x4=0 且 x5=0`（第三参空串） | **462** | 其中 454 由扫描器直接确认 `mov x4,#0/x5,#0`；另 8 个站点 `x4` 来自 `ldur/ldp`（`0x100212d50`、`0x10021b978`、`0x1002d5df8`、`0x1002d828c`、`0x10030b748`、`0x100317454`、`0x10036feb8`、`0x10013a4b4` 族的 x4 重载），但 **`x5 = 0`** ⇒ 合法 Swift String 必满足「hi=0 ⇒ lo=0」，故仍是空串（抽检 `0x1002d5df8`、`0x100212d50` 两例汇编，`x5` 均显式 `mov x5,#0`） |
-| 第三参非空 | **3** | `0x10013a53c` / `0x10013a580` / `0x10013a5c4`（同属 `0x10013a4b4`，三条尾调 `b 0x10019c810`），第三参 = `tab.Library` / `tab.Records` / `tab.Settings` |
-| 传 nil / `va_list` / 间接调用 | **0** | 465 个站点全部是直接 `bl/b` 同址，无 `blr`、无 `x4/x5` 取自可选值判空路径 |
+| `x4=0 且 x5=0`（第三参空串） | **461** | 其中 453 由扫描器直接确认 `mov x4,#0/x5,#0`；另 8 个站点 `x4` 来自 `ldur/ldp`（见下行） |
+| 8 个 `x4` 来自载入的站点 | **7 空 + 1 非空** | `0x100212d50`、`0x10021b978`、`0x1002d5df8`、`0x1002d828c`、`0x10030b748`、`0x100317454`、`0x10036feec` 七处 **`x5 = 0`** ⇒ 合法 Swift String 必满足「hi=0 ⇒ lo=0」⇒ 空串（抽检 `0x1002d5df8`、`0x100212d50` 汇编，`x5` 均显式 `mov x5,#0`）；**`0x100339a80` 例外**：`x4 = 0x11｜0xD000<<48`（计数 17）+ `x5 = (0x1009be3b0-0x20)｜0x8000…`（大串）⇒ 真非空 |
+| 第三参非空 | **4** | 3 条 `tab.*`（`0x10013a53c/0x10013a580/0x10013a5c4`）+ `0x100339a80`（`privacy.localData`） |
+| 传 nil / `va_list` / 间接调用 | **0** | 465 个站点全部是直接 `bl/b` 同址，无 `blr`、无 `x4/x5` 取自「可选值判空」路径（第 3 参永远由常量拼装） |
 
-**3 个非空第三参站点逐字解码（闭合）**
+**4 个非空第三参站点逐字解码（闭合）**
 
 ```
 10013a4b4  and  w8,w0,#0xff ; cmp w8,#1 ; b.gt 0x10013a4fc ; cbnz w8, 0x10013a540
@@ -512,7 +517,26 @@ w0 == 0:
 w0 == 1:  x2 = "Records" ; x4/x5 → "tab.Records"（count 0xEB = 11）  ⇒ c = "tab.Records"
 w0 == 2:  x2 = "Settings"（count 0xE8 = 8） ; x4/x5 → "tab.Settings"（count 0xEC = 12） ⇒ c = "tab.Settings"
 ```
-⇒ 这三个站点证明**第三参的真实角色是「显式查表键（key）」**：Tab 文案的 key 用 `tab.*` 命名（`Localizable.strings` 里的键），而第 2 参 `Library/Records/Settings` 是**默认值（value）兼回退**；其余 462 个站点第三参空 ⇒ **key 直接用第 2 参（英文原句）**。
+⇒ 这三个站点证明**第三参的真实角色是「显式查表键（key）」**：Tab 文案的 key 用 `tab.*` 命名（`Localizable.strings` 里的键），而第 2 参 `Library/Records/Settings` 是**默认值（value）兼回退**；其余 461 个站点第三参空 ⇒ **key 直接用第 2 参（英文原句）**。
+
+**第 4 个非空站点（`0x100339a80`，`bl`，属 `0x100339a0c`）**
+
+```
+100339a30  mov x21,#0x11 ; 100339a34 movk x21,#0xd000,lsl#48        ; = 0xD000_0000_0000_0011
+100339a38  mov x8,#0x7e  ; 100339a3c movk x8,#0x1000,lsl#48         ; = 0x1000_0000_0000_007E
+100339a40..a60  x9 = 0x1009be1e0 - 0x20 ; x10 = 0x1009be2a0 - 0x20 ; x11 = 0x1009be3b0 - 0x20
+100339a64  add x0,x8,#0x56                                          ; 计数 = 0x7E+0x56 = 0xD4 = 212
+100339a68  orr x1,x9,#0x8000000000000000                             ; a = 大串 @0x1009be1e0（212 B）
+100339a6c  add x2,x21,#0xd6                                         ; 计数 = 0x11+0xD6 = 0xE7 = 231
+100339a70  orr x3,x10,#0x8000000000000000                            ; b = 大串 @0x1009be2a0（231 B）
+100339a74  orr x5,x11,#0x8000000000000000                            ; c 高字（大串）
+100339a78  mov x4,#0x11 ; 100339a7c movk x4,#0xd000,lsl#48          ; c 计数 = 17
+100339a80  bl  0x10019c810
+```
+实测串内容（直接读镜像）：
+- a（`0x1009be1e0`，212 B UTF-8）=「导入的 TXT、EPUB、PDF、Markdown 文件及阅读数据在设备本地处理和保存，不会自动上传。仅当你主动使用系统分享面板时，所选文件才会交给你选择的应用或服务。」
+- b（`0x1009be2a0` 起，231 B）= 对应英文文案，可见片段 `"Imported TXT, EPUB, PDF, and …e system share sheet is the selected fil…"`（首字节 `0x9a` 说明其起点实为 `0x1009be296` 附近，逐字边界未精修，不影响结论）。
+- c（`0x1009be3b0`，17 B）= **`privacy.localData`** ⇒ 再次印证第三参 = **`Localizable.strings` 的键名**（此处是隐私说明的长文案，用键而不是英文原句做查表键）。
 
 **代表性站点（形态样本）**
 
@@ -567,7 +591,7 @@ w0 == 2:  x2 = "Settings"（count 0xE8 = 8） ; x4/x5 → "tab.Settings"（count
 | 环节 | 证据 | 结论 |
 |---|---|---|
 | slot 0x00 → `0x10019c810` | 全函数内 **唯一**站点 `0x10018a72c`（`r402b_sites.out` 里 owner=`0x10018a6a4` 的站点集合 = {`0x10018a72c`}） | ✔ 单点衔接 |
-| 是否查「本族语名表」（本函数自身） | slot 0x00 是 `bl 0x10019c810` 后直接 `ldp/ret`；`0x10019c810` 内部无任何对 `0x10018a6a4`/`0x10097fbd4` 的 adrp/ldr（全 dump 189 条里只有 `0x10018a4b0` 一处语言表调用） | ✔ 不递归、无交叉 |
+| 是否查「本族语名表」（本函数自身） | slot 0x00 是 `bl 0x10019c810` 后直接 `ldp/ret`；`0x10019c810` 本体**无** `0x10018a4b0` 直调（语言码表只在 `0x10018aafc` 内部调，见 2.1(c) 段 3），189 条指令里对 `0x10097f000` 页的 adrp 只有 3 处（`0xda8`/`0xd88`/`0xdd0` = 两个 KeyPath + Observable 一致性描述符），**没有 `0xbd4`（本族语名跳表）**，也无任何对 `0x10018a6a4` 的引用 | ✔ 不递归、无交叉 |
 | 是否用「当前语言」 | `0x10019c810` 读 `AppLanguageStore.shared.selection` + `.languages`，经 `0x10018aafc` 得生效语言码 | ✔ |
 | 输出的实际内容 | `code == "zh-Hans"` ⇒ `跟随系统`；否则 `xx.lproj/Localizable` 的 `System Default` 键（value 默认 `System Default`）；无 .lproj ⇒ `System Default` | ✔ |
 | 与「本族语名」的关系 | 槽 0x00 的产物**不是**「跟随系统」的本族语译名，而是**当前界面语言下的本地化文案**（简体中文时恰好= `跟随系统`；英文时= `System Default` 或 `Localizable` 里该键的值） | 见「三、更正 2」 |
@@ -601,7 +625,7 @@ w0 == 2:  x2 = "Settings"（count 0xE8 = 8） ; x4/x5 → "tab.Settings"（count
 ## 四、未证实
 
 1. **`0x100b72a78` 为何要走全局（而非立即数 0）**：静态上已是 0（写点 0、fixup 0），但**编译器为什么这么发**（是否属「field-offset 共享变量」或该类为 resilient 布局）未证实。**不影响语义**（值已定）。建议：若要收口，可查该类的 FieldDescriptor 与 `swift_getFieldAt` 调用面（低优先）。
-2. **8 个 `x4` 来自 `ldur/ldp` 的站点**（`0x100212d50`、`0x10021b978`、`0x1002d5df8`、`0x1002d828c`、`0x10030b748`、`0x100317454`、`0x10036feb8` 及 `0x10013a4b4` 族的一处误报）：已用「`x5 = 0` ⇒ 合法 String 必为 `lo=0`」判为**空串**（并抽检 `0x1002d5df8`、`0x100212d50` 的 `mov x5,#0`），但**逐站点的 `x4` 真值**未逐条落地（低优先；若有反例会破坏「合法 String 不变量」，目前无不变量被破的证据）。
+2. **7 个 `x4` 来自 `ldur/ldp` 的站点**（`0x100212d50`、`0x10021b978`、`0x1002d5df8`、`0x1002d828c`、`0x10030b748`、`0x100317454`、`0x10036feec`）：已用「`x5 = 0` ⇒ 合法 String 必为 `lo=0`」判为**空串**（并抽检 `0x1002d5df8`、`0x100212d50` 的 `mov x5,#0`），但**逐站点的 `x4` 真值**未逐条落地（低优先；若有反例会破坏「合法 String 不变量」，目前无不变量被破的证据）。第 8 个「疑似非空」候选 `0x100339a80` 已证真非空（`privacy.localData`），不在本条。
 3. **`0x10019b728`（String → 1 字节 raw）内部的 36 项映射与「0x24 = 无效」边界**：本轮只用其返回字节的用途（`0x10018aafc` 里 `cmp w21,#0x24; b.eq 跳过`），**未读它 0x10e8 B 的函数体**（不点名；补证34/35 只覆盖 `0x10018a4b0` 方向的表）。
 4. **`0x10019cc70`（sibling 助手）主体**：只登记它 1 处调用 `0x10019c810`（`0x10019ccf8`，`L(X,X,"")` 形态），**未展开**（不点名）。
 5. **`Localizable.strings` 的真实键集合**：`tab.Library` / `tab.Records` / `tab.Settings` / `System Default` 四个键已从代码侧反推出，但 **App 包内 .strings 未列**（未在 /tmp/txtr 素材里，需解包资源，不点名）。若实现端要 1:1 复刻，需另开「resources 解包」条目。
