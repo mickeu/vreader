@@ -13,11 +13,116 @@
 
 ## 结论汇总
 
-（待填）
+|#|点名项|结论|强度|
+|---|---|---|---|
+|1|调用点 2 的 `T` 类型名（`0x100987cb0` → `0x100a07da8` 16 B）|**`T = (TextEditResult, [TextBlock])`**（元组）。流原文 `02 3f031100 "_Say" 02 2e061100 "Gt"` = `SR2(TextEditResult)` + `_` + `Sa y SR2(TextBlock) G` + `t`；`[metadata_T+0x30]` = **元组元素 #1 的字节偏移** ⇒ 该槽就是 `[TextBlock]` 元素，`str x25,[x23,x20]` = 把 `[TextBlock]` 写进元组第二元素|闭合|
+|2|continuation 入口 `0x1000c63ac`|`0x1000c63ac` = **4 字节 thunk `b 0x1000ad294`**；`0x1000ad294` = 通用「释放子任务 ctx + 回父 ctx 续跑」跳板（`swift_task_dealloc([parent+0x10])` → `x22=[ctx]` → `br [x22+8]`）。调用点 3 所属 async 链：`F 0x1002d5110`（`Task.init` 0x10020df98，AF 记录 `0x100988d88`）→ 任务 trampoline `0x10024d214` → 任务体 h `0x1002f30d8`（AF 记录 0x100988d88 → 0x1002d5380，ctxSize 32）→ g `0x1002d5380`（AF 记录 0x100988d80，ctxSize 96）。`[ctx+0x48]` = **任务结果槽**（`Task<[TextBlock], …>` 的 result buffer），写进去的就是 `[TextBlock]`，F 之后用 `Task.value` getter（`_$sScTss5NeverORs_rlE5valuexvg`）取回|闭合|
+|3|`w1` 开关来源 + `[0x100b1d970]`|（待填）|—|
+|4|`PreparedTXTReader` 符号引用类型补全|（待填）|—|
 
 ## 逐条证据
 
-（待填）
+### 1. 调用点 2 的 `T` = `(TextEditResult, [TextBlock])`
+
+**1.1 记录 → 流（指令级）**
+
+`0x1002bb3d0..0x1002bb3e4`（承补证18 §3.1）：
+
+```asm
+0x1002bb3d0  adrp x0, 0x100b6f000
+0x1002bb3d4  add  x0, x0, #0xd40       ; x0 = 0x100b6f0d40  内联缓存槽
+0x1002bb3d8  adrp x1, 0x100987000
+0x1002bb3dc  add  x1, x1, #0xcb0       ; x1 = 0x100987cb0  {rel32,len} 记录
+0x1002bb3e0  bl   0x1000260c8
+0x1002bb3e4  ldrsw x20, [x0, #0x30]    ; x20 = [metadata_T + 0x30]
+```
+
+`0x1000260c8` 本体（本轮重读，4 条指令定死语义）：
+
+```asm
+0x1000260d4  mov  x19, x0
+0x1000260d8  ldr  x0, [x0]              ; 缓存命中即返回（0x1000260dc cbnz → 0x100026100 ldp/ret）
+0x1000260e0  ldr  x9, [x1]              ; x9 = 0x00000010_000800f8（高 32 = len，低 32 = rel）
+0x1000260e4  asr  x8, x9, #32           ; x8 = 16 = len
+0x1000260e8  add  x0, x1, w9, sxtw      ; x0 = 0x100987cb0 + 0x800f8 = 0x100a07da8（mangled 流）
+0x1000260ec  mov  x1, x8
+0x1000260f0  mov  x2, #0x0              ; context = 0（自包含 mangled 名，无上下文类型）
+0x1000260f4  mov  x3, #0x0              ; genericArgs = 0
+0x1000260f8  bl   0x100976f40           ; swift_getTypeByMangledNameInContext2(name,len,0,0)
+0x1000260fc  str  x0, [x19]             ; 回填缓存槽 0x100b6f0d40
+```
+
+字节取证（`python3` 直读二进制）：
+
+```
+0x100987cb0: f8 00 08 00 10 00 00 00   → rel=0x800f8 len=16 → 0x100987cb0+0x800f8 = 0x100a07da8
+0x100a07da8: 02 3f 03 11 00 5f 53 61 79 02 2e 06 11 00 47 74 | 00 00 02 65 …（后面是别的记录）
+```
+
+**1.2 16 字节逐段解码（`r385b_ty.py 0x100a07da8`）**
+
+|偏移|字节|解|依据|
+|---|---|---|---|
+|0..4|`02 3f 03 11 00`|`SR2`：rel32 = `0x0011033f`（基准 = 该 rel32 字段自身 `0x100a07da9`）→ `0x100b180e8` = `__DATA_CONST` GOT 槽 → fixup **rebase → `0x1009d91ec`**，`flags&0x1F = 17` = struct，名字串 = **`TextEditResult`**|`r321_mangling.rst:88-91`：`\x02 .{4}` = 间接指向 context descriptor；`r358_binds.json`/`r171_fixups.pkl`|
+|5|`5f`|`_` = 元组元素分隔符|`r321_mangling.rst:847` `type ::= type-list 't' // tuple`|
+|6..8|`53 61 79`|`Sa` = **Swift.Array**；`y` = 绑定泛型实参开始|`S`=模块 Swift，`a`=Array，`y` = bound-generic args|
+|9..13|`02 2e 06 11 00`|`SR2`：rel32 = `0x0011062e`（基准 `0x100a07da8+10 = 0x100a07db2`）→ `0x100b183e0` GOT 槽 → fixup **rebase → `0x1009d8ecc`** = struct **`TextBlock`**|同上|
+|14|`47`|`G` = 泛型实参表结束 ⇒ 该段类型 = `Array<TextBlock>`|mangling `G` = end of bound generic args|
+|15|`74`|`t` = 元组结束符 ⇒ 整条流 = `(<elem0>) _ (<elem1>) t` = **`(TextEditResult, [TextBlock])`**|`r321_mangling.rst:847`|
+
+工具输出原文：
+
+```
+$ python3 r385b_ty.py 0x100a07da8
+0x100a07da8  <SR2 0x100b180e8 REBASE->0x1009d91ec(struct,TextEditResult)>_Say<SR2 0x100b183e0 REBASE->0x1009d8ecc(struct,TextBlock)>Gt
+
+$ python3 r385a_gen.py 0x100987cb0
+0x100987cb0 -> 0x100a07da8 len=16  02 3f 03 11 00 5f 53 61 79 02 2e 06 11 00 47 74
+    LOCAL:TextEditResult(kind=17,desc=0x1009d91ec) + LIT:'_Say' + LOCAL:TextBlock(kind=17,desc=0x1009d8ecc) + LIT:'Gt'
+```
+
+注：两个 GOT 槽（`0x100b180e8` / `0x100b183e0`）是 **rebase（本地）** 而非 bind（导入）：它们指向本镜像内的 `TextEditResult`/`TextBlock` 描述符，正是「本地定义类型在 mangled 名里用符号引用代替明文」的形态。这也解释了为什么 `context=0` 仍能解出类型（两个元素都自带描述符，不依赖名字查找）。
+
+**1.3 `[metadata_T + 0x30]` 是元组元素 #1 的偏移（不是 struct 字段偏移）**
+
+元组元数据布局（`/tmp/rt_dl/ABIMetadata.h:1744-1785`，`TargetTupleTypeMetadata`）：
+
+```
++0x00  TargetMetadata（Kind 字，8B）
++0x08  StoredSize NumElements
++0x10  const char *Labels
++0x18  Element[0].Type      +0x20  Element[0].Offset
++0x28  Element[1].Type      +0x30  Element[1].Offset
+...（Element = {Type 8B, Offset 8B} = 0x10B；static_assert(sizeof(Element)==2*StoredSize)）
+```
+
+与既有规则一致（任务书「379 起新增/更正规则」：元组元素偏移槽 = `md+0x20+0x10i`，只读 `{0x30,0x40,0x50}`）。`0x1002bb3e4 ldrsw x20,[x0,#0x30]` = **i=1（第二元素）的字节偏移**。
+
+因此：
+
+- `x20 = offsetof((TextEditResult, [TextBlock]).1)`
+- `0x1002bb3f4 initializeWithCopy(dest=x23, src=x21, acc=TextEditResult)` 写的是元组 **元素 #0**（偏移 0）
+- `0x1002bb458 str x25,[x23,x20]` 写的是元组 **元素 #1** = `[TextBlock]`
+
+即：`x23` 是一个**元组值缓冲**（大小 = sizeof(TextEditResult) 向上对齐 + 8），不是「对象」。
+
+**1.4 语义复述（可直接实现）**
+
+```c
+// 0x1002bacbc（async）在 0x1002bb430 附近做的事
+typedef struct { TextEditResult r; TextBlockArray blocks; } Tuple_T;   // T = (TextEditResult, [TextBlock])
+Tuple_T *buf = *(Tuple_T **)(ctx + 0x88);      // x23 = [x22+0x88]
+Metadata *md  = getTypeByMangledNameInContext2("…(TextEditResult,[TextBlock])…", 16, NULL, NULL);
+size_t off1   = *(int32_t *)((char *)md + 0x30);   // 元素 #1 偏移
+buf->r        = *src;                              // initializeWithCopy(dest=buf, src=x21, VWT=TextEditResult)
+buf->blocks   = TextBlockList_takeFromJSON(...);   // 0x10021ebac 的返回（x25）
+*(TextBlockArray *)((char *)buf + off1) = blocks;  // 0x1002bb458 str x25,[x23,x20]
+```
+
+**1.5 顺带结论**
+
+- `0x100b6f0d40` 是**每调用点独立的内联缓存槽**（`0x1000260c8` 只写 `[x19]`），初值 0；元组元数据是运行期由 `swift_getTypeByMangledNameInContext2` 现造并缓存的（因此 `Labels` 字段无法静态读，元组元素在本例无标签）。
+- 补证18 里「按 `metadata+0x10+4*index` 反推 index=8」的猜测**作废**：该公式只适用于非泛型 struct，元组走 `md+0x20+0x10i`（见「更正」节）。
 
 ## 更正
 
@@ -30,3 +135,145 @@
 ## 脚本清单
 
 （待填）
+
+### 2. continuation 入口 `0x1000c63ac` 与调用点 3 的 async 链
+
+**2.1 `0x1000c63ac` 是什么**
+
+它是 `__text` 里的一个 4 字节跳板（r176_fstarts 把它记成 size=4 的“函数”，下一个函数 0x1000c63b0）：
+
+```asm
+0x1000c63ac  b 0x1000ad294              ; ★ 唯一实质内容
+0x1000c63ac 所在区段：0x1000c635c.. 全是 `b <某地址>` 的 4 字节跳板串（0x1000c63b0 → 0x10005bce0 等）
+```
+
+`0x1000ad294..0x1000ad2d4`（0x40 字节，整函数）：
+
+```asm
+0x1000ad294  orr  x29, x29, #0x1000000000000000   ; swiftasync 帧标记
+0x1000ad298  sub  sp, sp, #0x20
+0x1000ad29c  stp  x29, x30, [sp, #0x10]
+0x1000ad2a0  str  x22, [sp, #0x8]
+0x1000ad2a4  add  x29, sp, #0x10
+0x1000ad2a8  ldr  x8, [x22]              ; x8 = [ctx+0] = 父 ctx（由 ramp 的 stp 写入）
+0x1000ad2ac  stur x8, [x29, #-0x8]
+0x1000ad2b0  ldr  x0, [x8, #0x10]        ; x0 = [父ctx+0x10] = 子任务 ctx 指针（ramp 里 `str x0,[x22,#0x10]`）
+0x1000ad2b4  ldr  x22, [x22]             ; x22 = 父 ctx
+0x1000ad2b8  stur x22, [x29, #-0x8]
+0x1000ad2bc  bl   0x1009770d8            ; swift_task_dealloc(子 ctx)  ★ 释放 awaited 子任务的上下文
+0x1000ad2c0  ldr  x0, [x22, #0x8]        ; x0 = [父ctx+0x8] = resumeParent
+0x1000ad2c4  ldp  x29, x30, [sp, #0x10]
+0x1000ad2c8  and  x29, x29, #0xefffffffffffffff
+0x1000ad2cc  add  sp, sp, #0x20
+0x1000ad2d0  br   x0                     ; 尾跳回父 ctx 的续跑入口
+```
+
+→ 语义：**"await 完了：释放子任务上下文，切回父上下文继续跑"** 的通用收尾跳板。因为它与具体 await 点无关，所以被 26 处 `stp x22,x9,[x0]` 复用（见 2.2）。
+
+**2.2 谁把 `0x1000c63ac` 当 continuation 写进子 ctx（`stp x22,x9,[x0]`）**
+
+`r371_who.py 0x1000c63ac` 在 `r370_adrpx.json` 里折出 **26 个 `add` 站点**，全部是同一模板（取 5 例原文）：
+
+```asm
+0x10009a590  adrp x9, 0x1000c6000
+0x10009a594  add  x9, x9, #0x3ac
+0x10009a598  stp  x22, x9, [x0]        ; {父 ctx, 续跑入口=0x1000c63ac}
+```
+站点：`0x10009a590 / 0x10009c774 / 0x10009c99c / 0x10009ccec / 0x10009d2ac / 0x10009d46c / 0x10009e22c / 0x10009e378 / 0x10009e504 / 0x10009e5b8 / 0x10009e6a0 / 0x1000a0d0c / 0x1000a0dd0 / 0x1000ad19c / 0x1000ad350 / 0x1000adff0 / 0x1000ae088 / 0x1000ae0f0 / 0x1000aeeec / 0x1000b0810 + 6 处`（由 r371_who 汇总；本次逐条验证 5 处原文一致）。
+
+每处前面都是 `ldr w0,[<AF 记录>+4]; bl 0x1009770c0 (swift_task_alloc)`，即：**这些 async 函数体都在末尾 `await` 一个被调者，然后直接返回**，所以共用同一个“释放子 ctx + 回父”跳板。→ 0x1000c63ac 不是某个函数的专属续体，而是 **共享收尾跳板**。
+
+**2.3 调用点 3 所属的那一条 async 链（逐段闭合）**
+
+调用点 3 在 g 的续体 0x1002d5398。g 的入口 `0x1002d5380` 由 h（0x1002f30d8）尾跳进入。逐步：
+
+① **F = 0x1002d5110**（0x1002d5110..0x1002d52b8，0x1a8 B，async）创建 Task：
+
+```asm
+0x1002d51fc  bl   0x100976ca0          ; swift_allocObject(metadata=0x100b2c070, size, align=7) → 闭包盒
+0x1002d5200  mov  x23, x0
+0x1002d5204  stp  xzr, xzr, [x0, #0x10]        ; 盒子 +0x10/+0x18 清零
+0x1002d5208  add  x1, x0, x24                  ; dest = 盒 +x24(=0x20)
+0x1002d520c  mov  x0, x21                      ; src = Book 值
+0x1002d5210  mov  x2, x20                      ; VWT = 0x1001bf3b0 = Book 访问器
+0x1002d5214  bl   0x10002962c                  ; initializeWithTake(dest=盒+0x20, src=Book)
+0x1002d5218  adrp x3, 0x100988000
+0x1002d521c  add  x3, x3, #0xd88       ; ★ x3 = 0x100988d88 = AF 记录 {rel32→0x1002f30d8, ctxSize=32}
+0x1002d5220  mov  x0, #0x0
+0x1002d5224  mov  x1, #0x0
+0x1002d5228  mov  x2, x19
+0x1002d522c  mov  x4, x23                      ; x4 = 闭包盒
+0x1002d5230  bl   0x10020df98                  ; ★ Task.init 专用化（内部 bl 0x1009770cc = _swift_task_create）
+0x1002d5234  mov  x20, x0
+0x1002d5238  str  x0, [x22, #0xa0]             ; Task 句柄存 F 的 ctx +0xa0
+...
+0x1002d5290  add  x0, x22, #0x38
+0x1002d5294  mov  x22, x19
+0x1002d5298  mov  x1, x20                      ; x1 = Task 句柄
+0x1002d52b4  b    0x1009750c8                  ; ★ _$sScTss5NeverORs_rlE5valuexvg = Task.value getter（await）
+```
+
+`0x10020df98` 内的关键三条（用 `r368_stubmap.json` 定名）：
+
+```asm
+0x10020e0fc  bl 0x100976ca0            ; 再造一个闭包盒（+0x10/+0x18 存 AF 记录与内层 ctx）
+0x10020e104  stp x22, x19, [x0, #0x10] ; x22 = x3 = 0x100988d88，x19 = x4 = 内层盒
+0x10020e15c  bl 0x1009770cc            ; _swift_task_create(flags=x0, …, function=AF 记录 0x100984f50, context=x4)
+```
+
+② **任务 trampoline = 0x10024d214**（AF 记录 `0x100984f50`/`0x100984f48` 均 → 它，ctxSize=32）：
+
+```asm
+0x10024d22c  mov  x19, x0               ; ★ 记住 runtime 给的 x0
+0x10024d230  ldp  x21, x20, [x20, #0x10] ; x21 = 闭包盒+0x10 = AF 记录 0x100988d88；x20 = 内层盒（Book）
+0x10024d234  adrp x23, 0x100984000
+0x10024d238  add  x23, x23, #0xf40      ; AF 记录 0x100984f40（它指向 h 的 ramp）
+0x10024d23c  ldr  w0, [x23, #0x4]        ; ctxSize = 32
+0x10024d240  bl   0x1009770c0           ; swift_task_alloc
+0x10024d248  str  x0, [x22, #0x10]
+0x10024d24c  adrp x9, 0x1000c6000
+0x10024d250  add  x9, x9, #0x3ac        ; ★ 又是 0x1000c63ac
+0x10024d254  stp  x22, x9, [x0]         ; {trampoline ctx, 0x1000c63ac}
+0x10024d258  ldrsw x9, [x23]
+0x10024d25c  add  x3, x9, x23           ; x3 = ramp 目标 = 0x1002f30d8（h）
+0x10024d260  mov  x0, x19               ; ★ x0 原样透传
+0x10024d264  mov  x22, x8               ; x22 = 新 ctx（h 的 ctx）
+0x10024d268  mov  x1, x21               ; x1 = 0x100988d88
+0x10024d26c  mov  x2, x20               ; x2 = 内层盒
+0x10024d280  br   x3                    ; → h
+```
+
+③ **h = 0x1002f30d8**（AF 记录 0x100988d88，ctxSize=32）——即补证18 §4.1 的那个“上游 thunk”：
+
+```asm
+0x1002f30f4  mov  x19, x0                      ; ★ 保存 x0
+0x1002f3118  ldr  w0, [x8, #0xd84]             ; = [0x100988d84] = 96（g 的 AF 记录的 ctxSize）
+0x1002f311c  bl   0x1009770c0                  ; swift_task_alloc(96)
+0x1002f3124  str  x0, [x22, #0x10]             ; 存子 ctx 到 h 的 ctx+0x10
+0x1002f3128  adrp x9, 0x1000c6000
+0x1002f312c  add  x9, x9, #0x3ac               ; ★ 同一个 0x1000c63ac
+0x1002f3130  stp  x22, x9, [x0]                ; {h 的 ctx, 0x1000c63ac}
+0x1002f3134  add  x3, x20, x24                 ; x3 = 内层盒+0x20 = &Book（x20 = 透传下来的内层盒）
+0x1002f3138  mov  x0, x19                      ; ★ x0 再次原样透传
+0x1002f315c  b    0x1002d5380                  ; → g 的入口
+```
+
+④ **g 的入口 0x1002d5380**：`stp x0, x3, [x22, #0x48]` → **`[ctx+0x48] = 透传三手的 x0`**，`[ctx+0x50] = &Book`；随即 `b 0x100977114 (swift_task_switch(0x1002d5398,0,0))`。
+
+**2.4 `[ctx+0x48]` 身份 = `Task<[TextBlock], …>` 的结果槽**
+
+- 类型取证：F 结尾 `0x1002d52b4 b 0x1009750c8`，`r368_stubmap.json` 定名 **`_$sScTss5NeverORs_rlE5valuexvg` = `Task.value` getter**；其 `x2`（结果类型元数据）来自 `0x1002d526c..0x1002d5280`（缓存槽 `0x100b75a58` + 记录 `0x100988d90`），`r385a_gen.py 0x100988d90` → **`Sa y <TextBlock> G` = `[TextBlock]`**。同一对（缓存 `0x100b75a58`、记录 `0x100988d90`）也出现在 `0x10020df98` 的 `0x10020e110..0x10020e120` —— 即 `swift_task_create` 拿到的是同一个 `[TextBlock]` 元数据。
+- 结论：`x0`（任务体入口第一寄存器）= Swift runtime 交给 task body 的 **结果缓冲指针**；它被 trampoline（`mov x19,x0`→`mov x0,x19`）→ h（`mov x19,x0`→`mov x0,x19`）两次原样转发，最后落在 g 的 `[ctx+0x48]`。
+- 调用点 3 的 `0x1002d53fc str x20,[x21]`（`x21=[ctx+0x48]`）= **把 `0x10021ebac` 返回的 `[TextBlock]` 写进这个 Task 的结果槽**。F 之后 `await task.value` 取回同一数组。
+
+**2.5 一句话数据流**
+
+```
+F 0x1002d5110 ── Task.init(0x10020df98, x3=AF 0x100988d88) ──┐
+  │                                                          ├─ _swift_task_create(function=0x10024d214 任务 trampoline)
+  └─[最后] b 0x1009750c8 = Task.value getter（Success=[TextBlock]）
+                                                             ↓
+0x10024d214（x0=futureResult 透传）→ h 0x1002f30d8（x0 透传）→ g 0x1002d5380（stp x0,x3,[x22,#0x48]）
+   → 续体 0x1002d5398：0x10021b5dc(Book) → 0x10021ebac(...) → str x20,[ctx+0x48]（★调用点 3）
+   → ldr x0,[x22,#8]; br x0  → 0x1000c63ac → b 0x1000ad294（释放子 ctx、切回父 ctx、br [父+8]）
+```
