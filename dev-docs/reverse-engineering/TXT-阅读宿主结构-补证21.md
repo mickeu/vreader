@@ -171,6 +171,127 @@ PAAE_ 2 处（属于 mangled 语法 "PA…" 的协议关联类型扩展记法，
 无其它长度/前缀的私有判别符 ⇒ 私有判别符只有 33_ 一种，89 个未命中不是「换了判别符」
 ```
 
+### 2.3 条目 3：353 处 `_swift_dynamicCast` 的目标类型反查（**闭合：无 Hashable 目标；唯一 Hashable 系目标 = 1 处 AnyHashable**）
+
+**结论先行**：
+1. **先纠一个参数位**：本镜像的 `swift_dynamicCast` 是 **5 参** ABI，`x0=dest, x1=src, x2=srcMetadata, x3=targetMetadata, x4=flags`（源码 `/tmp/irgen_dl/GenCast.cpp:81-101` `emitCheckedCast` 的 `args[]` 顺序）。**要反查的是 x3，不是 x2**（x2 是源类型元数据）。
+2. 353 个站点全量做前向符号模拟（`r398c_cast.py`，`full.asm` 2,477,266 条指令行 + `r176_fstarts` 函数起点限界）：**可静态定死的 150 处**里
+   - **89 处** x3 = `ldr` 自 bind 槽 → 目标类型元数据符号（下表）
+   - **61 处** x3 = `__DATA_CONST.__const` 里的**静态元数据对象**（6 个，见下）
+   - **203 处** x3 动态（193 处 `mov x3, xN`（多为紧邻 `bl` 后的 `x0`：元数据访问器/运行期查询）、4 处 `ldur x3,[x29,#-..]`、2 处 `ldr x3,[sp,..]`、2 处 `ldr x3,[xReg,#..]`、1 处 `stur`、1 处 `add x3, x8, #0x8`）
+3. **353 站里 0 处以 `Hashable` 协议（`_$sSHMp`）/ `any Hashable` 存在型 / `__SwiftValue` 为目标**；**唯一 Hashable 系目标是 `AnyHashable`**：**1 处**，站点 `0x1004c29d4`（x3 = `[0x100b1d080]`，`r358_binds` 记 `_$ss11AnyHashableVN`）。
+
+#### A. x3 解析结果全表（`r398c_cast.json`）
+
+| x3 来源类别 | 站数 |
+|---|---|
+| `ldr` 自 bind 槽（类型元数据符号） | 89 |
+| 常量地址 → `__DATA_CONST.__const` 静态元数据对象 | 61 |
+| 动态（寄存器/栈/参数） | 203 |
+
+**89 处 bind 符号分布**（`r358_binds` 名字）：
+
+| 符号 | 类型 | 站数 |
+|---|---|---|
+| `_$sSSN` | String | 46 |
+| `_$sSbN` | Bool | 19 |
+| `_$ss11_MergeErrorON` | Swift._MergeError | 7 |
+| `_$sSdN` | Double | 7 |
+| `_$sSiN` | Int | 4 |
+| `_$s10Foundation4DataVN` | Foundation.Data | 2 |
+| `_$sSuN` | UInt | 2 |
+| `_$ss6UInt64VN` | UInt64 | 1 |
+| **`_$ss11AnyHashableVN`** | **AnyHashable** | **1** |
+
+**61 处常量目标 = 6 个静态元数据对象**（判据：`[md+0]=0x200/0x201` 类型元数据 kind 字，`[md+8]` 指向类型描述符）：
+
+| 元数据地址 | kind 字 | 描述符 | 类型 | 站数 |
+|---|---|---|---|---|
+| `0x100b28930` | 0x201(Enum) | `0x1009d9ad8` | `TXTEditError` | 49 |
+| `0x100b32ce8` | 0x201(Enum) | `0x1009dc714` | `ArchiveError`（ReadiumZIPFoundation） | 5 |
+| `0x100b33388` | 0x200(Struct) | `0x1009dc858` | `ZIP64ExtendedInformation` | 1 |
+| `0x100b42620` | 0x200(Struct) | `0x1009e7a84` | `EndOfRange` | 2 |
+| `0x100b42a48` | 0x201(Enum) | `0x1009e7c2c` | `ArchiveError`（ZIPFoundation） | 3 |
+| `0x100b431c0` | 0x200(Struct) | `0x1009e7e40` | `ZIP64ExtendedInformation` | 1 |
+
+#### B. 唯一 Hashable 系目标：`AnyHashable` 站点 `0x1004c29d4`
+
+```
+1004c29bc: add  x0, sp, #0x10          ; dest
+1004c29c0: sub  x1, x29, #0x78         ; src
+1004c29c4: mov  x2, x26                ; srcMetadata（动态）
+1004c29c8: adrp x3, 0x100b1d000
+1004c29cc: ldr  x3, [x3, #0x80]        ; x3 = [0x100b1d080] = r358_binds: _$ss11AnyHashableVN
+1004c29d0: mov  w4, #0x7               ; flags = 7 = Unconditional|DestroyOnFailure|TakeOnSuccess
+1004c29d4: bl   0x100976dcc            ; _swift_dynamicCast
+```
+- 上下文（`0x1004c2974..0x1004c29b8`）是「字典同址异址判定 + SipHash」形态（`rbit/clz`、`ldp x9,x10,[x19,#0x30]`、两次 `bl 0x100976d18` 引用计数），即 stdlib 字典把 key 视作 AnyHashable 的一次转换。
+- 该 slot（`0x100b1d080`）在代码里被 `ldr` 取用共 **11 处**（`adrp 0x100b1d000` + `ldr [x?, #0x80]`：`0x10001c4d4 / 0x10001c618 / 0x100029578 / 0x10019ce94 / 0x1004c29cc / 0x1004f0a60 / 0x1004f0b20 / 0x1004f0ce8 / 0x10057e6cc / 0x10058252c …`），其中 **只有 1 处**作为 `swift_dynamicCast` 的 x3。
+- 相关 stdlib 导入（`r358_binds`）：`_$ss21_convertToAnyHashableys0cD0VxSHRzlF`（`0x100b1d3f0`，stub `0x100975c14`）、`_$ss11AnyHashableVSHsWP`（`0x100b1d088`，AnyHashable: Hashable 见证表）、`_$sSHMp`（Hashable 协议描述符，4 处：`0x100b1f540 / 0x100b22440 / 0x100b23bd8 / 0x100b24360 / 0x100b25aa0` 等，均为 generic requirement 的 conformance 引用）。
+
+#### C. 判读与边界
+
+- **「353 处中有站点以 Hashable 为目标」不成立**：无一处 x3 指向 `_$sSHMp`（协议元数据/nullable 存在型）；**也没有任何 `__SwiftValue` 目标**（`__SwiftValue` 不在 3,239 个导入符号里）。
+- 唯一能触发 libswiftCore 走 Hashable 一致性查找的是 `0x1004c29d4` 的 **AnyHashable 目标**：运行期在把 `值 + 源元数据(x26)` 转成 AnyHashable 时要拿到源类型的 `Hashable` 见证，这条路径在 libswiftCore 内部可能用 `swift_conformsToProtocol`（上游 `DynamicCast.cpp` 不在本轮副本里，标未证实）。但**它要与 `0x100981850`（`BlockType: Hashable`）有关，必须运行期恰好把 `BlockType` 值送进这个字典键转换**；静态侧看不到任何 `BlockType` 作为字典键的证据（`BlockType` 只出现在 EPUB/页码语境）。
+- **强化「倾向死元数据」**：353 站里 0 站以 `Hashable` 为目标 + 主表 89 站全是 String/Bool/Int/Double/UInt/UInt64/Data/_MergeError + 61 站是 TXTEditError/ArchiveError/ZIP64* 错误值 → 目标类型清单与 `BlockType` 无关；原先「353 处 dynamicCast 是残余路径」的担心，**在目标类型维度上被排除 352/353**，只剩 1 个 AnyHashable 站点作为理论残余。
+- 另 4 个 `swift_getTypeByMangledNameInContext*` stub（`0x100976f34/f40/f4c/f58`）各**恰 1 个** `bl` 站点（`0x10043cc98 / 0x1000260f8 / 0x100472f24 / 0x10002613c`），形态都是「懒元数据访问器包装」（`ldr x0,[x0]; cbnz` 缓存判空 → `ldr x9,[x1]; asr x8,x9,#32; add x0,x1,w9,sxtw` 取 mangled 名指针+长度 → `bl`），**调用点里没有 `SH`/`SHAASQ` 之类字面量**（mangled 名由调用方以 (ptr,len) 传入，不在这些函数体内）。
+
+### 2.4 条目 4：146/629/628 计数复核 + Anonymous `isUnique` 的运行时消费（**计数闭合；运行时消费未证实**）
+
+#### A. 权威分母：`__swift5_types` 1110 条（`r398c_types.py`）
+
+```
+__swift5_types = 0x100ac5118..0x100ac7260（4440 B = 1110 条 rel32），全部解成合法类型描述符（异常 0）
+kind 分布: Struct 481 / Class 402 / Enum 227
+flags 低 8 位分布: 0x51 424 / 0x50 382 / 0x52 219 / 0x11 44 / 0xd1 13 / 0xd0 12 / 0x10 8 / 0x12 7 / 0xd2 1
+isGeneric(bit7) = 26 ; isUnique(bit6) = 1051
+Parent 归类: Module 620 / Anonymous 225 / 其它(嵌套类型/扩展) 265
+直连 Module 的 620 条 kind: Struct 280 / Class 247 / Enum 93
+直连 Module 的 11 个模块: ReadiumShared 195 / txt_reader 168 / SwiftSoup 75 / __C 59 / CryptoSwift 56 /
+   ReadiumStreamer 41 / ReadiumFuzi 8 / ReadiumZIPFoundation 6 / Zip 5 / ZIPFoundation 4 / ReadiumInternal 3
+__swift5_protos = 104 条（全 kind 3 Protocol）
+```
+
+#### B. 629 vs 628 vs 620 的差集（`r398c_cnt.py`）
+
+```
+扫描(4B 步进 + kind∈{16,17,18} + Parent 解出严格 Module) = 629
+其中不在权威表(__swift5_types)的 = 9（下面逐条）；权威表里「扫描不到」的直连 Module 类型 = 0
+```
+
+**9 条差集（629 = 620 + 9）**：
+
+| # | vaddr | flags | kind | name | 性质 |
+|---|---|---|---|---|---|
+| 1 | `0x1009d7c9c` | 0x00000052 | Enum | `EbookWebRuntime` | **良构描述符但未登记**（w5=0,w6=0 无 case 枚举；FD=`0x100aa2d04` 合法） |
+| 2 | `0x1009d8630` | 0x00000052 | Enum | `ReadiumEPUBSearch` | 同上（FD=`0x100aa4154`） |
+| 3 | `0x1009d8848` | 0x00000051 | Struct | `LibraryTXTFilter` | 同上（NumFields=2,FOVOff=2,FD=`0x100aa4534`） |
+| 4 | `0x1009d9518` | 0x00000051 | Struct | `ReaderBackgroundCropGeometry` | 同上（NumFields=4,FOVOff=2,FD=`0x100aa60ec`） |
+| 5 | `0x1009db1dc` | 0x00000052 | Enum | `AppUpdateService` | 同上（FD=`0x100aa7fd4`） |
+| 6 | `0x1009e9d6c` | 0x00000051 | Struct | `DER` | 同上（NumFields=0,FOVOff=2,FD=`0x100ab44c0`） |
+| 7 | `0x1009d7478` | 0xff650890 | — | None | **假阳性**（高位污染的 flags、name 解不出、Fields 落 typeref 区） |
+| 8 | `0x1009e0a20` | 0xfffbafd0 | — | None | 假阳性（Parent 目标 `module_at` 命中垃圾串 `ScTss5NeverORs_rlE5valuexvg`） |
+| 9 | `0x1009e73f8` | 0xffe83950 | — | None | 假阳性（AccessFn 落 `__const`、Fields 落 typeref 区） |
+
+⇒ **结论**：
+- **权威的「直连 Module 类型」= 620 条（在 `__swift5_types` 里）**；把 6 条未登记的良构描述符也算上 = **626 条真实描述符**；扫描口径的 629 = 626 + 3 条垃圾。
+- **628（补证19）与 629（补证20）差的 1 条只能是上表 9 条之一**（旧脚本已不在本轮可复现范围，无法确定是哪一条；最可能是 3 条垃圾之一，因为它们不满足任何「name 可解」的过滤）。**对任一结论（0/629 命中 P33 等）无影响**：620 与 626 两组里 P33 命中都是 0（且 247 个 Class 全不命中）。
+- 补证20 的 146（Anonymous 组）在权威表里对应 **225 条 Parent=Anonymous**：146（Anonymous 的 Parent=Module）+ 77（Anonymous 的 Parent=外层类型描述符）+ 2（Anonymous 的 Parent 是 0xC2 泛型 Anonymous，见 §2.1）＝225。**因此 「146/77/2」三分与权威表严格对账，1 条不差**。
+
+#### C. Anonymous 的引用面（`isUnique` 的消费者在本镜像里是否存在）
+
+```
+flags==0x42 且 Parent∈{Module,16/17/18 描述符} 的 Anonymous 记录: 223
+  Parent 类型: Module 146 / Class 38 / Struct 23 / Enum 16   (= 146 + 77)
+全镜像 4B 对齐 rel32 扫: 223 个目标各被引用恰好 1 次（总 223 处）
+  其中 221 处引用点 = 某条类型描述符的 Parent 字段（desc+4）
+  另 2 处 = 另一个 Anonymous 的 Parent 字段（0x1009db19c、0x1009e4e88 的 flags=0x42）
+r171_fixups rev: 以 Anonymous 为目标的槽 = 0
+代码 adrp+add 直接取到 Anonymous 地址（full.asm 合成）= 0 处
+```
+
+⇒ **镜像内没有任何代码直接持有 Anonymous 描述符地址**（0 处固定引用、0 个 fixup 槽），它只作为类型描述符 `Parent` 链上的一节存在（223 个各 1 处入边）。**`ContextDescriptorFlags::isUnique`（bit6）与 `AnonymousContextDescriptorFlags` 的读取/判定，本镜像内无消费点可找** —— 这是前端/IRGen 的发射位（`GenMeta.cpp:833-835 isUniqueDescriptor(){return true;}`）＋ libswiftCore（`MetadataLookup` / `swift_getTypeByMangledName*`）的运行期语义；镜像里只导入了 4 个 `swift_getTypeByMangledNameInContext*`（各 1 个调用点，见 §2.3 C）和 0 个 `swift_conformsToProtocol`。⇒ **未证实（消费方不在镜像内）**，只能闭合「镜像内零引用面」这一半。
+
 ## 三、更正
 
 （待写）
