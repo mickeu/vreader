@@ -1,25 +1,15 @@
 # TOC 目录跳转专项 · 补证27（第 416 轮 c 支）
 
-> 承接 `TOC目录跳转专项-补证26.md` §四 未证实 U-26-A / U-26-C / U-26-D / U-24-B。
-> 素材：`/tmp/txtr/Payload/txt-reader.app/txt-reader`（arm64，vaddr = 0x100000000 + fileoff）；全量反汇编 `/tmp/txtr/full.asm`；函数边界只用 `/tmp/txtr/r176_fstarts.json`；符号 `r368_stubmap.json` / `r358_binds.json` / `r171_fixups.pkl` / `r313_mdacc.json`。
-> 本轮只做点名 4 条（U-26-A / U-26-D / U-24-B / U-26-C），不涉其它领域。
+> 承接 `TOC目录跳转专项-补证26.md` §四 未证实：**U-26-A / U-26-C / U-26-D / U-24-B**（四条点名，只做这四条）。
+> 素材：`/tmp/txtr/Payload/txt-reader.app/txt-reader`（arm64，vaddr = 0x100000000 + fileoff）；全量反汇编 `/tmp/txtr/full.asm`；函数边界只用 `/tmp/txtr/r176_fstarts.json`（30460 条）；符号 `r368_stubmap.json` / `r358_binds.json` / `r171_fixups.pkl` / `r313_mdacc.json` / `r412a_sec.py` 节表。
+> 源码副本：`/tmp/rt_dl`（Swift runtime：`Records_ok.h`=`swift/ABI/Reflection/Records.h`、`Enum.cpp`）、`/tmp/irgen_dl`（`GenReflection.cpp`、`GenEnum.cpp`）。
+> 纪律：共享目录只用 `file_write` / `file_edit`；文件扫描全程 `rg`；禁用工具（r261_dump / r197_dump2 / r214_fast / r251_typeref / r238_fields）未用；未联网。
 
 ## 一、本轮点名条目结论
 
-（进行中，见下）
-
-## 二、证据
-
-（进行中）
-
-## 三、更正
-
-（暂无）
-
-## 四、未证实
-
-（进行中）
-
-## 五、本轮新脚本清单
-
-（进行中）
+| # | 点名项 | 结论 | 闭合度 |
+| --- | --- | --- | --- |
+| 1 | **U-26-A** `FieldRecord.flags` 位域语义 | **闭合**。Swift 反射头 `/tmp/rt_dl/Records_ok.h`（`swift/ABI/Reflection/Records.h`）L32–L76 的 `class FieldRecordFlags` 明确定义：**bit0 `IsIndirectCase = 0x1`（间接枚举 case）、bit1 `IsVar = 0x2`（可变 `var` 存储属性）、bit2 `IsArtificial = 0x4`（人造字段）**；IRGen 侧 `/tmp/irgen_dl/GenReflection.cpp` L949/952/955/989 是唯一置位处（`addField(Field)`：`flags.setIsVar(!isLet)`；`Field::DefaultActorStorage` → `setIsArtificial()`；`addField(EnumDecl*,EnumElementDecl*,…)`：只 `setIsIndirectCase()`）。⇒ **补证26 实测的 `0x2` = `IsVar`（可变 `var`）**，`0x0` = 未置位（`let` 存储属性）。**EbookCatalogEntry：`id`/`title`/`section` = `let`（flags 0x0），`depth`/`fragment`/`pdfPoint` = `var`（flags 0x2）**；`EbookLocation` 5 字段、`EbookBookmark` 4 字段全 0x2 ⇒ 全 `var`。全镜像交叉证据（1202 个 FieldDescriptor / 4562 条 FieldRecord）：`0x0`×2667、`0x2`×1860、`0x1`×12（**只出现在 kind=3 MultiPayloadEnum**）、`0x6`×23（`IsVar｜IsArtificial`，**只出现在 kind=1 Class 的 rec[0]，字段名 `$defaultActor`** = 分布式 actor 存储）——三档 bit 各有实物落点，与头文件定义逐项吻合 | **闭合** |
+| 2 | **U-26-D** `BookFormat` 枚举 raw→case 静态核对 | **MATCH（补证26 的 0=TXT/1=PDF/2=EPUB/3=MD/4=MOBI/5=AZW/6=AZW3 逐项证实）**。desc `0x1009d9118`（flags 0x52，kind=18=Enum，name `BookFormat`，NumFields(desc)=0，FOVOff 7），FD `0x100aa5410` **Kind=2(Enum)** RecSize=12 NumFields=7，7 条 case 记录按声明序：`0 txt / 1 pdf / 2 epub / 3 markdown / 4 mobi / 5 azw / 6 azw3`（**全部 payload 类型流 rel=0 = 无载荷 → `NoPayloadEnumImplStrategy`**）。md `0x100b26e08`（word0=0x201；md+8 rebase → desc）挂的 VWT（fixup 0x100b26e00 → `0x100b26d88`）：**size@+0x40 = 1、stride@+0x48 = 1、extraInhabitantCount@+0x54 = 0xf9 = 249 = 256−7**（1 字节判别器 + 恰好 7 个合法状态）。判别器序 = 声明序（`GenEnum.cpp` L1208–1211 `NoPayloadEnumImplStrategy::getDiscriminatorIndex`：`// The elements are assigned discriminators in declaration order.` → `getTagIndex(elt)`）。代码侧（`0x1000539b0`，`ldrb w8,[x28,x8]` 取 `book.format.rawValue`）分支立即数逐条对上：`0→"TXT"`、`1→PDF 短路`、`2→"EPUB"`、`3→"MD"`、`4→"MOBI"`、`5→"AZW"`、`>5→"AZW3"` | **闭合（MATCH）** |
+| 3 | **U-24-B** 两条串 `epub.bookmark.open.`（0x1009b2e70）/ `.delete.`（0x1009b2e90）的消费方 | **闭合：** 两串是 **UI 无障碍标识符（`accessibilityIdentifier`）**，不是埋点。① 生成点在 `0x10008e658`（`StringGuts.grow(0x15=21)`/`(0x17=23)` + `String.append(UUID.description)`），**落点是 `SavedTextRow`（desc `0x1009da85c`，11 字段，md `0x100b79cb0`，Ma `0x1002f33b4`）的字段 #9 `openIdentifier: String`（FOV 槽 0x34）与字段 #10 `deleteIdentifier: String`（FOV 槽 0x38）**——不是塞进闭包盒（补证24 该处需更正，见 §三）。② **消费方 = `SavedTextRow` 的行体构造器 `0x1002dffbc`**：`0x1002e0390 ldrsw x8,[x28,#0x34]`（读 `openIdentifier`）→ `0x1002e0398 ldp x20,x27,[x8]` → `0x1002e03e0 bl 0x100973dc0` = `SwiftUI.View.accessibilityIdentifier(_:)`，套在「打开书签」`Button`（`0x1002e02e4 bl Button(action:label:)`，action = 字段 #7 `onOpen` @FOV 0x2c）上；`0x1002e05b0 ldrsw x8,[x8,#0x38]`（读 `deleteIdentifier`）→ `0x1002e05bc ldp x0,x1,[x8]` → `0x1002e05d8 bl 0x1009731fc` = `ModifiedContent<…>.accessibilityIdentifier(SS)`，套在「删除书签」`Button`（`0x1002e0468`；同行 `0x1002e0588 bl 0x100973d00 accessibilityLabel`）上。⇒ 「埋点/track」假设**否定**；两串只用于 XCUITest / VoiceOver 的 accessibility id | **闭合** |
+| 4 | **U-26-C** `0x1000542e4` 死写的来源级解释 | **部分闭合（否定原假设；来源级「为何生成」仍不能定论）**。① 源码级布局公式：`SinglePayloadEnumImplStrategy::completeFixedLayout`（`GenEnum.cpp` L7041–7120）**`sizeWithTag = payloadSize + extraTagByteCount`**（L7083–7085），`setTaggedEnumBody(…, payloadSizeInBits, ExtraTagBitCount)`（L1472–1503）把枚举体建成 **`isPacked=true`** 的 `{[payloadBytes x i8], [tagBytes x i8]}` ⇒ **单载荷枚举的 tag 紧跟 payload 的 size 之后，绝不是 stride**；运行时 `swift_initEnumMetadataSinglePayload`（`Enum.cpp` L126–170）同样 `size = payloadSize + getEnumTagCounts(...).numTagBytes`，`stride = alignTo(size, align)` 只是对外步长。② 对 `EbookLocation`（size 0x41 / stride 0x48）而言，若它是某单载荷枚举（如 `Optional<EbookLocation>`）的 payload，其 tag 偏移应为 **0x41**，不是 **0x48** ⇒ 「loc+0x48 装的是外层单载荷枚举的 tag」这一解释**被源码否定**。③ 镜像同形检查：全镜像 `sturb w?, [x29, #-0x38]` 共 7 处（`0x100038dcc / 0x1000542e4 / 0x10009320c / 0x10011327c / 0x100157a2c / 0x100525418 / 0x10059d558`），与本类 `EbookLocation` 构造同块的只有 `0x1000542e4` 与 `0x100038dcc` 两处；后者（`0x100038dcc`）同样是「同一常量 `w9=1` 写两处：`strb w9,[sp]` + `sturb w9,[x29,#-0x38]`」，且随后在 `sp+0x60` 用同一常量构造 `EbookLocation`（`chapterFraction` tag=1 @sp+0x78、`pdfPoint` payload=0 @sp+0x90、`pdfPoint` tag=1 @sp+0xa0）并 `bl 0x100035ed4` ⇒ **「重复写同一 tag 值到 stride 偏移」是这两处的共同形状**，但**两处都是 EbookLocation 构造上下文**，没有第二个独立类型做旁证。⇒ 只能结论：**死写已证实（补证26）/ 非枚举 tag（本轮源码否定）/ 来源级解释未证实**（列 §四） | **已排除原假设；定论未获** |
