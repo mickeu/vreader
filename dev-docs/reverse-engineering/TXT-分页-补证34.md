@@ -120,3 +120,176 @@ $ python3 r391b_slot.py 1002ada84 -0xf8 -0x100 -0xf0
 
 **残留待验证（1 条，不影响字段结论）**：本调用点 x0 = `&V`、x4 = 返回类型元数据、x8 = sret 缓冲，**`self` 的寄存器位未在本次调用里直接看到**（同一形态在 `0x10010f628` 的另一个 `onChange` 调用点复现：x0 = `sub x0,x29,#0x70`（`0x10010f5a4 bl 0x1009740e4` 之后存的 String）⇒ x0 恒为 &观察值）。推测 self 与 sret 缓冲（`[x29,#-0xe0]`，`0x1002ae840 ldur x8,[x29,#-0xe0]`）合一（"self-returned" 就地约定）；本题不依赖该细节。
 
+### 2-2 点名项 2：`0x1002b6b54` = `.onSubmit(of: .text)`（键盘 return / 提交键）动作（闭合）
+
+**（a）fn `0x1002b6b54`（`0x1002b6b54..0x1002b6c40`，236 B / 59 指令）：取 `_inputDraft.text` 后 `markSubmitted = true` 发起检索**
+
+| 地址 | 指令原文 | 解释 |
+|---|---|---|
+| `1002b6b68` | `mov x19, x0` | x19 = self（闭包盒里取出的 BookTextSearchView 值指针） |
+| `1002b6b6c..b70` | `mov x0,#0x0` / `bl 0x1002acb1c` | BookTextSearchView 元数据 |
+| `1002b6b74` | **`ldrsw x8, [x0, #0x38]`** | FOV 下标 (0x38−0x10)/4 = **10 = `_inputDraft`**（`State<BookSearchInputDraft>`，class / @Observable） |
+| `1002b6b7c..b80` | `ldp x9, x8, [x8]` / `stp x9, x8, [sp, #0x10]` | 拷 State 结构（16 B） |
+| `1002b6b84..b94` | `0x1000260c8(0x100b787c0, 0x100987bf0)` | `State<BookSearchInputDraft>` 元数据（缓存解得） |
+| `1002b6ba0..ba4` | `bl 0x1009740e4` / `ldr x21, [sp, #0x8]` | `State.wrappedValue.getter` → **x21 = BookSearchInputDraft 对象**（类实例引用） |
+| `1002b6ba8..bb4` | `mov x0, 0x100987bf8` / `bl 0x100976e98` | `swift_getKeyPath(keypath 记录 0x100987bf8)` → x22 |
+| `1002b6bb8..bbc, be8` | `ldr x20,[0x100b77bb0]` / `add x20, x21, x20` | 对象内字段偏移（rebase 常量） |
+| `1002b6bc4..bdc` | `0x100026200(0x100b787c8, 0x10029f244, 0x100986ed0)` | 缓存版 `swift_getWitnessTable` → Observable 一致性见证 |
+| `1002b6bf0` | `bl 0x100972b48` | **`Observation.ObservationRegistrar.access(_:keyPath:)`**（`_$s11Observation0A9RegistrarV6access_7keyPathyx_s03KeyE0Cyxq_GtAA10ObservableRzr0_lF`）⇒ 这段就是 **@Observable 类的属性 getter 内联体** |
+| `1002b6bfc` | `ldp x20, x22, [x21, #0x10]` | 读对象 `+0x10` 的 **String**（草稿文本；x20/x22 = 两字） |
+| `1002b6c04` | `bl 0x100976d18` | `swift_bridgeObjectRetain`（保活该串） |
+| `1002b6c10..c20` | `mov x0, x20` / `mov x1, x22` / **`mov w2, #0x1`** / `bl 0x1002b5c40` | 调父函数：**(query = 草稿文本, markSubmitted = true, self)** |
+
+**（b）父函数签名（`0x1002b5c40` 序言）**：`1002b5c60 mov x19, x20`（self 走 x20）、`1002b5c64 stur w2, [x29, #-0xa4]`（**w2 = markSubmitted 标志**，在 `1002b5e28 ldur w8,[x29,#-0xa4]` + `1002b5e2c tbz w8,#0x0, 0x1002b5e70` 处决定是否写 `_userSubmittedSearch = true`）、`1002b5c68 mov x27, x1` / `1002b5c6c mov x28, x0`（**x0/x1 = 16 B 的 String 查询串**）。
+
+**（c）唯一上游：`0x1002c62e4` → `0x1002c65c4` → fn `0x1002b4660` 的 `.onSubmit(of:_:)`**
+
+| 地址 | 指令原文 | 解释 |
+|---|---|---|
+| `1002c62e4..6304` | `stp x29,x30,[sp,#-0x10]!` … `bl 0x1002acb1c` / `ldrb w8,[x8,#0x50]` / `add x9,w8,#0x10` / `bic x8,x9,x8` / `add x0, x20, x8` | 闭包跳板：从闭包盒 x20 重算 self（alignUp(0x10, align)） |
+| `1002c6308` | `bl 0x1002b6b54` | **唯一 bl 调用者**（`r388c_bltgt.py 1002b6b54` = 1 命中） |
+| `1002c65c4` | `b 0x1002c62e4` | fn `0x1002c65c4` 本体就这一条（纯尾跳） |
+| `1002b5298..529c` | `adrp x1, 0x1002c6000` / **`add x1, x1, #0x5c4`** | 在 fn `0x1002b4660` 内物化 **x1 = 0x1002c65c4**（全镜像唯一物化点，`r388c_adrptgt.py`） |
+| `1002b5268..526c` | `mov x8, x23` / `bl 0x100973190` | `_$s7SwiftUI14SubmitTriggersV4textACvgZ` = **`SubmitTriggers.text`** |
+| `1002b52b4..52cc` | `mov x0, x23` / `mov x2, x22` / `mov x3, x25` / `mov x4, x21` | self、闭包盒、触发条件值、opaque 一致性 |
+| `1002b52d0` | **`bl 0x100973f70`** | `_$s7SwiftUI4ViewPAAE8onSubmit2of_QrAA0E8TriggersV_yyctF` = **`View.onSubmit(of:_:)`** |
+
+**（d）宿主 fn `0x1002b4660`（`0x1002b4660..0x1002b58bc`，1175 指令）= 搜索输入框（TextField）视图构造器**：`r369_blprof` 命中 `PlainButtonStyle`(0x100973280)、`Image(systemName:)`(0x10097403c)、`Font.system(size:weight:design:)`(0x100973a9c)、`Color.opacity`(0x10097400c)、`Binding(get:set:)`(0x100974204)、`FocusState.projectedValue`(0x100972ddc)、`TextInputAutocapitalization.never`(0x1009738a4) + `.textInputAutocapitalization`(0x100973e08)、`.disableAutocorrection`(0x100973d90)、`.submitLabel(.search)`(0x100972ee4 + 0x100973c4c)、`SubmitTriggers.text` + `.onSubmit`。⇒ 输入框 + 「搜索」提交标签 + 「return 触发」的完整组合。
+
+**结论（闭合）**：`0x1002b6b54` 不是提交按钮，**是键盘 return / 搜索键**：`TextField` 上挂的 `.onSubmit(of: .text) { applyQuery(draft.text, markSubmitted: true) }`。三条证据链：FOV 10 读 `_inputDraft`（@Observable 属性内联 `ObservationRegistrar.access`）→ `markSubmitted = true`（`mov w2,#0x1`）→ 唯一上游是 `View.onSubmit(of: SubmitTriggers.text, …)`（`0x1002b52d0 bl 0x100973f70`）。
+
+**旁支（未证实，见 §四-2）**：同页另有一枚**二参闭包** `0x1002c6574`（物化点 `0x1002b5010/5014`，`stp x8, x20, [x29, #-0xf8]` 存 {fn, ctx}），其体为 `bl 0x1002b58bc(x0,x1)` → `1002c65c4` → 尾调 `0x1002c62e4`（同样走到 `0x1002b6b54`，也带 `markSubmitted = true`）。它的消费点未追完。
+
+### 2-3 点名项 3：`_AppearanceActionModifier` 两字段次序（强推断，字段名对应未证实）
+
+**（a）外部接口抓取失败（原样记录）**
+
+```
+$ curl -sS --max-time 18 -o /tmp/sui.interface -w '%{http_code} %{size_download}\n' \
+   https://raw.githubusercontent.com/swiftlang/swift/main/stdlib/public/SwiftUI/SwiftUI.swiftinterface
+404 14
+```
+
+**（b）镜像侧没有任何带标签的字段名符号**：`r358_binds.json` / `r368_stubmap.json` 里含 `AppearanceActionModifier` 的只有 3 条（`full.asm` 中 0 处字面量）：
+
+| GOT | 符号 |
+|---|---|
+| `0x100b1b6b8` | `_$s7SwiftUI25_AppearanceActionModifierVAA04ViewE0AAWP`（`ViewModifier` 一致性见证表） |
+| `0x100b1b6c0` | `_$s7SwiftUI25_AppearanceActionModifierVMn`（nominal 描述符） |
+| `0x100b1b6c8` | `_$s7SwiftUI25_AppearanceActionModifierVN`（类型元数据符号） |
+
+⇒ 没有 `…V6appear7disappear…cfC` 这类带标签的 init 符号 ⇒ **字段名（appear/disappear）与次序不能从本镜像的符号串读出**。
+
+**（c）字段次序的指令级证据（结构 + 动作语义）**
+
+| 地址 | 指令原文 | 解释 |
+|---|---|---|
+| `1002ae3a8..3ac` | `ldrsw x8,[x8,#0x24]` / `add x8, x19, x8` | FOV 下标 1 = `ModifiedContent` 的 `modifier` 字段（泛型类型，FOV 基址 md+0x20） |
+| `1002ae3b0..3b4` | `adrp x9,0x1002c1000` / `add x9,x9,#0x6c4` | x9 = `0x1002c16c4`（thunk → `0x1002b0b54`） |
+| `1002ae3b8` | `stp x9, x20, [x8]` | **字段 0 = `.some(0x1002b0b54)`**（P=出现动作：置 `_searchViewIsVisible=true` → `0x1002b0c20` 注入检索 → 置 `_searchFocused=true`） |
+| `1002ae3bc` | `stp xzr, xzr, [x8, #0x10]` | **字段 1 = `.none`**（16 B 全 0） |
+| `1002ae420..428` | `ldrsw x8,[x8,#0x24]` / `add x8,x19,x8` / `stp xzr, xzr, [x8]` | 第二次写入（同 body 的对称修饰符，md 记录 `0x100987b90`）：**字段 0 = `.none`** |
+| `1002ae42c..434` | `adrp x9,0x1002c1000` / `add x9,x9,#0xddc` / `stp x9, x20, [x8, #0x10]` | **字段 1 = `.some(0x1002c1ddc → 0x1002b1334)`**（Q=消失动作：写 1 State、调 `Task.cancel()` 两次） |
+
+⇒ 两个 `Optional<() -> Void>` 各 16 B，总 32 B，与 32 B 的 `stp` 宽度吻合；`.onAppear` 型闭包落在 **字段 0**，`.onDisappear` 型闭包落在 **字段 1**。
+
+**（d）次序结论**：**字段 0 = 出现闭包、字段 1 = 消失闭包**（**强推断**：`0x1002b0b54` 的体内动作 = 置可见/聚焦/注入检索，`0x1002b1334` 的体内动作 = `Task.cancel()`×2 的收尾；两处写入前后均未见 `onAppear`/`onDisappear` 专用外部函数，说明 `@inlinable` 的 `onAppear`/`onDisappear` 已被内联成直接写 `_AppearanceActionModifier` 值，随后各调一次本地「`View.modifier(_:)` 形态」封装 `0x1002ae3cc bl 0x100029670` / `0x1002ae418 bl 0x100029998`）。**字段的 SwiftUI 内部字面命名（appear/disappear）未证实**（无接口、无符号）。
+
+### 2-4 点名项 4：`0x1002b5c40` 的 State 读写全表 + View 归属（闭合）
+
+**（a）View 归属 = `BookTextSearchView`**
+
+| 地址 | 指令原文 | 解释 |
+|---|---|---|
+| `1002b5c60` | `mov x19, x20` | self ← x20（Swift 的 x20=self 约定） |
+| `1002b5c74` | `bl 0x1002acb1c` | `0x1002acb1c: adrp x1,0x100b77000 / add x1,x1,#0xe78 / adrp x2,0x1009da000 / add x2,x2,#0x400 / b 0x10002aad8` ⇒ 元数据访问器（缓存槽 `0x100b77e78`，**描述符 `0x1009da400`**） |
+| — | `r377_tbl.py 1009da400` | `desc 0x1009da400 "BookTextSearchView" kind=17(struct) NumFields=25 FOVOff=2 | FD@0x100aa7314 RecSize=12 NumFields=25`；TALLY `{'普通存储/闭包': 9, '@Environment': 1, '@State': 15}`；字段表见 §2-1(e) |
+
+**（b）State 读写全表**（FOV 基址 = md+0x10，index = (off−0x10)/4；访问器 0x1009740e4 = `State.wrappedValue.getter`、0x1009740f0 = `State.wrappedValue.setter`；类型记录由 `r388c_mn.py` 解码）
+
+| # | 站点（ldrsw → bl） | off | idx | 字段 | State 类型（md 记录） | 读/写与值 |
+|---|---|---|---|---|---|---|
+| 1 | `1002b5d24` → `1002b5d58` | 0x54 | 17 | `_searchTask` | `State<Task<(),Never>?>`（`0x10097be80`） | **读**：`wrappedValue` → 非 nil（`1002b5d60 cbz x20,0x1002b5d90`）则 `1002b5d84 bl 0x1009750bc` = `Task.cancel()`（`_$sScT6cancelyyF`），`1002b5d8c swift_release` |
+| 2 | `1002b5de4` → `1002b5e24` | 0x5c | 19 | `_searchedQuery` | `State<String>`（`0x10097bf50`） | **写**：trim 后的查询串（`1002b5dfc stp x28,x27,[x29,#-0x78]`，x28/x27 = `trimmingCharacters(in:)` 结果） |
+| 3 | `1002b5e30` → `1002b5e6c` | 0x60 | 20 | `_userSubmittedSearch` | `State<Bool>`（`0x10097be70`） | **写 true**（`1002b5e48 mov w8,#1` / `sturb w8,[x29,#-0x78]`），**仅当 w2 标志为 1**（`1002b5e28..e2c ldur w8,[x29,#-0xa4]; tbz w8,#0,0x1002b5e70`） |
+| 4 | `1002b5e70` → `1002b5eac` | 0x4c | 15 | `_isSearching` | `State<Bool>`（`0x10097be70`） | **写 true**（`1002b5e88 mov w8,#1`） |
+| 5 | `1002b5fb8` → `1002b5ff0` | 0x40 | 12 | `_results` | `State<[BookTextSearchResult]>`（`0x100987c38`） | **写 []**（空数组，空串早退路径 `1002b5de0 cbz x8,0x1002b5fb0`） |
+| 6 | `1002b5ff4` → `1002b6030` | 0x4c | 15 | `_isSearching` | `State<Bool>`（复用 x22 的 `0x10097be70`） | **写 false**（`1002b600c sturb wzr,[x29,#-0x78]`） |
+| 7 | `1002b6034` → `1002b6070` | 0x5c | 19 | `_searchedQuery` | `State<String>`（`0x10097bf50`） | **写空串**（`1002b604c mov x8,#-0x2000000000000000` = `0xE000000000000000` 空内联串 + `1002b6050 stp xzr,x8,[x29,#-0x78]`） |
+| 8 | `1002b6074` → `1002b6098` | 0x60 | 20 | `_userSubmittedSearch` | `State<Bool>`（复用 x22） | **写 false**（`1002b608c sturb wzr,[x29,#-0x78]`） |
+
+**汇总**：`0x1002b5c40` 共触及 **5 个 State 字段 / 8 个访问点 = 1 读 + 7 写**：
+- 读：`_searchTask`（idx 17）——只为取消旧检索任务。
+- 写（**7 处**，非 6 处）：`_searchedQuery`(19) ×2、`_userSubmittedSearch`(20) ×2、`_isSearching`(15) ×2、`_results`(12) ×1。
+
+**（c）全函数其余关键调用（`r369_blprof 1002b5c40 1002b60bc`）**：`CharacterSet.Ma`(0x100971f18) → `CharacterSet.whitespacesAndNewlines`(0x100971eac) → `String.trimmingCharacters(in:)`(0x100975638)；`swift_getWitnessTable` 助手(0x1000282d0 / 0x100026200)；`TaskPriority.Ma`(0x10097508c)；`MainActor.Ma`(0x10097505c) + `MainActor.shared`(0x100975050)；`swift_allocObject`(0x100976ca0) + `initializeWithCopy`(0x10002962c)；**`0x1000c8334`(0x1002b5f90) = Task 创建助手**。
+
+**（d）伪代码（可直接实现）**
+
+```swift
+// BookTextSearchView 的方法；FOV 索引见 §2-1(e)
+func applyQuery(_ query: String, markSubmitted: Bool) {       // 0x1002b5c40
+    if let task = _searchTask.wrappedValue { task.cancel(); }   // idx17 读 + Task.cancel()
+    let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    if q.isEmpty {                                             // 1002b5de0 cbz → 0x1002b5fb0
+        _results.wrappedValue = []                             // idx12
+        _isSearching.wrappedValue = false                      // idx15
+        _searchedQuery.wrappedValue = ""                       // idx19
+        _userSubmittedSearch.wrappedValue = false              // idx20
+        return
+    }
+    _searchedQuery.wrappedValue = q                            // idx19
+    if markSubmitted { _userSubmittedSearch.wrappedValue = true }   // idx20（w2 门控）
+    _isSearching.wrappedValue = true                           // idx15
+    _searchTask.wrappedValue = Task { @MainActor in            // AFP 0x100987c30 → 0x1002c2e38 → 0x1002b8738
+        await self.performSearch(q)   // 0x1002b8738（补证33 §2-2 已闭合：提交编辑主体）
+    }
+}
+```
+
+## 三、更正
+
+1. **补证33 §2-4 / §四-1 的「x4/x5 = 16 B 观察值」不成立**：x4 = **body 返回类型元数据**（`[x29,#-0xf8]` 的唯一写点是 `0x1002ade98 stp x8, x0, [x29, #-0x100]` 的第二寄存器，`x0 = 0x1000260c8(0x100b78748, 0x100987b98)` = 巨型 `some View` 元数据），x5 = **UUID 类型元数据**（`0x100972824` → `_$s10Foundation4UUIDVMa`）。观察值本身以**地址**传入：`0x1002ae83c add x0, x23, x28`（x23=self、x28=FOV[5]）。补证33「929 行 dump 内 `#-0xf8]` 只有读点」的根因 = 写点藏在 `stp` 的**第二寄存器**（`r391b_slot.py` 展开 `stp/ldp` 才对得上）。
+2. **补证33 §2-2(d)「`State.wrappedValue.setter` ×6」→ 实为 7 处**：`r380b_states.py` 数出 7 个 setter 站点（`0x1002b5e24 / 5e6c / 5eac / 5ff0 / 6030 / 6070 / 6098`），`r369_blprof` 的站点列表按目标去重后只列前 6 个（第 7 个 `0x1002b6098` 还被打成 `[?? 0x1002b6098]`）。漏掉的正是收尾那处 `_userSubmittedSearch = false`。
+3. **FOV 基址口径分开写清**：泛型类型（`ModifiedContent` 等）FOV 基址 = `md + 0x20`；**非泛型 struct（`BookTextSearchView`）FOV 基址 = `md + 0x10`**（本轮用 `0x1002b0b78 ldrsw [md,#0x70]` → idx 24 = `_searchViewIsVisible`、`0x1002b0bc4 ldrsw [md,#0x34]` → idx 9 = `_searchFocused` 两点校准）。凡对 `BookTextSearchView` 用 (off−0x20)/4 换算的旧结论需一律 +4 修正（补证33 §2-2(d) 的 17/19/20/15/12 恰好已是 0x10 基址，无需改）。
+4. **补证33 §四-3「`0x1002b6b54` 语义未读」已闭合**：= `.onSubmit(of: .text)` 键盘 return 动作（`0x1002b52d0 bl 0x100973f70`），不是提交按钮。
+
+## 四、未证实
+
+1. **`_AppearanceActionModifier` 字段的 SwiftUI 内部字面命名**（appear/disappear）：SwiftUI swiftinterface 拉不到（HTTP 404），镜像里只有 `Mn`/`N`/`WP` 三个符号、无带标签 init ⇒ 只能证明「字段 0 装出现闭包、字段 1 装消失闭包」（强推断，§2-3(c)(d)），不能证明字段名字面是 `appear`/`disappear`。
+2. **二参闭包 `0x1002c6574` 的消费点**：物化点 `0x1002b5010/5014`（`stp x8, x20, [x29, #-0xf8]`，与 `sturb w9,[x29,#-0x100]`、`stp x22,x19,[x29,#-0xe8]`、`stur x0,[x29,#-0xd8]` 一同构造成一个更大的值），其体 = `bl 0x1002b58bc(x0,x1)` → `1002c65c4` → `0x1002c62e4` → `0x1002b6b54`（同样 `markSubmitted=true`）。读点 `0x1002b50c4 ldp q0,q1,[x29,#-0x100]` 之后的消费者（疑似 `TextField` 的 onCommit/EditingChanged 一类二参回调）未读完 ⇒ **待验证**。
+3. **本次 `onChange` 调用里 `self` 的寄存器位**（推测与 sret 缓冲合一，见 §2-1 末尾）。不影响字段结论。
+4. **fn `0x1002b58bc` 的语义**未读（它是 `0x1002b4660` 的下一 fstart，被 `0x1002c6574` 调用）。
+
+## 五、脚本清单（本轮新增，前缀 `r391b_`，均在 `/tmp/txtr/`）
+
+| 脚本 / 产物 | 作用 | 关键输出 |
+|---|---|---|
+| `r391b_slot.py <fstart> <off…>` / `--all` / `--range lo hi` | **新增**：把 full.asm 内某函数全部 `x29` 相对访存折算成有效偏移。支持直接形（`[x29,#imm]`）、大栈帧分裂形（`sub/add xN,x29,#k` + `ldur [xN,#-0x100]` → 有效 −k−0x100）、`stp/ldp` 第二寄存器 +8、`mov/add/sub xN,x29` 寄存器复制跟踪，遇 `bl/br/blr/b` 清空跟踪 | `[x29,#-0xf8]` 唯一写点 = `0x1002ade98 stp x8,x0,[x29,#-0x100]`；`[x29,#-0xc0/-0xb8]` 唯一写点 = `0x1002adf4c stp x22,x21,[x29,#-0xc0]`；fn `0x1002b4660` 内 `[x29,#-0xf8]` 4 处（1 写 3 读） |
+
+复用：`r326_dump.py`（区间 dump）、`r388c_mn.py`（mangled 记录解码）、`r388c_bltgt.py`（b/bl/b.cond 目标）、`r388c_adrp2.py` / `r388c_adrptgt.py`（地址物化）、`r380b_states.py`（State 站点）、`r369_blprof.py`（bl 目标语义）、`r377_tbl.py`（描述符字段表）、`r371_who.py`（rebase 数据槽）、`r176_fstarts.json`（函数边界）、`r358_binds.json` / `r156_chain.json` / `r368_stubmap.json`（GOT 槽名）。
+
+复现命令：
+
+```sh
+cd /tmp/txtr
+python3 r391b_slot.py 1002ada84 -0xf8 -0x100 -0xf0
+python3 r391b_slot.py 1002ada84 -0xc0 -0xb8
+python3 r391b_slot.py 1002b4660 -0xf8
+python3 r326_dump.py 1002ade80 1002adea4     # [x29,#-0xf8] 写点 + 0x1000260c8 调用
+python3 r326_dump.py 1002ae798 1002ae864     # onChange 实参装配全段
+python3 r326_dump.py 1002ae6f0 1002ae760     # x28=FOV[5] 的来源（ldp x8,x23,[x29,#-0xc0]）
+python3 r326_dump.py 1002b0b54 1002b0c20     # FOV 基址校准（idx 24 / idx 9）
+python3 r377_tbl.py  1009da400               # BookTextSearchView 25 字段表
+python3 r388c_mn.py  100987b98               # body 返回类型（巨型 ModifiedContent 链）
+python3 r326_dump.py 1002b5c40 1002b60bc     # 或用已有 r388c_f_b5c40.txt
+python3 r380b_states.py r388c_f_b5c40.txt --n 6
+python3 r369_blprof.py 1002b5c40 1002b60bc
+python3 r326_dump.py 1002b6b54 1002b6c40     # 第三调用者
+python3 r326_dump.py 1002c62e4 1002c6314
+python3 r326_dump.py 1002b5240 1002b52e0     # onSubmit 实参（x1=0x1002c65c4）
+python3 r388c_bltgt.py   1002b6b54 1002c62e4 1002c6574
+python3 r388c_adrptgt.py 1002c62e4 1002c6574
+python3 r326_dump.py 1002ae3b8 1002ae470     # _AppearanceActionModifier 两次写入
+```
+
