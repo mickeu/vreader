@@ -168,8 +168,6 @@ extension TXTReaderContainerView {
                         // wipe a jump that has not run yet.
                         viewModel.updateScrollPosition(charOffsetUTF16: offset)
                         nav.jumpToOffset(utf16Offset: offset)
-                        // 翻页即落盘，实时保持阅读进度（不等 2s 去抖/离开回调）。
-                        Task { await viewModel.persistPositionNow() }
                     },
                     // Same temporary highlight the scrolling surface paints, so
                     // a search hit looks the same in both layouts.

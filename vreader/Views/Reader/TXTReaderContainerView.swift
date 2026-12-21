@@ -774,7 +774,6 @@ struct TXTReaderContainerView: View {
         uiState.onAutoAdvancePersist = { [weak viewModel] offset in
             guard let offset, let viewModel, !scrollTrackingSuppressed else { return }
             viewModel.updateScrollPosition(charOffsetUTF16: offset)
-            Task { await viewModel.persistPositionNow() }
         }
         // PERF: open already called by TXTReaderHost — skip if content loaded.
         if viewModel.textContent == nil && viewModel.currentChapterText == nil {

@@ -1463,6 +1463,12 @@ final class TXTReaderViewModel {
 
         let locator = makeLocator()
         lifecycle.recordProgressAndScheduleSave(locator: locator)
+        // 分页翻页（仿真/平移）实时落盘：放在抑制窗检查之后，恢复落位窗口内
+        // 的瞬时上报不会覆盖存档。滚动模式仍走 2s 去抖。
+        if isChapterMode, layoutPreference == .paged {
+            let vm = self
+            Task { @MainActor in await vm.persistPositionNow() }
+        }
 
         // Bug #164: broadcast the live position so AI/TTS pick up the user's
         // current scroll point. Native TXT (UITextView) was the only reader
