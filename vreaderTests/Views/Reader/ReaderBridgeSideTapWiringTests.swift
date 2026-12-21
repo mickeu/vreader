@@ -4,11 +4,9 @@
 // `isPaged` gate, so the `.readerNextPage` / `.readerPreviousPage` consumers
 // and the chrome toggle wake up as specified.
 //
-// Spec (locked by the user):
-// - Paged: left third → `.readerPreviousPage`, right third → `.readerNextPage`,
-//   centre third → `.readerContentDoubleTapped` (historical name, single-tap
-//   driven, toggles the chrome).
-// - Scroll: side thirds are inert — zero notifications; centre toggles chrome.
+// Spec (静页阅读口径):
+// - 任意区域单击只开关底栏卡片：只 post `.readerContentDoubleTapped`。
+// - 翻页由滑动/长按选字承担，isPaged 不再改变单击结果。
 //
 // We exercise `TXTTextViewBridge.Coordinator.handleContentTap` directly with a
 // real UITextView fixture — the UIKit gesture system is hard to simulate from
@@ -101,28 +99,28 @@ final class ReaderBridgeSideTapWiringTests: XCTestCase {
 
     // MARK: - TXT non-chunked path (TXTTextViewBridge.Coordinator), paged
 
-    func test_txtBridge_pagedLeftZoneTap_postsPreviousPageOnly() {
+    func test_txtBridge_pagedLeftZoneTap_postsToggleChromeOnly() {
         let (coordinator, gesture) = makeTapCoordinator(layout: .paged, x: 50)
         let spy = NotificationSpy(names: Self.watched)
         defer { spy.stop() }
 
         coordinator.handleContentTap(gesture)
 
-        XCTAssertEqual(spy.count(.readerPreviousPage), 1)
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.count(.readerPreviousPage), 0)
         XCTAssertEqual(spy.count(.readerNextPage), 0)
-        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 0)
     }
 
-    func test_txtBridge_pagedRightZoneTap_postsNextPageOnly() {
+    func test_txtBridge_pagedRightZoneTap_postsToggleChromeOnly() {
         let (coordinator, gesture) = makeTapCoordinator(layout: .paged, x: 900)
         let spy = NotificationSpy(names: Self.watched)
         defer { spy.stop() }
 
         coordinator.handleContentTap(gesture)
 
-        XCTAssertEqual(spy.count(.readerNextPage), 1)
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
         XCTAssertEqual(spy.count(.readerPreviousPage), 0)
-        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 0)
+        XCTAssertEqual(spy.count(.readerNextPage), 0)
     }
 
     func test_txtBridge_pagedCenterTap_postsChromeToggle() {
@@ -140,26 +138,26 @@ final class ReaderBridgeSideTapWiringTests: XCTestCase {
 
     // MARK: - TXT non-chunked path, scroll
 
-    func test_txtBridge_scrollLeftZoneTap_postsNothing() {
+    func test_txtBridge_scrollLeftZoneTap_postsToggleChrome() {
         let (coordinator, gesture) = makeTapCoordinator(layout: .scroll, x: 50)
         let spy = NotificationSpy(names: Self.watched)
         defer { spy.stop() }
 
         coordinator.handleContentTap(gesture)
 
-        XCTAssertEqual(spy.total, 0,
-                       "scroll-mode side tap must be inert: no page turn, no chrome toggle")
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.total, 1)
     }
 
-    func test_txtBridge_scrollRightZoneTap_postsNothing() {
+    func test_txtBridge_scrollRightZoneTap_postsToggleChrome() {
         let (coordinator, gesture) = makeTapCoordinator(layout: .scroll, x: 900)
         let spy = NotificationSpy(names: Self.watched)
         defer { spy.stop() }
 
         coordinator.handleContentTap(gesture)
 
-        XCTAssertEqual(spy.total, 0,
-                       "scroll-mode side tap must be inert: no page turn, no chrome toggle")
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.total, 1)
     }
 
     func test_txtBridge_scrollCenterTap_postsChromeToggle() {
@@ -175,15 +173,15 @@ final class ReaderBridgeSideTapWiringTests: XCTestCase {
 
     // MARK: - Default (unwired) layout
 
-    func test_txtBridge_nilLayout_sideTapPublishesNoPageTurn() {
+    func test_txtBridge_nilLayout_sideTapPostsToggleChrome() {
         let (coordinator, gesture) = makeTapCoordinator(layout: nil, x: 900)
         let spy = NotificationSpy(names: Self.watched)
         defer { spy.stop() }
 
         coordinator.handleContentTap(gesture)
 
-        XCTAssertEqual(spy.count(.readerNextPage), 0,
-                       "nil layout is scroll-equivalent: a right-side tap must not page forward")
-        XCTAssertEqual(spy.total, 0)
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.count(.readerNextPage), 0)
+        XCTAssertEqual(spy.total, 1)
     }
 }
