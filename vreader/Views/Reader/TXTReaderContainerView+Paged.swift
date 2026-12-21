@@ -288,9 +288,10 @@ extension TXTReaderContainerView {
         // 而分页 surface 吃的是章内局部偏移。章节一旦 adopt，权威值是
         // viewModel.currentChapterLocalUTF16；拿全局值当局部值会让重开落在
         // 章末/错页（用户看到「进度没保存」）。
-        let restoredOffset: Int? = viewModel.isChapterMode
-            ? viewModel.currentChapterLocalUTF16
-            : initialRestoreOffset
+        let restoredOffset: Int? = viewModel.consumePagedRestoreAnchor()
+            ?? (viewModel.isChapterMode
+                ? viewModel.currentChapterLocalUTF16
+                : initialRestoreOffset)
         let anchorOffset: Int? = needsFreshNavigator
             ? restoredOffset
             : nav.charRange(page: nav.currentPage)?.location
@@ -301,6 +302,7 @@ extension TXTReaderContainerView {
         // otherwise a nonzero offset from the prior chapter briefly lands the
         // new chapter at that same local position before its edge landing.
         var restoreByOffset = false
+        var landedThisPass = false
         if pendingPagedLanding == nil, let anchorOffset, anchorOffset > 0 {
             nav.jumpToOffset(utf16Offset: anchorOffset)
             if needsFreshNavigator {
@@ -347,9 +349,13 @@ extension TXTReaderContainerView {
             // a TOC jump that was still outstanding, and the bridge clears a
             // pending jump by token.
             viewModel.pendingPagedJumpToken &+= 1
+            // 预置位置到 landing 目标：新 navigator 的 page 0 是章首，若不跳过
+            // 下面的 syncPagedState，会在落地窗口期把「章末」存成「章首 0」。
+            viewModel.updateScrollPosition(charOffsetUTF16: target)
+            landedThisPass = true
         }
 
-        if restoreByOffset {
+        if restoreByOffset || landedThisPass {
             // The pending jump reports the landed page; syncing here would
             // write the other cut's page number over it.
             return

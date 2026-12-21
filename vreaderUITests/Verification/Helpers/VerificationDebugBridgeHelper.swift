@@ -303,7 +303,7 @@ struct VerificationDebugBridgeHelper {
     /// `xcrun simctl get_app_container booted com.vreader.app data`.
     private func appDataContainerPath() -> URL? {
         guard let output = simctl(
-            ["get_app_container", "booted", "com.l8U.4jzG", "data"],
+            ["get_app_container", "booted", "com.l8U.vreader", "data"],
             captureOutput: true
         ) else { return nil }
         let path = output.trimmingCharacters(in: .whitespacesAndNewlines)

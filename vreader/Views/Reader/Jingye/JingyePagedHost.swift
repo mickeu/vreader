@@ -276,6 +276,8 @@ final class JingyePagedHost: UIViewController,
 
     @objc private func handlePagingTap(_ gesture: ReaderPagingTapGestureRecognizer) {
         guard gesture.state == .ended else { return }
+        // 卷曲/拖动在飞时不当单击处理，避免轻扫误开关底栏。
+        guard !transitioning, !pending, !Self.hasActivePan(in: pager.view) else { return }
         let point = gesture.location(in: view)
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
@@ -749,7 +751,8 @@ final class JingyePagedHost: UIViewController,
         }
         activeBackPage = nil
         inPlaceTurnPending = false
-        if cancelled { rotationSnapshot = nil; lastLayoutSize = view.bounds.size }
+        rotationSnapshot = nil
+        lastLayoutSize = view.bounds.size
     }
 
     // MARK: - Data source
@@ -821,6 +824,17 @@ final class JingyePagedHost: UIViewController,
     private var readerIsTurning: Bool {
         if userDragging { return true }
         return Self.hasActiveGesture(in: pager.view)
+    }
+
+    /// True if a pan recognizer in this subtree is mid-drag（只拦拖动，不拦
+    /// 内部 tap 识别器，否则底栏单击会被误挡）。
+    private static func hasActivePan(in view: UIView) -> Bool {
+        for recognizer in view.gestureRecognizers ?? []
+        where recognizer is UIPanGestureRecognizer {
+            if recognizer.state == .began || recognizer.state == .changed { return true }
+        }
+        for sub in view.subviews where hasActivePan(in: sub) { return true }
+        return false
     }
 
     /// True if any recognizer in this subtree is mid-gesture. The curl pager

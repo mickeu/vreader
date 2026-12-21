@@ -170,17 +170,18 @@ final class JingyeEPUBPageView: UIView {
         // the pagination sheet lands, and that reflow from unstyled text to the
         // page layout is the shrink-and-flash on every turn. The paper colour
         // is the page's own background, so a hidden web view is a blank page.
-        web.isHidden = true
-        // ...but never leave it hidden for good: a script error, a dead
-        // WebContent process or a load that never finishes would otherwise be
-        // a book that never appears.
-        // 4.0s: the viewport wait alone can take 2s (40 × 50 ms) before the
-        // columns are cut; revealing earlier showed the unstyled document.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
-            guard let self, !self.stopped, self.web.isHidden else { return }
+        // 用 alpha=0 而不是 isHidden=true：隐藏的 WKWebView 会被 WebKit 节流
+        // setTimeout/rAF（每个 50ms 等待放大到秒级），分页链永远跑不完；
+        // isHidden=false + alpha=0 仍不显示未排版文档，但计时器正常跑。
+        web.isHidden = false
+        web.alpha = 0
+        let fallback = DispatchWorkItem { [weak self] in
+            guard let self, !self.stopped, self.web.alpha == 0 else { return }
             DiagLog.write("epub page ch=\(self.pageIndex) reveal timeout")
-            self.web.isHidden = false
+            self.revealWeb()
         }
+        revealWorkItem = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8.0, execute: fallback)
         addSubview(web)
         // The page is paged by the CSS columns and by `scrollTo`, never by the
         // web view's own scroll: leaving its pan enabled let the web view take
@@ -508,8 +509,12 @@ final class JingyeEPUBPageView: UIView {
         let sidePadding = Double(geometry.sideInset)
         let page = pageIndex
         let themeCSS = css
-        Task { @MainActor [weak self] in
-            guard let self else { return }
+        layoutTask?.cancel()
+        let previous = layoutTask
+        let task = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self, !Task.isCancelled, !self.stopped,
+                  self.layoutToken == token else { return }
             // 注意：0x1009b5630 脚本自己声明 `const pageWidth`，参数里再给
             // pageWidth 会被 callAsyncJavaScript 注入成重复声明 → SyntaxError
             // （设备日志：Cannot declare a const variable twice: 'pageWidth'）。
@@ -529,17 +534,17 @@ final class JingyeEPUBPageView: UIView {
                 // 项 11 / 规格 §3.2：0x1009b5630 原文，viewport 等待 + 写
                 // window.jingyeEPUBPageWidth + 多栏 CSS。
                 try await self.runScriptVoid(Self.paginationCSSScript, arguments: arguments)
-                guard !self.stopped, self.layoutToken == token else { return }
+                guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
                 // 本 App 主题表 + 首段标记；排在分页表之前，不改参考 CSS 内容。
                 try await self.runScriptVoid(Self.themeScript, arguments: arguments)
-                guard !self.stopped, self.layoutToken == token else { return }
+                guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
                 // 项 13 / 规格 A3：0x1009af7c0 双 rAF。
                 try await self.runScriptVoid(Self.doubleFrameScript, arguments: [:])
-                guard !self.stopped, self.layoutToken == token else { return }
+                guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
                 // 项 14 / 规格 §2.3：0x1009b6500 原文，先等 30ms，可见 ink
                 // 计页，1×1 extent 放 count*pageWidth-1。
                 let count = try await self.runScriptInt(Self.countPagesScript, arguments: countArguments)
-                guard !self.stopped, self.layoutToken == token else { return }
+                guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
                 // 项 12 / 规格 §3.3：0x1009b3950 原文，scrollTo(page ×
                 // jingyeEPUBPageWidth, 0)，40 次 50/30ms 重试，误差 <1。
                 let aligned: Bool
@@ -548,13 +553,14 @@ final class JingyeEPUBPageView: UIView {
                 } catch {
                     aligned = false
                 }
-                guard !self.stopped, self.layoutToken == token else { return }
+                guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
                 self.finishPagination(.pages(max(count, 1), aligned: aligned), token: token)
             } catch {
-                guard self.layoutToken == token else { return }
+                guard !Task.isCancelled, self.layoutToken == token else { return }
                 self.finishPagination(.failed(String(describing: error)), token: token)
             }
         }
+        layoutTask = task
     }
 
     /// `callAsyncJavaScript` 的 async 包装；脚本 throw 时走 throw。
@@ -634,19 +640,31 @@ final class JingyeEPUBPageView: UIView {
             // process: show the raw page rather than a page that stays hidden
             // forever.
             DiagLog.write("epub page ch=\(pageIndex) paginate failed \(reason)")
-            if web.isHidden { web.isHidden = false }
+            revealWeb()
         case .pages(let count, let aligned):
             let pages = max(count, 1)
             DiagLog.write(
                 "epub page ch=\(pageIndex) count=\(pages) w=\(Int(geometry.pageWidth)) "
                     + "side=\(Int(geometry.sideInset)) aligned=\(aligned)"
             )
-            if web.isHidden { web.isHidden = false }
+            revealWeb()
             guard pages != reportedPages else { return }
             reportedPages = pages
             onPageCount?(pages)
         }
     }
+
+    /// 揭示 web view 并取消兜底计时（alpha 由 0→1）。
+    private func revealWeb() {
+        revealWorkItem?.cancel()
+        revealWorkItem = nil
+        web.alpha = 1
+        web.isHidden = false
+    }
+
+    /// 串行化分页链：新链先取消旧链并等旧链退出，避免两条链交错改滚动位置。
+    private var layoutTask: Task<Void, Never>?
+    private var revealWorkItem: DispatchWorkItem?
 
     /// Bumped on every column refresh. A measurement that comes back after
     /// the box moved again describes a layout that no longer exists.
@@ -662,6 +680,10 @@ final class JingyeEPUBPageView: UIView {
         // otherwise re-arm the page and measure a blank box.
         stopped = true
         layoutToken &+= 1
+        layoutTask?.cancel()
+        layoutTask = nil
+        revealWorkItem?.cancel()
+        revealWorkItem = nil
         onPageCount = nil
         loadedDocument = false
         loaded = false
@@ -825,6 +847,8 @@ final class JingyeEPUBPageView: UIView {
     /// 视口不稳等 50ms，每轮 scrollTo(page*width,0) 后等 30ms，误差 <1 返回
     /// true，被新 generation 覆盖返回 false，耗尽 throw。
     private static let alignPageScript = #"""
+    // 旧 generation 不得覆盖新链：否则旧链会把页面滚回旧列。
+    if (typeof window.jingyeViewportAlignment === 'number' && window.jingyeViewportAlignment > generation) return false;
     window.jingyeViewportAlignment = generation;
     const width = typeof viewportWidth === 'number' ? viewportWidth : (window.jingyeEPUBPageWidth || innerWidth);
     const matchesViewport = () => (typeof viewportWidth !== 'number' || Math.abs(innerWidth - viewportWidth) < 1)

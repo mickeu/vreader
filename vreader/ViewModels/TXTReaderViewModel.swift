@@ -229,6 +229,10 @@ final class TXTReaderViewModel {
     /// The locator a paged open read before its index existed. Its chapter
     /// stamp is applied in `publishChapter`; cleared once consumed.
     private var pendingSavedLocator: Locator?
+    /// 分页首布局专用锚点（章内 UTF-16）：由 publishChapter / openChapterBased
+    /// 写入，repaginatePagedChapter 消费一次。避免活变量 currentChapterLocalUTF16
+    /// 被冷窗口/切模式残留的全局偏移上报污染。
+    private(set) var pagedRestoreAnchorLocalUTF16: Int?
     /// Duration to suppress scroll saves after position restore (seconds).
     /// Must be longer than the bridge's Phase 2 restore delay (0.8s) + margin.
     private static let restoreSuppressDuration: TimeInterval = 1.5
@@ -677,6 +681,7 @@ final class TXTReaderViewModel {
             currentOffsetUTF16 = 0
         }
 
+        pagedRestoreAnchorLocalUTF16 = currentChapterLocalUTF16
         restoreSuppressUntil = chapterLoadResult.hadSavedPosition
             ? Date().addingTimeInterval(Self.restoreSuppressDuration) : nil
 
@@ -1221,8 +1226,14 @@ final class TXTReaderViewModel {
             with: NSRange(location: start, length: max(length, 0))
         )
         currentChapterLocalUTF16 = max(global - start, 0)
+        pagedRestoreAnchorLocalUTF16 = currentChapterLocalUTF16
     }
 
+    /// 取走首布局锚点（只消费一次）。
+    func consumePagedRestoreAnchor() -> Int? {
+        defer { pagedRestoreAnchorLocalUTF16 = nil }
+        return pagedRestoreAnchorLocalUTF16
+    }
 
     /// Global start of a chapter, clamped to the text bounds.
     private func stampIdxStart(_ index: TXTChapterIndex, _ idx: Int) -> Int {
@@ -1536,6 +1547,7 @@ final class TXTReaderViewModel {
         isOpenComplete = false
         restoreSuppressUntil = nil
         pendingSavedLocator = nil
+        pagedRestoreAnchorLocalUTF16 = nil
         resetChapterState()
     }
 
@@ -1577,6 +1589,9 @@ final class TXTReaderViewModel {
 #if canImport(UIKit)
 extension TXTReaderViewModel: TXTTextViewBridgeDelegate {
     func scrollPositionDidChange(topCharOffsetUTF16: Int) {
+        // 分页章节模式下这是冷窗口/切模式残留滚动面的文档全局偏移，不能当
+        // 章内偏移写进来（会把当前页和保存位置一起带偏）。
+        if isChapterMode && layoutPreference == .paged { return }
         updateScrollPosition(charOffsetUTF16: topCharOffsetUTF16)
     }
 
