@@ -6,13 +6,13 @@
 
 | 点名项 | 本轮结论 | 闭合度 |
 |---|---|---|
-| **1** `Book`（desc `0x1009d8f2c`, flags `0x10051`, 27 字段）27 个字段尺寸 | **闭合**。completer `0x1001bf3c4` 的 27 条 `TypeLayout*` 逐槽解出（21 条静态 24 B 记录直读 + 2 条外部 `Mn` VWT + 3 条 Builtin VWT + 1 条本地访问器），**27/27 尺寸定死**：`size = stride = 328 = 0x148`, `align = 8`；FOV = `[0,16,32,48,64,72,80,88,96,104,112,120,128,144,160,176,184,200,208,216,224,240,256,264,280,296,312]`。**与补证35/36 的 `0x148`（主）候选一致，`0x138`（次）被证伪**（源自把 `Optional<Date>` 当成 8 B）。 | **闭合** |
-| **1 附带：`Optional<Book>` 的 spare-bit 结论** | **有富余位 ⇒ 不增字节**。`Book` 含 4 个 `String` 字段（静态 `TypeLayout` `0x100980aa8`：`size=16 stride=16 flags=0x10007 xis=0x7fffffff`），按 `Runtime/Metadata.cpp:2937-2949`「struct 的 extraInhabitantCount = 各字段最大值」⇒ `Book.extraInhabitantCount = 0x7fffffff ≥ 1` ⇒ `Optional<Book>` = **328 B（无 tag 字节）**，自身 `xis = 0x7ffffffe`（同 `Optional<String>` 的 `0x100980af0` 形态）。 | **闭合** |
-| **2-A** `A = size(Book)` | **闭合 = 328（0x148）**（项 1 直出；也是 `BookTextSearchView` idx0 的 `TypeLayout*` = `VWT+0x40(local 0x1001bf3b0 = Book.Ma)` 的实值）。 | **闭合** |
+| **1** `Book`（desc `0x1009d8f2c`, flags `0x10051`, 27 字段）27 个字段尺寸 | **闭合**。completer `0x1001bf3c4` 的 27 条 `TypeLayout*` 逐槽解出（21 条静态 24 B 记录直读 + 2 条外部 `Mn` VWT + 3 条 Builtin VWT + 1 条本地访问器），**27/27 尺寸定死**：`size = 321 (0x141)`、`stride = 328 (0x148)`、`align = 8`（`/tmp/rt_dl/Metadata.cpp:2321-2359` 的 `performBasicLayout`：`layout.size = size` @2351 = 未填充累加和；`layout.stride = max(1, roundUpToAlignMask(size, alignMask))` @2359；`swift_initStructMetadata` 末尾 `vwtable->publishLayout(layout)` @2954 把两者分别写进 VWT `+0x40(size)` / `+0x48(stride)`）；FOV = `[0,16,32,48,64,72,80,88,96,104,112,120,128,144,160,176,184,200,208,216,224,240,256,264,280,296,312]`。**与补证35/36 的 `0x148`（主）候选一致，`0x138`（次）被证伪**（源自把 `Optional<Date>` 当成 8 B）。 | **闭合** |
+| **1 附带：`Optional<Book>` 的 spare-bit 结论** | **有富余位 ⇒ 不增字节**。`Book` 含 4 个 `String` 字段（静态 `TypeLayout` `0x100980aa8`：`size=16 stride=16 flags=0x10007 xis=0x7fffffff`），按 `Runtime/Metadata.cpp:2937-2949`「struct 的 extraInhabitantCount = 各字段最大值」⇒ `Book.extraInhabitantCount = 0x7fffffff ≥ 1` ⇒ `Optional<Book>` = **size 321 / stride 328（无 tag 字节）**，自身 `xis = 0x7ffffffe`（同 `Optional<String>` 的 `0x100980af0` 形态）。 | **闭合** |
+| **2-A** `A = size(Book)` | **闭合 = 321（0x141；`stride` = 328 = 0x148）**（项 1 直出；也是 `BookTextSearchView` idx0 的 `TypeLayout*` = `VWT+0x40(local 0x1001bf3b0 = Book.Ma)` 的实值）。 | **闭合** |
 | **2-B** `B = size(Environment<DismissAction>)` | **未证实**（候选 `{8, 16, 17, 24}` 四分支，各有 in-repo 来源；静态不可得已二次锁定：`0x100077fe4` 是泛型 metadata helper，VWT 与 `Environment`/`DismissAction` 描述符都在 SwiftUI dylib，镜像内 0 字节）。**四分支的完整 FOV/size 数值表**见 §2-2(d)，另有 3 条运行期判据。 | **未证实** |
-| **2-C** `C = size(State<Book?>)` | **闭合 = 336**（=`alignUp(size(Optional<Book>)=328, 8)+8`）。**更正补证37 的「`C = A+16`」强推断**：`Optional<Book>` 靠富余位不增字节，故是 `A+8` 不是 `A+16`。 | **闭合** |
+| **2-C** `C = size(State<Book?>)` | **闭合 = 336**（=`alignUp(size(Optional<Book>)=321, 8)+8 = 328+8`）。**更正补证37 的「`C = A+16`」强推断**：`Optional<Book>` 靠富余位不增字节 ⇒ 只有一次 8 B 对齐（按 stride 口径 = `A_stride + 8`，不是 `+16`）。 | **闭合** |
 | **2-D** `D = size(State<UUID?>)` | **闭合 = 32**（`alignUp(Optional<UUID>=17, 8)+8 = 24+8`）。 | **闭合** |
-| **2-E** `E = size(State<PendingTXTEdit?>)` | **闭合 = 496**（`PendingTXTEdit` 重算 `size = stride = 488`（含 `Book` 328），其 `xis = 0x7fffffff` ⇒ `Optional<PendingTXTEdit>` = 488 无 tag ⇒ `alignUp(488,8)+8`）。 | **闭合** |
+| **2-E** `E = size(State<PendingTXTEdit?>)` | **闭合 = 496**（`PendingTXTEdit` 重算 `size = stride = 488`（含 `Book` size 321 → 16+321=337→align8 344），其 `xis = 0x7fffffff` ⇒ `Optional<PendingTXTEdit>` = 488 无 tag ⇒ `alignUp(488,8)+8`）。 | **闭合** |
 | **2-FOV** `BookTextSearchView` 25 字段 FOV 数值表 | **24/25 槽闭合**（20 槽静态/实测 + A/C/D/E 4 槽本轮闭合），仅 idx8 `_dismiss` 的宽度 `B` 未定 ⇒ 给主表 `B=24` + `8/16/17` 三分支；总 `size`：B=8⇒1720、B=16⇒1728、B=17/24⇒**1736**（`B=17` 与 `B=24` 在 25 个 FOV 槽上逐项等价）。 | **24/25 闭合** |
 | **3** outlined 助手符号名 | **不可得（未证实），一行结论**：`llvm-nm -C` 全表 3262 条符号里唯一含 `Outline` 的命中是 Undefined `_kCGPDFOutlineDestination`（Quartz，与 IRGen outlined 值操作无关），`0x1002c7a18` / `0x10002992c` / `0x100029998` / `0x100029c5c` 名字均不在符号表（`PrivateLinkage`/`linkonce_odr` 已 strip）。**不再投入**。 | **未证实（复核完毕）** |
 
@@ -218,11 +218,11 @@ $ python3 r396b_seq.py 1001bbd70 1001bbdc0
 | 24 | `textEncodingRawValue` | `UInt?` | **280** | 9 | 8 | 0 | 静态 TL `0x100980b30` |
 | 25 | `readingOffset` | `UInt64?` | **296** | 9 | 8 | 0 | 同上 |
 | 26 | `deletedAt` | `Date?` | **312** | **9** | 8 | 0 | 与 slot12 同一 `TypeLayout*` |
-| — | **合计** | — | — | **size = 321 → 328** | align 8 | — | `alignUp(321,8) = 328` |
+| — | **合计** | — | — | **`size = 321`**（`stride = 328`） | align 8 | — | `performBasicLayout`：`size`=321、`stride=alignUp(321,8)=328` |
 
 **逐字段 FOV 递推校验**（`r424b_book27.py` 自动累加，修正 slot12/26=9 后）：
-`[0, 16, 32, 48, 64, 72, 80, 88, 96, 104, 112, 120, 128, 144, 160, 176, 184, 200, 208, 216, 224, 240, 256, 264, 280, 296, 312]`，末字段 312 + 9 = 321 → **`stride = size = 328 = 0x148`，`align = 8`**。
-（对齐事件实测 8 处（`alignUp` 只在这 8 个位置产生填充）：`12`（121→128，+7）、`13`（137→144，+7）、`14`（153→160，+7）、`18`（204→208，+4，`UInt32`→`Color` 的 align 8）、`20`（217→224，+7）、`25`（289→296，+7）、`26`（305→312，+7）、末尾（321→328，+7）；其余各步 0 填充。用 `alignUp` 递推 27 步后 `size = 321 → 328`。）
+`[0, 16, 32, 48, 64, 72, 80, 88, 96, 104, 112, 120, 128, 144, 160, 176, 184, 200, 208, 216, 224, 240, 256, 264, 280, 296, 312]`，末字段 312 + 9 = 321 → **`size = 321 (0x141)`、`stride = alignUp(321,8) = 328 = 0x148`、`align = 8`**（`typeflags=1`，两个数都写在运行时生成的 VWT `+0x40/+0x48`）。
+（对齐事件实测 8 处（`alignUp` 只在这 8 个位置产生填充）：`12`（121→128，+7）、`13`（137→144，+7）、`14`（153→160，+7）、`18`（204→208，+4，`UInt32`→`Color` 的 align 8）、`20`（217→224，+7）、`25`（289→296，+7）、`26`（305→312，+7）、末尾（321→328，+7）；其余各步 0 填充。用 `alignUp` 递推 27 步后累加和 = **321**（`layout.size`），`layout.stride` = 328。）
 
 **typeref 原始字节**（`r399a_ty.py 1009d8f2c`，逐条 FieldRecord 的 mangled 流；`SR2` = `0x02` GOT 间接引用）：
 
@@ -259,8 +259,8 @@ $ python3 r396b_seq.py 1001bbd70 1001bbdc0
 #### (f) `Optional<Book>` 的富余位结论（spare-bit）
 
 - `Book` 的 `extraInhabitantCount` = 27 个 `TypeLayout` 的 `xis` 最大值（`Metadata.cpp:2937-2949`）= **`0x7fffffff`**（来自 4 个 `String` 字段的 `0x100980aa8`）。
-- `Optional<Book>`：`emptyCases = 1 ≤ 0x7fffffff` ⇒ 走 `Enum.cpp:139-142` 的「不增字节」分支 ⇒ **`size(Optional<Book>) = 328`、`stride = 328`、`xis = 0x7ffffffe`，无需 tag 字节**（与 `Optional<String>` = 16 同型）。
-- 结论：**`Optional<Book>` 不因 Optional 增字节；`Book?` 与 `Book` 同为 328 B**。⇒ `State<Book?>` 的 `_value` 宽 328（见 §2-2）。
+- `Optional<Book>`：`emptyCases = 1 ≤ 0x7fffffff` ⇒ 走 `Enum.cpp:139-142` 的「不增字节」分支 ⇒ **`size(Optional<Book>) = 321`、`stride = 328`、`xis = 0x7ffffffe`，无需 tag 字节**（与 `Optional<String>` = 16 同型）。
+- 结论：**`Optional<Book>` 不因 Optional 增字节；`Book?` 与 `Book` 同为 size 321 / stride 328**。⇒ `State<Book?>` 的 `_value` 占 0..320、`_location` 落在 alignUp(321,8)=328（见 §2-2）。
 
 #### (g) 与 312（`0x138`）候选的差异定位（一句话）
 
@@ -274,7 +274,7 @@ $ python3 r396b_seq.py 1001bbd70 1001bbdc0
 
 | idx | 字段 | 类型 | size | align | TypeLayout 来源 |
 |---|---|---|---|---|---|
-| 0 | `book` | `Book` | **328**（本轮） | 8 | `VWT+0x40(local 0x1001bf3b0 = Book.Ma)` → Book 的 completer `0x1001bf3c4`（§2-1） |
+| 0 | `book` | `Book` | **321**（size；stride 328）（本轮） | 8 | `VWT+0x40(local 0x1001bf3b0 = Book.Ma)` → Book 的 completer `0x1001bf3c4`（§2-1） |
 | 1 | `textBlocks` | `[TextBlock]` | 8 | 8 | `_$sBbWV`（`Builtin.BridgeObject`，GOT `0x100b1c528`） |
 | 2 | `settings` | `ReaderSettings` | 194 | 8 | 静态 TL `0x100987038`（`size=194 stride=200 flags=0x2030007`） |
 | 3 | `currentReadingOffset` | `UInt64?` | 9 | 8 | 静态 TL `0x100987050`（`9/16 xis=0`） |
@@ -302,15 +302,15 @@ $ python3 r396b_seq.py 1001bbd70 1001bbdc0
 
 #### (b) A / C / D / E 的闭合链
 
-- **A = 328**：idx0 的 `TypeLayout*` = `&Book.VWT->size`（通过 `bl 0x1001bf3b0` 取 Book 的单例 metadata）；Book 的 `size` 由 §2-1 的 27 槽 `swift_initStructMetadata` 累加 = 328。**闭合**。
-- **C = 336**：`State<T>` 布局规则（补证20 定案，`_value: T` @0 + `_location` 类引用 8 B @`alignUp(size(T),8)`，总 = `alignUp(size(T),8)+8`；本轮用 5 个静态 `State<…>` 记录复核无误：`State<Bool>`=16、`State<String>`=24、`State<String?>`=24、`State<[X]>`=16、`State<Task?>`=16）。`T = Book?`，`size(Optional<Book>) = 328`（§2-1(f)）⇒ `C = 328 + 8 = 336`。**闭合**。
+- **A = 321（stride 328）**：idx0 的 `TypeLayout*` = `&Book.VWT->size`（通过 `bl 0x1001bf3b0` 取 Book 的单例 metadata）；Book 的 `size` 由 §2-1 的 27 槽 `swift_initStructMetadata` 累加 = **321**（`layout.size`）、`layout.stride` = 328。**闭合**。
+- **C = 336**：`State<T>` 布局规则（补证20 定案，`_value: T` @0 + `_location` 类引用 8 B @`alignUp(size(T),8)`，总 = `alignUp(size(T),8)+8`；本轮用 5 个静态 `State<…>` 记录复核无误：`State<Bool>`=16、`State<String>`=24、`State<String?>`=24、`State<[X]>`=16、`State<Task?>`=16）。`T = Book?`，`size(Optional<Book>) = 321`（§2-1(f)）⇒ `C = alignUp(321,8) + 8 = 328 + 8 = 336`。**闭合**。
 - **D = 32**：`T = UUID?`，`UUID` xis=0（16 B 全由 16 个 `UInt8` 组成）⇒ `Optional<UUID>` = 17（`Enum.cpp:145` 的 tag 字节分支）⇒ `alignUp(17,8) + 8 = 24 + 8 = 32`。**闭合**（与补证37 的强推断一致，本轮升级为规则+链闭合）。
-- **E = 496**：`T = PendingTXTEdit?`。`PendingTXTEdit`（desc `0x1009da38c`, flags `0x10051` 也是惰性, 6 字段, completer `0x1002a11c4`）本轮重算（`r424b_book27.py 1009da38c`，把 `Book` 用 328）：
+- **E = 496**：`T = PendingTXTEdit?`。`PendingTXTEdit`（desc `0x1009da38c`, flags `0x10051` 也是惰性, 6 字段, completer `0x1002a11c4`）本轮重算（`r424b_book27.py 1009da38c`，`Book` 用 size 321 / stride 328）：
 
   | idx | 字段 | 类型 | offset | size |
   |---|---|---|---|---|
   | 0 | `id` | `UUID` | 0 | 16 |
-  | 1 | `book` | `Book` | 16 | **328** |
+  | 1 | `book` | `Book` | 16 | **321**（stride 328） |
   | 2 | `query` | `String` | 344 | 16 |
   | 3 | `replacement` | `String` | 360 | 16 |
   | 4 | `result` | `BookTextSearchResult?` | 376 | **97**（`Optional` 增 1 B：`BookTextSearchResult` xis=0，`_$sSqMa` 动态路径） |
@@ -320,14 +320,14 @@ $ python3 r396b_seq.py 1001bbd70 1001bbdc0
   `PendingTXTEdit` 的 xis = max(其字段) = `0x7fffffff`（含 `Book`/`String`）⇒ `Optional<PendingTXTEdit>` = 488 无 tag ⇒ `E = alignUp(488,8)+8 = 496`。**闭合**。
 
   > 口径说明：C/D/E 的**类型名**取自 `BookTextSearchView` 的 FieldDescriptor `0x100aa7314` 解码流（`State<Book?>` / `State<UUID?>` / `State<PendingTXTEdit?>`，补证37 §2-2(e) 已闭合），**不依赖**「`0x10027bd04` 是 `State<T>` 的 Ma 特化」这条标签；本轮复核该函数 body 是通用「缓存槽 + `bl 0x10002610c` + `blr x19` 回调 + `stlr`」形态（`r396b_seq.py 10027bd04 10027bd70`），体内未出现 State 类型名，故该标签沿用补证37、保留为**推断**（不影响 C/D/E 的数值）。
-  （上一轮 `r424b_book27.py` 用旧的 A=312 会得 472 / 480；本轮口径统一为 328。）
+  （上一轮 `r424b_book27.py` 用旧的 A=312 会得 472 / 480；本轮 Book size 321 ⇒ 488。）
 
 #### (c) B 为什么仍未证实（已排除的路径，不再投入）
 
 **5 个非静态槽的槽值原文**（`r387c_fov.emulate(0x1002acb30)` 直出，`F._s(slot)`）：
 
 ```
-idx0  ('vwt40', ('md', 4305293100))                     ; = Book desc 0x1009d8f2c；解析 → Book 的 completer 0x1001bf3c4 → size 328
+idx0  ('vwt40', ('md', 4305293100))                     ; = Book desc 0x1009d8f2c；解析 → Book 的 completer 0x1001bf3c4 → size 321（stride 328）
 idx8  ('vwt40', ('md', ('MaOver', None, '_$s7SwiftUI11EnvironmentV7ContentOMa',
                         ('got', 4306611280, '_$s7SwiftUI13DismissActionVMa', None))))
       ; ⇒ 运行时的「Environment<DismissAction>.Content」枚举 metadata（构造参数 = DismissAction 的 Ma）
@@ -373,7 +373,7 @@ idx21 ('vwt40', ('md', ('extMa', 'fn 0x10027bd04')))    ; State<PendingTXTEdit?>
 
 | idx | 字段 | offset | size |
 |---|---|---|---|
-| 0 | `book` | **0** (0x000) | 328 |
+| 0 | `book` | **0** (0x000) | 321 |
 | 1 | `textBlocks` | **328** (0x148) | 8 |
 | 2 | `settings` | **336** (0x150) | 194 |
 | 3 | `currentReadingOffset` | **536** (0x218) | 9 |
@@ -402,7 +402,7 @@ idx21 ('vwt40', ('md', ('extMa', 'fn 0x10027bd04')))    ; State<PendingTXTEdit?>
 
 **其余分支（B=8 / B=16 / B=17）** 见本节开头「四分支汇总」表：`B=8 → size 1720`、`B=16 → 1728`、`B=17 → 1736` 且 FOV 与 B=24 完全相同。
 
-**符号式（与补证37 §2-2(f) 表等价，A=328/C=336/D=32/E=496 代入）**：`idx0..8 = [0, A, A+8, A+208, A+224, A+240, A+256, A+272, A+288] = [0,328,336,536,552,568,584,600,616]`；`idx9 = alignUp(A+288+B, 8)`；其后按 §2-2(b) 的 size 向量累加（`+C` 于 idx14、`+D` 于 idx19、`+E` 于 idx22 起）。总 `size = offs[24] + 16`：`B∈{17,24}` ⇒ `offs[9]=640`、`size=1736`（= `A+B+C+D+E+520`）；`B=16` ⇒ `offs[9]=632`、`size=1728`；`B=8` ⇒ `offs[9]=624`、`size=1720`。
+**符号式（与补证37 §2-2(f) 表等价，A=321/C=336/D=32/E=496 代入；`A` 此处按 size 口径，`alignUp(A,8)=328`）**：`idx0..8 = [0, A, A+8, A+208, A+224, A+240, A+256, A+272, A+288] = [0,328,336,536,552,568,584,600,616]`；`idx9 = alignUp(A+288+B, 8)`；其后按 §2-2(b) 的 size 向量累加（`+C` 于 idx14、`+D` 于 idx19、`+E` 于 idx22 起）。总 `size = offs[24] + 16`：`B∈{17,24}` ⇒ `offs[9]=640`、`size=1736`（= `A+B+C+D+E+520`）；`B=16` ⇒ `offs[9]=632`、`size=1728`；`B=8` ⇒ `offs[9]=624`、`size=1720`。
 
 **独立复核：与 `BookTextSearchView.body` 的 5 个读点是否相容**
 `body`（`0x1002ada84..0x1002ae908`）里 md 寄存器 x22 的 5 处 `ldrsw`（补证37 §2-2(g)）读的 `index = (off−0x10)/4` = 2 / 5 / 21 / 22 / 23。它们只取决于 **FOV 槽位序号**（FOV 数组在 metadata 里按字段序号排，与 size 无关），因此本轮 size 修正**不影响**这 5 条闭合结论。数值上仍自洽：idx21 的 `_pendingEdit`（State<PendingTXTEdit?> 496 B）位于 0x4a8，`add x20,x25,x19` 取址后只做 16 B (`ldp`) + 1 B (`ldrb`) 的 State 头访问，与 size 无关。
@@ -424,7 +424,7 @@ $ llvm-nm    Payload/txt-reader.app/txt-reader | rg -i outlined    →  1（同�
 
 ## 三、更正
 
-### 更正-1【主】`r407c_mi1fov.json` 的 `Book` 条目（`size=312`, `fov=[0,16,…,304]`）**作废，改判 `size = stride = 328 (0x148)`**
+### 更正-1【主】`r407c_mi1fov.json` 的 `Book` 条目（`size=312`, `fov=[0,16,…,304]`）**作废，改判 `size = 321 (0x141)`、`stride = 328 (0x148)`**
 
 - 旧值来源：`r407c_mi1fov.py` 调 `r387c_fov.emulate(0x1001bf3c4)` + `resolve_slot`，把 slot12/26 的槽值 `('vwt40', ('md', ('extMa','_$s7SwiftUI5ColorVMa')))`（`r387c_fov.py:212 ext_ma_sym` 扫到 `bl 0x1001bbd70` 函数体里的 `adrp/ldr GOT` 形态、且符号以 `Ma` 结尾）当作 `SwiftUI.Color`，取 `EXT_SIZE['_$s7SwiftUI5ColorVMn'] = (8,8)` ⇒ `Optional<Date>` 被当成 **8 B** / xis 有富余位。
 - 真身（§2-1(c)-6）：`0x1001bbd70` 是**本地**的 `Optional<Foundation.Date>` 缓存式 metadata 访问器（`mov w0,#0xff; bl 0x1009727c4 _?s10Foundation4DateVMa` → `bl 0x10097556c _?sSqMa` → `stlr` 到 `0x100b70950`）。
@@ -448,9 +448,9 @@ $ llvm-nm    Payload/txt-reader.app/txt-reader | rg -i outlined    →  1（同�
 | 24 | `textEncodingRawValue` (`UInt?`) | 272 | **280** | +8 | 顺延 |
 | 25 | `readingOffset` (`UInt64?`) | 288 | **296** | +8 | 顺延 |
 | 26 | `deletedAt` (`Date?`) | 304 | **312** | +8 | 顺延 |
-| — | **size / stride** | **312** | **328** | **+16** | 末字段 26 由 8→9 B：312+9=321→align8 328；且 8→9 使 13/14 处的两次 8 B 对齐各 +8（合计 +16） |
+| — | **size / stride** | **312 / 312** | **321 / 328** | **+9 / +16** | 末字段 26 由 8→9 B：`size` = 旧 312（=304+8）→ 新 321（=312+9）；`stride` = 旧 alignUp(312,8)=312 → 新 alignUp(321,8)=328；且 8→9 使 13/14 处的两次 8 B 对齐各 +8 |
 
-- ⇒ **`size = stride = 328 = 0x148`、`align = 8`**，与补证35/36 的 `0x148`（主）候选一致；**`0x138`（次）证伪**。
+- ⇒ **`size = 321 = 0x141`、`stride = 328 = 0x148`、`align = 8`**，与补证35/36 的 `0x148`（主）候选一致；**`0x138`（次）证伪**。
 
 ### 更正-2 补证37 §四-1 的「6 个外部/本地未知」清单：6 项全部落定，且 `local 0x1001bbd70` 的归属要改写
 
@@ -467,7 +467,7 @@ $ llvm-nm    Payload/txt-reader.app/txt-reader | rg -i outlined    →  1（同�
 
 ### 更正-3 补证37 §2-2(f) 末尾的强推断「`C = A+16`（若 Book 无富余位 ⇒ `Optional<Book>` = A+1）」→ **反过来成立**
 
-- `Book` 有富余位（`0x7fffffff`，来自 `String` 字段）⇒ `Optional<Book>` = **328 = A**（无 tag 字节）⇒ **`C = alignUp(328,8)+8 = 336 = A+8`**（不是 `A+16`）。
+- `Book` 有富余位（`0x7fffffff`，来自 `String` 字段）⇒ `Optional<Book>` = size 321 / stride 328（无 tag 字节）⇒ **`C = alignUp(321,8)+8 = 336`**（按 stride 口径 = `A_stride+8`，不是 `A+16`）。
 - 一般化规则（供后续复用，均由 `Metadata.cpp:2937-2949` + `Enum.cpp:128-146` + 静态 TL 实测支撑）：
   `State<T>` = `alignUp(size(T) + (xis(T)==0 ? 1 : 0), 8) + 8`；`Optional<T>` = `size(T) + (xis(T) ≥ 1 ? 0 : 1)`。
   本镜像实测对照：`T=Book`(xis 0x7fffffff)→`State<Book?>`=336；`T=UUID`(xis 0)→`State<UUID?>`=32；`T=PendingTXTEdit`(xis 0x7fffffff)→`State<PendingTXTEdit?>`=496；`T=Bool`(xis 254)→`State<Bool>`=16（`0x100986fb0`）；`T=String`(xis 0x7fffffff)→`State<String>`=24（`0x100987080`）、`State<String?>`=24（`0x100987068`）。
@@ -476,7 +476,7 @@ $ llvm-nm    Payload/txt-reader.app/txt-reader | rg -i outlined    →  1（同�
 
 | 量 | 旧（312 口径） | **新（328 口径）** |
 |---|---|---|
-| `A = size(Book)` | 312 | **328** |
+| `A = size(Book)`（size / stride） | 312 / 312 | **321 / 328** |
 | `C = size(State<Book?>)` | 328（A+16 推断） | **336** |
 | `PendingTXTEdit` size/stride | 472（`r424b_book27.py 1009da38c` 用旧 A 时）；补证31 只解到字段序 | **488**（`result` 97 → 480 → +8） |
 | `E = size(State<PendingTXTEdit?>)` | `alignUp(size+1,8)+8`（符号式） | **496** |
@@ -506,6 +506,13 @@ $ llvm-nm    Payload/txt-reader.app/txt-reader | rg -i outlined    →  1（同�
 0x100987068  size=24 stride=24 flags=0x2010007 align=8 xis=0x7ffffffe  (String? 的 State)
 0x100987080  size=24 stride=24 flags=0x2010007 align=8 xis=0x7fffffff  (String 的 State)
 ```
+
+### 更正-7【口径】`Book` 的 `size` 与 `stride` 是两个数：**`size = 321 (0x141)`、`stride = 328 (0x148)`**（此前草稿/上行曾写成「`size = stride = 328`」，本轮在补读 `performBasicLayout` 后统一订正）
+
+- **依据**：`/tmp/rt_dl/Metadata.cpp:2351` `layout.size = size;`（= 27 字段 size 逐项累加和，未做尾部对齐 = 321）与 `:2359` `layout.stride = std::max(size_t(1), roundUpToAlignMask(size, alignMask));`（= alignUp(321,8) = 328）；`swift_initStructMetadata`（`:2924` 起）末尾 `vwtable->publishLayout(layout)`（`:2954`），因此运行时 VWT 的 `+0x40 = 321`、`+0x48 = 328`、`+0x50 flags`（align = 8）。
+- **为什么 FOV 不受影响**：`performBasicLayout`（`:2321-2346`）的字段落位用的是 `size = roundUpToAlignMask(size, eltLayout->flags.getAlignmentMask())` 然后 `size += eltLayout->size` 与 `setOffset(i, elt, size)` —— 字段起点按**对齐后**偏移记（idx1 = alignUp(321,8) = 328），故 §2-1(e) 的 27 个 FOV 数值与 §2-2(d) 的 25 个 FOV 数值**全部不变**。
+- **对 A/C/D/E 的影响**：`A = size(Book) = 321`（`stride` 328，补证35/36 的「stride 候选 0x148」仍成立）；`C = size(State<Book?>) = alignUp(321,8) + 8 = 336`（不变）；`D = 32`、`E = 496`（不变，`PendingTXTEdit` 的 `size` 恰为 488，无尾填充）。
+- **对脚本**：`r424b_book27.py` 同时打印 `size=`（未填充）与 `stride=`（对齐后）；`r424b_btsv.py` 的每个 size 向量项都是 `TypeLayout.size`，累加完再取 `stride = alignUp(size, align)`（脚本对 BookTextSearchView 的 25 槽里只有 idx0 的 321 与 idx3/idx9/idx17 的 9/17/4 不是 8 的倍数）。
 
 ### 更正-6 补证35/36 的口径细化：`Book` 的 `flags 0x10051` 是「含 resilient 字段」的直接后果
 
@@ -539,10 +546,10 @@ $ llvm-nm    Payload/txt-reader.app/txt-reader | rg -i outlined    →  1（同�
 
 | 脚本 / 产物 | 作用 | 关键输出 |
 |---|---|---|
-| **`r424b_book27.py <desc_hex>`**（新） | 总装：`desc` 头（flags/kind/typeflags/nf）→ `completer_of(desc)` → `r387c_fov.emulate` 拿 27/6 个 `TypeLayout*` 槽 → 逐槽 `resolve_slot` 打印 `(size, align, 依据)` → 按 `performBasicLayout` 累加出 FOV/size/stride，并输出「idx/name/offset/size/align/类型流」Markdown 表 | `python3 r424b_book27.py 1009d8f2c` → 27 槽全解、`size=312 stride=312`（**其中 slot12/26 被误判为 SwiftUI.Color 8 B，按 §三-1 人工改成 9 后 = 328**）；`python3 r424b_book27.py 1009da38c` → `PendingTXTEdit` 6 字段（`book: Book` 312→328 修正后 488） |
+| **`r424b_book27.py <desc_hex>`**（新） | 总装：`desc` 头（flags/kind/typeflags/nf）→ `completer_of(desc)` → `r387c_fov.emulate` 拿 27/6 个 `TypeLayout*` 槽 → 逐槽 `resolve_slot` 打印 `(size, align, 依据)` → 按 `performBasicLayout` 累加出 FOV/size/stride，并输出「idx/name/offset/size/align/类型流」Markdown 表 | `python3 r424b_book27.py 1009d8f2c` → 27 槽全解、`size=312 stride=312`（未修正）；**脚本内已置 `FIX={12:(9,8),26:(9,8)}`（本轮修正），现直出 `size=321 stride=328`**；`python3 r424b_book27.py 1009da38c` → `PendingTXTEdit` 6 字段（`book: Book` 312→328 修正后 488） |
 | **`r424b_datescan.py`**（新） | 扫 `r407c_layouts.json` 1110 个 desc：找出字段类型流为 `Date` / `Date?` / `Double?` 的 struct，逐个跑其 completer 看该槽是静态 `TypeLayout` 还是 `VWT+0x40`（动态），从而**锁定「Optional<Date> 无静态记录可读」** | 29 命中：`Date` 槽一律 `('vwt40', ('md', ('extMa','_$s10Foundation4DateVMa')))`；`Date?` 槽在 Book / ArchivedReadingBook / OPDSAvailability / Metadata / ArchiveFile 全部动态；`Double?` 槽在 `Metadata`(0x1009dd760 #26) / `HTTPRequest`(0x1009e0214 #4) 是**静态 `TypeLayout24`** `0x100994f18` / `0x10099a7d0` = **9/16** |
 | **`r424b_staticproof.py`**（新，产物 `r424b_staticproof.txt` 274 行） | 只在「静态 metadata（非惰性 completer）」的 struct 里，用 `md+8+4*FieldOffsetVectorOffset` 的 FOV 差 / 尾部差**实测**字段 size（`Date`/`Date?`/`UUID`/`Color`/`Double?`/`Double`/`UInt32`/`UInt64`/`Bool`/`Int`） | 关键行：`('Double?','Playback','0x1009e076c',2,'rate',32,9,'total=41 stride=48')`（⇒ `Double?`=9）；`Date/UUID/Color` 命中 **0**（⇒ 含这些类型的 struct 全被降级为惰性）；`Double`/`Int` 全为 8 |
-| **`r424b_btsv.py`**（新） | `BookTextSearchView`(0x1009da400) 25 字段 FOV 数值表：20 槽走 `emulate+resolve_slot`，5 槽代入本轮 A=328 / C=336 / D=32 / E=496，B 走 8/16/17/24 四分支；打印 `FOV` 数组、`size/stride`、Markdown 表 | `B=8 → 1720`；`B=16 → 1728`；`B=17 → 1736`（FOV 同 24）；`B=24 → 1736, FOV=[0,328,336,536,552,568,584,600,616,640,664,680,696,712,1048,1064,1080,1104,1120,1152,1176,1192,1688,1704,1720]` |
+| **`r424b_btsv.py`**（新） | `BookTextSearchView`(0x1009da400) 25 字段 FOV 数值表：20 槽走 `emulate+resolve_slot`，5 槽代入本轮 `FIXSZ={0:321, 13:336, 18:32, 21:496}`（Book size 321、State<Book?> 336、State<UUID?> 32、State<PendingTXTEdit?> 496），B 走 8/16/17/24 四分支；打印 `FOV` 数组、`size/stride`、Markdown 表 | `B=8 → 1720`；`B=16 → 1728`；`B=17 → 1736`（FOV 同 24）；`B=24 → 1736, FOV=[0,328,336,536,552,568,584,600,616,640,664,680,696,712,1048,1064,1080,1104,1120,1152,1176,1192,1688,1704,1720]` |
 | `r424b_staticproof.txt`（产物） | 上表落盘（274 行） | §2-1(d) / §三-6 引用 |
 
 **本轮复用（未改动）**：`r399a_fov.py`（desc 头 + FD 枚举）、`r399a_ty.py` / `r399a_ty2.py`（typeref 解码）、`r399a_symrun.py`（槽值符号执行）、`r396b_seq.py`（带 stub 名线性 dump）、`r398b_vwt.py`（静态 metadata 直读范式）、`r387c_fov.py`（`emulate` / `resolve_slot` / `static_vwt` / `EXT_SIZE` / `VWT_EXT`）、`r326_dump.py`、`r171_fixups.pkl`、`r176_fstarts.json`、`r368_stubmap.json`、`r407c_layouts.json`、`r407c_mi1fov.json`（**本轮判其 Book 条目作废**）、`full.asm`、`/tmp/rt_dl/{Metadata.cpp,Enum.cpp,BuiltinTypes.def,ABIMetadata.h}`、`/tmp/irgen_dl/*`。
@@ -557,7 +564,7 @@ python3 r396b_seq.py 1001bf3c4 1001bf4c0                     # completer 全文�
 python3 r399a_symrun.py 1001bf3c4 1001bf4f0                   # 27 槽值（静态 TL / VWT+0x40）
 python3 r396b_seq.py 1001bbd70 1001bbdc0                     # 0x1001bbd70 = Optional<Date> 缓存式访问器（Date.Ma + _$sSqMa + 0x100b70950）
 python3 r424b_book27.py 1009d8f2c                            # 27 槽解析 + FOV/size（slot12/26 按 §三-1 记 9）
-python3 r424b_book27.py 1009da38c                            # PendingTXTEdit 6 字段（Book 328 ⇒ size 488）
+python3 r424b_book27.py 1009da38c                            # PendingTXTEdit 6 字段（Book size 321/stride 328 ⇒ size 488）
 python3 r424b_datescan.py                                    # Optional<Date>/Optional<Double> 静态可达性扫描
 python3 r424b_staticproof.py > r424b_staticproof.txt         # 静态 metadata 的实测字段 size（Double? = 9）
 python3 r424b_btsv.py                                        # BookTextSearchView 25 槽 FOV 数值表（B=8/16/17/24 四分支）
@@ -568,9 +575,9 @@ llvm-nm -C Payload/txt-reader.app/txt-reader | rg -i outlined  # 仅 U _kCGPDFOu
 
 | 点名项 | 状态 |
 |---|---|
-| 1 `Book` 27 字段尺寸（含 `Date=8`/`Bi64=8`/`Bi32=4`/`BoWV=8`/`local 0x1001bbd70`=`Optional<Date>` Ma） | **闭合**：`size=stride=328 (0x148)`、`align=8`、27 字段表见 §2-1(e) |
-| 1 附：`Optional<Book>` spare-bit | **闭合**：`xis(Book)=0x7fffffff ⇒ Optional<Book>=328`（不增字节），自身 `xis=0x7ffffffe` |
-| 2 A / C / D / E | **闭合**：A=328、C=336、D=32、E=496 |
+| 1 `Book` 27 字段尺寸（含 `Date=8`/`Bi64=8`/`Bi32=4`/`BoWV=8`/`local 0x1001bbd70`=`Optional<Date>` Ma） | **闭合**：`size=321 (0x141)` / `stride=328 (0x148)`、`align=8`、27 字段表见 §2-1(e) |
+| 1 附：`Optional<Book>` spare-bit | **闭合**：`xis(Book)=0x7fffffff ⇒ Optional<Book>` size 321 / stride 328（不增字节），自身 `xis=0x7ffffffe` |
+| 2 A / C / D / E | **闭合**：A=321（stride 328）、C=336、D=32、E=496 |
 | 2 B | **未证实**（候选 8 / 16 / 17 / 24），已排除 4 条静态路径 + 给 3 条判据 |
 | 2 FOV 数值表 | **24/25 闭合**（B 分支给两套完整数值） |
 | 3 outlined 助手符号名 | **未证实（不可得）**，一行结论见 §2-3 |
