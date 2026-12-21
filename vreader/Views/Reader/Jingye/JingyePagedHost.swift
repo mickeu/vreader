@@ -252,6 +252,7 @@ final class JingyePagedHost: UIViewController,
     private func installGestures() {
         let tap = ReaderPagingTapGestureRecognizer(target: self, action: #selector(handlePagingTap(_:)))
         tap.delegate = gestureDelegate
+        tap.cancelsTouchesInView = false
         view.addGestureRecognizer(tap)
         pagingTap = tap
         let press = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))

@@ -595,6 +595,7 @@ final class JingyeEPUBReaderController: UIViewController {
                 target: self, action: #selector(JingyeEPUBReaderController.handleScrollTap(_:))
             )
             tap.delegate = scrollGestureDelegate
+            tap.cancelsTouchesInView = false
             view.addGestureRecognizer(tap)
             scrollTap = tap
         }

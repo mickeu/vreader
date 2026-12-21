@@ -105,12 +105,9 @@ final class SimultaneousGestureDelegate: NSObject, UIGestureRecognizerDelegate {
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
-        let recognizers = [gestureRecognizer, otherGestureRecognizer]
-        let hasTap = recognizers.contains { $0 is ReaderPagingTapGestureRecognizer }
-        let hasPan = recognizers.contains { $0 is UIPanGestureRecognizer }
-        // A tap and a drag describe incompatible reading intents, so paging
-        // must not wait for a tap recognizer that has not failed yet.
-        if hasTap && hasPan { return false }
+        // 单击（开关底栏卡片）必须和分页 pan / WKWebView 内部手势共存：此前
+        // tap+pan 返回 false，卷曲 pager 的 pan 先识别时会把点击取消，底栏卡片
+        // 永远点不出来。滑动时 tap 自身在 12pt 移动后就会 failed，不会误触。
         return true
     }
 }
