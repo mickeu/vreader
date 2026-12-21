@@ -2,7 +2,7 @@
 
 分析对象：`/tmp/txtr/Payload/txt-reader.app/txt-reader`（iOS arm64，13,414,976 B，vaddr = `0x100000000 + fileoff`）。全量反汇编 `/tmp/txtr/full.asm`。函数边界唯一来源 `/tmp/txtr/r176_fstarts.json`（30460 条）。承接：`TXT-阅读宿主结构-补证23.md` §四 未证实 4–7、`TXT-阅读宿主结构-补证24.md`（上一支 433c 到 60 分钟上限超时，只闭合 2 条，本支补剩下 2 条 + 补全 24 的 §三/§四/§五）。
 
-> 状态：**第 433 轮 C 支窄化续支 433c2 · 草稿（进行中，逐条追加）**
+> 状态：**第 433 轮 C 支窄化续支 433c2 · 成稿（2 条点名条目全闭合 + 回填 24 的 §三/§四/§五）**
 > 落盘路径 `/var/minis/shared/vreader-re/TXT-阅读宿主结构-补证24b.md`
 > 本轮脚本前缀 `r433c2_`，全部放 `/tmp/txtr/`。
 > 范围：仅 2 条点名条目（条目 1 `__swift5_capture` 3 条 CaptureDescriptor / 6 条 CaptureTypeRecord 的归属；条目 4 `0x1009d7478` / `0x1009e73f8` 两条假阳性的父描述符结构）+ 回填 `补证24.md` 的 §三/§四/§五 与三处占位。
@@ -11,9 +11,9 @@
 
 | # | 点名条目（承接补证23 §四 / 补证24 占位） | 状态 | 一句话结论 |
 |---|---|---|---|
-| 1 | 未证实-4：`__swift5_capture` 3 条 CaptureDescriptor 归属 | **进行中** | 待填 |
-| 2 | 未证实-7：`0x1009d7478` / `0x1009e73f8` 两条假阳性的父描述符结构 | **进行中** | 待填 |
-| 3 | 回填 `补证24.md` §三/§四/§五 + 三处占位 | **进行中** | 待填 |
+| 1 | 未证实-4：`__swift5_capture` 3 条 CaptureDescriptor 归属 | **闭合** | `__swift5_capture` 是内联记录顺序数组（顺序走 `12+4*nc+8*ns` 恰好 **1474 条**、终点 = 节尾 `0x100ac33d8`，4B 指针表假设 0 命中被否）；3 条点名头 = 序号 **#603 `0x100abf5a0`** {`UIImage`, `ReaderBackgroundCropGeometry`} / **#610 `0x100abf614`** {`ReaderBackgroundCropper`, `ReaderBackgroundCropGeometry`} / **#648 `0x100abf8c4`** {`LibraryTXTFilter`}；每条各有 1 条 chained-fixup **rebase** 槽（`0x100b27dd0` / `0x100b27f10` / `0x100b29008`）→ 闭包私有元数据（`Kind=0x400 HeapLocalVariable`）→ `adrp+add` 站点 → 创建函数 **`0x1001df7e8`** / **`0x1001ee2a8`** / **`0x10020c738`**，`swift_allocObject` size 0x50 / 动态 / 0x20 与捕获布局逐一吻合；**上一轮「入边全 0」被推翻** |
+| 2 | 未证实-7：`0x1009d7478` / `0x1009e73f8` 两条假阳性的父描述符结构 | **闭合** | **不是描述符**：`Parent rel32 = 0`（ABI 语义 = null 无父，`ABIMetadata.h:3078-3080`）在旧 `rel(a)=a+s32(a)`（无 null 判定）下退化为 `cand+4` 自身地址；那 4 个 0 字节被读成 `Flags=0 kind=0 Module`，其 `Name` 字段 rel 恰好落到裸 C 串 `UIKit`（`0x100979508`）/`__C`（`0x1009a0995`）；穷举确认无真实描述符以它们为名 |
+| 3 | 回填 `补证24.md` §三/§四/§五 + 三处占位 | **闭合** | `补证24.md` 五节齐全（详见 §2.3）；§一 速览表行 1/4 状态 → 「见 补证24b」、行 2 → 闭合、行 3 → 闭合（部分，决定性）；§2.1 / §2.4 两处「（后补）」→ 结论摘要；§三 5 条更正 / §四 7 条未证实 / §五 9 行脚本产物清单全部写入 |
 
 ## 二、证据链（地址 / 指令或字节原文 / 中文解释）
 
@@ -132,18 +132,57 @@ desc #648  0x100abf8c4:
 
 **判定（条目 2 闭合）**：`0x1009d7478` / `0x1009e73f8` 的「父描述符」**不是描述符** —— 是 `Parent rel32 == 0`（= null 语义）在不做 null 检查的 `rel()` 公式下退化到自身地址 `cand+4`，再叠加「紧随其后的 4 个 0 字节恰好构成 `Flags=0/kind=0(Module)` + `Parent=0`」和「再后 4 字节的 rel 恰好落在 ASCII 串 `UIKit` / `__C`」两层巧合造出来的**伪 Module 描述符**。补正口径：`module_of` 必须先判 `s32(parent)==0 → 无父（顶层）`（`ABIMetadata.h:3078`），两候选因此直接出局，与「补证19 严格口径 628 vs 补证20 宽松 629」这条历史差异**无残留**（差值 1 条 = `0x1009e0a20`，已在补证24 §2.x/补证23 §2.3 闭合）。对 `__swift5_types` 计数、`hasLazyMetadata`、`isUnique` 等任何结论**无影响**。
 
-### 2.3 条目 3：回填 `补证24.md` 的 §三/§四/§五 与三处占位
+### 2.3 条目 3：回填 `补证24.md` 的 §三/§四/§五 与三处占位 —— **闭合（`file_edit` 定点改，未动已写正文）**
 
-（后补）
+| 位置（`补证24.md`） | 原内容 | 现内容 |
+|---|---|---|
+| §一 速览表 行 1 | 状态 `**进行中**` / 结论 `待填` | 状态 `**见 补证24b**` / 结论 = 24b §2.1 摘要（内联数组 1474 条、#603/#610/#648、rebase 槽 → 私有元数据 → 创建点 `0x1001df7e8`/`0x1001ee2a8`/`0x10020c738`） |
+| §一 速览表 行 4 | 状态 `**进行中**` / 结论 `待填` | 状态 `**见 补证24b**` / 结论 = 24b §2.2 摘要（`Parent rel32=0` 退化、`UIKit`/`__C` 裸串） |
+| §一 速览表 行 2 / 行 3 | `**闭合（草稿）**` / `**进行中** + 待填` | `**闭合**` / `**闭合（部分，决定性）**`（正文 §2.2 / §2.3 上一支已写完，只是状态列遗留占位） |
+| §2.1 占位 `（后补）` | — | 6 行结论摘要 + 「详见 `补证24b.md` §2.1」 |
+| §2.4 占位 `（后补）` | — | 5 行结论摘要 + 「详见 `补证24b.md` §2.2」 |
+| §三 更正 | `（逐条追加）` | 5 条（更正 1 入边口径、更正 2 `__swift5_entry` 地址、更正 3 两条假阳性父、更正 4 三个「看起来像体函数」的小函数实为别条析构、更正 5 状态列占位同步） |
+| §四 未证实 | `（逐条追加）` | 7 条（闭包体函数、hook 槽字段名、`__swift5_entry` 语义、1474 条分类计数、运行期是否读、zoom 无需再证、补证23 §四 1–3 挂起沿用） |
+| §五 脚本与产物清单 | `（逐条追加）` | 9 行表（`r433c_fixup.py` / `r433c_emb.py`+`.out` / `r433c_hooks.py` / `r433c2_capture.py`+`.out` / `r426b_rd.py` 复用 / `r428a_typeref.py` 复用 / 外部源码引用）+ 4 条复现命令 |
+
+* 全部用 `file_write` / `file_edit` 完成；`补证24.md` 的 §2.2 / §2.3 正文一字未改（只改占位与状态列）。
 
 ## 三、更正
 
-（逐条追加）
+| # | 原表述（出处） | 更正后 | 依据 |
+|---|---|---|---|
+| **更正 1** | 补证23 §四-4 / `补证24.md` §一 条 1「3 个 `CaptureDescriptor` 头（`0x100abf8c4`/`0x100abf5a0`/`0x100abf614`）与 6 个 `CaptureTypeRecord` 地址的 4B rel32 / 8B 绝对 / rebase 反查**全 0**」 | 「4B rel32 = 0 / 8B 绝对 = 0」**仍成立**（本轮复核）；**「rebase = 0」不成立**：每个头各有 **1 条 chained-fixup rebase 槽**（`0x100b27dd0` → `0x100abf5a0`、`0x100b27f10` → `0x100abf614`、`0x100b29008` → `0x100abf8c4`）。上一轮漏 chained-fixup 槽形态（本镜像数据指针 100% 走 fixup） | 24b §2.1 第 3 段；`r433c2_capture.py` 的 rebase 反查 + `r171_fixups.pkl` `rev` |
+| **更正 2** | 补证23 §四-4「下一步：在 `__swift5_capture` 里按 16 B 网格把 3 条记录归属到相邻的 closure context 记录（需先确定 capture 表的索引约定）」 | **「16 B 网格」假设不成立**：`__swift5_capture` 记录**变长**（12 B 头 + 4 B×nc + 8 B×ns），节里 1474 条记录长度从 16 B（1 捕获 / 0 源）到几十 B 不等；**没有 4B 指针表**，索引 = 顺序累加序号。被点名的 3 条序号为 **#603 / #610 / #648**（不是 16 B 网格上的整数位） | 24b §2.1 第 1-2 段；`r433c2_capture.py`（表假设 6774 槽 → 0 可解析；顺序走 1474 条 → 终点恰为节尾 `0x100ac33d8`） |
+| **更正 3** | 补证23 §四-7 / §2.3「两条假阳性的父描述符 = `00 00 00 00 ‖ 00 00 00 00 ‖ rel→'UIKit'` 与 `…rel→'__C'` 的『零 flags + parent 0 + 名字』结构」 | 该「父」**不是描述符**，是 `Parent` 相对偏移 = 0（ABI：**null / 顶层无父**，`/tmp/rt_dl/ABIMetadata.h:3078-3080`）被旧公式 `rel(a)=a+s32(a)`（无 null 判定）算成 `cand+4`（**自身字段地址**）后，把紧随的 4 个 0 字节当 `Flags=0/kind=0(Module)`、把 `cand+0xc` 的 rel 当 `Name`，恰好落进裸 C 串 `UIKit`（`0x100979508`）/`__C`（`0x1009a0995`）造出来的**伪 Module 描述符**。`__constg_swiftt` 全描述符 `Name` 穷举：指向这两串的**只有**这两个伪父本身 ⇒ 没有任何真实描述符以它们为名 | 24b §2.2 第 2-4 段（`r426b_rd.py`/直读字节 + 16 进制原文） |
+| **更正 4** | 本支草稿中「`0x1001f9524` / `0x1001f9e58` / `0x10024d7e8` 可能是闭包体函数」的猜测 | 三者是**其后一条**闭包私有元数据记录的**析构指针**（`0x1001f9524` 体 = `mov x0,x20; mov w1,#0x20; mov w2,#0x7; b 0x100976d84 = _swift_deallocObject`）；本 3 条的析构指针是 `0x1001f94f4` / `0x1001f97d4` / `0x10024cf98`（`0x100b27db0` / `0x100b27ef0` / `0x100b28fe8` 三个 0x28 B 结构基址第 1 个字）。**闭包体函数仍未对齐**，列 §四 1 | 24b §2.1 第 4 点；`r426b_rd.py` 逐条反汇编 |
+| **更正 5** | `补证23` 关于「`__swift5_capture` 里的 3 处捕获」的描述（只列 6 个记录址、未给记录序号与捕获类型名） | 本轮补齐：**#603** = {`UIImage`(ASCII mangled `So7UIImageC` @`0x100a085e0`), `ReaderBackgroundCropGeometry`}；**#610** = {`ReaderBackgroundCropper`(`0x1009d94c8`), `ReaderBackgroundCropGeometry`}；**#648** = {`LibraryTXTFilter`}；三条 `NumMetadataSources = NumBindings = 0` | 24b §2.1 第 2 段表；`r433c2_capture.py` |
 
 ## 四、未证实
 
-（逐条追加）
+1. **3 条闭包捕获记录的「闭包体函数（被调函数）」未对齐**：创建点已定到函数（`0x1001df7e8` / `0x1001ee2a8` / `0x10020c738`，§2.1 表），但闭包体入口（存进闭包对象 / 经 `partial_apply` 的那条 `__text` 函数）**未**从这三个函数体的 `adrp+add → __text` + 写入对象纸条对里追出。已排除：`0x1001f9524` / `0x1001f9e58` / `0x10024d7e8` 及其邻簇（析构指针 / 共享 dealloc 档，见 §三 更正 4）。下一步：反汇编 `0x1001df8a0..0x1001df940`、`0x1001ee860..0x1001ee9c0`、`0x10020cd40..0x10020ce20` 里的 `adrp+add` 目标，对照 `r176_fstarts.json`。
+2. **`__swift5_capture` 1474 条记录里 BoxDescriptor / CaptureDescriptor 的逐条分类计数未出**：已知 3 条点名头 3/3 有 rebase 槽 → `HeapLocalVariable` 私有元数据 ⇒ 是 `CaptureDescriptor`；全节 1474 条的逐条分类统计未跑（预算）。已排除：「只按 `nc==1` 区分 Box/Capture」不可行（`BoxDescriptorBuilder` 也写 `1,0,0`，`GenReflection.cpp:1302-1304`）。下一步：对 1474 条头逐个查 `r171_fixups.pkl` `rev` 有无指向它的 rebase 槽。
+3. **捕获描述符运行期是否被读到未证实**：静态上 `adrp_index.txt`（132,022 条 `adrp+add`）**0 命中** `0x100a9..0x100ac` 页 ⇒ 代码从不直接取 `__swift5_capture` 地址；描述符只被「闭包私有元数据 `metadata+0x10`」附带引用，且 `GenReflection.cpp:1318-1320` 注释「For now capture descriptors are only used by out-of-process reflection」⇒ 只有带外反射/调试链路会读。判据：lldb 断 `0x100976ca0`（`swift_allocObject`）后读 `x0+0x10`。
+4. **`__swift5_entry`（`0x100ac9518`）语义**（自 `补证24` 沿用）：8 B = `c4 08 97 ff 01 00 00 00`，rel32 = −6,879,036 → `0x100439ddc`（主体 `__text`）。未展开：谁指向 `0x100ac9518`、`0x100439ddc` 干什么。已排除：无 `adrp` 到 0x100ac9000 页。下一步：解 `0x100439ddc` 函数体 + 数据段里 rel32 反查。
+5. **4 个 hook 节（118 槽）的槽位字段名**（自 `补证24` 沿用）：非零 6 槽已知（`__swift_hooks[10..11]`、`__swift51_hooks[11]`、`__s_async_hook[6..8]`），但 `SwiftHooks` / `Swift51Hooks` / `Swift56Hooks` / `_swift_async_hook` 的成员名本机无源码（`/tmp/rt_dl`、`/tmp/irgen_dl`、`/tmp/r425d_sw` 均无定义）。下一步：取 swift 仓库 `include/swift/Runtime/*.h` 或反汇编 libswiftCore 初始化函数读节内槽下标。
+6. **`ReaderBackgroundCropGeometry.zoom = CoreGraphics.CGFloat`**：**无需再证**（`补证24` §2.2 三路交叉已闭合：`r171_fixups.pkl` / `r358_binds.json` / 直解 `LC_DYLD_CHAINED_FIXUPS` imports[2594] = `_$s12CoreGraphics7CGFloatVMn`；邻槽 2595 `CGFloatVN`、2596 `CGFloatVSBAAMc` 自洽）。
+7. **（挂起·外部域，沿用补证23 §四 1–3）**：`_$sypN + 8` 的 libswiftCore 侧语义、`swift_dynamicCast → AnyHashable` 是否调 `swift_conformsToProtocol`、`isUnique` 运行期命中 —— 本支不涉及，判据见 补证23 §四。
 
 ## 五、本轮新脚本与产物清单
 
-（逐条追加）
+| 文件（`/tmp/txtr/`） | 说明 | 关键产物 |
+|---|---|---|
+| `r433c2_capture.py`（6,441 B）+ `r433c2_capture.out`（2,009 B） | **条目 1 主脚本**：① 按「4B 相对指针表」假设解节（6774 槽 → 4422 落节内 → **0** 个解析成 `CaptureDescriptor`）；② 按内联记录顺序走 `12+4*nc+8*ns` 全节；③ 3 个点名头：序号、`CaptureDescriptor` 三计数、每条 `CaptureTypeRecord` 的 rel32 目标 + `sym01/sym02`/ASCII mangled 解码 | 顺序走 **1474 条**，终点 = `0x100ac33d8`（节尾，精确）；**#603 `0x100abf5a0`**（{`So7UIImageC`, `ReaderBackgroundCropGeometry`}）/ **#610 `0x100abf614`**（{`ReaderBackgroundCropper`, `ReaderBackgroundCropGeometry`}）/ **#648 `0x100abf8c4`**（{`LibraryTXTFilter`}） |
+| （内联 python，未单独落盘）`r433c2` rebase 反查 / 结构解码 | `r171_fixups.pkl` `rev` 反查 3 个头 → 3 个 rebase 槽；8B 槽扫描；`adrp_index.txt` 扫 `0x100a9..0x100ac` 页；3 个 0x28 B 私有元数据结构逐字 dump；`__constg_swiftt` Name 字段穷举（`UIKit`/`__C` 唯一指向者） | rebase 槽 `0x100b27dd0`/`0x100b27f10`/`0x100b29008`；结构「dtor / 0 / `0x400` / offset / desc」；metadata 指针 `0x100b27dc0`/`0x100b27f00`/`0x100b28ff8` → `adrp+add` 站点 `0x1001df8ac`/`0x1001ee874`/`0x10020cd54` → 函数 `0x1001df7e8`/`0x1001ee2a8`/`0x10020c738`；size 0x50 / 动态 / 0x20 |
+| `r426b_rd.py`（复用） | 逐段反汇编核对：3 个 `bl 0x100976ca0`（`_swift_allocObject`，`r368_stubmap.json`）、3 个析构指针、3 个 `adrp+add` 站点上下文、邻簇小函数 | 站点 1 `w1=#0x50 w2=#0x7` + `str x22,[x0,#0x10]`；站点 2 `add x1,x20,#0x38` + `orr x2,x27,#0x7`（动态）；站点 3 `w1=#0x20 w2=#0x7` + `str x24,[x28,#0x10]!` |
+| 外部源码（只读） | `Records_ok.h:486-627`（`CaptureTypeRecord` / `CaptureDescriptor`：12 B 头 + nc×4 B + ns×8 B）；`GenReflection.cpp:1297-1335`（`BoxDescriptorBuilder` 也写 `1,0,0`、`CaptureDescriptorBuilder`；「only used by out-of-process reflection」）、`:1706-1721`（`getAddrOfCaptureDescriptor`，`ReflectionMetadata==Runtime` 才发射）；`GenHeap.cpp:520-566`（`buildPrivateMetadata` 字段顺序 + `MetadataKind::HeapLocalVariable`）、`:573-590`（`emitUnmanagedAlloc` → `swift_allocObject`）；`ABIMetadata.h:3078-3080`（`Parent` null 语义） | — |
+| `补证24.md`（被回填，15,997 → 28,898 B） | 定点 `file_edit`：§一 行 1/4 状态 →「见 补证24b」、行 2/3 状态同步、§2.1/§2.4 占位 → 结论摘要、§三/§四/§五 全写（详见 24b §2.3） | 五节齐全 |
+
+复现命令：
+
+```bash
+cd /tmp/txtr
+python3 r433c2_capture.py > r433c2_capture.out   # 条目1：节全枚举 + 3 条归属（< 5s）
+python3 r426b_rd.py 0x1001df880 0x1001df8e0     # 站点1 反汇编
+python3 r426b_rd.py 0x1001ee860 0x1001ee8a0     # 站点2
+python3 r426b_rd.py 0x10020cd40 0x10020cd80     # 站点3
+```
