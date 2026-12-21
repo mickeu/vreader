@@ -1,12 +1,10 @@
 // Purpose: AZW3/Foliate centre-tap routing. FoliateSpikeView's Coordinator
 // handles the `tap` message the JS bundle posts on a content click.
 //
-// Spec (locked by the user):
-// - A tap carrying geometry routes through `postReaderTapRegion`, so a paged
-//   side tap turns the page and the centre third toggles the chrome.
-// - A tap with NO usable geometry (a bare `tap`, or a payload missing
-//   `x/y/w/h`) can only mean "centre": it posts the chrome toggle and never
-//   guesses a turn.
+// Spec (静页阅读口径):
+// - 任意区域单击只 post `.readerContentDoubleTapped`（开关底栏卡片）；
+//   `isPaged` 不再改变单击结果，翻页由滑动/长按选字承担。
+// - A tap with NO usable geometry still posts the chrome toggle.
 
 #if canImport(UIKit)
 import Testing
@@ -83,21 +81,24 @@ struct FoliateSpikeViewTapTests {
         #expect(next.count == 0)
     }
 
-    @Test func pagedSideTap_turnsThePage() async {
+    @Test func pagedSideTap_postsChromeToggleOnly() async {
         let coordinator = makeCoordinator(flow: "paginated")
         let chrome = NotificationCapture(.readerContentDoubleTapped)
         let next = NotificationCapture(.readerNextPage)
+        let previous = NotificationCapture(.readerPreviousPage)
         defer {
             chrome.stop()
             next.stop()
+            previous.stop()
         }
 
         await coordinator.handleMessage(
             name: "tap", body: ["x": 950.0, "y": 500.0, "w": 1000.0, "h": 1000.0] as [String: Any]
         )
 
-        #expect(next.count == 1)
-        #expect(chrome.count == 0)
+        #expect(chrome.count == 1)
+        #expect(next.count == 0)
+        #expect(previous.count == 0)
     }
 
     @Test func pagedCentreTap_togglesChrome() async {
@@ -117,7 +118,7 @@ struct FoliateSpikeViewTapTests {
         #expect(next.count == 0)
     }
 
-    @Test func scrollSideTap_isInert() async {
+    @Test func scrollSideTap_postsChromeToggleOnly() async {
         let coordinator = makeCoordinator(flow: "scroll")
         let chrome = NotificationCapture(.readerContentDoubleTapped)
         let next = NotificationCapture(.readerNextPage)
@@ -132,9 +133,9 @@ struct FoliateSpikeViewTapTests {
             name: "tap", body: ["x": 950.0, "y": 500.0, "w": 1000.0, "h": 1000.0] as [String: Any]
         )
 
-        #expect(next.count == 0, "scroll mode has no turn columns")
+        #expect(chrome.count == 1)
+        #expect(next.count == 0)
         #expect(previous.count == 0)
-        #expect(chrome.count == 0)
     }
 }
 #endif
