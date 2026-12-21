@@ -763,10 +763,16 @@ final class JingyeEPUBPageView: UIView {
 
     """#
 
-    /// 规格 A3 / cstring 0x1009af7c0 原文：双 rAF。
+    /// 规格 A3 / cstring 0x1009af7c0：双 rAF。隐藏/预取的 WKWebView 可能永远
+    /// 不触发 rAF（旧代码注释已踩过这个坑），每帧加 80ms 超时兜底，否则整条
+    /// 分页链卡死、页面保持隐藏（黑屏）。
     private static let doubleFrameScript = #"""
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    await new Promise(resolve => requestAnimationFrame(resolve));
+    const frame = () => Promise.race([
+        new Promise(resolve => requestAnimationFrame(resolve)),
+        new Promise(resolve => setTimeout(resolve, 80))
+    ]);
+    await frame();
+    await frame();
     return true;
     """#
 

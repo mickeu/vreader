@@ -61,6 +61,7 @@ struct EPUBNativePagedReader: View {
     @State private var chromeProgress: Double = 0
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var chapterURLs: [URL] = []
     @State private var readRoot: URL = URL(fileURLWithPath: "/")
     @State private var css: String = ""
@@ -269,6 +270,14 @@ struct EPUBNativePagedReader: View {
             // the local `page` counter would report a page index as if it were
             // a chapter-local position; `onScreen` is written by every turn
             // and by the initial jump.
+            if let seen = onScreen {
+                onChapterChanged?(seen.spine, seen.pageInChapter, seen.pageCount)
+            }
+            onLeave?()
+        }
+        // 切后台就立刻落盘：翻页后的 2s 去抖保存会在 App 挂起前丢掉。
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active else { return }
             if let seen = onScreen {
                 onChapterChanged?(seen.spine, seen.pageInChapter, seen.pageCount)
             }
