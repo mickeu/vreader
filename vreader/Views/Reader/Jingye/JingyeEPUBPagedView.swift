@@ -608,6 +608,7 @@ final class JingyeEPUBReaderController: UIViewController {
             press.isEnabled = !isCurl
             view.addGestureRecognizer(press)
             scrollPress = press
+            scrollTap?.require(toFail: press)
         }
     }
 

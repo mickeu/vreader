@@ -260,6 +260,8 @@ final class JingyePagedHost: UIViewController,
         press.delegate = gestureDelegate
         view.addGestureRecognizer(press)
         longPress = press
+        // 长按选词后抬手不得再被识别为单击（否则底栏被误开关）。
+        tap.require(toFail: press)
         makePagePanWaitForLongPress()
     }
 
@@ -277,7 +279,7 @@ final class JingyePagedHost: UIViewController,
     @objc private func handlePagingTap(_ gesture: ReaderPagingTapGestureRecognizer) {
         guard gesture.state == .ended else { return }
         // 卷曲/拖动在飞时不当单击处理，避免轻扫误开关底栏。
-        guard !transitioning, !pending, !Self.hasActivePan(in: pager.view) else { return }
+        guard !transitioning, !pending, !userDragging, !Self.hasActivePan(in: pager.view) else { return }
         let point = gesture.location(in: view)
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
@@ -831,7 +833,8 @@ final class JingyePagedHost: UIViewController,
     private static func hasActivePan(in view: UIView) -> Bool {
         for recognizer in view.gestureRecognizers ?? []
         where recognizer is UIPanGestureRecognizer {
-            if recognizer.state == .began || recognizer.state == .changed { return true }
+            // 只认已真正移动的 pan；.began 在纯点击时也可能出现，会误拦单击。
+            if recognizer.state == .changed { return true }
         }
         for sub in view.subviews where hasActivePan(in: sub) { return true }
         return false

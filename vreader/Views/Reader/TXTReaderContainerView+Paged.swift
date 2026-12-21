@@ -273,7 +273,10 @@ extension TXTReaderContainerView {
         // the pending cross-chapter landing from being applied correctly.
         let navigatorChapter = uiState.pageNavigatorChapterIndex
         let isFirstNavigator = uiState.pageNavigator == nil
-        let needsFreshNavigator = isFirstNavigator || navigatorChapter != viewModel.currentChapterIdx
+        let hasPendingAnchor = viewModel.pagedRestoreAnchorLocalUTF16 != nil
+        let needsFreshNavigator = isFirstNavigator
+            || navigatorChapter != viewModel.currentChapterIdx
+            || hasPendingAnchor
         let nav = needsFreshNavigator ? NativeTextPageNavigator() : uiState.pageNavigator!
         // Remember where the reader actually was BEFORE the re-flow. Reusing
         // the navigator kept its page NUMBER, so changing the font size jumped
@@ -288,12 +291,11 @@ extension TXTReaderContainerView {
         // 而分页 surface 吃的是章内局部偏移。章节一旦 adopt，权威值是
         // viewModel.currentChapterLocalUTF16；拿全局值当局部值会让重开落在
         // 章末/错页（用户看到「进度没保存」）。
-        let restoredOffset: Int? = viewModel.consumePagedRestoreAnchor()
-            ?? (viewModel.isChapterMode
-                ? viewModel.currentChapterLocalUTF16
-                : initialRestoreOffset)
         let anchorOffset: Int? = needsFreshNavigator
-            ? restoredOffset
+            ? (viewModel.consumePagedRestoreAnchor()
+                ?? (viewModel.isChapterMode
+                    ? viewModel.currentChapterLocalUTF16
+                    : initialRestoreOffset))
             : nav.charRange(page: nav.currentPage)?.location
         nav.paginateAttributed(attributedText: attributedText, viewportSize: viewportSize)
 
@@ -349,9 +351,13 @@ extension TXTReaderContainerView {
             // a TOC jump that was still outstanding, and the bridge clears a
             // pending jump by token.
             viewModel.pendingPagedJumpToken &+= 1
-            // 预置位置到 landing 目标：新 navigator 的 page 0 是章首，若不跳过
-            // 下面的 syncPagedState，会在落地窗口期把「章末」存成「章首 0」。
-            viewModel.updateScrollPosition(charOffsetUTF16: target)
+            // 新 navigator 也要落到 landing 页，否则它停在 0 页，后续点「上一页」
+            // 会按 navigator 的 page 0 把位置打回章首。
+            nav.jumpToOffset(utf16Offset: target)
+            // 仅当位置仍是新章 0 时预置到 landing 目标，避免覆盖用户已翻的新页。
+            if viewModel.currentChapterLocalUTF16 == 0 {
+                viewModel.updateScrollPosition(charOffsetUTF16: target)
+            }
             landedThisPass = true
         }
 

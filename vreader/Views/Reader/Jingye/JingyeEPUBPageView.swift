@@ -54,6 +54,19 @@ struct JingyeEPUBHighlight: Sendable, Equatable {
     let color: String
 }
 
+/// 保证 continuation 只 resume 一次（超时与回调竞速）。
+private final class JingyeResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func run(_ body: () -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        if done { return }
+        done = true
+        body()
+    }
+}
+
 /// 一个 TOC 条目在页内标题脚本里只需要标题与 fragment 两个字段
 /// （依据：规格 §5.3 / cstring 0x1009b4020，清单项 16）。
 struct JingyeEPUBHeadingEntry: Sendable, Equatable {
@@ -533,7 +546,7 @@ final class JingyeEPUBPageView: UIView {
             do {
                 // 项 11 / 规格 §3.2：0x1009b5630 原文，viewport 等待 + 写
                 // window.jingyeEPUBPageWidth + 多栏 CSS。
-                try await self.runScriptVoid(Self.paginationCSSScript, arguments: arguments)
+                try await self.runScriptVoid(Self.paginationCSSScript, arguments: arguments, timeout: 8)
                 guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
                 // 本 App 主题表 + 首段标记；排在分页表之前，不改参考 CSS 内容。
                 try await self.runScriptVoid(Self.themeScript, arguments: arguments)
@@ -549,11 +562,19 @@ final class JingyeEPUBPageView: UIView {
                 // jingyeEPUBPageWidth, 0)，40 次 50/30ms 重试，误差 <1。
                 let aligned: Bool
                 do {
-                    aligned = try await self.runScriptBool(Self.alignPageScript, arguments: arguments)
+                    aligned = try await self.runScriptBool(
+                        Self.alignPageScript, arguments: arguments, timeout: 8
+                    )
                 } catch {
-                    aligned = false
+                    guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
+                    self.finishPagination(.failed("align: \(error)"), token: token)
+                    return
                 }
                 guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
+                guard aligned else {
+                    self.finishPagination(.failed("EPUB page viewport is not aligned"), token: token)
+                    return
+                }
                 self.finishPagination(.pages(max(count, 1), aligned: aligned), token: token)
             } catch {
                 guard !Task.isCancelled, self.layoutToken == token else { return }
@@ -563,45 +584,64 @@ final class JingyeEPUBPageView: UIView {
         layoutTask = task
     }
 
-    /// `callAsyncJavaScript` 的 async 包装；脚本 throw 时走 throw。
-    private func runScriptVoid(_ script: String, arguments: [String: Any]) async throws {
+    /// `callAsyncJavaScript` 的 async 包装；脚本 throw 时走 throw。每次带超时
+    /// 看门狗，保证 continuation 只 resume 一次，旧链挂死也不会永久阻塞新链。
+    private func runScriptVoid(
+        _ script: String, arguments: [String: Any], timeout: TimeInterval = 5
+    ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            web.callAsyncJavaScript(
-                script, arguments: arguments, in: nil, in: .page
-            ) { result in
+            let once = JingyeResumeOnce()
+            let watchdog = DispatchWorkItem {
+                once.run { continuation.resume(throwing: URLError(.timedOut)) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: watchdog)
+            web.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .page) { result in
+                watchdog.cancel()
                 switch result {
-                case .success: continuation.resume()
-                case .failure(let error): continuation.resume(throwing: error)
+                case .success: once.run { continuation.resume() }
+                case .failure(let error): once.run { continuation.resume(throwing: error) }
                 }
             }
         }
     }
 
-    private func runScriptInt(_ script: String, arguments: [String: Any]) async throws -> Int {
+    private func runScriptInt(
+        _ script: String, arguments: [String: Any], timeout: TimeInterval = 5
+    ) async throws -> Int {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int, Error>) in
-            web.callAsyncJavaScript(
-                script, arguments: arguments, in: nil, in: .page
-            ) { result in
+            let once = JingyeResumeOnce()
+            let watchdog = DispatchWorkItem {
+                once.run { continuation.resume(throwing: URLError(.timedOut)) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: watchdog)
+            web.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .page) { result in
+                watchdog.cancel()
                 switch result {
                 case .success(let value):
-                    continuation.resume(returning: (value as? NSNumber)?.intValue ?? 0)
-                case .failure(let error):
-                    continuation.resume(throwing: error)
+                    let n = (value as? NSNumber)?.intValue ?? 0
+                    once.run { continuation.resume(returning: n) }
+                case .failure(let error): once.run { continuation.resume(throwing: error) }
                 }
             }
         }
     }
 
-    private func runScriptBool(_ script: String, arguments: [String: Any]) async throws -> Bool {
+    private func runScriptBool(
+        _ script: String, arguments: [String: Any], timeout: TimeInterval = 8
+    ) async throws -> Bool {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
-            web.callAsyncJavaScript(
-                script, arguments: arguments, in: nil, in: .page
-            ) { result in
+            let once = JingyeResumeOnce()
+            let watchdog = DispatchWorkItem {
+                once.run { continuation.resume(throwing: URLError(.timedOut)) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: watchdog)
+            web.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .page) { result in
+                watchdog.cancel()
                 switch result {
                 case .success(let value):
-                    continuation.resume(returning: (value as? NSNumber)?.boolValue ?? false)
-                case .failure(let error):
-                    continuation.resume(throwing: error)
+                    let b = (value as? NSNumber)?.boolValue ?? false
+                    once.run { continuation.resume(returning: b) }
+                case .failure(let error): once.run { continuation.resume(throwing: error) }
                 }
             }
         }
@@ -641,6 +681,11 @@ final class JingyeEPUBPageView: UIView {
             // forever.
             DiagLog.write("epub page ch=\(pageIndex) paginate failed \(reason)")
             revealWeb()
+            // 失败可能发生在「旧 extent 已删、新 extent 未建」之间，按当前
+            // scrollWidth 补一个 1px extent，避免末页 scrollTo 被 clamp。
+            Task { @MainActor [weak self] in
+                _ = try? await self?.runScriptVoid(Self.ensureExtentScript, arguments: [:], timeout: 2)
+            }
         case .pages(let count, let aligned):
             let pages = max(count, 1)
             DiagLog.write(
@@ -702,10 +747,12 @@ final class JingyeEPUBPageView: UIView {
     /// window.jingyeEPUBPageWidth、多栏 CSS（column-width/gap/fill、body 定高、
     /// html overflow:hidden、pageTop 32 / pageBottom 12 缺省）。
     private static let paginationCSSScript = #"""
+    if (typeof window.jingyeViewportAlignment === 'number' && window.jingyeViewportAlignment > generation) throw new Error('superseded');
     // Adding an EPUB viewport meta tag and attaching a preloaded WebView can update
     // WebKit's viewport asynchronously. Never paginate the temporary 980px viewport.
     if (typeof viewportWidth === 'number' && typeof viewportHeight === 'number') {
         for (let attempt = 0; attempt < 40; attempt++) {
+    if (typeof window.jingyeViewportAlignment === 'number' && window.jingyeViewportAlignment > generation) throw new Error('superseded');
             if (Math.abs(innerWidth - viewportWidth) < 1 && Math.abs(innerHeight - viewportHeight) < 1) break;
             await new Promise(resolve => setTimeout(resolve, 50));
         }
@@ -806,6 +853,7 @@ final class JingyeEPUBPageView: UIView {
     /// 真实矩形算 contentRight → count = max(1, ceil((contentRight-1)/pageWidth))
     /// → 1×1 aria-hidden extent 放 count*pageWidth-1 → 返回 count。
     private static let countPagesScript = #"""
+    if (typeof window.jingyeViewportAlignment === 'number' && window.jingyeViewportAlignment > generation) throw new Error('superseded');
 
     await new Promise(resolve => setTimeout(resolve, 30));
     // Margins, forced breaks and empty blocks can create trailing columns without ink.
@@ -864,6 +912,19 @@ final class JingyeEPUBPageView: UIView {
     throw new Error('EPUB page viewport is not aligned');
     """#
 
+
+    /// 分页失败时的 extent 兜底（按 scrollWidth 估页数）。
+    private static let ensureExtentScript = #"""
+    if (!document.getElementById('jingye-epub-extent')) {
+        const w = typeof window.jingyeEPUBPageWidth === 'number' ? window.jingyeEPUBPageWidth : innerWidth;
+        const sw = Math.max(document.documentElement.scrollWidth || 0, document.body ? document.body.scrollWidth : 0);
+        const count = Math.max(1, Math.ceil((sw - 1) / w));
+        const extent = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+        extent.id = 'jingye-epub-extent'; extent.setAttribute('aria-hidden', 'true');
+        extent.style.cssText = `position:absolute!important;left:${count * w - 1}px!important;top:0!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;`;
+        document.documentElement.appendChild(extent);
+    }
+    """#
 
     /// 规格 §5.3 / cstring 0x1009b4020 原文：页内当前章节标题。
     private static let headingScript = #"""

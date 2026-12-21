@@ -2,12 +2,9 @@
 // (`readerTapRegion` + `postReaderTapRegion` in ReaderTapRegions.swift) —
 // the single router every reader surface now calls into.
 //
-// Spec (locked by the user):
-// - Paged: left third posts `.readerPreviousPage`, right third posts
-//   `.readerNextPage`, centre third posts `.readerContentDoubleTapped`
-//   (historical name, single-tap driven; toggles the chrome).
-// - Scroll: side thirds are inert — zero notifications. Only the centre
-//   third toggles the chrome.
+// Spec (静页阅读口径):
+// - 单击（不分左右中）只开关底栏/设置卡片：posts `.readerContentDoubleTapped`.
+// - 翻页只由左右滑动与长按选字承担。
 //
 // XCTest (not Swift Testing) on purpose: the sibling wiring test is an
 // XCTestCase too, so both observer helpers (`nonisolated(unsafe)` flags and
@@ -24,9 +21,9 @@ final class ReaderTapRegionTests: XCTestCase {
 
     // MARK: - Pure geometry
 
-    func testRegion_leftThird_isPrevious() {
-        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 0, y: 500), in: bounds), .previous)
-        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 333, y: 500), in: bounds), .previous)
+    func testRegion_leftThird_isToggleChrome() {
+        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 0, y: 500), in: bounds), .toggleChrome)
+        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 333, y: 500), in: bounds), .toggleChrome)
     }
 
     func testRegion_centreThird_isToggleChrome() {
@@ -34,9 +31,9 @@ final class ReaderTapRegionTests: XCTestCase {
         XCTAssertEqual(readerTapRegion(at: CGPoint(x: 500, y: 500), in: bounds), .toggleChrome)
     }
 
-    func testRegion_rightThird_isNext() {
-        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 667, y: 500), in: bounds), .next)
-        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 999, y: 500), in: bounds), .next)
+    func testRegion_rightThird_isToggleChrome() {
+        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 667, y: 500), in: bounds), .toggleChrome)
+        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 999, y: 500), in: bounds), .toggleChrome)
     }
 
     func testRegion_zeroSizeBounds_isNil() {
@@ -47,32 +44,32 @@ final class ReaderTapRegionTests: XCTestCase {
     func testRegion_columnRunsFullHeight() {
         // No vertical dead band: a tap near the top and near the bottom of a
         // side column still resolves to that column.
-        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 50, y: 0), in: bounds), .previous)
-        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 950, y: 1000), in: bounds), .next)
+        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 50, y: 0), in: bounds), .toggleChrome)
+        XCTAssertEqual(readerTapRegion(at: CGPoint(x: 950, y: 1000), in: bounds), .toggleChrome)
     }
 
     // MARK: - Dispatch, paged
 
-    func testPost_pagedLeft_postsPreviousOnly() {
+    func testPost_pagedLeft_postsToggleChromeOnly() {
         let spy = NotificationSpy(names: [.readerPreviousPage, .readerNextPage, .readerContentDoubleTapped])
         defer { spy.stop() }
 
         postReaderTapRegion(at: CGPoint(x: 50, y: 500), in: bounds, isPaged: true)
 
-        XCTAssertEqual(spy.count(.readerPreviousPage), 1)
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.count(.readerPreviousPage), 0)
         XCTAssertEqual(spy.count(.readerNextPage), 0)
-        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 0)
     }
 
-    func testPost_pagedRight_postsNextOnly() {
+    func testPost_pagedRight_postsToggleChromeOnly() {
         let spy = NotificationSpy(names: [.readerPreviousPage, .readerNextPage, .readerContentDoubleTapped])
         defer { spy.stop() }
 
         postReaderTapRegion(at: CGPoint(x: 950, y: 500), in: bounds, isPaged: true)
 
-        XCTAssertEqual(spy.count(.readerNextPage), 1)
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
         XCTAssertEqual(spy.count(.readerPreviousPage), 0)
-        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 0)
+        XCTAssertEqual(spy.count(.readerNextPage), 0)
     }
 
     func testPost_pagedCentre_postsToggleChromeOnly() {

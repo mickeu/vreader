@@ -474,7 +474,12 @@ struct TXTReaderContainerView: View {
         ) else { return }
         switch result {
         case .rebuilt:
-            if wantContinuous { uiState.scrollToOffset = canonicalOffset }
+            if wantContinuous {
+                // 离开分页：丢弃旧 navigator，切回分页时必须按新锚点重建。
+                uiState.pageNavigator = nil
+                uiState.pageNavigatorChapterIndex = nil
+                uiState.scrollToOffset = canonicalOffset
+            }
             pendingPageModeSwitchOffset = nil
         case .indexPending:
             // The paged surface will consume currentOffsetUTF16 after the
