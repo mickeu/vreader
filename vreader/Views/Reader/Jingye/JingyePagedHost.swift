@@ -142,6 +142,12 @@ final class JingyePagedHost: UIViewController,
         waitingTurn = nil
         idleWork.removeAll()
         userDragging = false
+        // 状态全部复位，避免实例被复用时 isBusy/isInteracting 永久为真。
+        transitioning = false
+        pending = false
+        isTapLocked = false
+        flushing = false
+        turnQueue.removeAll()
         _ = bumpGeneration()
         pager.dataSource = nil
         pager.delegate = nil
