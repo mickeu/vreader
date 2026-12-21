@@ -1,6 +1,6 @@
 name: vreader
 options:
-  bundleIdPrefix: com.l8U.4jzG
+  bundleIdPrefix: com.l8U.vreader
   # Explicit keys (not the literal as key) so a missing translation shows
   # `lib.xxx` in the UI instead of silently falling back to English.
   developmentLanguage: en
@@ -227,7 +227,7 @@ targets:
         basedOnDependencyAnalysis: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.l8U.4jzG
+        PRODUCT_BUNDLE_IDENTIFIER: com.l8U.vreader
         CURRENT_PROJECT_VERSION: 1051
         MARKETING_VERSION: 3.68.0
         # Feature #42 Phase-2 WI-1b: compile + link the vendored libmobi C.
@@ -415,7 +415,7 @@ targets:
         product: ReadiumNavigator
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.l8U.4jzG.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.l8U.vreader.tests
         GENERATE_INFOPLIST_FILE: YES
 
   vreaderUITests:
@@ -429,6 +429,6 @@ targets:
       - target: vreader
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.l8U.4jzG.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.l8U.vreader.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: vreader
