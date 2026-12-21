@@ -551,14 +551,6 @@ final class JingyeEPUBPageView: UIView {
                 // 本 App 主题表 + 首段标记；排在分页表之前，不改参考 CSS 内容。
                 try await self.runScriptVoid(Self.themeScript, arguments: arguments)
                 guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
-                // 分栏与样式已就位：立刻滚到本页列并显示文字，不等 rAF/计页/
-                // 对齐链（隐藏页的定时器会被 WebKit 节流到秒级，等完整链就是
-                // 每翻一页先空白一段的原因）。
-                self.web.evaluateJavaScript(
-                    "scrollTo(\(page) * (window.jingyeEPUBPageWidth || innerWidth), 0);",
-                    completionHandler: nil
-                )
-                self.revealWeb()
                 // 项 13 / 规格 A3：0x1009af7c0 双 rAF。
                 try await self.runScriptVoid(Self.doubleFrameScript, arguments: [:])
                 guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
@@ -566,6 +558,14 @@ final class JingyeEPUBPageView: UIView {
                 // 计页，1×1 extent 放 count*pageWidth-1。
                 let count = try await self.runScriptInt(Self.countPagesScript, arguments: countArguments)
                 guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
+                // 计页脚本已重建 extent（防末页 scrollTo 被 clamp）。这里就滚到
+                // 本页列并显字，不等 align 的 40 轮循环；隐藏页定时器被节流到
+                // 秒级时，等完整链就是每翻一页先空白一段的原因。
+                self.web.evaluateJavaScript(
+                    "scrollTo(\(page) * (window.jingyeEPUBPageWidth || innerWidth), 0);",
+                    completionHandler: nil
+                )
+                self.revealWeb()
                 // 项 12 / 规格 §3.3：0x1009b3950 原文，scrollTo(page ×
                 // jingyeEPUBPageWidth, 0)，40 次 50/30ms 重试，误差 <1。
                 let aligned: Bool
