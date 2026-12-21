@@ -523,8 +523,7 @@ final class JingyePagedReaderController: UIViewController {
         // top of it would swap the controller mid-transition and then let
         // `didFinishAnimating` report a different page straight after.
         guard gesture.state == .ended, !isCurl, !scrollTransitionActive else { return }
-        if let pan = scrollPanRecognizer,
-           pan.state == .began || pan.state == .changed {
+        if let pan = scrollPanRecognizer, pan.state == .changed {
             return
         }
         let point = gesture.location(in: view)

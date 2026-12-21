@@ -476,8 +476,11 @@ struct TXTReaderContainerView: View {
         case .rebuilt:
             if wantContinuous {
                 // 离开分页：丢弃旧 navigator，切回分页时必须按新锚点重建。
+                uiState.autoPageTurner?.stop()
                 uiState.pageNavigator = nil
                 uiState.pageNavigatorChapterIndex = nil
+                uiState.pagedCurrentPage = 0
+                uiState.visiblePageCount = 0
                 uiState.scrollToOffset = canonicalOffset
             }
             pendingPageModeSwitchOffset = nil

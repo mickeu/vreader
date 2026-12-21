@@ -233,6 +233,10 @@ final class TXTReaderViewModel {
     /// 写入，repaginatePagedChapter 消费一次。避免活变量 currentChapterLocalUTF16
     /// 被冷窗口/切模式残留的全局偏移上报污染。
     private(set) var pagedRestoreAnchorLocalUTF16: Int?
+    private(set) var pagedRestoreAnchorChapterIdx: Int?
+    var hasPagedRestoreAnchorForCurrentChapter: Bool {
+        pagedRestoreAnchorLocalUTF16 != nil && pagedRestoreAnchorChapterIdx == currentChapterIdx
+    }
     /// Duration to suppress scroll saves after position restore (seconds).
     /// Must be longer than the bridge's Phase 2 restore delay (0.8s) + margin.
     private static let restoreSuppressDuration: TimeInterval = 1.5
@@ -682,6 +686,7 @@ final class TXTReaderViewModel {
         }
 
         pagedRestoreAnchorLocalUTF16 = currentChapterLocalUTF16
+        pagedRestoreAnchorChapterIdx = currentChapterIdx
         restoreSuppressUntil = chapterLoadResult.hadSavedPosition
             ? Date().addingTimeInterval(Self.restoreSuppressDuration) : nil
 
@@ -1227,11 +1232,16 @@ final class TXTReaderViewModel {
         )
         currentChapterLocalUTF16 = max(global - start, 0)
         pagedRestoreAnchorLocalUTF16 = currentChapterLocalUTF16
+        pagedRestoreAnchorChapterIdx = idx
     }
 
-    /// 取走首布局锚点（只消费一次）。
-    func consumePagedRestoreAnchor() -> Int? {
-        defer { pagedRestoreAnchorLocalUTF16 = nil }
+    /// 取走首布局锚点（只消费一次；章号不符返回 nil 并清掉陈旧值）。
+    func consumePagedRestoreAnchor(chapterIndex: Int) -> Int? {
+        defer {
+            pagedRestoreAnchorLocalUTF16 = nil
+            pagedRestoreAnchorChapterIdx = nil
+        }
+        guard pagedRestoreAnchorChapterIdx == chapterIndex else { return nil }
         return pagedRestoreAnchorLocalUTF16
     }
 
@@ -1259,10 +1269,18 @@ final class TXTReaderViewModel {
         AppLogger.txt.debug("navigateToChapter: idx=\(index) title=\(chapter.title)")
         do {
             let text = try await loader.loadChapter(chapter)
+            let previousIdx = currentChapterIdx
+            pagedRestoreAnchorLocalUTF16 = nil
+            pagedRestoreAnchorChapterIdx = nil
             currentChapterIdx = index; currentChapterText = text; textContent = text
             currentChapterLocalUTF16 = 0 // Start at top of new chapter
             var landingClamped = 0
-            if let landing = landingLocalUTF16 {
+            // 向后翻章且未指定落点时，分页应落在上一章末页：预置目标避免在
+            // 落地窗口内 close/background 把章首 0 存成进度。
+            let pagedIntent = layoutPreference == .paged || wantsPagedLayout
+            let effectiveLanding: Int? = landingLocalUTF16
+                ?? ((pagedIntent && index < previousIdx) ? max(text.utf16.count - 1, 0) : nil)
+            if let landing = effectiveLanding {
                 let length = text.utf16.count
                 landingClamped = length > 0 ? min(max(landing, 0), length - 1) : 0
                 currentChapterLocalUTF16 = landingClamped
@@ -1548,6 +1566,7 @@ final class TXTReaderViewModel {
         restoreSuppressUntil = nil
         pendingSavedLocator = nil
         pagedRestoreAnchorLocalUTF16 = nil
+        pagedRestoreAnchorChapterIdx = nil
         resetChapterState()
     }
 

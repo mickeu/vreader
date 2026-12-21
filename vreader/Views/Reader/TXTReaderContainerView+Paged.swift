@@ -273,7 +273,7 @@ extension TXTReaderContainerView {
         // the pending cross-chapter landing from being applied correctly.
         let navigatorChapter = uiState.pageNavigatorChapterIndex
         let isFirstNavigator = uiState.pageNavigator == nil
-        let hasPendingAnchor = viewModel.pagedRestoreAnchorLocalUTF16 != nil
+        let hasPendingAnchor = viewModel.hasPagedRestoreAnchorForCurrentChapter
         let needsFreshNavigator = isFirstNavigator
             || navigatorChapter != viewModel.currentChapterIdx
             || hasPendingAnchor
@@ -292,7 +292,7 @@ extension TXTReaderContainerView {
         // viewModel.currentChapterLocalUTF16；拿全局值当局部值会让重开落在
         // 章末/错页（用户看到「进度没保存」）。
         let anchorOffset: Int? = needsFreshNavigator
-            ? (viewModel.consumePagedRestoreAnchor()
+            ? (viewModel.consumePagedRestoreAnchor(chapterIndex: viewModel.currentChapterIdx)
                 ?? (viewModel.isChapterMode
                     ? viewModel.currentChapterLocalUTF16
                     : initialRestoreOffset))
@@ -361,9 +361,10 @@ extension TXTReaderContainerView {
             landedThisPass = true
         }
 
-        if restoreByOffset || landedThisPass {
+        if restoreByOffset || landedThisPass || pendingPagedLanding != nil {
             // The pending jump reports the landed page; syncing here would
-            // write the other cut's page number over it.
+            // write the other cut's page number over it. A landing aimed at
+            // another chapter must also skip sync (new navigator is at page 0).
             return
         }
         if let offset = uiState.syncPagedState() {

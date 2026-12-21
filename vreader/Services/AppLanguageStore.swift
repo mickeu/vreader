@@ -140,15 +140,30 @@ enum AppLanguage: Int, CaseIterable, Sendable, Codable {
 final class AppLanguageStore: @unchecked Sendable {
     static let shared = AppLanguageStore()
 
-    var selection: AppLanguage = .system
-    var preferredLanguages: [String] = Locale.preferredLanguages
+    private let lock = NSLock()
+    private var _selection: AppLanguage = .system
+    private var _preferredLanguages: [String] = Locale.preferredLanguages
+
+    var selection: AppLanguage {
+        get { lock.lock(); defer { lock.unlock() }; return _selection }
+        set { lock.lock(); defer { lock.unlock() }; _selection = newValue }
+    }
+
+    var preferredLanguages: [String] {
+        get { lock.lock(); defer { lock.unlock() }; return _preferredLanguages }
+        set { lock.lock(); defer { lock.unlock() }; _preferredLanguages = newValue }
+    }
 
     /// 0x10018aafc(preferredLanguages, selection) 的三段判定。
     func effectiveLanguage() -> String {
-        if selection != .system {
-            return selection.languageCode
+        lock.lock()
+        let currentSelection = _selection
+        let languages = _preferredLanguages
+        lock.unlock()
+        if currentSelection != .system {
+            return currentSelection.languageCode
         }
-        for identifier in preferredLanguages {
+        for identifier in languages {
             if let language = AppLanguage.normalize(identifier: identifier) {
                 return language.languageCode
             }

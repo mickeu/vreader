@@ -85,22 +85,26 @@ final class ReaderTapRegionTests: XCTestCase {
 
     // MARK: - Dispatch, scroll
 
-    func testPost_scrollLeft_isInert() {
+    func testPost_scrollLeft_postsToggleChrome() {
         let spy = NotificationSpy(names: [.readerPreviousPage, .readerNextPage, .readerContentDoubleTapped])
         defer { spy.stop() }
 
         postReaderTapRegion(at: CGPoint(x: 50, y: 500), in: bounds, isPaged: false)
 
-        XCTAssertEqual(spy.total, 0, "scroll-mode side tap must not post anything")
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.count(.readerPreviousPage), 0)
+        XCTAssertEqual(spy.count(.readerNextPage), 0)
     }
 
-    func testPost_scrollRight_isInert() {
+    func testPost_scrollRight_postsToggleChrome() {
         let spy = NotificationSpy(names: [.readerPreviousPage, .readerNextPage, .readerContentDoubleTapped])
         defer { spy.stop() }
 
         postReaderTapRegion(at: CGPoint(x: 950, y: 500), in: bounds, isPaged: false)
 
-        XCTAssertEqual(spy.total, 0, "scroll-mode side tap must not post anything")
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.count(.readerPreviousPage), 0)
+        XCTAssertEqual(spy.count(.readerNextPage), 0)
     }
 
     func testPost_scrollCentre_postsToggleChrome() {
@@ -122,7 +126,8 @@ final class ReaderTapRegionTests: XCTestCase {
 
         postReaderTapRegion(at: CGPoint(x: 950, y: 500), in: bounds)
 
-        XCTAssertEqual(spy.count(.readerNextPage), 1, "default isPaged: true — the paged host relies on it")
+        XCTAssertEqual(spy.count(.readerContentDoubleTapped), 1)
+        XCTAssertEqual(spy.count(.readerNextPage), 0)
     }
 
     // MARK: - Fixture
