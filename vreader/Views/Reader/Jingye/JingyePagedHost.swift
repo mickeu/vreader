@@ -229,13 +229,14 @@ final class JingyePagedHost: UIViewController,
     }
 
     private func captureRotationSnapshot() {
-        guard let visible = pager.viewControllers?.first else { return }
-        let bounds = visible.view.bounds
+        guard let visible = pager.viewControllers?.first,
+              let visibleView = visible.view else { return }
+        let bounds = visibleView.bounds
         guard bounds.width >= 1, bounds.height >= 1 else { return }
         let format = UIGraphicsImageRendererFormat.default()
         format.opaque = true
         rotationSnapshot = UIGraphicsImageRenderer(bounds: bounds, format: format).image { context in
-            visible.view.layer.render(in: context.cgContext)
+            visibleView.layer.render(in: context.cgContext)
         }
     }
 
@@ -690,8 +691,8 @@ final class JingyePagedHost: UIViewController,
     /// 依据：A 栏〈卷曲状态机·补证51〉2.2 见证表（makeUIView / dismantleUIView）
     /// 与卷曲四项协同的接线。
     private func captureSnapshot(for index: Int, controller: UIViewController) {
-        let view = controller.view
-        guard view.bounds.width >= 1, view.bounds.height >= 1 else { return }
+        guard let view = controller.view,
+              view.bounds.width >= 1, view.bounds.height >= 1 else { return }
         let state = snapshotState(for: index)
         guard !state.isCurlReady else { return }
         let background = source?.pageBackground ?? .systemBackground
@@ -719,8 +720,8 @@ final class JingyePagedHost: UIViewController,
         activeBackPage = nil
         let index = index(of: front) ?? displayed
         let state = snapshotState(for: index)
-        let view = front.view
-        if state.frontPreview == nil, view.bounds.width >= 1, view.bounds.height >= 1 {
+        if state.frontPreview == nil, let view = front.view,
+           view.bounds.width >= 1, view.bounds.height >= 1 {
             _ = state.makeFrontPreview(
                 background: source?.pageBackground ?? .systemBackground,
                 size: view.bounds.size
