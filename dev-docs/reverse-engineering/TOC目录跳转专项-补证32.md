@@ -13,7 +13,7 @@
 | 1 | **U-31-B** `0x10018aafc` 语言匹配细则（含 `0x10018a4b0` 映射、`0x10019b728` 归一化、`w21==0x24` 判别） | **闭合**。`0x10018aafc(preferredLanguages: [String], selection: 1B tag) -> String` 三段：<br>① `0x10018a4b0(tag)` 把 `selection` 映射成语言串 `s`（**36 项跳转表 @`0x10097fbb0`**：tag 0→`"system"`、1→`"zh-Hans"`、2→`"en"`、3→`"zh-Hant"`、4..35→`es,pt-BR,hi,id,ja,ko,fr,de,ru,vi,th,it,nl,sv,da,nb,fi,pl,ar,he,cs,el,hu,ro,sk,hr,sl,tr,ms,uk,et,lv`）；<br>② `s != "system"` ⇒ **直接返回 `s`**（不读 `preferredLanguages`）；<br>③ `s == "system"` ⇒ 遍历 `preferredLanguages`，逐项 `0x10019b728(elem)` 得 1 字节 tag；`tag == 0x24` 跳过；否则 `append` 到 `[UInt8]` 累加器；**全遍历完后**取 `acc[0]` 回灌 `0x10018a4b0` 得语言串；`acc` 为空 ⇒ **硬回退 `"en"`**。<br>`0x10019b728` = 用 `Foundation.Locale(identifier:)` 解析：`languageCode == nil` → `0x24`；`"zh"`→ 看 `script`（`Hans`→1、`Hant`→3，其余/缺省看 `region`：`["TW","HK","MO"].contains{ $0 == region }` ? 3 : 1）；`"en"`→2；其余 33 个两字母码逐一比（含别名 **`in`→7(id)、`no`→19(nb)、`iw`→23(he)**）；未命中 → `0x24`。<br>**`0x24` = 36 不是 ASCII `'$'`**：36 = 36 个有效 tag(0..35) 之外的第一格空位（`Optional`/「未知」哨兵），`and w21,w0,#0xff; cmp w21,#0x24; b.eq 下一项` 就是 `compactMap` 的 nil 过滤。 | **闭合** |
 | 2 | **U-31-C** `_selection` 的类型与取值集合 / `_preferredLanguages` 定型 | **闭合**。<br>· `_selection` 的 typeref `0x100a0a48e` = `02 91 db 10 00` + `\0` ⇒ **indirect symbolic reference**，rel32 → 槽 `0x100b18020`，`r171_fixups` 记 `('rebase', 0x1009d8c1c)` ⇒ 类型 = 描述符 `0x1009d8c1c` = **`txt_reader.AppLanguage`（Enum，36 cases，1 字节 tag，无载荷）**。<br>· 取值集合（字段记录顺序 = tag 序）：`0 system, 1 simplifiedChinese, 2 english, 3 traditionalChinese, 4 spanish, 5 brazilianPortuguese, 6 hindi, 7 indonesian, 8 japanese, 9 korean, 10 french, 11 german, 12 russian, 13 vietnamese, 14 thai, 15 italian, 16 dutch, 17 swedish, 18 danish, 19 norwegianBokmal, 20 finnish, 21 polish, 22 arabic, 23 hebrew, 24 czech, 25 greek, 26 hungarian, 27 romanian, 28 slovak, 29 croatian, 30 slovenian, 31 turkish, 32 malay, 33 ukrainian, 34 estonian, 35 latvian` —— 与 `0x10018a4b0` 的 36 项跳转表**逐项一一对应**（5→`pt-BR`、19→`nb`、23→`he` 全部吻合）。<br>· `_preferredLanguages` 的 typeref `0x100a5d1f4` 是**内联 mangled 类型** `53 61 79 53 53 47` = `Sa` `y` `SS` `G` = **`Array<String>`**（即 **`[String]`**），与 `0x10018aafc` 里 `[+0x10]=count / +0x20=元素` 的 `_ContiguousArrayStorage` 形态互证。<br>· 两个字段 `flags=0x2`（`var`）。**唯一未定**：`AppLanguage` 是否声明了 `String` 原始值（`0x10018a4b0` 既可能是 `rawValue` getter 也可能是计算属性），静态侧无 symbol/反射名可区分（见 §四 U-32-C1）。 | **闭合（类型/取值集）** |
 | 3 | **U-31-F** 全局字典 `0x100b72a70`（`[String: Bundle]`）填充来源 | **闭合**。唯一写入者是 `0x10018bd98`（0x4cc B），由 `0x10019cb00 bl _swift_once(x0=0x100b6a938, x1=0x10018bd98)` 懒初始化（**全镜像唯一调用点**，且是「以函数指针传参」的 `_swift_once`，故普通 `bl` 扫描查不到）。函数体两段：<br>① **key 生成**：`i = 0..<36`（`cmp x22,#0x24`），`ldrb w26,[0x100b6af48 + i]`（36 字节表，实测 = **identity 0..35** = `AppLanguage` case 序号），经跳转表 `0x10018c264`（36×int32，基址 `0x10018be0c`）把 tag 译成语言码串（与 `0x10018a4b0` 的 36 项串表**逐项相同**；tag 0 走 `0x10018bde8` 直接跳过，tag 1 落进预置 `x24/x20`="zh-Hans"），再做 `== "system"` 比较（`0x10018bfc8` 字面量），不等则 `acc.append(tag)`（`strb w26,[x8,#0x20]` 到 `[UInt8]`）。⇒ **key 候选 = tag 1..35 共 35 个语言码**。<br>② **value 取 Bundle**：`x20 = &tags[0]` 逐字节 `ldrb w23,[x20],#1`：`objc_msgSend(NSBundle, @selector(mainBundle))`（GOT `0x100b64618`→`'mainBundle'`）→ `0x10018a4b0(tag)` 得语言码 → `String._bridgeToObjectiveC`（`0x100974948`）→ `objc_msgSend(mainBundle, @selector(pathForResource:ofType:), langCode, @"lproj")`（GOT `0x100b64ef0`→`'pathForResource:ofType:'`；`@"lproj"` = `0x10018c0dc..0x10018c0e8` 小串 5 字节 `6c 70 72 6f 6a`）→ `path != nil` 才 `[[NSBundle allocWithZone] initWithPath:path]`（GOT `0x100b64ef8`→`'initWithPath:'`）→ 得 `Bundle?`，非 nil 才把 24 B 元组 `(String 语言码, Bundle)` `stp x23,x24,[x8,#0x20]; str x25,[x8,#0x30]` 追加进 pairs 数组。<br>③ **成表**：`pairs.count` → `_DictionaryStorage.allocate(capacity:)`（`0x100975bd8`，metadata 走 `0x1000260c8(0x100b72b58, 0x10097fdf8)`）→ `bl 0x10019b2f4(x0=pairs, x1=1, x2=&dict)`（逐元素 `_StringGuts.hash(into:)`（GOT `0x100b1c7d0`）+ `0x10018c6c0` 哈希、`0x10018fe44` 扩容、重复键走 `fatalError`「Duplicate values for key」路径）→ `str x8,[0x100b72a70]`（`0x10018c220`）。<br>**闭合旁证**：`Payload/txt-reader.app/*.lproj` 实测 **35 个目录**，与 key 集合**逐项相等**（`zh-Hans, zh-Hant, en, es, pt-BR, hi, id, ja, ko, fr, de, ru, vi, th, it, nl, sv, da, nb, fi, pl, ar, he, cs, el, hu, ro, sk, hr, sl, tr, ms, uk, et, lv`），零差集。 | **闭合** |
-| 4 | **U-31-D** 两个 identifier 的消费者语义 | （写作中） | — |
+| 4 | **U-31-D** 两个 identifier 的消费者语义 | **闭合（语义 = SwiftUI 无障碍标识符 `accessibilityIdentifier`）**。全镜像「md 来自 `0x1002f33b4` 的 FOV[9]/[10] 读点」扫出 **16 条命中（含 3 条 metadata 误命中）** ⇒ 13 个真正 FOV 站点，其中**只有 2 个是读取消费者**，都在 `0x1002dffbc`（0x780 B，书签/批注行 `View.body`）：<br>· `0x1002e0390 ldrsw x8,[x28,#0x34]` → `ldp x20,x27,[x8]`（读 **`openIdentifier`** String）→ `0x1002e03e0 bl 0x100973dc0` = **`SwiftUI.View.accessibilityIdentifier(_:)`**（`_$s7SwiftUI4ViewPAAE23accessibilityIdentifieryAA15ModifiedContentVyxAA31AccessibilityAttachmentModifierVGSSF`；`x3` 来自 `0x1002e03bc _swift_getOpaqueTypeConformance2` 对 `buttonStyley` 的 opaque 结果）。<br>· `0x1002e05b0 ldrsw x8,[x8,#0x38]` → `ldp x0,x1,[x8]`（读 **`deleteIdentifier`** String）→ `0x1002e05d8 bl 0x1009731fc` = **`ModifiedContent.accessibilityIdentifier(_:)`**（`_$s7SwiftUI15ModifiedContentVA2A31AccessibilityAttachmentModifierVRs_rlE23accessibilityIdentifieryACyxAEGSSF`），紧接在同函数里 `accessibilityLabel`（`0x1002e0588`）之后。<br>其余 14 个点：4 组 ctor 写点（`0x10008ed50/5c`、`0x10008f818/824`、`0x1002d5848/858`、`0x1002d65f0/600`，与补证31 §2.2 一致）+ `0x1002d6314`（TOC ctor 里把 `&slot` 当 out 参传 `blr x9`，仍是写）+ 2 个 View body 状态读取（`0x10008ef60` fn `0x10008eeac`、`0x1002d5a5c` fn `0x1002d5934`：把 `openIdentifier` 拷进 `SwiftUI.State<String>` 再 `State.wrappedValue`（getter 桩 `0x1009740e4`））+ 3 个**误命中**（`0x1002d5b3c`、`0x1002d68dc`、`0x1002e0634` 是 `ldur x8,[x0,#-8]` 取 metadata 后 `[x8,#0x38]`，不是 FOV）。<br>⇒ **不是** `NSUserActivity` / 通知 / `ScrollViewReader` 锚点；两个字段就是**给 XCUITest / 自动化用的 SwiftUI 无障碍 id**（`openIdentifier` → 打开书签/批注的按钮，`deleteIdentifier` → 删除按钮）。 | **闭合** |
 
 ---
 
@@ -526,20 +526,141 @@ dirs = [ar, cs, da, de, el, en, es, et, fi, fr, he, hi, hr, hu, id, it, ja, ko, 
 ```
 ⇒ 字典在真机上**恰有 35 项**，key = 语言码，value = `Bundle(path: <mainBundle>/<key>.lproj)`（全部命中，无 nil 跳过）。`"system"` 不入表；`L()` 里 `zh-Hans` 走早返回、其余语言用该表查 `localizedStringForKey:value:table:`（table=`Localizable`）。
 
+### 2.4 U-31-D：`openIdentifier` / `deleteIdentifier` 的消费者（产物 `r433b_dffbc.txt` / `r433b_consumers.txt`）
+
+#### (a) 扫描方法
+
+1. 先取 `SavedTextRow` 的 md accessor `0x1002f33b4` 的全镜像调用点 = **7 个**（与补证31 §五 一致）：
+   `0x10008ecbc` / `0x10008f36c` / `0x1002d5524` / `0x1002d629c` / `0x1002dfe88` / `0x1002e0280` / `0x1002e0b60`。
+2. 对每个调用点，在其后 400 条指令内（遇到下一次 accessor 调用即停）扫 `ldrsw/ldr/ldur … #0x34]`（=FOV[9] `openIdentifier`）与 `#0x38]`（=FOV[10] `deleteIdentifier`）——即补证31 遗留的「可能还存在从 md 走 `ldrsw` 的读点」。结果：
+
+```
+acc@0x10008ecbc -> 0x10008ed50 (#0x34)  0x10008ed5c (#0x38)  0x10008ef60 (#0x34, fn 0x10008eeac)
+acc@0x10008f36c -> 0x10008f818 (#0x34)  0x10008f824 (#0x38)
+acc@0x1002d5524 -> 0x1002d5848 (#0x34)  0x1002d5858 (#0x38)  0x1002d5a5c (#0x34, fn 0x1002d5934)  0x1002d5b3c ([x23,#0x38] 非 FOV)
+acc@0x1002d629c -> 0x1002d6314 (#0x34)  0x1002d65f0 (#0x34)  0x1002d6600 (#0x38)  0x1002d68dc ([x8,#0x38] 非 FOV)
+acc@0x1002dfe88 -> （无）
+acc@0x1002e0280 -> 0x1002e0390 (#0x34)  0x1002e05b0 (#0x38)  0x1002e0634 ([x8,#0x38] 非 FOV)
+acc@0x1002e0b60 -> （无）
+```
+（上表 16 条命中，去掉 3 条非 FOV = 13 个 FOV 站点；`r433b_consumers.txt` 为原始产物）
+
+#### (b) 两个真正的「读 → 消费者」
+
+**① `openIdentifier` → `View.accessibilityIdentifier(_:)`**
+```
+1002e0390: ldrsw x8, [x28, #0x34]        ; FOV[9] = openIdentifier 的偏移
+1002e0394: add   x8, x19, x8              ; &row.openIdentifier
+1002e0398: ldp   x20, x27, [x8]           ; 读 String (word0, word1)
+1002e03a8..b8: 取 GOT 0x100b1bac0（_$s7SwiftUI4ViewPAAE11buttonStyley…QOMQ，buttonStyley 的 opaque 结果类型）
+1002e03bc: bl    0x100976ed4              ; _swift_getOpaqueTypeConformance2 → x3 = 协议见证
+1002e03cc: mov   x0, x20 ; 1002e03d0: mov x1, x27    ; ★ 实参 = openIdentifier String
+1002e03dc: mov   x20, x23
+1002e03e0: bl    0x100973dc0              ; ★ _$s7SwiftUI4ViewPAAE23accessibilityIdentifiery
+                                          ;   AA15ModifiedContentVyxAA31AccessibilityAttachmentModifierVGSSF
+                                          ;   = SwiftUI.View.accessibilityIdentifier(_: String)
+```
+`0x1002e039c..0x1002e03a4` 先把 x22/x21/x25/x24 存栈（视图构造的 in-flight 值），随后 `0x1002e03e4` 继续取 `ldur x8,[x29,#-0xe8]` 的 VWT 槽调用 —— 是典型的 `view.buttonStyley(...).accessibilityIdentifier(id)` 链式 modifier。
+
+**② `deleteIdentifier` → `ModifiedContent.accessibilityIdentifier(_:)`**
+```
+1002e05a8: (之前) blr x8                   ; 前一步的 view 构造
+1002e05ac: ldur  x8, [x29, #-0xe8]         ; 该处保存的 md
+1002e05b0: ldrsw x8, [x8, #0x38]           ; FOV[10] = deleteIdentifier 的偏移
+1002e05b4: ldur  x9, [x29, #-0xa8]         ; row 基址
+1002e05b8: add   x8, x9, x8
+1002e05bc: ldp   x0, x1, [x8]              ; ★ 读 String
+1002e05d8: bl    0x1009731fc              ; ★ _$s7SwiftUI15ModifiedContentVA2A31AccessibilityAttachmentModifierVRs_rlE23accessibilityIdentifieryACyxAEGSSF
+                                          ;   = ModifiedContent.accessibilityIdentifier(_:)
+```
+紧邻上文 `0x1002e0588 bl 0x100973d00` = `_$s7SwiftUI4ViewPAAE18accessibilityLabelyAA15ModifiedContentVyxAA31AccessibilityAttachmentModifierVGqd__SyRd__lF`（同处给「删除」按钮补 `accessibilityLabel`），跟随 `0x1002e0590 _swift_bridgeObjectRelease`（释放 label 串）。**label + identifier 成对**是「图标按钮（无可见文字）补无障碍元数据」的标准写法。
+
+#### (c) 其余 11 个 FOV 站点的归类（排除法清单）
+
+| 站点 | 所在函数 | 性质 | 依据 |
+| --- | --- | --- | --- |
+| `0x10008ed50` / `0x10008ed5c` | `0x10008e658`（书签行 ctor） | **写**（`"epub.bookmark.open."+UUID` / `.delete.`） | 补证31 §2.2(c) |
+| `0x10008f818` / `0x10008f824` | `0x10008f1f4`（批注行 ctor） | **写**（`"epub.annotation.*"`） | 补证31 §2.2(d) |
+| `0x1002d5848` / `0x1002d5858` | `0x1002d5418` | **写**（空串） | 补证31 §2.2(b) ② |
+| `0x1002d65f0` / `0x1002d6600` | `0x1002d618c`（TOC 行 ctor） | **写**（空串） | 补证31 §2.2(b) ① |
+| `0x1002d6314` | `0x1002d618c` | **写**：取偏移后 `1002d6320 add x1,x20,x8; 1002d6330 blr x9`（把 `&slot` 当 out-param 交给 String 写初始化） | 本轮上下文 |
+| `0x10008ef60` | `0x10008eeac`（书签/批注行 `body`） | **读→状态**：`ldp x25,x27,[x8]` → `_swift_bridgeObjectRetain`(0x100976d18) → `0x1000260c8(0x100b6fcf0, 0x10097cc20)` 取 `SwiftUI.State<String>` metadata → `0x1009740e4 State.wrappedValue`；同函数另有 3 处 `State.wrappedValue.xvs`（setter）、3 处 `CustomStringConvertible.description` 见证调用与 `UUID` metadata | 未追到最终 modifier（§四 U-32-D1） |
+| `0x1002d5a5c` | `0x1002d5934`（TOC 行 `body`） | **读→状态**：`ldp x9,x8,[x8]` → 存栈 → `0x1000260c8(0x100b79940, 0x100988d78)` → `0x1009740e4 State.wrappedValue`；上下文即补证30/31 的「`chapter` vs `autoBlock` 恒假」同一 body | 未追到最终 modifier |
+| `0x1002d5b3c` | `0x1002d5934` | **误命中**（`ldr x19,[x23,#0x38]`，x23 来自 metadata 而非 row） | 寄存器来源 |
+| `0x1002d68dc` | `0x1002d67ac` | **误命中**（`ldur x8,[x0,#-8]` 取 metadata → `[x8,#0x38]` = metadata 字段） | 上下文 |
+| `0x1002e0634` | `0x1002dffbc` | **误命中**（`ldur x8,[x29,#-0xc0]` 是 metadata → `[x8,#0x38]`） | 上下文 |
+
+⇒ **U-31-D 定案**：唯一明确的消费者是 SwiftUI 的 `accessibilityIdentifier(_:)`（`openIdentifier` → 打开行按钮、`deleteIdentifier` → 删除按钮）；另有 2 处把 `openIdentifier` 放进 `SwiftUI.State<String>` 的视图状态。**已排除**：`NSUserActivity` / 本地通知·提醒 / `ScrollViewReader` 锚点（全镜像无这些调用点以这两个字段为实参）。
+
 ---
 
 ## 三、更正
 
-（写作中）
+| 编号 | 原文（出处） | 更正后 | 依据 |
+| --- | --- | --- | --- |
+| **C-32-1** | 补证31 §四 U-31-C：「`_selection` 只知是 1 字节 tag……大概率是一个 `enum`/`Bool` 的 1 字节载荷」；「`_preferredLanguages` 由遍历形态推断为 `Array<String>`」 | 定型：**`_selection: AppLanguage`**（`txt_reader.AppLanguage`，Enum，**36 cases**，无载荷，tag 0..35；描述符 `0x1009d8c1c`，`NumFields@+0x18 = 0x24`）；**`_preferredLanguages: [String]`**（typeref 内联 mangled `SaySSG` = `Sa`+`y`+`SS`+`G`）。 | §2.2(b)(c) |
+| **C-32-2** | 补证31 §四 U-31-B：「`0x10018a4b0(selection)` 得 String 与 `"system"` 比较」——未给返回值集合 | 该函数是 **跳转表分派**（`0x97fbb0` 36 项 byte 表，`target = 0x10018a4e0 + 4*entry`），36 个 case 块各自 `movz/movk` 立即数返回（非统一常量表）；**tag 0 → `"system"` 走 `default` 路径（entry 0 → `0x10018a500` = `lv` 块的 `ret`，返回入口预置的 `x0/x1="system"`）**。 | §2.1(e) |
+| **C-32-3** | 补证31 §四 U-31-B：「解释 `w21 == 0x24`（`'$'`）的判别意义」 | **`0x24` 不是字符 `'$'`**，而是**数值 36** = 36 值枚举（tag 0..35）之外的空位/哨兵（`Optional.none` 或「未知」）——`0x10019b728` 在 `languageCode == nil` 与「两字母码不在表内」两路都回 `0x24`（全函数只有 `0x10019b92c` 一处 `mov w0,#0x24`）；`0x10018aafc` 用 `and w21,w0,#0xff; cmp w21,#0x24; b.eq 下一项` 当 `compactMap` 的 nil 过滤。 | §2.1(f)(g) |
+| **C-32-4** | 补证31 §四 U-31-F：「`0x10019b2f4` 的入参（key 串）与 Bundle 构造点未读」+「`[String: Bundle]` 属推断」 | 实测闭合：**key = 35 个语言码**（`ldrb` 36 字节 identity 表 `0x100b6af48` → 跳转表 `0x10018c264` → `movz/movk` 立即数串；tag 0 `system` 在 `0x10018bde8` 直接跳过）；**value = `Bundle(path: mainBundle.pathForResource(langCode, ofType: "lproj"))`**（`0x10018c09c..0x10018c14c`，三个 GOT 选择子 `'mainBundle'` / `'pathForResource:ofType:'` / `'initWithPath:'`）；`0x10019b2f4` 是**逐对插入字典**的例程（`_StringGuts.hash(into:)` + `0x10018c6c0` + 重复键 fatalError 路径），不是 key 生成器。**且与 `Payload/txt-reader.app/*.lproj` 实测 35 个目录逐一相等**。 | §2.3 |
+| **C-32-5** | 补证31 §四 U-31-F：「只看到 `0x10019b2f4` 一次插入（`w1=1`），调用者在 `0x10018bd98`」 | 调用点不是普通 `bl`：`0x10019cb00 bl 0x100977018 (_swift_once)`，`x0 = once 令牌 0x100b6a938`、**`x1 = 0x10018bd98`（函数地址作实参）** —— 这是全镜像对 `0x10018bd98` 的唯一引用（`rg 0x10018bd98 full.asm` 仅命中定义行；无 rebase/明文指针）。 | §2.3(a) |
+| **C-32-6** | 补证31 §四 U-31-D：「已登记 2 个读点 `0x1002e0390` / `0x1002e05b0`，未逐条读完全部读点」 | 全量扫完（7 个 md-accessor 调用点 × 400 指令窗口 = 13 个 FOV 站点）：**消费者只有 `0x1002e0390`（`View.accessibilityIdentifier`）与 `0x1002e05b0`（`ModifiedContent.accessibilityIdentifier`）**；另 2 处把 `openIdentifier` 存进 `SwiftUI.State<String>`（`0x10008ef60` / `0x1002d5a5c`），其余是 ctor 写点或 metadata 字段误命中。 | §2.4 |
 
 ---
 
 ## 四、未证实
 
-（写作中）
+| 编号 | 项 | 现状（已排除路径 + 已拿到什么） | 下一步（可执行） |
+| --- | --- | --- | --- |
+| **U-32-B1** | `0x10018a4b0`（selection → 语言码串）到底是 **`AppLanguage.rawValue`（隐式 `String` 枚举）** 还是**自定义计算属性**（如 `var languageCode: String` / `identifier`） | 已排除：`AppLanguage` 无任何 `Mn`/符号名（二进制里只有 3 处 "AppLanguage" 字样：`0x10097fc30` 是 `AppLanguageStore` 类名、`0x10097fc60` 是枚举描述符名、`0x1009b95f2` 是 ObjC 反射串），`r358_binds`/`r368_stubmap` 里 0 条含 `AppLanguage`；本地函数无符号 ⇒ 无法以命名区分。**已拿到的判别线索**：`AppLanguage` 枚举无 RawRepresentable conformance 记录被解出（未做）；若是 `rawValue`，`0x10018a4b0` 就应是 rawValue getter，其返回串与 case 名（`simplifiedChinese` 等）**不同字面**（`rawValue` 可自定值，如 `case simplifiedChinese = "zh-Hans"`，合法）。 | 静态：解 `__swift5_proto` 里 `AppLanguage`（descriptor `0x1009d8c1c`）的 conformance 列表，看是否含 `SY`(RawRepresentable)；或看类型 metadata 是否有 raw-value witness 表。动态：lldb 在 `0x10018a4b0` 断，看调用者是 `AppLanguage.rawValue` 还是别的 |
+| **U-32-B2** | `0x10019b728` 返回值的**静态类型**到底是 `Optional<AppLanguage>`（`0x24`=nil）还是 `enum {unknown}` 第 37 例 | 已知：与 `0x10018a4b0`（36 项表、无越界检查）互补使用 ⇒ 它的**有效**取值只能是 0..35，`0x24` 是额外一格；调用方只做 `and #0xff` + `cmp #0x24`。两种源码写法编译形态一致（无 `swift_getEnumTagSinglePayload` 残留在调用方，因为被 `and/cmp` 折掉了）。 | 若 `0x10019b728` 有 typeref 记录（其 `Mn` 或 `R` 反射串）可查返回类型；否则 lldb 断 `0x10018abd0` 看 x0 高 56 位是否恒 0 |
+| **U-32-D1** | `0x10008eeac` / `0x1002d5934` 把 `openIdentifier` 拷进 `SwiftUI.State<String>` 之后的**最终 UI 用途**（是否 `.id(...)`、`onChange`、滚动锚点） | 已确认：这两个函数都 `bl 0x1009740e4 State.wrappedValue`；`0x10008eeac` 另有 3 处 `State.wrappedValue.xvs`（setter）。本轮时间窗内未把该 body 追到最终 modifier（`0x1002d5934` 只追到 `_ConditionalContent.storage` 构造与 `stringCompareWithSmolCheck`）。**已排除**：这两个字段没有任何 `NSUserActivity`/通知/`ScrollViewReader.scrollTo` 实参用法（全镜像调用点才是 `accessibilityIdentifier`）。 | 下一步：`r408a_fn.py 0x1002d5934 0x1002d618c` 全量读 + 追 `0x1002d5b84` 之后的分支；看 `openIdentifier` 是否进 `.id(...)`（`_$s7SwiftUI4ViewPAAE2id…`）或 `onChange(of:)`；或对 `State<String>` 的 wrappedValue 用法做数据流 |
+| **U-32-F1** | 字典在真机上的**实际条目数**（是否 35 全命中） | 静态已证 key 集合 = 35 个 `.lproj` 目录集合（逐项相等）；但「`mainBundle.pathForResource:ofType:` 在运行期是否对所有 35 个都返回非 nil」属运行期事实（若某 `.lproj` 被 App Store 瘦身裁掉就会缺项）。 | 动态：lldb 在 `0x10018c220` 断，`po *(id*)0x100b72a70` 看字典；或 `x/s` 打印 pairs。静态侧无需再做 |
+| 旧项 | U-31-A（源级语法形式）/ U-31-E（`SavedTextRow` 运行期偏移）/ 更早挂起项 | 本轮未触碰（点名书明示不做），原样挂起 | 见补证31 §四、补证30 §四 |
 
 ---
 
 ## 五、本轮新脚本与产物清单
 
-（写作中）
+**新脚本（前缀 `r433b_`，全部落 `/tmp/txtr/`）**
+
+| 文件 | 用途 | 用法 / 要点 |
+| --- | --- | --- |
+| `r433b_langchain.py` | 两个方向的解码：(1) `0x10018a4b0` 的 **36 项 byte 跳转表**（表 `0x10097fbb0`）逐项解出 case 块并 `movz/movk`（含 **hw 位移**）还原 3~5 指令块的小串；(2) 从 `r433b_b728.txt` 抽 `movz/movk w8` 立即数对 + `cmp x23,x8` 站点，回溯 `mov w0,#imm`（要求紧邻 `b 0x10019bcf4`）得「语言码 → tag」链 | `python3 r433b_langchain.py` → `r433b_langchain.out`。**注意**：case 块须「从目标地址往后走到 `ret`」解码（跨块会吃到下一块的 movk）；tag 0 目标 `0x10018a500` 是 `lv` 块的 `ret`，须特判为 `system` |
+| `r433b_dicttab.py` | 解 `0x10018bd98` 里第 2 张表：索引表 `0x100b6af48`（36 字节）+ 跳转表 `0x10018c264`（36×int32，基址 `0x10018be0c`）；并与 `0x10018a4b0` 的串表逐项比对 | `python3 r433b_dicttab.py` → `r433b_dicttab.out`。**要点**：该函数的 case 块把**长度标记放 `x20`**（入口 `0x10018be04` 预置 `0xe700…`），不在 `x1`；tag 1 落进预置 `x24`（"zh-Hans"）无块 |
+
+**新产物（只读中间件，可弃）**
+
+| 文件 | 内容 |
+| --- | --- |
+| `r433b_aafc.txt` | `0x10018aafc..0x10018acdc` 注解 dump（120 行，§2.1(a)(b)(c)(d) 指令原文） |
+| `r433b_a4b0.txt` | `0x10018a4b0..0x10018a6a4` 注解 dump（125 行，36 个 case 块原文） |
+| `r433b_b728.txt` | `0x10019b728..0x10019c810` 注解 dump（1082 行，归一化函数全量） |
+| `r433b_langchain.out` | 跳转表 36 项 → 串；归一化链「语言码 → tag」（§2.1(e)(f) 两表来源） |
+| `r433b_bd98.txt` | `0x10018bd98..0x10018c264` 注解 dump（307 行，字典构造器全量） |
+| `r433b_b2f4.txt` | `0x10019b2f4..0x10019b6bc` 注解 dump（242 行，逐对插入例程） |
+| `r433b_dicttab.out` | 字典 key 表解码 + 与 `0x10018a4b0` 表比对（差异仅 tag 0 = skip） |
+| `r433b_dffbc.txt` | `0x1002dffbc..0x1002e073c` 注解 dump（480 行，`accessibilityIdentifier` 消费者全量） |
+| `r433b_consumers.txt` | 7 个 md-accessor 调用点 × 400 指令窗口内 `#0x34/#0x38` 命中清单（§2.4(a)） |
+| `r433b_fov9.out` | `r424e_fov9.py 0x34,0x38` 全量输出（1340 行，`interesting` 过滤后） |
+
+**复用（只读，未改动）**：`r408a_fn.py`（注解 dump）、`r427c_typeref.py`（结构感知 typeref 逐字节步进——本轮用它证 `0x100a0a48e`/`0x100a5d1f4`）、`r412c_desc.py`（描述符 + case/字段名表）、`r424e_calls.py`（`bl/b` 调用点回溯；本轮它报 `0x10019b728` 只有 1 个调用点 `0x10018abcc`、`0x10018bd98` 0 个）、`r424e_fov9.py`、`r171_fixups.pkl`（`fix` 键 int；`0x100b18020`→rebase `0x1009d8c1c`）、`r368_stubmap.json`（键 `'0x…'` 串）、`r358_binds.json`、`r176_fstarts.json`、`full.asm`（**必须注意它漏 `ret`**，凡「case 块边界 / 函数尾」本轮全部用原始字节复核）。
+
+**关键地址速查（本轮新增/定案）**
+
+| 对象 | 地址 / 值 |
+| --- | --- |
+| `AppLanguage` 枚举描述符 / 名字 / accessFn / FieldDescriptor | `0x1009d8c1c` / `0x10097fc60` 'AppLanguage' / `0x10018bcf0` / `0x100aa4ab8`（36 条 field record，`NumFields@+0x18 = 0x24`） |
+| `_selection` typeref → 类型 | `0x100a0a48e` = `02 91 db 10 00 00`（间接符号引用 → 槽 `0x100b18020` → rebase `0x1009d8c1c`） |
+| `_preferredLanguages` typeref → 类型 | `0x100a5d1f4` = `53 61 79 53 53 47` = `SaySSG` = `[String]` |
+| selection → 语言串跳转表 | byte 表 `0x10097fbb0`（36 项），case 块基 `0x10018a4e0`（`0x10018a4b0` 内 `adr x10, 0x10018a4e0`） |
+| 语言码归一化跳转/别名 | `0x10019b728`（0x10e8 B）；`0x24` 出口 `0x10019b92c`（唯一 `mov w0,#0x24`）；别名 `in→7`（`0x10019bdf4`）、`no→19`（`0x10019c228`）、`iw→23`（`0x10019c378`）、`pt→5`、`zh+region∈{TW,HK,MO}→3` |
+| region 三元素常量表 / `contains(where:)` / 闭包 | `0x100b6aed0`（`_swift_initStaticObject`）/ `bl 0x100189590` @`0x10019bba4` / 闭包 `0x100029c08`（`$0 == region`） |
+| `[String: Bundle]` 字典构造器 / once 令牌 / 触发点 | `0x10018bd98`（0x4cc B）/ `0x100b6a938` / `0x10019cb00 bl _swift_once`（`x1` 传函数地址） |
+| 字典 key 索引表 / key 跳转表 | `0x100b6af48`（36 B，identity 0..35）/ `0x10018c264`（36×int32，基 `0x10018be0c`）；`system` 跳过点 `0x10018bde8` |
+| `mainBundle` 选择子 GOT / `lproj` 小串 / `initWithPath:` | `0x100b64618`（rebase `0x100ab7469`）'mainBundle' / `0x10018c0dc..c0ec`（5 字节）/ `0x100b64ef8`（rebase `0x100ab6cb0`）'initWithPath:' |
+| 字典插入例程 | `0x10019b2f4`（0x3c8 B；x0=pairs `[(String,Bundle)]` 24 B/元素、x1=1、x2=&dict） |
+| `accessibilityIdentifier` 桩 | `0x100973dc0` = `View.accessibilityIdentifier(_:)`；`0x1009731fc` = `ModifiedContent.accessibilityIdentifier(_:)`；`0x100973d00` = `View.accessibilityLabel(_:)` |
+| 两 identifier 读点（消费者） | `0x1002e0390`（open，`ldrsw [x28,#0x34]`）/ `0x1002e05b0`（delete，`ldrsw [x8,#0x38]`）都在 `0x1002dffbc` |
+| 两 identifier 状态读取点 | `0x10008ef60`（fn `0x10008eeac`）/ `0x1002d5a5c`（fn `0x1002d5934`）：`State.wrappedValue` @`0x1009740e4` |
+
+（本轮报告结束）

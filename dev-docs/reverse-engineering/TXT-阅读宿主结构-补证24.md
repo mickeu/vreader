@@ -90,9 +90,67 @@ _$s12CoreGraphics7CGFloatVMn
 
 **判定**：`ReaderBackgroundCropGeometry.zoom` 的静态类型 = **`CGFloat`**（等价 `Double`，size 8 / stride 8 / align 8）。条目 2 **闭合**。附带产出：该结构四个字段类型全部定位 —— `source / viewport / offset : CGSize`（`02 <rel>` → `__got` rebase 槽 `0x100b1e410` → 本地导入描述符 `0x1009d7398`）、`zoom : CGFloat`（`02 <rel>` → `__got` bind 槽 `0x100b1dcf0` → `_$s12CoreGraphics7CGFloatVMn`）。
 
-### 2.3 条目 3：内嵌 Swift 运行时副本来源
+### 2.3 条目 3：内嵌 Swift 运行时副本（`__text` 尾 139 函数）的来源 —— **判定：是（部分，但决定性）**：4 个 hook 节的 118 个槽里有 **6 个非零槽，全部落在内嵌副本区间且都精确等于函数起点**，其中 2 个（`__swift_hooks[11]`、`__swift51_hooks[11]`）指向 `0x100970008`（补证23 认定的那个"无引用"的元数据查找函数）⇒ **这份内嵌副本就是本 App 自己安装的 Swift runtime hook 实现表**，由 4 个 hook 节按槽位挂钩（不是被 app 代码 `bl` 进来的）
 
-（后补）
+**结论先行**：
+
+1. **4 个 hook 节全部在场**（`r379b_sections.txt`）：`__DATA.__swift_hooks` 0x100bae630..0x100bae6e8（184 B = 23 槽）、`__DATA.__swift51_hooks` 0x100bae6e8..0x100bae7a0（184 B = 23 槽）、`__DATA.__s_async_hook` 0x100bae7a0..0x100bae930（400 B = 50 槽）、`__DATA.__swift56_hooks` 0x100bae930..0x100bae9e0（176 B = 22 槽）。合计 **118 槽**。
+2. **非零槽 = 6 个（其余 112 槽文件里全 0）**，6/6 都是 chained-fixup **rebase**（`bind` bit63=0），靶地址**全部落在内嵌区间 `0x10096d000..0x100971bf4`**，且**逐个精确等于 `r176_fstarts.json` 的函数起点**（差值 0）。
+
+#### A. 逐槽表（`r433c_hooks.py`，槽值按 `DYLD_CHAINED_PTR_64_OFFSET` 解：`target = word & 0xfffffffff`）
+
+| 节 | 槽序号 | 槽地址 | 8B 原文 | 解出 target | 目标函数（起点/长度） | 是否内嵌区间 |
+|---|---|---|---|---|---|---|
+| `__DATA.__swift_hooks` | [10] | `0x100bae680` | `80 fd 96 00 00 00 10 00` | `0x10096fd80` | `0x10096fd80`，108 B | **是** |
+| `__DATA.__swift_hooks` | [11] | `0x100bae688` | `08 00 97 00 00 00 70 01` | `0x100970008` | `0x100970008`，1300 B | **是** |
+| `__DATA.__swift51_hooks` | [11] | `0x100bae740` | `08 00 97 00 00 00 20 01` | `0x100970008` | `0x100970008`，1300 B | **是** |
+| `__DATA.__s_async_hook` | [6] | `0x100bae7d0` | `a4 12 97 00 00 00 10 00` | `0x1009712a4` | `0x1009712a4`，16 B | **是** |
+| `__DATA.__s_async_hook` | [7] | `0x100bae7d8` | `94 10 97 00 00 00 10 00` | `0x100971094` | `0x100971094`，232 B | **是** |
+| `__DATA.__s_async_hook` | [8] | `0x100bae7e0` | `84 11 97 00 00 00 00 00` | `0x100971184` | `0x100971184`，272 B | **是** |
+
+非零槽计数（`r433c_hooks.py` 原文）：
+
+```
+__DATA.__swift_hooks    非零 2 / 23   ([10] 0x100bae680 -> 0x10096fd80, [11] 0x100bae688 -> 0x100970008)
+__DATA.__swift51_hooks  非零 1 / 23   ([11] 0x100bae740 -> 0x100970008)
+__DATA.__s_async_hook   非零 3 / 50   ([6] 0x100bae7d0 -> 0x1009712a4, [7] -> 0x100971094, [8] -> 0x100971184)
+__DATA.__swift56_hooks  非零 0 / 22   （文件里全 0）
+四节总槽数 118，非零槽 6
+指向内嵌副本区间 0x10096d000..0x100971bf4 的槽: 6 条
+```
+（`__swift56_hooks` 全 0 ⇒ 这份副本**没有**安装 5.6 版 hooks；`__swift_hooks` / `__swift51_hooks` 各有 23 槽、`__s_async_hook` 50 槽，与「按 runtime 版本分段的 hook 结构」形态一致。）
+
+#### B. 「谁引用内嵌副本」全口径（`r433c_emb.py`，输出 `r433c_emb.out`）
+
+| 口径 | 命中数 | 关键内容 |
+|---|---|---|
+| **chained-fixup 槽（`r171_fixups.pkl` rebase，靶在区间内）** | **31** | 19 条在 `__DATA_CONST,__const`（如 `0x100b45b08 → 0x10096dbe0` 36 B、`0x100b48610 → 0x10096dc98` 92 B、`0x100b4a170 → 0x10096e9ac` 136 B…）、6 条在 `__DATA,__data`（`0x100bae438 → 0x10096e988`、`0x100bae4b8 → 0x10096e6a0` 100 B、`0x100bae4f0 → 0x10096ee94` 44 B…）、**6 条在 4 个 hook 节**（见 A 表） |
+| `adrp+add` 取址（`adrp_index.txt`，final addr 在区间内） | **25** | 除 2 条（`0x1009549f0 → 0x10096eb6c`、`0x100954a0c → 0x10096ea44`，在主体 `__text`）外，**23 条全部来自内嵌区间自身**（`0x10096fdf0`、`0x100970560`、`0x100970dc0…`、`0x1009716e8…`）⇒ 内嵌副本自引用为主 |
+| 4B rel32 穷举（字节级 4 相位） | 1902 | 绝大多数是 ARM64 27 位分支偏移/指令内部字节相撞的噪声（按节：`__text` 1831、`__const` 30、`__constg_swiftt` 14、`__eh_frame` 22、`__swift5_typeref` 1）⇒ 该口径**不可单独当"代码引用"**使用（见 §四 停点） |
+| 8B 绝对指针 | 0 | 内嵌副本的地址**从不出现在 8B 绝对指针里**（本镜像所有数据指针都走 chained fixup） |
+
+⇒ **补证23 的「`0x100970008` / `0x10097057c` / `0x10097082c` 在镜像里没有任何 rel32/8B 引用」需要更正**：它**有**引用 —— 是 **chained-fixup 槽**（`__swift_hooks[11]` 0x100bae688 与 `__swift51_hooks[11]` 0x100bae740，两条都 → `0x100970008`）。补证23 的扫描口径只覆盖 "4B rel32 / 8B 绝对指针"，**漏了 chained-fixup 槽**（本镜像数据指针 100% 走 fixup）。
+
+#### C. 内嵌副本的「自带性」证据（字符串簇 + 导入符号）
+
+`__cstring` 里有一簇符号名字符串（`0x1009d6f80..0x1009d7090`），**只被内嵌区间自身的代码点名**（`adrp_index.txt` 全部 14 条 xref 都在区间内）：
+
+```
+0x1009d6f87 ← 0x10096fd04      0x1009d6f90 ← 0x10096fe08 / 0x100970c04
+0x1009d6f97 = "swift_getObjCClassMetadata"   ← 0x10097095c
+0x1009d6fb2 = "_TtCs12_SwiftObject"          ← 0x10097098c
+0x1009d6fc6                                  ← 0x1009709b8
+0x1009d6fe5 = "objc_addLoadImageFunc"        ← 0x100970548
+0x1009d6ffb ← 0x100970c0c                   0x1009d700a ← 0x100971170
+0x1009d703a = "swift_task_escalate"          ← 0x1009715d8
+0x1009d704e ← 0x100971928
+0x1009d7052 = "voucher_needs_adopt"          （libdispatch 侧符号）
+0x1009d7071 = "__tsan_acquire"               ← 0x100971a00
+0x1009d7080 ← 0x100971a30                   0x1009d708f ← 0x100971b50
+```
+导入表里对应三个「运行期查询」符号（`r358_binds.json`）：`_dlsym`（GOT `0x100b19f90`）、`_getsectiondata`（GOT `0x100b1a020`）、`_voucher_adopt`（GOT `0x100b1a170`）。**⇒ 内嵌副本是用 `dlsym` 按符号名反查 `swift_getObjCClassMetadata` / `_TtCs12_SwiftObject` / `objc_addLoadImageFunc` / `swift_task_escalate` / `__tsan_acquire` / `voucher_needs_adopt` 的**，即它是一段「**以 libswiftCore / libdispatch 的符号名为 ABI 契约、自带实现 + 运行期作符号探测**」的代码 —— 典型的「app 侧静态链接的 Swift runtime hook 实现（或运行时兼容层）」，而不是 libswiftCore 的动态导入。
+
+**判定（条目 3）**：**是（部分）** —— 4 个 hook 节的 6 个槽**确实**指向 `__text` 尾部这片 139 函数，其中 `__swift_hooks[11]` 与 `__swift51_hooks[11]` 共同指向 `0x100970008`（1300 B，内含 `equalContexts` 0x1009709d4 的调用点 0x1009702c0）。另有 31 条 chained-fixup 槽（含 `__DATA_CONST.__const` 19 条、`__DATA.__data` 6 条）把这片函数当作**函数指针表**引用 ⇒ 「这片函数是被按节/静态表挂钩使用」的结论，本轮从"推断"升级为**实测**。**未定部分（停点）**：4 个 hook 结构各自的**槽位字段名**（Swift 侧 `SwiftHooks` / `Swift51Hooks` / `Swift56Hooks` / `_swift_async_hook` 的成员定义）本机源码（`/tmp/rt_dl` 等）没有，外网 `grep.app` / `sourcegraph` 被拦（429/403）、`raw.githubusercontent` 找不到该符号定义文件 ⇒ **槽名未证实**，只给索引与靶函数；`__swift5_entry`（`0x100ac9518`，8 B = `c4 08 97 ff 01 00 00 00`，rel32 = −6879036 → `0x100439ddc`）的语义亦未展开（指向主体 `__text` 的一个函数，不是内嵌区间）。
 
 ### 2.4 条目 4：`0x1009d7478` / `0x1009e73f8` 的父描述符
 
