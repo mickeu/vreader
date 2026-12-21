@@ -28,4 +28,5 @@ enum SelectionPopoverAction: Equatable, Sendable {
     case translate
     case askAI
     case read
+    case copy
 }

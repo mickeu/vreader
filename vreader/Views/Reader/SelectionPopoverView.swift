@@ -111,6 +111,18 @@ struct SelectionPopoverView: View {
                 .accessibilityIdentifier("selectionPopoverColor-\(color.rawValue)")
             }
             Spacer(minLength: 0)
+            Button {
+                onAction(.copy)
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color(theme.subColor))
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L10n.text("reader.copy")))
+            .accessibilityIdentifier("selectionPopoverCopy")
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 14, weight: .semibold))

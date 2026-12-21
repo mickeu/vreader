@@ -14,6 +14,8 @@ extension Notification.Name {
     /// toggles the bottom chrome. Historical name: it is now posted by a
     /// single tap, never by a double tap.
     static let readerContentDoubleTapped = Notification.Name("vreader.readerContentDoubleTapped")
+    /// Posted by the selection popover copy button (posts after writing UIPasteboard).
+    static let readerCopyRequested = Notification.Name("vreader.readerCopyRequested")
     /// Posted by ReaderContainerView when the user taps the bookmark button.
     /// Format-specific container views observe this and save a bookmark at the current position.
     static let readerBookmarkRequested = Notification.Name("vreader.readerBookmarkRequested")

@@ -30,6 +30,7 @@
 //   ReaderNotifications.swift, TextSelectionInfo
 
 import Foundation
+import UIKit
 
 @MainActor
 enum SelectionPopoverActionRouter {
@@ -112,6 +113,15 @@ enum SelectionPopoverActionRouter {
                 userInfo: makeUserInfo(token: payload.requestToken, color: nil)
             )
             return .dispatched(.readerAskAIRequested)
+        case .copy:
+            // 复制选中文本（旧 confirmationDialog 的「复制」按钮回归补齐）。
+            UIPasteboard.general.string = selection.selectedText
+            notificationCenter.post(
+                name: .readerCopyRequested,
+                object: selection,
+                userInfo: makeUserInfo(token: payload.requestToken, color: nil)
+            )
+            return .dispatched(.readerCopyRequested)
         case .read:
             // Feature #78: read the selection aloud via TTS
             // (`TTSService.startSpeaking(text:fromOffset:)` — preempts any
