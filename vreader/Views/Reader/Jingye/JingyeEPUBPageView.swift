@@ -510,17 +510,21 @@ final class JingyeEPUBPageView: UIView {
         let themeCSS = css
         Task { @MainActor [weak self] in
             guard let self else { return }
+            // 注意：0x1009b5630 脚本自己声明 `const pageWidth`，参数里再给
+            // pageWidth 会被 callAsyncJavaScript 注入成重复声明 → SyntaxError
+            // （设备日志：Cannot declare a const variable twice: 'pageWidth'）。
+            // pageWidth 只给 0x1009b6500 计页脚本用。
             let arguments: [String: Any] = [
                 "viewportWidth": viewportWidth,
                 "viewportHeight": viewportHeight,
                 "topPadding": topPadding,
                 "bottomPadding": bottomPadding,
                 "sidePadding": sidePadding,
-                "pageWidth": viewportWidth,
                 "page": page,
                 "generation": generation,
                 "themeCSS": themeCSS
             ]
+            let countArguments = arguments.merging(["pageWidth": viewportWidth]) { _, new in new }
             do {
                 // 项 11 / 规格 §3.2：0x1009b5630 原文，viewport 等待 + 写
                 // window.jingyeEPUBPageWidth + 多栏 CSS。
@@ -534,7 +538,7 @@ final class JingyeEPUBPageView: UIView {
                 guard !self.stopped, self.layoutToken == token else { return }
                 // 项 14 / 规格 §2.3：0x1009b6500 原文，先等 30ms，可见 ink
                 // 计页，1×1 extent 放 count*pageWidth-1。
-                let count = try await self.runScriptInt(Self.countPagesScript, arguments: arguments)
+                let count = try await self.runScriptInt(Self.countPagesScript, arguments: countArguments)
                 guard !self.stopped, self.layoutToken == token else { return }
                 // 项 12 / 规格 §3.3：0x1009b3950 原文，scrollTo(page ×
                 // jingyeEPUBPageWidth, 0)，40 次 50/30ms 重试，误差 <1。
