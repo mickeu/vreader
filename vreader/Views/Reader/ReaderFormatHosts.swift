@@ -245,6 +245,7 @@ struct EPUBReaderHost: View {
                                 pageCount: pageCount
                             )
                         },
+                        fingerprintKey: fingerprint.canonicalKey,
                         tocEntries: tocEntries
                     )
                     }
