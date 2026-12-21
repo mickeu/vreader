@@ -130,8 +130,11 @@ private extension TXTChapterIndexBuilder {
             }
 
             let nsBlock = blockText as NSString
-            let fullRange = NSRange(location: 0, length: nsBlock.length)
-            let matches = regex.matches(in: blockText, range: fullRange)
+            // Same rejection pass the TOC runs, or the reader's chapters
+            // would split on body lines the TOC never listed.
+            let matches = TXTTocRuleEngine.chapterMatches(
+                in: blockText, regex: regex
+            )
 
             var seekPos = 0 // UTF-16 offset of text consumed so far in this block
 

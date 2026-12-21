@@ -25,15 +25,15 @@ struct TXTTocRuleEngineTests {
         #expect(!TXTTocRuleEngine.defaultRules.isEmpty)
     }
 
-    @Test("default rules have 25 total entries")
+    @Test("default rules are the reference reader's 13 chapter patterns")
     func defaultRulesCount() {
-        #expect(TXTTocRuleEngine.defaultRules.count == 25)
+        #expect(TXTTocRuleEngine.defaultRules.count == 13)
     }
 
-    @Test("14 rules are enabled by default (bug #83: broadened)")
+    @Test("every reference rule is enabled by default")
     func enabledRulesCount() {
         let enabled = TXTTocRuleEngine.defaultRules.filter(\.enabled)
-        #expect(enabled.count == 14)
+        #expect(enabled.count == 13)
     }
 
     @Test("each rule has unique ID")
@@ -195,7 +195,7 @@ struct TXTTocRuleEngineTests {
             return
         }
 
-        let text = "\(bodyText)\n  第一章 带空格  \n\(bodyText)\n  第二章 又来  \n\(bodyText)"
+        let text = "\(bodyText)\n第一章 带空格\n\(bodyText)\n第二章 又来\n\(bodyText)"
         let entries = TXTTocRuleEngine.extractTOC(
             text: text,
             rule: rule,

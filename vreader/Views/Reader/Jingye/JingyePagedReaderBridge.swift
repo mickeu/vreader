@@ -146,20 +146,12 @@ final class JingyePagedReaderController: UIViewController {
             let name: Notification.Name = delta > 0 ? .readerNextPage : .readerPreviousPage
             NotificationCenter.default.post(name: name, object: nil)
         }
-        curlHost.onSelectWord = { word, offset, text in
-            // Same notification the scrolling surface posts, so paged and
-            // scrolling show one card for one gesture.
-            let nsText = text as NSString
-            guard nsText.length > 0 else { return }
-            let clamped = NSRange(
-                location: min(word.location, max(nsText.length - 1, 0)),
-                length: min(word.length, max(nsText.length - word.location, 0))
-            )
-            TXTBridgeShared.postSelectionNotification(
-                .readerSelectionPopoverRequested,
-                selectedText: nsText.substring(with: clamped),
-                sourceRange: NSRange(location: offset + clamped.location, length: clamped.length)
-            )
+        // 长按选字：原工程长按屏幕任意位置会选中文字并弹出卡片（颜色/笔记/
+        // 翻译/问 AI/阅读）。卷曲页的病由宿主那只长按在 pan 之前取词（它本来就
+        // 认得 Core Text 页），这里只把结果发成通知；平移页没有宿主在场，另装
+        // 一只（见 `installScrollPager`），与卷曲页同一套 `postSelection`。
+        curlHost.onSelectWord = { [weak self] word, offset, text in
+            self?.postSelection(word: word, offset: offset, text: text)
         }
         addChild(curlHost)
         curlHost.view.frame = view.bounds
@@ -334,11 +326,13 @@ final class JingyePagedReaderController: UIViewController {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
             scrollPager = nil
+            scrollPress?.isEnabled = false
             if let source = pageSource {
                 curlHost.rebind(source: source, index: anchor)
             }
         } else {
             installPagerIfNeeded()
+            scrollPress?.isEnabled = true
             seatScrollPager(at: anchor)
         }
     }
@@ -425,6 +419,39 @@ final class JingyePagedReaderController: UIViewController {
         jump(toDocumentOffset: offset, token: token)
     }
 
+    /// 平移页的长按。卷曲页的词由 `curlHost`（`JingyePagedHost`）自己那只长按
+    /// 在 pan 之前取，经 `onSelectWord` 回来；平移页没有宿主在场，这只补上同一条
+    /// 取词路径。
+    private var scrollPress: UILongPressGestureRecognizer?
+
+    @objc private func handleScrollPress(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, !isCurl, !scrollTransitionActive else { return }
+        guard let page = scrollPager?.viewControllers?.first as? JingyeTextPageController,
+              let canvas = page.canvas else { return }
+        let point = gesture.location(in: canvas)
+        guard let word = canvas.wordRange(at: point) else { return }
+        canvas.highlight(word)
+        postSelection(
+            word: word,
+            offset: page.pageCharacterOffset ?? 0,
+            text: page.pageTextForSelection ?? ""
+        )
+    }
+
+    private func postSelection(word: NSRange, offset: Int, text: String) {
+        let nsText = text as NSString
+        guard nsText.length > 0 else { return }
+        let clamped = NSRange(
+            location: min(word.location, max(nsText.length - 1, 0)),
+            length: min(word.length, max(nsText.length - word.location, 0))
+        )
+        TXTBridgeShared.postSelectionNotification(
+            .readerSelectionPopoverRequested,
+            selectedText: nsText.substring(with: clamped),
+            sourceRange: NSRange(location: offset + clamped.location, length: clamped.length)
+        )
+    }
+
     /// The page on screen right now, from whichever pager is mounted.
     private func livePageIndex() -> Int {
         if isCurl { return curlHost.currentIndex }
@@ -459,6 +486,16 @@ final class JingyePagedReaderController: UIViewController {
             tap.delegate = scrollGestureDelegate
             view.addGestureRecognizer(tap)
             scrollTap = tap
+        }
+        if scrollPress == nil {
+            let press = UILongPressGestureRecognizer(
+                target: self, action: #selector(handleScrollPress(_:))
+            )
+            press.minimumPressDuration = 0.5
+            press.cancelsTouchesInView = false
+            press.isEnabled = !isCurl
+            view.addGestureRecognizer(press)
+            scrollPress = press
         }
     }
 
@@ -543,6 +580,15 @@ final class JingyePagedReaderController: UIViewController {
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
         confirmLandedJump(at: clamped)
+        // A programmatic seat (side tap, TOC jump, chapter landing) is not a
+        // drag: `didFinishAnimating` never fires for it, so the reading
+        // record has to be written back here or the saved position stays on
+        // the page the reader was on before the tap. Same two reports the
+        // curl host makes when it seats.
+        onPageChanged?(clamped)
+        if pendingJumpToken == nil, let offset = currentDocumentOffset() {
+            onOffsetChanged?(offset)
+        }
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.scrollFlushing = false
@@ -603,6 +649,10 @@ final class JingyePagedReaderController: UIViewController {
         scrollPager?.view.removeFromSuperview()
         scrollPager?.removeFromParent()
         scrollPager = nil
+        if let press = scrollPress { view.removeGestureRecognizer(press) }
+        scrollPress = nil
+        if let tap = scrollTap { view.removeGestureRecognizer(tap) }
+        scrollTap = nil
         pendingScrollSeat = nil
         awaitingLandedJump = nil
         scrollFlushing = false

@@ -31,6 +31,17 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     /// kept clear under it, and the side margins.
     var insets: UIEdgeInsets = .zero
     var onRelayout: (() -> Void)?
+    /// 每章要画的高亮（章节下标 → 高亮列表）。页面建出来和列表变化时都会下发。
+    private(set) var chapterHighlights: [Int: [JingyeEPUBHighlight]] = [:]
+
+    /// 换一批高亮：新页面取这里的最新值，已建好的页面立刻重画。
+    func applyHighlights(_ map: [Int: [JingyeEPUBHighlight]]) {
+        guard map != chapterHighlights else { return }
+        chapterHighlights = map
+        for (ref, view) in pages {
+            view.highlights = map[ref.chapter] ?? []
+        }
+    }
 
     /// Pages per chapter. `nil` until that chapter has laid out.
     private var pageCounts: [Int?]
@@ -104,6 +115,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         // owner has let go is re-used; one still in a controller is rebuilt.
         if let existing = pages[cell], existing.superview == nil {
             existing.insets = insets
+            existing.highlights = chapterHighlights[cell.chapter] ?? []
             page.view.addSubview(existing)
             existing.frame = page.view.bounds
             existing.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -136,6 +148,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         view.frame = page.view.bounds
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.insets = insets
+        view.highlights = chapterHighlights[cell.chapter] ?? []
         page.view.addSubview(view)
         pages[cell] = view
         return page

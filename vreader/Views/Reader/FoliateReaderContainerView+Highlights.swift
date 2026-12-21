@@ -18,10 +18,18 @@ extension FoliateReaderContainerView {
     // MARK: - Selection Handling
 
     /// Called when Foliate-js reports a text selection.
-    /// Posts a notification for the highlight action sheet.
+    /// 弹同款选择卡片（颜色 / 笔记 / 翻译 / 问 AI / 阅读）；CFI 锚点在
+    /// pendingSelectionEvent 里，动作靠 token 回来取。
     func handleSelection(_ event: FoliateSelectionEvent) {
         pendingSelectionEvent = event
-        showHighlightSheet = true
+        let token = UUID()
+        selectionToken = token
+        let info = TextSelectionInfo(
+            selectedText: event.text,
+            startUTF16: 0,
+            endUTF16: event.text.utf16.count
+        )
+        SelectionPopoverRequest.post(selection: info, requestToken: token)
     }
 
     // MARK: - Overlay Ready

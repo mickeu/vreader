@@ -39,7 +39,15 @@ enum TXTTextCacheStore {
         let fileModTime: TimeInterval
         let detectedEncoding: String
         let textLengthUTF16: Int
+        /// Bumped whenever `TXTService.normalizedParagraphs` changes its
+        /// join rule. The cached text IS the normalized text, so a rule
+        /// change would never reach a book that was already opened once.
+        let normalizationVersion: Int?
     }
+
+    /// 2 = the reference reader's terminal-punctuation set (，；：、”’…—
+    /// finish a sentence too).
+    static let currentNormalizationVersion = 2
 
     /// Loads the cached text when the book is byte-identical. Passing nil for
     /// `detectedEncoding` accepts whatever encoding was recorded, which lets the
@@ -80,6 +88,7 @@ enum TXTTextCacheStore {
               let meta = try? JSONDecoder().decode(Meta.self, from: metaData),
               meta.fileByteCount == fileByteCount,
               meta.fileModTime == fileModDate.timeIntervalSince1970,
+              meta.normalizationVersion == Self.currentNormalizationVersion,
               detectedEncoding == nil || meta.detectedEncoding == detectedEncoding
         else { return nil }
 
@@ -124,7 +133,8 @@ enum TXTTextCacheStore {
             fileByteCount: fileByteCount,
             fileModTime: fileModDate.timeIntervalSince1970,
             detectedEncoding: detectedEncoding,
-            textLengthUTF16: text.utf16.count
+            textLengthUTF16: text.utf16.count,
+            normalizationVersion: Self.currentNormalizationVersion
         )
         if let metaData = try? JSONEncoder().encode(meta) {
             try? metaData.write(

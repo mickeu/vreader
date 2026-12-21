@@ -9,6 +9,15 @@
 import SwiftUI
 import UIKit
 
+/// 分页 EPUB 的 SwiftUI 桥。
+///
+/// 依据：A 栏〈卷曲状态机·补证51〉2.4 差异表——参考里 PagedEPUBView(20 字段)
+/// 与 ContinuousEPUBView(18 字段)**不同构**，共同前缀只有 #0–#3
+/// （publication/root/location/settings）；Paged 多 mode/isSuspended/
+/// onToggleBookmark、缺 onChapterAnchor、onLoading 为 Optional、末尾回调是
+/// onSearchReturnPage。所以本桥与连续滚动桥不共享字段序，也不按 md 槽位复用。
+/// 另：`makeUIView` 造 EPUBContinuousScrollView 是 ContinuousEPUBView 的见证
+/// （md accessor 0x100077fd0），不是分页视图的证据，勿搬到这里。
 struct JingyeEPUBPagedView: UIViewControllerRepresentable {
     let chapterURLs: [URL]
     let readRoot: URL
@@ -26,6 +35,15 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
     var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
     /// Fires once the host knows its real reading band.
     var onReadingBand: ((CGSize) -> Void)?
+    /// 长按选中了一个词：命中本身 + 它所在的章节（spine 下标）。
+    var onWordSelected: ((JingyeEPUBWordSelection, Int) -> Void)?
+    /// 每章要画的高亮（章节下标 → 列表）。落库的高亮由容器读出来交给这里。
+    var chapterHighlights: [Int: [JingyeEPUBHighlight]] = [:]
+    /// 每章的 TOC 条目（标题 + fragment）：页内标题优先用 TOC fragment
+    /// （依据：规格 §5.3 / 清单项 16）。
+    var chapterHeadings: [[JingyeEPUBHeadingEntry]] = []
+    /// 当前页的页内章节标题，经页内标题脚本（0x1009b4020）得出。
+    var onPageHeading: ((String) -> Void)?
 
     func makeUIViewController(context: Context) -> JingyeEPUBReaderController {
         let controller = JingyeEPUBReaderController()
@@ -44,6 +62,10 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
         controller.onPageChanged = onPageChanged
         controller.onChapterChanged = onChapterChanged
         controller.onReadingBand = onReadingBand
+        controller.onWordSelected = onWordSelected
+        controller.chapterHeadings = chapterHeadings
+        controller.onPageHeading = onPageHeading
+        controller.applyHighlights(chapterHighlights)
         return controller
     }
 
@@ -51,6 +73,10 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
         controller.onPageChanged = onPageChanged
         controller.onChapterChanged = onChapterChanged
         controller.onReadingBand = onReadingBand
+        controller.onWordSelected = onWordSelected
+        controller.chapterHeadings = chapterHeadings
+        controller.onPageHeading = onPageHeading
+        controller.applyHighlights(chapterHighlights)
         controller.apply(
             css: css,
             pageBackground: pageBackground,
@@ -87,6 +113,11 @@ final class JingyeEPUBReaderController: UIViewController {
     var onPageChanged: ((Int) -> Void)?
     var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
     var onReadingBand: ((CGSize) -> Void)?
+    var onWordSelected: ((JingyeEPUBWordSelection, Int) -> Void)?
+    /// 每章的 TOC 条目（页内标题；依据：规格 §5.3 / 清单项 16）。
+    var chapterHeadings: [[JingyeEPUBHeadingEntry]] = []
+    /// 页内标题回调（0x1009b4020）。
+    var onPageHeading: ((String) -> Void)?
 
     private let host = JingyePagedHost()
     private var source: JingyeEPUBPageSource?
@@ -108,6 +139,8 @@ final class JingyeEPUBReaderController: UIViewController {
     private var isCurl = true
     private var scrollPager: UIPageViewController?
     private var scrollTap: ReaderPagingTapGestureRecognizer?
+    /// 平移页的长按（卷曲页用 host 的那只，转发到 onLongPressPoint）。
+    private var scrollPress: UILongPressGestureRecognizer?
     /// A slide-pager transition is running; a side tap must not swap its
     /// controllers under it (the text reader has the same gate).
     private var scrollTransitionActive = false
@@ -130,6 +163,12 @@ final class JingyeEPUBReaderController: UIViewController {
             } else {
                 NotificationCenter.default.post(name: .readerNextPage, object: nil)
             }
+        }
+        // 卷曲页的长按由 host 转发过来（WebKit 页面只能异步取词）；平移页没有
+        // host 在场，另装一只长按。
+        host.onLongPressPoint = { [weak self] point in
+            guard let self else { return }
+            self.selectWord(at: point, in: self.host.view)
         }
         addChild(host)
         host.view.frame = view.bounds
@@ -195,6 +234,15 @@ final class JingyeEPUBReaderController: UIViewController {
 
     /// `configure` ran before the view was in a window, so nothing is bound yet.
     private var needsInitialBind = false
+    /// 每章要画的高亮（章节下标 → 列表）；每次页表重建都带给新页表。
+    private var chapterHighlights: [Int: [JingyeEPUBHighlight]] = [:]
+
+    /// 换一批高亮：已建好的页立刻重画；之后新建的页从页表里自带。
+    func applyHighlights(_ map: [Int: [JingyeEPUBHighlight]]) {
+        guard map != chapterHighlights else { return }
+        chapterHighlights = map
+        source?.applyHighlights(map)
+    }
 
     func configure(
         chapterURLs: [URL],
@@ -232,6 +280,7 @@ final class JingyeEPUBReaderController: UIViewController {
         // The band has to be in place BEFORE the first page is built: a page
         // measured at zero insets caches the wrong column count.
         source.insets = currentInsets
+        source.applyHighlights(chapterHighlights)
         // A second configure replaces the list wholesale; the one it displaces
         // still owns live web views and nobody else can reach them — but it may
         // still be the list the pager is showing, so it is stopped only after
@@ -321,6 +370,7 @@ final class JingyeEPUBReaderController: UIViewController {
             }
         )
         replacement.insets = currentInsets
+        replacement.applyHighlights(chapterHighlights)
         source = replacement
         // A stylesheet/margin swap re-cuts every column; it must go through the
         // queue like any other re-measure, or it can land mid-curl. And in
@@ -399,6 +449,10 @@ final class JingyeEPUBReaderController: UIViewController {
         scrollBoundaryGeneration &+= 1
         scrollBoundaryReported = false
         pendingLastPageChapter = nil
+        if let press = scrollPress { view.removeGestureRecognizer(press) }
+        scrollPress = nil
+        if let tap = scrollTap { view.removeGestureRecognizer(tap) }
+        scrollTap = nil
         host.tearDown()
         host.willMove(toParent: nil)
         host.view.removeFromSuperview()
@@ -418,6 +472,7 @@ final class JingyeEPUBReaderController: UIViewController {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
             scrollPager = nil
+            scrollPress?.isEnabled = false
             // Visible again: hiding it for the slide layout must not leave the
             // reader looking at the bare background.
             host.view.isHidden = false
@@ -426,8 +481,29 @@ final class JingyeEPUBReaderController: UIViewController {
         } else {
             host.view.isHidden = true
             installScrollPagerIfNeeded()
+            scrollPress?.isEnabled = true
             seatScrollPager(at: anchor)
         }
+    }
+
+    /// 长按落点 → 当前页上的那个词。页面自己问 WebKit（异步）再交回来。
+    private func selectWord(at point: CGPoint, in space: UIView) {
+        guard let source else { return }
+        let index = livePageIndex()
+        guard let page = source.pageView(at: index) else { return }
+        let pointInPage = page.convert(point, from: space)
+        page.selectWord(at: pointInPage) { [weak self] hit in
+            guard let self, let hit else { return }
+            guard self.source === source, let chapter = source.chapterRef(at: index)?.chapter else {
+                return
+            }
+            self.onWordSelected?(hit, chapter)
+        }
+    }
+
+    @objc private func handleScrollPress(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, !isCurl, !scrollTransitionActive else { return }
+        selectWord(at: gesture.location(in: view), in: view)
     }
 
     private func livePageIndex() -> Int {
@@ -521,6 +597,16 @@ final class JingyeEPUBReaderController: UIViewController {
             tap.delegate = scrollGestureDelegate
             view.addGestureRecognizer(tap)
             scrollTap = tap
+        }
+        if scrollPress == nil {
+            let press = UILongPressGestureRecognizer(
+                target: self, action: #selector(JingyeEPUBReaderController.handleScrollPress(_:))
+            )
+            press.minimumPressDuration = 0.5
+            press.cancelsTouchesInView = false
+            press.isEnabled = !isCurl
+            view.addGestureRecognizer(press)
+            scrollPress = press
         }
     }
 
@@ -695,6 +781,25 @@ final class JingyeEPUBReaderController: UIViewController {
         onPageChanged?(index)
         if let ref = source.chapterRef(at: index) {
             onChapterChanged?(ref.chapter, ref.page, ref.pageCount)
+            // 页内标题（依据：规格 §5.3 / 清单项 16）：脚本优先 TOC fragment，
+            // 其次 h1/h2/h3/role=heading，再 document.title/fallback，最后
+            // sectionLabel；只把仍停在同一页的结果交出去。
+            if let pageView = source.pageView(at: index) {
+                let entries = chapterHeadings.indices.contains(ref.chapter)
+                    ? chapterHeadings[ref.chapter] : []
+                let jsEntries: [[String: Any]] = entries.map {
+                    ["title": $0.title, "fragment": $0.fragment ?? ""]
+                }
+                pageView.visibleHeading(
+                    entries: jsEntries,
+                    fallback: "",
+                    sectionLabel: "\(ref.chapter + 1)"
+                ) { [weak self] title in
+                    guard let self, let title, !title.isEmpty,
+                          self.source === source, source.isAnchor(index) else { return }
+                    self.onPageHeading?(title)
+                }
+            }
         }
         // The page on screen is the only place a reflow can read its own
         // position from; ask it while it is still mounted. The answer arrives

@@ -18,8 +18,8 @@ enum ReaderTapRegion: Equatable {
 func readerTapRegion(at point: CGPoint, in bounds: CGRect) -> ReaderTapRegion? {
     guard bounds.width > 0, bounds.height > 0 else { return nil }
 
-    if point.x < bounds.width / 3 { return .previous }
-    if point.x > bounds.width * 2 / 3 { return .next }
+    // 静页阅读的手势口径：单击只开关底栏/设置卡片（不分区域，两侧不再有
+    // 单击翻页）。翻页只由左右滑动（平移 / 仿真）与长按选字承担。
     return .toggleChrome
 }
 

@@ -30,6 +30,37 @@ struct EPUBColumnGeometry: Equatable {
     var isMeasurable: Bool { pageWidth > 1 && pageHeight > 1 }
 }
 
+/// Result of one pagination pass, carried from the WKWebView callback (which
+/// is not main-actor isolated) to the page on the main actor.
+enum JingyeLayoutOutcome: Sendable {
+    case pages(Int, aligned: Bool)
+    case failed(String)
+}
+
+/// 长按命中的一个词：文本、文档里的 DOM 路径锚点，以及本页上的矩形。
+/// 锚点用 `EPUBSerializedRange`（与 EPUB 高亮同一套 XPath），后续高亮/笔记能
+/// 直接落库。
+struct JingyeEPUBWordSelection: Sendable {
+    let text: String
+    let range: EPUBSerializedRange
+    let rect: CGRect
+}
+
+/// 分页 EPUB 一页要画的一条高亮：记录 ID、DOM 路径范围、颜色名。
+/// 与滚动 EPUB 的 `EPUBHighlightBridge` 同一套 JS（CSS Highlight API）。
+struct JingyeEPUBHighlight: Sendable, Equatable {
+    let id: String
+    let range: EPUBSerializedRange
+    let color: String
+}
+
+/// 一个 TOC 条目在页内标题脚本里只需要标题与 fragment 两个字段
+/// （依据：规格 §5.3 / cstring 0x1009b4020，清单项 16）。
+struct JingyeEPUBHeadingEntry: Sendable, Equatable {
+    let title: String
+    let fragment: String?
+}
+
 /// One page: a private web view clipped to the reading band and scrolled to its
 /// own column.
 @MainActor
@@ -49,6 +80,29 @@ final class JingyeEPUBPageView: UIView {
     /// The chapter's page count once it is known. Fires on every page, because
     /// a chapter that laid out for an earlier page never reports again.
     var onPageCount: ((Int) -> Void)?
+
+    /// 本章要画的高亮（记录 ID + DOM 路径 + 颜色）。文档没加载完就只记下来，
+    /// `didFinish` 后统一注入。
+    var highlights: [JingyeEPUBHighlight] = [] {
+        didSet {
+            guard highlights != oldValue else { return }
+            applyHighlights()
+        }
+    }
+
+    /// 先清掉页面里的旧高亮再按当前集合重画：删除一条时只重画存活的那几条，
+    /// 不依赖逐条 remove 的时序。
+    private func applyHighlights() {
+        guard !stopped, loadedDocument else { return }
+        let clear = EPUBHighlightBridge.clearAllHighlightsJS
+        let restore = EPUBHighlightBridge.restoreHighlightsJS(
+            highlights: highlights.map { (id: $0.id, range: $0.range, color: $0.color) }
+        )
+        web.evaluateJavaScript(clear)
+        if !restore.isEmpty {
+            web.evaluateJavaScript(restore)
+        }
+    }
 
     init(
         chapterURL: URL,
@@ -78,9 +132,20 @@ final class JingyeEPUBPageView: UIView {
                 m.setAttribute('name', 'viewport');
                 (document.head || document.documentElement).appendChild(m);
               }
+              // Unconditional: an EPUB that ships its own fixed-pixel
+              // viewport (width=800) would otherwise lay out at 800px and the
+              // pagination pass would refuse to cut (innerWidth never matches
+              // the UIKit band).
               m.setAttribute('content', 'width=device-width, initial-scale=1');
             })();
             """,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        ))
+        // 高亮 JS：与滚动 EPUB 同一套 `__vreader_createHighlight`（CSS Highlight
+        // API）。分页页每页一个独立文档，所以每页各注入一份。
+        config.userContentController.addUserScript(WKUserScript(
+            source: EPUBHighlightBridge.highlightAPIJS,
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true
         ))
@@ -109,7 +174,9 @@ final class JingyeEPUBPageView: UIView {
         // ...but never leave it hidden for good: a script error, a dead
         // WebContent process or a load that never finishes would otherwise be
         // a book that never appears.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+        // 4.0s: the viewport wait alone can take 2s (40 × 50 ms) before the
+        // columns are cut; revealing earlier showed the unstyled document.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
             guard let self, !self.stopped, self.web.isHidden else { return }
             DiagLog.write("epub page ch=\(self.pageIndex) reveal timeout")
             self.web.isHidden = false
@@ -221,9 +288,10 @@ final class JingyeEPUBPageView: UIView {
           if (!root) { return 0; }
           var total = (root.textContent || '').length;
           if (!total) { return 0; }
-          // Same step as the scroll arithmetic: column + gap, never the page
-          // width, or every column past the first is measured at the wrong x.
-          var edge = \(pageIndex) * (Math.max(\(geometry.pageWidth) - \(geometry.sideInset), 1));
+          // Column starts are side + n * pageWidth: the reference's column
+          // width (pageWidth - 2*side) and gap (2*side) put every column
+          // START exactly pageWidth after the previous one.
+          var edge = \(geometry.sideInset) + \(pageIndex) * \(geometry.pageWidth);
           var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
           var seen = 0, node;
           while ((node = walker.nextNode())) {
@@ -256,154 +324,331 @@ final class JingyeEPUBPageView: UIView {
         }
     }
 
+    // MARK: - 长按选词
+
+    /// 长按落点（本页坐标）换成 WebKit 里的那一个词：选中它（供拖动扩选）并交出
+    /// 文本、DOM 路径锚点与页面矩形。WebKit 只能异步取词，所以走回调。
+    func selectWord(
+        at point: CGPoint,
+        completion: @escaping (JingyeEPUBWordSelection?) -> Void
+    ) {
+        guard !stopped, loadedDocument else {
+            completion(nil)
+            return
+        }
+        web.becomeFirstResponder()
+        web.callAsyncJavaScript(
+            Self.wordSelectionScript,
+            arguments: ["x": Double(point.x), "y": Double(point.y)],
+            in: nil,
+            in: .page
+        ) { result in
+            let hit: JingyeEPUBWordSelection?
+            if case .success(let value) = result,
+               let dict = value as? [String: Any],
+               let text = dict["text"] as? String, !text.isEmpty,
+               let startPath = dict["startPath"] as? String,
+               let endPath = dict["endPath"] as? String,
+               let startOffset = (dict["startOffset"] as? NSNumber)?.intValue,
+               let endOffset = (dict["endOffset"] as? NSNumber)?.intValue {
+                hit = JingyeEPUBWordSelection(
+                    text: text,
+                    range: EPUBSerializedRange(
+                        startContainerPath: startPath,
+                        startOffset: startOffset,
+                        endContainerPath: endPath,
+                        endOffset: endOffset
+                    ),
+                    rect: CGRect(
+                        x: (dict["rectX"] as? NSNumber)?.doubleValue ?? 0,
+                        y: (dict["rectY"] as? NSNumber)?.doubleValue ?? 0,
+                        width: (dict["rectWidth"] as? NSNumber)?.doubleValue ?? 0,
+                        height: (dict["rectHeight"] as? NSNumber)?.doubleValue ?? 0
+                    )
+                )
+            } else {
+                hit = nil
+            }
+            Task { @MainActor in completion(hit) }
+        }
+    }
+
+    /// 落点 → 词。XPath 序列化与 `EPUBHighlightJS.selectionTrackingJS` 的
+    /// `getXPath` 同一套（跳过多语言装饰节点），这样同一个锚点也能被
+    /// `EPUBHighlightBridge` 的 restore JS 还原。
+    private static let wordSelectionScript = """
+    if (!document.body) { return null; }
+    function isDecoration(node) {
+        return node && node.nodeType === 1 && node.hasAttribute
+            && node.hasAttribute('data-vreader-decoration');
+    }
+    function getXPath(node) {
+        if (!node || node.nodeType === 9) { return ''; }
+        if (node.nodeType === 3) {
+            var parent = node.parentNode;
+            if (!parent) { return ''; }
+            var textIndex = 0;
+            for (var i = 0; i < parent.childNodes.length; i++) {
+                var n = parent.childNodes[i];
+                if (isDecoration(n)) continue;
+                if (n === node) break;
+                if (n.nodeType === 3) textIndex++;
+            }
+            return getXPath(parent) + '/text()[' + (textIndex + 1) + ']';
+        }
+        if (node.nodeType === 1) {
+            var parentEl = node.parentNode;
+            if (!parentEl) { return '/' + node.tagName.toLowerCase(); }
+            var sameTag = [];
+            for (var j = 0; j < parentEl.childNodes.length; j++) {
+                var sibling = parentEl.childNodes[j];
+                if (isDecoration(sibling)) continue;
+                if (sibling.nodeType === 1 && sibling.tagName === node.tagName) {
+                    sameTag.push(sibling);
+                }
+            }
+            var index = sameTag.indexOf(node) + 1;
+            var tagName = node.tagName.toLowerCase();
+            if (sameTag.length > 1) {
+                return getXPath(parentEl) + '/' + tagName + '[' + index + ']';
+            }
+            return getXPath(parentEl) + '/' + tagName;
+        }
+        return '';
+    }
+    var caretRange = null;
+    if (document.caretRangeFromPoint) {
+        caretRange = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+        var pos = document.caretPositionFromPoint(x, y);
+        if (pos) {
+            caretRange = document.createRange();
+            caretRange.setStart(pos.offsetNode, pos.offset);
+            caretRange.collapse(true);
+        }
+    }
+    if (!caretRange) { return null; }
+    var node = caretRange.startContainer;
+    if (!node || node.nodeType !== 3) { return null; }
+    var text = node.nodeValue || '';
+    if (!text.length) { return null; }
+    var off = Math.min(Math.max(caretRange.startOffset, 0), text.length - 1);
+    var start = off;
+    var end = off + 1;
+    try {
+        var segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+        for (var part of segmenter.segment(text)) {
+            if (part.index <= off && off < part.index + part.segment.length) {
+                start = part.index;
+                end = part.index + part.segment.length;
+                break;
+            }
+        }
+    } catch (err) {
+        // 没有 Intl.Segmenter 时退成一个字。
+    }
+    while (start < end && /\\s/.test(text.charAt(start))) { start++; }
+    while (end > start && /\\s/.test(text.charAt(end - 1))) { end--; }
+    if (end <= start) { return null; }
+    var wordRange = document.createRange();
+    wordRange.setStart(node, start);
+    wordRange.setEnd(node, end);
+    var selection = window.getSelection();
+    if (selection) {
+        selection.removeAllRanges();
+        selection.addRange(wordRange);
+    }
+    var rect = wordRange.getBoundingClientRect();
+    return {
+        text: text.slice(start, end),
+        startPath: getXPath(node),
+        startOffset: start,
+        endPath: getXPath(node),
+        endOffset: end,
+        rectX: rect.x,
+        rectY: rect.y,
+        rectWidth: rect.width,
+        rectHeight: rect.height
+    };
+    """
+
+    // MARK: - Pagination (the reference's EPUBPagingController pass)
+
     /// Re-cuts the columns for the current geometry, parks on this page, and
-    /// measures the chapter. All three belong together: a stylesheet applied
-    /// without a measurement leaves the pager believing the old page count,
-    /// and a measurement taken before the stylesheet counts the wrong box.
+    /// measures the chapter — 按参考 App 的独立脚本串起来（清单项 11–14，
+    /// 规格 §3.2–3.4）：
+    ///
+    ///   1. `0x1009b5630`（原文）：等 viewport 稳定（最多 40×50ms，差 <1），
+    ///      写 `window.jingyeEPUBPageWidth`，注入多栏 CSS（column-width =
+    ///      pageWidth − 2×side、column-gap = 2×side、column-fill:auto、body
+    ///      定高、html overflow:hidden、pageTop/ pageBottom 缺省 32/12）。
+    ///   2. `0x1009af7c0`（原文）：双 rAF。
+    ///   3. `0x1009b6500`（原文）：先等 30ms，按可见文本/媒体 ink 算
+    ///      `count = max(1, ceil((contentRight-1)/pageWidth))`，1px 隐藏 extent
+    ///      放 `count*pageWidth - 1`（防末页被 clamp）。
+    ///   4. `0x1009b3950`（原文）：`scrollTo(page*pageWidth, 0)`，generation
+    ///      取消协议 + 40 次（视口不稳 50ms / 滚动后 30ms），误差 <1 返回
+    ///      true，耗尽抛 `EPUB page viewport is not aligned`。
     ///
     /// Called whenever the box changes (size, insets) and when the document
     /// finishes loading — the doc may finish before the first layout, so this
     /// is also the place that catches up once `geometry` becomes usable.
     private func refreshColumns() {
         guard !stopped, geometry.isMeasurable, loadedDocument else { return }
-        // One script, not three: separate `evaluateJavaScript` calls are queued
-        // but NOT ordered against each other's reflow, so the measurement
-        // could run before the stylesheet had been applied and count the old
-        // box. Everything happens inside a single function here, and the
-        // result carries the token it was asked for.
         layoutToken &+= 1
         let token = layoutToken
-        let step = max(geometry.pageWidth - geometry.sideInset, 1)
-        // Each piece is a self-invoking function ending in `})();`. The
-        // measurement comes last so
-        // its return value is the expression result Swift receives; the
-        // scroll sits between them, after the stylesheet exists.
-        let script = columnScript + "\n" + "scrollTo(\(pageIndex) * \(step), 0);\n" + measureScript
-        web.evaluateJavaScript(script) { [weak self] value, error in
-            guard let self, !self.stopped, self.layoutToken == token else { return }
-            guard let pages = value as? NSNumber else {
-                // The measuring script failed: show the raw page rather than
-                // a page that is hidden forever.
-                DiagLog.write("epub page ch=\(self.pageIndex) measure failed \(error.map { String(describing: $0) } ?? "nil")")
-                if self.web.isHidden { self.web.isHidden = false }
-                return
+        // 新布局抢占旧对齐循环（依据：清单项 12/13，参考 cstring 0x1009b3950
+        // 的 window.jingyeViewportAlignment = generation 取消协议）。
+        renderGeneration &+= 1
+        let generation = renderGeneration
+        let viewportWidth = Double(geometry.pageWidth)
+        let viewportHeight = Double(geometry.pageHeight)
+        let topPadding = Double(geometry.topInset)
+        let bottomPadding = Double(geometry.bottomInset)
+        let sidePadding = Double(geometry.sideInset)
+        let page = pageIndex
+        let themeCSS = css
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let arguments: [String: Any] = [
+                "viewportWidth": viewportWidth,
+                "viewportHeight": viewportHeight,
+                "topPadding": topPadding,
+                "bottomPadding": bottomPadding,
+                "sidePadding": sidePadding,
+                "pageWidth": viewportWidth,
+                "page": page,
+                "generation": generation,
+                "themeCSS": themeCSS
+            ]
+            do {
+                // 项 11 / 规格 §3.2：0x1009b5630 原文，viewport 等待 + 写
+                // window.jingyeEPUBPageWidth + 多栏 CSS。
+                try await self.runScriptVoid(Self.paginationCSSScript, arguments: arguments)
+                guard !self.stopped, self.layoutToken == token else { return }
+                // 本 App 主题表 + 首段标记；排在分页表之前，不改参考 CSS 内容。
+                try await self.runScriptVoid(Self.themeScript, arguments: arguments)
+                guard !self.stopped, self.layoutToken == token else { return }
+                // 项 13 / 规格 A3：0x1009af7c0 双 rAF。
+                try await self.runScriptVoid(Self.doubleFrameScript, arguments: [:])
+                guard !self.stopped, self.layoutToken == token else { return }
+                // 项 14 / 规格 §2.3：0x1009b6500 原文，先等 30ms，可见 ink
+                // 计页，1×1 extent 放 count*pageWidth-1。
+                let count = try await self.runScriptInt(Self.countPagesScript, arguments: arguments)
+                guard !self.stopped, self.layoutToken == token else { return }
+                // 项 12 / 规格 §3.3：0x1009b3950 原文，scrollTo(page ×
+                // jingyeEPUBPageWidth, 0)，40 次 50/30ms 重试，误差 <1。
+                let aligned: Bool
+                do {
+                    aligned = try await self.runScriptBool(Self.alignPageScript, arguments: arguments)
+                } catch {
+                    aligned = false
+                }
+                guard !self.stopped, self.layoutToken == token else { return }
+                self.finishPagination(.pages(max(count, 1), aligned: aligned), token: token)
+            } catch {
+                guard self.layoutToken == token else { return }
+                self.finishPagination(.failed(String(describing: error)), token: token)
             }
-            let count = max(pages.intValue, 1)
-            DiagLog.write("epub page ch=\(self.pageIndex) count=\(count) w=\(Int(self.geometry.pageWidth)) side=\(Int(self.geometry.sideInset))")
-            if self.web.isHidden {
-                // Columns are cut and measured: this is the first frame that
-                // looks like the page, so show it now.
-                self.web.isHidden = false
+        }
+    }
+
+    /// `callAsyncJavaScript` 的 async 包装；脚本 throw 时走 throw。
+    private func runScriptVoid(_ script: String, arguments: [String: Any]) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            web.callAsyncJavaScript(
+                script, arguments: arguments, in: nil, in: .page
+            ) { result in
+                switch result {
+                case .success: continuation.resume()
+                case .failure(let error): continuation.resume(throwing: error)
+                }
             }
-            guard count != self.reportedPages else { return }
-            self.reportedPages = count
-            self.onPageCount?(count)
+        }
+    }
+
+    private func runScriptInt(_ script: String, arguments: [String: Any]) async throws -> Int {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int, Error>) in
+            web.callAsyncJavaScript(
+                script, arguments: arguments, in: nil, in: .page
+            ) { result in
+                switch result {
+                case .success(let value):
+                    continuation.resume(returning: (value as? NSNumber)?.intValue ?? 0)
+                case .failure(let error):
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func runScriptBool(_ script: String, arguments: [String: Any]) async throws -> Bool {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
+            web.callAsyncJavaScript(
+                script, arguments: arguments, in: nil, in: .page
+            ) { result in
+                switch result {
+                case .success(let value):
+                    continuation.resume(returning: (value as? NSNumber)?.boolValue ?? false)
+                case .failure(let error):
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// 页内当前章节标题（依据：规格 §5.3 / cstring 0x1009b4020 原文）：
+    /// 先 TOC fragment 定位，再 h1/h2/h3/[role=heading]，再 document.title/
+    /// fallback，最后 sectionLabel；`technical` 过滤 part-1/chapter_01.xhtml 等。
+    func visibleHeading(
+        entries: [[String: Any]],
+        fallback: String,
+        sectionLabel: String,
+        completion: @escaping (String?) -> Void
+    ) {
+        guard !stopped, loadedDocument else { completion(nil); return }
+        let arguments: [String: Any] = [
+            "entries": entries,
+            "page": pageIndex,
+            "fallback": fallback,
+            "sectionLabel": sectionLabel
+        ]
+        web.callAsyncJavaScript(
+            Self.headingScript, arguments: arguments, in: nil, in: .page
+        ) { result in
+            let value: String?
+            if case .success(let raw) = result { value = raw as? String } else { value = nil }
+            Task { @MainActor in completion(value) }
+        }
+    }
+
+    private func finishPagination(_ outcome: JingyeLayoutOutcome, token: Int) {
+        guard !stopped, layoutToken == token else { return }
+        switch outcome {
+        case .failed(let reason):
+            // A script error, an unsettled viewport or a dead WebContent
+            // process: show the raw page rather than a page that stays hidden
+            // forever.
+            DiagLog.write("epub page ch=\(pageIndex) paginate failed \(reason)")
+            if web.isHidden { web.isHidden = false }
+        case .pages(let count, let aligned):
+            let pages = max(count, 1)
+            DiagLog.write(
+                "epub page ch=\(pageIndex) count=\(pages) w=\(Int(geometry.pageWidth)) "
+                    + "side=\(Int(geometry.sideInset)) aligned=\(aligned)"
+            )
+            if web.isHidden { web.isHidden = false }
+            guard pages != reportedPages else { return }
+            reportedPages = pages
+            onPageCount?(pages)
         }
     }
 
     /// Bumped on every column refresh. A measurement that comes back after
     /// the box moved again describes a layout that no longer exists.
     private var layoutToken = 0
-
-    /// Injects the multi-column stylesheet for the CURRENT band, the reference's
-    /// own geometry: html/body pinned to the band, columns cut to the band
-    /// width, no gap, auto fill.
-    private var columnScript: String {
-        """
-        (function () {
-          var width = \(geometry.pageWidth);
-          var height = \(geometry.pageHeight);
-          var top = \(geometry.topInset);
-          var bottom = \(geometry.bottomInset);
-          var side = \(geometry.sideInset);
-          var style = document.getElementById('jingye-epub-pagination');
-          if (!style) {
-            style = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
-            style.id = 'jingye-epub-pagination';
-            document.head.appendChild(style);
-          }
-          var column = Math.max(width - 2 * side, 1);
-          var columnHeight = Math.max(height - top - bottom, 1);
-          style.textContent = \(Self.jsString(Self.cssFragment))
-            .replaceAll('__COLUMN_HEIGHT__', columnHeight)
-            .replace('__COLUMN__', column)
-            .replace('__TOP__', top).replace('__BOTTOM__', bottom)
-            .replace('__WIDTH__', width).replace('__HEIGHT__', height)
-            .replace('__SIDE__', side);
-          // The publication's own stylesheet: typeface, size, line height,
-          // paragraph spacing and the theme's ink/paper. Without it every book
-          // rendered in the WebView's default Times.
-          var theme = document.getElementById('jingye-epub-theme');
-          if (!theme) {
-            theme = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
-            theme.id = 'jingye-epub-theme';
-            document.head.appendChild(theme);
-          }
-          theme.textContent = \(Self.jsString(css));
-          // The pagination sheet has to be the LAST stylesheet in <head>: when
-          // both sheets mark a declaration !important, document order decides.
-          // (The theme sheet is appended after it on first run.)
-          document.head.appendChild(style);
-          // Pick the chapter's ONE prose container and tag it. CSS cannot
-          // express "the first body block that is not the toc/epigraph" —
-          // :first-of-type counts by tag and skips past a toc <section> to
-          // nothing, while a bare descendant selector reddens every wrapper.
-          // Doing it here, once per document, is exact.
-          (function () {
-            var old = document.querySelector('.vreader-dropcap');
-            if (old) old.classList.remove('vreader-dropcap');
-            var skip = { TOC: 1, COPYRIGHT: 1, EPIGRAPH: 1, NAV: 1 };
-            var body = document.body;
-            if (!body) return;
-            function firstProse(node) {
-              var kids = node.children;
-              for (var i = 0; i < kids.length; i++) {
-                var el = kids[i];
-                var tag = el.tagName.toUpperCase();
-                if (tag === 'P') return el;
-                if (skip[tag]) continue;
-                if (el.classList && (el.classList.contains('toc') ||
-                    el.classList.contains('copyright') ||
-                    el.classList.contains('epigraph'))) continue;
-                if (/^(SECTION|DIV|ARTICLE)$/.test(tag)) {
-                  var inner = firstProse(el);
-                  if (inner) return inner;
-                }
-              }
-              return null;
-            }
-            var target = firstProse(body);
-            if (target) target.classList.add('vreader-dropcap');
-          })();
-          // The step between column STARTS, not the page width: the scroll
-          // arithmetic and the measurement must agree on this number. A
-          // column's content box is `column` wide and the gap after it is
-          // `side`, so consecutive columns begin `column + side` apart.
-          window.jingyeEPUBPageWidth = column + side;
-          return true;
-        })();
-        """
-    }
-
-    private static let cssFragment = """
-        html { height: 100% !important; overflow: hidden !important; direction: ltr; }
-        /* !important on every box declaration: the theme sheet also carries a
-           body padding rule with !important (2em 16px). Without this the body
-           padding came from the theme, the content box grew by 32px instead of
-           the page margin, one column was cut at 361px while the scroll step
-           stayed 364 — every page landed mid-column. */
-        body { box-sizing: border-box !important; width: __WIDTH__px !important;
-            max-width: none !important; min-height: 0 !important; max-height: __HEIGHT__px !important;
-            height: __HEIGHT__px !important; margin: 0 !important;
-            padding: __TOP__px __SIDE__px __BOTTOM__px __SIDE__px !important;
-            column-width: __COLUMN__px !important; column-gap: __SIDE__px !important;
-            column-fill: auto !important; overflow: visible !important; }
-        img, svg, video { max-height: __COLUMN_HEIGHT__px; object-fit: contain; }
-        h1, h2, h3, h4, h5, h6 { break-after: avoid; }
-        p { orphans: 2; widows: 2; }
-        #jingye-epub-extent { position: absolute; width: 1px; height: 1px;
-            opacity: 0; pointer-events: none; }
-        """
+    /// 对齐取消代号（参考 EPUBPageController.renderGeneration，依据：清单项 12/13）。
+    private var renderGeneration = 0
 
     /// Stops the page and gives its WebContent process back. Only call this
     /// when the page is out of the pager: a stopped page shows nothing.
@@ -425,73 +670,191 @@ final class JingyeEPUBPageView: UIView {
     /// True once the page has been taken out of the pager for good.
     private var stopped = false
 
-    private static func jsString(_ value: String) -> String {
-        guard let data = try? JSONEncoder().encode(value),
-              let encoded = String(data: data, encoding: .utf8)
-        else { return "\"\"" }
-        return encoded
-    }
+    // MARK: - Reference scripts（逐字取自规格 / 二进制 cstring）
 
-    /// The page count for this chapter, measured the reference's way: ink
-    /// rectangles, then a 1px extent so the last column cannot be clamped.
-    private var measureScript: String {
-        """
-        (function () {
-          // The step between column STARTS. It is published by the stylesheet
-          // pass as column + gap; falling back to the viewport width would
-          // over-count pages by one side margin each.
-          var pageWidth = window.jingyeEPUBPageWidth || innerWidth;
-          var contentRight = 0;
-          var excluded = 'script,style,noscript,template,[hidden]';
-          var scrollX = window.scrollX;
-          var include = function (rect) {
-            if (rect.width > 0 && rect.height > 0) {
-              contentRight = Math.max(contentRight, rect.right + scrollX);
-            }
-          };
-          var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          var node;
-          while ((node = walker.nextNode())) {
-            var parent = node.parentElement;
-            if (!parent || parent.closest(excluded) || !node.data.trim()) continue;
-            var computed = getComputedStyle(parent);
-            if (computed.visibility === 'hidden' || computed.display === 'none') continue;
-            var range = document.createRange();
-            var first = node.data.search(/\\S/), end = node.data.trimEnd().length;
-            if (first < 0 || end <= first) continue;
-            range.setStart(node, first); range.setEnd(node, end);
-            include(range.getBoundingClientRect());
-          }
-          var media = document.body.querySelectorAll('img,svg,video,canvas,object,iframe,hr');
-          for (var i = 0; i < media.length; i++) {
-            if (media[i].closest(excluded)) continue;
-            var style = getComputedStyle(media[i]);
-            if (style.visibility !== 'hidden' && style.display !== 'none') {
-              include(media[i].getBoundingClientRect());
-            }
-          }
-          // `contentRight` is ink, not the column box: it stops at the last
-          // glyph, which leaves the column's right-hand padding (and the gap
-          // after it) uncounted. Measuring from the document origin, column n
-          // ends at side + n*step + column, so the ink's right edge has to be
-          // rounded OUT to the next column boundary before dividing.
-          var side = \(geometry.sideInset);
-          var count = Math.max(1, Math.ceil((contentRight + side - 1) / pageWidth));
-          var stale = document.getElementById('jingye-epub-extent');
-          if (stale) stale.remove();
-          var extent = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-          extent.id = 'jingye-epub-extent';
-          extent.style.cssText =
-            'position:absolute!important;left:' + (count * pageWidth - 1)
-            + 'px!important;top:0!important;width:1px!important;height:1px!important;'
-            + 'opacity:0!important;pointer-events:none!important;';
-          document.documentElement.appendChild(extent);
-          document.documentElement.getBoundingClientRect();
-          scrollTo(\(pageIndex) * pageWidth, 0);
-          return count;
-        })();
-        """
+    /// 规格 §3.2 / cstring 0x1009b5630 原文：viewport 等待（40×50ms）、写
+    /// window.jingyeEPUBPageWidth、多栏 CSS（column-width/gap/fill、body 定高、
+    /// html overflow:hidden、pageTop 32 / pageBottom 12 缺省）。
+    private static let paginationCSSScript = #"""
+    // Adding an EPUB viewport meta tag and attaching a preloaded WebView can update
+    // WebKit's viewport asynchronously. Never paginate the temporary 980px viewport.
+    if (typeof viewportWidth === 'number' && typeof viewportHeight === 'number') {
+        for (let attempt = 0; attempt < 40; attempt++) {
+            if (Math.abs(innerWidth - viewportWidth) < 1 && Math.abs(innerHeight - viewportHeight) < 1) break;
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        if (Math.abs(innerWidth - viewportWidth) >= 1 || Math.abs(innerHeight - viewportHeight) >= 1) {
+            throw new Error('EPUB viewport has not settled');
+        }
     }
+    // Keep column geometry tied to UIKit while WebKit attaches its viewport.
+    const pageWidth = typeof viewportWidth === 'number' ? viewportWidth : innerWidth;
+    const canvasHeight = typeof viewportHeight === 'number' ? viewportHeight : innerHeight;
+    window.jingyeEPUBPageWidth = pageWidth;
+    document.getElementById('jingye-epub-extent')?.remove();
+    const pageTop = typeof topPadding === 'number' ? topPadding : 32;
+    const pageBottom = typeof bottomPadding === 'number' ? bottomPadding : 12;
+    const pageHeight = Math.max(canvasHeight - pageTop - pageBottom, 1);
+    let style = document.getElementById('jingye-epub-pagination');
+    if (!style) {
+        style = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
+        style.id = 'jingye-epub-pagination'; document.head.appendChild(style);
+    }
+    style.textContent = `
+        html { height:100%!important; overflow:hidden!important; direction:ltr!important; }
+        body { box-sizing:border-box!important; width:${pageWidth}px!important;
+            max-width:none!important; min-height:0!important; max-height:${pageHeight}px!important;
+            height:${pageHeight}px!important;
+            margin:${pageTop}px 0 ${pageBottom}px!important; padding:0 ${sidePadding}px!important;
+            column-width:${Math.max(pageWidth - 2 * sidePadding, 1)}px!important;
+            column-gap:${2 * sidePadding}px!important; column-fill:auto!important;
+            overflow:visible!important; }
+        img,svg,video { max-height:${pageHeight}px!important; object-fit:contain; }
+        h1,h2,h3,h4,h5,h6 { break-after:avoid; }
+        p { orphans:2; widows:2; }
+    `;
+
+    """#
+
+    /// 本 App 主题表 + 首段 drop-cap 标记（不改变参考分页 CSS 原文）。
+    private static let themeScript = #"""
+        let style = document.getElementById('jingye-epub-pagination');
+        // The chapter's own theme sheet goes BEFORE the pagination sheet: when
+        // both mark a declaration !important, document order decides and the page
+        // geometry has to win (a theme `body { padding: 2em 16px !important }`
+        // otherwise shrank the content box and cut one column at 361 while the
+        // scroll step stayed 364).
+        let theme = document.getElementById('jingye-epub-theme');
+        if (!theme) {
+            theme = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
+            theme.id = 'jingye-epub-theme';
+        }
+        theme.textContent = themeCSS;
+        if (style && style.parentNode !== document.head) document.head.appendChild(style);
+        if (style) document.head.insertBefore(theme, style);
+        // Pick the chapter's ONE prose container and tag it: CSS cannot express
+        // "the first body block that is not the toc/epigraph".
+        (function () {
+            var old = document.querySelector('.vreader-dropcap');
+            if (old) old.classList.remove('vreader-dropcap');
+            var skip = { TOC: 1, COPYRIGHT: 1, EPIGRAPH: 1, NAV: 1 };
+            var body = document.body;
+            if (!body) return;
+            function firstProse(node) {
+                var kids = node.children;
+                for (var i = 0; i < kids.length; i++) {
+                    var el = kids[i];
+                    var tag = el.tagName.toUpperCase();
+                    if (tag === 'P') return el;
+                    if (skip[tag]) continue;
+                    if (el.classList && (el.classList.contains('toc') ||
+                        el.classList.contains('copyright') ||
+                        el.classList.contains('epigraph'))) continue;
+                    if (/^(SECTION|DIV|ARTICLE)$/.test(tag)) {
+                        var inner = firstProse(el);
+                        if (inner) return inner;
+                    }
+                }
+                return null;
+            }
+            var target = firstProse(body);
+            if (target) target.classList.add('vreader-dropcap');
+        })();
+
+    """#
+
+    /// 规格 A3 / cstring 0x1009af7c0 原文：双 rAF。
+    private static let doubleFrameScript = #"""
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    return true;
+    """#
+
+    /// 规格 §2.3 / cstring 0x1009b6500 原文：等 30ms → 遍历可见文本与媒体的
+    /// 真实矩形算 contentRight → count = max(1, ceil((contentRight-1)/pageWidth))
+    /// → 1×1 aria-hidden extent 放 count*pageWidth-1 → 返回 count。
+    private static let countPagesScript = #"""
+
+    await new Promise(resolve => setTimeout(resolve, 30));
+    // Margins, forced breaks and empty blocks can create trailing columns without ink.
+    // Count the last visible text/media fragment, rather than those layout-only columns.
+    let contentRight = 0;
+    const excluded = 'script,style,noscript,template,[hidden],[data-jingye-search],[data-jingye-annotation]';
+    const include = rect => {
+        if (rect.width > 0 && rect.height > 0) contentRight = Math.max(contentRight, rect.right + scrollX);
+    };
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent || parent.closest(excluded) || !node.data.trim()) continue;
+        const computed = getComputedStyle(parent);
+        if (computed.visibility === 'hidden' || computed.display === 'none') continue;
+        const range = document.createRange();
+        const first = node.data.search(/\S/), end = node.data.trimEnd().length;
+        range.setStart(node, first); range.setEnd(node, end);
+        include(range.getBoundingClientRect());
+    }
+    for (const media of document.body.querySelectorAll('img,svg,video,canvas,object,iframe,hr')) {
+        if (media.closest(excluded)) continue;
+        const computed = getComputedStyle(media);
+        if (computed.visibility !== 'hidden' && computed.display !== 'none') include(media.getBoundingClientRect());
+    }
+    const count = Math.max(1, Math.ceil((contentRight - 1) / pageWidth));
+    // WebKit can end its overflow at the last glyph rather than the last column edge.
+    // Reserve the whole last viewport so scrollTo(lastPage * innerWidth) cannot be clamped.
+    const extent = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+    extent.id = 'jingye-epub-extent'; extent.setAttribute('aria-hidden', 'true');
+    extent.style.cssText = `position:absolute!important;left:${count * pageWidth - 1}px!important;top:0!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;`;
+    document.documentElement.appendChild(extent);
+    document.documentElement.getBoundingClientRect();
+    return count;
+    """#
+
+    /// 规格 §3.3 / cstring 0x1009b3950 原文：generation 抢占 + 40 次循环，
+    /// 视口不稳等 50ms，每轮 scrollTo(page*width,0) 后等 30ms，误差 <1 返回
+    /// true，被新 generation 覆盖返回 false，耗尽 throw。
+    private static let alignPageScript = #"""
+    window.jingyeViewportAlignment = generation;
+    const width = typeof viewportWidth === 'number' ? viewportWidth : (window.jingyeEPUBPageWidth || innerWidth);
+    const matchesViewport = () => (typeof viewportWidth !== 'number' || Math.abs(innerWidth - viewportWidth) < 1)
+        && (typeof viewportHeight !== 'number' || Math.abs(innerHeight - viewportHeight) < 1);
+    for (let attempt = 0; attempt < 40; attempt++) {
+        if (window.jingyeViewportAlignment !== generation) return false;
+        if (!matchesViewport()) { await new Promise(resolve => setTimeout(resolve, 50)); continue; }
+        if (Math.abs(scrollX - page * width) >= 1 || Math.abs(scrollY) >= 1) scrollTo(page * width, 0);
+        await new Promise(resolve => setTimeout(resolve, 30));
+        if (window.jingyeViewportAlignment !== generation) return false;
+        if (matchesViewport() && Math.abs(scrollX - page * width) < 1 && Math.abs(scrollY) < 1) return true;
+    }
+    throw new Error('EPUB page viewport is not aligned');
+    """#
+
+
+    /// 规格 §5.3 / cstring 0x1009b4020 原文：页内当前章节标题。
+    private static let headingScript = #"""
+    const clean = value => (value || '').replace(/\s+/g, ' ').trim();
+    const technical = value => /^(?:part|split|section|chapter|text|index)[_-]?\d+(?:[_-]\d+)?(?:\.x?html?)?$/i.test(clean(value));
+    let selected = null, selectedPage = -1;
+    for (const entry of entries) {
+        if (!clean(entry.title) || technical(entry.title)) continue;
+        const node = entry.fragment ? document.getElementById(entry.fragment) || document.getElementsByName(entry.fragment)[0] : null;
+        const entryPage = node ? Math.floor((node.getBoundingClientRect().left + scrollX) / (window.jingyeEPUBPageWidth || innerWidth)) : 0;
+        if (entryPage <= page && entryPage >= selectedPage) { selected = entry.title; selectedPage = entryPage; }
+    }
+    if (selected) return clean(selected);
+    let heading = null;
+    for (const node of document.querySelectorAll('h1,h2,h3,[role=\"heading\"]')) {
+        const value = clean(node.textContent);
+        if (!value || technical(value)) continue;
+        const entryPage = Math.floor((node.getBoundingClientRect().left + scrollX) / (window.jingyeEPUBPageWidth || innerWidth));
+        if (entryPage <= page || !heading) heading = value;
+    }
+    if (heading) return heading;
+    for (const value of [document.title, fallback]) if (clean(value) && !technical(value)) return clean(value);
+    return sectionLabel;
+    """#
+
 }
 
 extension JingyeEPUBPageView: WKNavigationDelegate {
@@ -503,6 +866,9 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             guard !self.stopped else { return }
             self.loadedDocument = true
             self.webViewGestureShouldYield()
+            // 每页文档加载完成：把本章的高亮画上（`refreshColumns` 会重建
+            // 样式表并滚到本页，高亮是 CSS Highlight API，不随重排丢）。
+            self.applyHighlights()
             // One measure per document. A second, delayed re-measure reported
             // a different count often enough to fire `onPageCount` →
             // `rebind` right after a turn, which is the shrink and bounce the

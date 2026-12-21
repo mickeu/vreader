@@ -129,6 +129,12 @@ final class JingyeCurlBacksideCoordinator {
         if let image = snapshot?.curlSnapshot {
             controller.apply(snapshot: image)
             usesCustomBackside = true
+        } else if let preview = snapshot?.frontPreview {
+            // 快照还没到时用页面大小的 `frontPreview` 替身盖上背页，卷起不露洞。
+            // 依据：A 栏〈卷曲状态机·补证51〉见证表（EPUBPageController 的
+            // curlSnapshot / frontPreview / onSnapshotReady 三字段协同）。
+            controller.apply(snapshot: preview)
+            usesCustomBackside = false
         } else {
             usesCustomBackside = false
         }
@@ -136,6 +142,15 @@ final class JingyeCurlBacksideCoordinator {
         back = controller
         nativeCornerPreviewCancelled = false
         return controller
+    }
+
+    /// 快照晚到：把图补进当前背页并转为正式自定义背页（`usesCustomBackside`）。
+    /// 依据：A 栏〈卷曲状态机·补证51〉见证表 /〈卷曲状态机·补证5〉
+    /// `onSnapshotReady` 到达 → `curlSnapshot = 新图`。
+    func attach(snapshot: UIImage?) {
+        guard let image = snapshot, let back else { return }
+        back.apply(snapshot: image)
+        usesCustomBackside = true
     }
 
     /// The reference abandons the custom back side when the gesture is

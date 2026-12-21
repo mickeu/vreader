@@ -189,6 +189,8 @@ struct EPUBReaderHost: View {
     /// threaded into `EPUBReaderContainerView` → `EPUBWebViewBridge` →
     /// coordinator's `webView(_:didFinish:)` registry registration.
     var readerToken: UUID?
+    /// Publication TOC entries for the in-page heading script (规格 §5.3).
+    var tocEntries: [TOCEntry] = []
 
     @State private var viewModel: EPUBReaderViewModel?
     @State private var parser: EPUBParser?
@@ -221,6 +223,8 @@ struct EPUBReaderHost: View {
                         spineItems: viewModel.metadata?.spineItems ?? [],
                         settingsStore: settingsStore,
                         page: $nativePage,
+                        modelContainer: modelContainer,
+                        fingerprint: fingerprint,
                         startChapter: viewModel.currentSpineIndex,
                         startProgression: viewModel.currentChapterProgression,
                         // Turning a page updates the chapter the view model
@@ -240,7 +244,8 @@ struct EPUBReaderHost: View {
                                 page: pageInChapter,
                                 pageCount: pageCount
                             )
-                        }
+                        },
+                        tocEntries: tocEntries
                     )
                     }
                 } else {

@@ -15,12 +15,16 @@
 
 #if canImport(UIKit)
 import SwiftUI
+import SwiftData
 
 struct EPUBNativePagedReader: View {
     let parser: EPUBParser
     let spineItems: [EPUBSpineItem]
     let settingsStore: ReaderSettingsStore
     @Binding var page: Int
+    /// 高亮/笔记要落库：容器与书的指纹由宿主（EPUBReaderHost）传进来。
+    var modelContainer: ModelContainer? = nil
+    var fingerprint: DocumentFingerprint? = nil
     /// Chapter the book was left on; the reader opens there, not at page one.
     var startChapter: Int = 0
     /// Position inside that chapter (0…1), as the store saved it.
@@ -37,12 +41,18 @@ struct EPUBNativePagedReader: View {
     /// Book identity for per-book settings. Without it the bottom bar's
     /// readout (pages vs. time left) cannot be remembered per book.
     var fingerprintKey: String? = nil
+    /// Publication TOC entries (title + locator href/fragment): the in-page
+    /// heading favours a TOC fragment, then h1/h2/h3/role=heading, then
+    /// document.title/fallback（依据：规格 §5.3 / 清单项 16）。
+    var tocEntries: [TOCEntry] = []
 
     /// The page now on screen, as (spine, page in chapter, pages in chapter).
     /// The container keeps it so leaving can persist the real position even
     /// when the surface is already being torn down, and so the bottom bar can
     /// show "Page N of M" instead of a chapter number.
     @State private var onScreen: (spine: Int, pageInChapter: Int, pageCount: Int)?
+    /// 页内当前章节标题（0x1009b4020）；切章清空，等新页的回调。
+    @State private var pageHeading: String?
     /// Whether the bottom bar is showing. Toggled by a centre tap, like every
     /// other reader surface.
     @Environment(ReaderChromeState.self) private var chrome
@@ -58,6 +68,15 @@ struct EPUBNativePagedReader: View {
     /// A pending TOC jump. SwiftUI cannot reach the coordinator directly, so
     /// the request rides a state value the bridge observes.
     @State private var jumpRequest: (chapter: Int, progression: Double)?
+    /// 长按选词的 token 缓存：`TextSelectionInfo` 带不了 EPUB 的 DOM 路径锚点，
+    /// 真实事件在这里等 popover 的动作把 token 带回来（与滚动 EPUB 同一套）。
+    @State private var selectionTokenCache = EPUBSelectionTokenCache()
+    /// 本书已落库的高亮（分页页上画高亮的数据源）。
+    @State private var highlightRecords: [HighlightRecord] = []
+    /// 笔记动作待输入的那次选择。
+    @State private var pendingNoteEvent: ReaderSelectionEvent?
+    @State private var noteText = ""
+    @State private var showNoteSheet = false
 
     var body: some View {
         ZStack {
@@ -125,6 +144,10 @@ struct EPUBNativePagedReader: View {
     /// The chapter's own heading, from the publication's TOC order, falling
     /// back to its position in the spine.
     private func chapterTitle(at spine: Int) -> String {
+        // 页内标题优先（规格 §5.3 / 清单项 16）。
+        if let pageHeading, !pageHeading.isEmpty {
+            return pageHeading
+        }
         // Indexed, never compactMap'd: dropping untitled entries would shift
         // every later title onto the wrong chapter.
         if spineItems.indices.contains(spine),
@@ -132,6 +155,26 @@ struct EPUBNativePagedReader: View {
             return title
         }
         return "\(spine + 1) / \(chapterURLs.count)"
+    }
+
+    /// 每章的 TOC 条目：按 spine href 对到章节，fragment 取 locator.href 的
+    /// `#` 之后（依据：规格 §5.3 / 清单项 16）。
+    private var chapterHeadingEntries: [[JingyeEPUBHeadingEntry]] {
+        spineItems.map { item in
+            let target = item.href
+            return tocEntries.compactMap { entry -> JingyeEPUBHeadingEntry? in
+                guard let href = entry.locator.href else { return nil }
+                let parts = href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+                let path = String(parts[0])
+                guard path == target || path.hasSuffix("/" + target)
+                    || target.hasSuffix("/" + path) else { return nil }
+                let fragment = parts.count > 1 ? String(parts[1]) : ""
+                return JingyeEPUBHeadingEntry(
+                    title: entry.title,
+                    fragment: fragment.isEmpty ? nil : fragment
+                )
+            }
+        }
     }
 
     @ViewBuilder
@@ -174,9 +217,16 @@ struct EPUBNativePagedReader: View {
                         jumpRequest = nil
                     },
                     onChapterChanged: { spine, pageInChapter, pageCount in
+                        if onScreen?.spine != spine { pageHeading = nil }
                         onScreen = (spine, pageInChapter, pageCount)
                         onChapterChanged?(spine, pageInChapter, pageCount)
-                    }
+                    },
+                    onWordSelected: { hit, chapter in
+                        handleWordSelection(hit, chapter: chapter)
+                    },
+                    chapterHighlights: chapterHighlights,
+                    chapterHeadings: chapterHeadingEntries,
+                    onPageHeading: { pageHeading = $0 }
                 )
                 // No `.id(...)`: the host swaps its own page controller, so
                 // a style switch keeps every chapter's measured page count.
@@ -229,6 +279,185 @@ struct EPUBNativePagedReader: View {
         // rebuilds the stylesheet, and the rebuilt `JingyeEPUBPagedView` hands
         // the new colour to every page it mounts.
         .onChange(of: colorScheme) { _, _ in rebuildCSS() }
+        .selectionPopoverPresenter(
+            theme: settingsStore.effectiveTheme(for: colorScheme),
+            onDismiss: { selectionTokenCache.clear() }
+        )
+        .task { await loadHighlights() }
+        .onReceive(NotificationCenter.default.publisher(for: .readerHighlightRequested)) { note in
+            guard let event = selectionTokenCache.resolve(
+                token: note.userInfo?["selectionRequestToken"] as? UUID
+            ) else { return }
+            createHighlight(
+                from: event,
+                color: resolveHighlightColor(from: note),
+                note: nil
+            )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .readerAnnotationRequested)) { note in
+            guard let event = selectionTokenCache.resolve(
+                token: note.userInfo?["selectionRequestToken"] as? UUID
+            ) else { return }
+            pendingNoteEvent = event
+            noteText = ""
+            showNoteSheet = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .readerHighlightRemoved)) { note in
+            guard let idString = note.object as? String,
+                  let highlightId = UUID(uuidString: idString) else { return }
+            removeHighlight(highlightId)
+        }
+        .sheet(isPresented: $showNoteSheet) { noteInputSheet }
+    }
+
+    /// 落库的高亮 → 每章要画的列表。锚点是 `.epub(href, cfi, range)`：href 对上
+    /// spine 下标即可；没有 DOM 路径范围的（滚动引擎的 Readium 高亮）在分页页
+    /// 上画不了，跳过。
+    private var chapterHighlights: [Int: [JingyeEPUBHighlight]] {
+        var map: [Int: [JingyeEPUBHighlight]] = [:]
+        for record in highlightRecords {
+            guard case .epub(let href, _, let range)? = record.anchor,
+                  !range.startContainerPath.isEmpty,
+                  let chapter = spineItems.firstIndex(where: { $0.href == href })
+            else { continue }
+            map[chapter, default: []].append(
+                JingyeEPUBHighlight(
+                    id: record.highlightId.uuidString,
+                    range: range,
+                    color: record.color
+                )
+            )
+        }
+        return map
+    }
+
+    private func loadHighlights() async {
+        guard let container = modelContainer, let fingerprint else { return }
+        let persistence = PersistenceActor(modelContainer: container)
+        if let records = try? await persistence.fetchHighlights(
+            forBookWithKey: fingerprint.canonicalKey
+        ) {
+            highlightRecords = records
+        }
+    }
+
+    /// 卡片的高亮/笔记动作 → 落库；`highlightRecords` 一变，页面的高亮随之重画。
+    @MainActor
+    private func createHighlight(
+        from event: ReaderSelectionEvent,
+        color: String,
+        note: String?
+    ) {
+        guard let container = modelContainer, let fingerprint else { return }
+        guard case .epub(let href, _, _) = event.anchor else { return }
+        let locator = Locator(
+            bookFingerprint: fingerprint,
+            href: href,
+            progression: nil,
+            totalProgression: nil,
+            cfi: "",
+            page: nil,
+            charOffsetUTF16: nil,
+            charRangeStartUTF16: nil,
+            charRangeEndUTF16: nil,
+            textQuote: event.selectedText,
+            textContextBefore: nil,
+            textContextAfter: nil
+        )
+        let anchor = event.anchor
+        let selectedText = event.selectedText
+        let bookKey = fingerprint.canonicalKey
+        Task { @MainActor in
+            let persistence = PersistenceActor(modelContainer: container)
+            guard let saved = try? await persistence.addHighlight(
+                locator: locator,
+                anchor: anchor,
+                selectedText: selectedText,
+                color: color,
+                note: note,
+                toBookWithKey: bookKey
+            ) else { return }
+            highlightRecords.append(saved)
+        }
+    }
+
+    @MainActor
+    private func removeHighlight(_ highlightId: UUID) {
+        guard let container = modelContainer else { return }
+        highlightRecords.removeAll { $0.highlightId == highlightId }
+        Task { @MainActor in
+            let persistence = PersistenceActor(modelContainer: container)
+            try? await persistence.removeHighlight(highlightId: highlightId)
+        }
+    }
+
+    @ViewBuilder
+    private var noteInputSheet: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                if let event = pendingNoteEvent {
+                    Text(event.selectedText)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                }
+                TextEditor(text: $noteText)
+                    .frame(minHeight: 100)
+                    .padding(.horizontal)
+                Spacer()
+            }
+            .padding(.top)
+            .navigationTitle(Text(L10n.text("annotations.add.note")))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(L10n.text("backup.cancel")) {
+                        showNoteSheet = false
+                        pendingNoteEvent = nil
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L10n.text("booksource.save")) {
+                        guard let event = pendingNoteEvent else {
+                            showNoteSheet = false
+                            return
+                        }
+                        createHighlight(
+                            from: event,
+                            color: "yellow",
+                            note: noteText.isEmpty ? nil : noteText
+                        )
+                        showNoteSheet = false
+                        pendingNoteEvent = nil
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+
+    /// 长按选中的词 → 弹出同款小卡片（颜色 / 笔记 / 翻译 / 问 AI / 阅读）。
+    /// 锚点用 DOM 路径（与 EPUB 高亮同一套 XPath），经 token 缓存交给动作端；
+    /// `TextSelectionInfo` 的 UTF-16 偏移只是占位（卡片只显示文本）。
+    @MainActor
+    private func handleWordSelection(_ hit: JingyeEPUBWordSelection, chapter: Int) {
+        let href = spineItems.indices.contains(chapter) ? spineItems[chapter].href : ""
+        let anchor = AnnotationAnchor.epub(href: href, cfi: "", serializedRange: hit.range)
+        let event = ReaderSelectionEvent(
+            selectedText: hit.text,
+            anchor: anchor,
+            sourceRect: hit.rect
+        )
+        let token = selectionTokenCache.store(event)
+        let info = TextSelectionInfo(
+            selectedText: hit.text,
+            startUTF16: 0,
+            endUTF16: hit.text.utf16.count
+        )
+        SelectionPopoverRequest.post(selection: info, requestToken: token)
     }
 
     /// Chapter files and stylesheet, resolved once. The parser hands out its

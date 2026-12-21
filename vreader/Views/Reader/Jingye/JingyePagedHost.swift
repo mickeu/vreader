@@ -98,6 +98,41 @@ final class JingyePagedHost: UIViewController,
     private var preparedBacks: [Int: UIViewController] = [:]
     private var frontPreparationScheduled = false
 
+    // 卷曲四项协同（依据：A 栏〈卷曲状态机·补证51〉「见证表全解 / dismantleUIView
+    // 自定义 teardown 全序列」与〈卷曲状态机·补证5〉EPUBPageController 字段簇）：
+    // `curlSnapshot`（正页栅格）/ `frontPreview`（未就绪时的纸色替身）/
+    // `onSnapshotReady`（到达回调）三项挂在每页的快照状态上，第 4 项是
+    // `JingyeBackPageController` 的镜像背页（front / mirror）。
+    private var pageSnapshots: [Int: JingyePageSnapshot] = [:]
+    private let curlBackside = JingyeCurlBacksideCoordinator()
+    /// 当前卷曲在飞的背页；nil = 没有卷曲。
+    private var activeBackPage: JingyeBackPageController?
+    /// 一次会话令牌：dismantleUIView teardown 第 ⑨ 步会把 coordinator 的 UUID
+    /// 字段重写成新的随机 UUID（依据：A 栏 teardown 全序列 ⑨），teardown 照做。
+    private var curlSessionID = UUID()
+    /// 卷曲背页暗度。夜间值（nightCurlDimmingAlpha）由容器按主题传，日间 0。
+    /// 依据：JingyeBackPageController 注释里的 day/night 双值。
+    var curlDimming: CGFloat = 0
+
+    // 参考卷曲协调器的状态别名（依据：清单项 4/6，规格 §2.4 / A 栏
+    // 〈卷曲状态机〉字段 displayedPageID / pendingLogicalDirection /
+    // pendingGestureTarget / transitionID / isInteracting / isTapLocked）。
+    var displayedPageID: Int { displayed }
+    var pendingLogicalDirection: JingyeTurnDirection? {
+        guard let target = pendingCurlTarget else { return nil }
+        return target >= displayed ? .forward : .reverse
+    }
+    var pendingGestureTarget: Int? { pendingCurlTarget }
+    var isTurningPage: Bool { isTapLocked || transitioning }
+    var isInteracting: Bool { transitioning || userDragging || pending }
+    /// 旋转/改尺寸时保留的当前页画面（依据：规格 §2.3 / A 栏 rotationSnapshot）。
+    private(set) var rotationSnapshot: UIImage?
+    /// 就地翻页在飞（依据：清单项 4 / 字段 inPlaceTurnPending）。
+    private(set) var inPlaceTurnPending = false
+    /// 卷曲前页预备请求队列（依据：规格 §2.3 / 字段 queuedPreloads）。
+    private var queuedPreloads: [Int] = []
+    private var lastLayoutSize: CGSize = .zero
+
     var onPageChanged: ((Int) -> Void)?
     /// Detaches everything the pager owns. Called when the reader leaves: a
     /// live UIPageViewController plus its queued callbacks outlive the view it
@@ -110,6 +145,21 @@ final class JingyePagedHost: UIViewController,
         _ = bumpGeneration()
         pager.dataSource = nil
         pager.delegate = nil
+        // 卷曲 teardown：释放镜像背页 → 取消每页快照回调并失效 → 清空字典 →
+        // 重写会话 UUID。对应 A 栏〈卷曲状态机·补证51〉dismantleUIView 自定义
+        // teardown 的「清闭包 / 清回调 / 置空字典 / UUID() 重写 UUID 字段」。
+        curlBackside.release()
+        activeBackPage = nil
+        for state in pageSnapshots.values {
+            state.onSnapshotReady = nil
+            state.invalidate()
+        }
+        pageSnapshots.removeAll()
+        curlSessionID = UUID()
+        rotationSnapshot = nil
+        inPlaceTurnPending = false
+        queuedPreloads.removeAll()
+        lastLayoutSize = .zero
         if let pan = pagingTap { view.removeGestureRecognizer(pan) }
         if let press = longPress { view.removeGestureRecognizer(press) }
         pagingTap = nil
@@ -120,12 +170,16 @@ final class JingyePagedHost: UIViewController,
         onPageChanged = nil
         onBoundary = nil
         onSelectWord = nil
+        onLongPressPoint = nil
     }
 
     /// A word was long-pressed on a page. Same contract as the reference host:
     /// the word range inside the page, the page's character offset and its
     /// text. Only formats that can name a character offset supply it.
     var onSelectWord: ((_ word: NSRange, _ pageOffset: Int, _ pageText: String) -> Void)?
+    /// 长按了一个 WebKit 页面：它没法在 UICallback 里同步交出"这个词"，只能把
+    /// 落点（host 坐标系）交回宿主，由它异步问页面。纯文本页仍走 onSelectWord。
+    var onLongPressPoint: ((CGPoint) -> Void)?
     /// Fires when a turn is asked for past the last page (or before the first).
     /// The page list only knows this resource's pages, so a boundary is where
     /// the reader means "next chapter", not "nothing".
@@ -160,6 +214,29 @@ final class JingyePagedHost: UIViewController,
         view.addSubview(pager.view)
         pager.didMove(toParent: self)
         installGestures()
+    }
+
+    /// 旋转 / 改尺寸：先把当前页画面留成 `rotationSnapshot`，卷曲开始时背页可
+    /// 用它兜底，不等 WebView 重绘（依据：清单项 5 / 规格 §2.3 rotationSnapshot）。
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let size = view.bounds.size
+        guard size.width >= 1, size.height >= 1 else { return }
+        if lastLayoutSize != .zero, lastLayoutSize != size {
+            captureRotationSnapshot()
+        }
+        lastLayoutSize = size
+    }
+
+    private func captureRotationSnapshot() {
+        guard let visible = pager.viewControllers?.first else { return }
+        let bounds = visible.view.bounds
+        guard bounds.width >= 1, bounds.height >= 1 else { return }
+        let format = UIGraphicsImageRendererFormat.default()
+        format.opaque = true
+        rotationSnapshot = UIGraphicsImageRenderer(bounds: bounds, format: format).image { context in
+            visible.view.layer.render(in: context.cgContext)
+        }
     }
 
     // MARK: - Gestures
@@ -218,6 +295,12 @@ final class JingyePagedHost: UIViewController,
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, !transitioning, !pending else { return }
+        // WebKit 页面（EPUB/MD 之外的分页引擎）不能在 gesture 回调里同步取词：
+        // 宿主自己装了一整页的 WKWebView，落点交回它，由它异步问页面。
+        if let forward = onLongPressPoint {
+            forward(gesture.location(in: view))
+            return
+        }
         // Resolve the page through the containment chain: during a curl UIKit
         // can hand back a wrapper, and the touch belongs to whatever page is
         // actually on screen, not necessarily `viewControllers.first`'s own
@@ -248,6 +331,14 @@ final class JingyePagedHost: UIViewController,
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
+        // 新页表旧快照全部作废：索引已不对应同一页（依据：A 栏 teardown ⑩
+        // 清字典语义，列表替换同理）。
+        pageSnapshots.removeAll()
+        curlBackside.release()
+        activeBackPage = nil
+        rotationSnapshot = nil
+        inPlaceTurnPending = false
+        queuedPreloads.removeAll()
         // A fresh list invalidates anything queued against the old one; a
         // replay built from a stale page number must not survive the swap.
         let generation = bumpGeneration()
@@ -272,6 +363,9 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            // 落页后取一次栅格（依据：A 栏 curlSnapshot / frontPreview /
+            // onSnapshotReady 三项协同）。
+            self.captureSnapshot(for: clamped, controller: page)
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -302,6 +396,7 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            self.captureSnapshot(for: clamped, controller: page)
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -321,6 +416,12 @@ final class JingyePagedHost: UIViewController,
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
+        pageSnapshots.removeAll()
+        curlBackside.release()
+        activeBackPage = nil
+        rotationSnapshot = nil
+        inPlaceTurnPending = false
+        queuedPreloads.removeAll()
         // A new list invalidates anything queued against the old one; a replay
         // built from a stale page number must not survive the swap, and the
         // generation it captured is this very bump, so the guard alone would
@@ -339,6 +440,7 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            self.captureSnapshot(for: clamped, controller: page)
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -365,6 +467,7 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: .forward, animated: false)
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
+            self.captureSnapshot(for: clamped, controller: page)
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -413,6 +516,7 @@ final class JingyePagedHost: UIViewController,
                   let page = source.makePage(at: target) else { return }
             self.isTapLocked = true
             self.pending = true
+            self.inPlaceTurnPending = true
             self.pendingCurlTarget = target
             self.lastTurnID = self.nextTurnID
             self.nextTurnID += 1
@@ -422,6 +526,7 @@ final class JingyePagedHost: UIViewController,
             self.pager.setViewControllers([page], direction: nav, animated: false)
             self.pending = false
             self.commitTurn(index: target, direction: direction)
+            self.captureSnapshot(for: target, controller: page)
         }
     }
 
@@ -480,6 +585,7 @@ final class JingyePagedHost: UIViewController,
         displayed = index
         lastDirection = direction
         pendingCurlTarget = nil
+        inPlaceTurnPending = false
         turnRevision += 1
         onPageChanged?(index)
         scheduleFrontPreparation(around: index)
@@ -539,12 +645,17 @@ final class JingyePagedHost: UIViewController,
     /// Keeps both neighbours materialised so a swipe has real views to curl —
     /// the reference primes front/back pages before the gesture, not during it.
     private func scheduleFrontPreparation(around index: Int) {
-        guard source != nil, !frontPreparationScheduled else { return }
+        guard source != nil else { return }
+        if queuedPreloads.last != index { queuedPreloads.append(index) }
+        if queuedPreloads.count > 4 { queuedPreloads.removeFirst(queuedPreloads.count - 4) }
+        guard !frontPreparationScheduled else { return }
         frontPreparationScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.frontPreparationScheduled = false
-            self.prepareNeighbours(around: index)
+            guard let latest = self.queuedPreloads.last else { return }
+            self.queuedPreloads.removeAll()
+            self.prepareNeighbours(around: latest)
         }
     }
 
@@ -560,6 +671,83 @@ final class JingyePagedHost: UIViewController,
            let page = source.makePage(at: index + 1) {
             preparedBacks[index + 1] = page
         }
+    }
+
+    // MARK: - Curl snapshot and mirrored back page
+
+    /// 每页一份快照状态（`curlSnapshot` / `frontPreview` / `onSnapshotReady`）。
+    /// 依据：A 栏〈卷曲状态机·补证51〉见证表全解 +〈卷曲状态机·补证5〉
+    /// EPUBPageController 字段簇（idx 15 / 19 / 33）。
+    private func snapshotState(for index: Int) -> JingyePageSnapshot {
+        if let existing = pageSnapshots[index] { return existing }
+        let state = JingyePageSnapshot()
+        pageSnapshots[index] = state
+        return state
+    }
+
+    /// 取正页栅格：`curlSnapshot` 给镜像背页，`frontPreview` 是快照未到时的
+    /// 纸色替身，`onSnapshotReady` 在到达后把图补进正在卷的背页。
+    /// 依据：A 栏〈卷曲状态机·补证51〉2.2 见证表（makeUIView / dismantleUIView）
+    /// 与卷曲四项协同的接线。
+    private func captureSnapshot(for index: Int, controller: UIViewController) {
+        let view = controller.view
+        guard view.bounds.width >= 1, view.bounds.height >= 1 else { return }
+        let state = snapshotState(for: index)
+        guard !state.isCurlReady else { return }
+        let background = source?.pageBackground ?? .systemBackground
+        let session = curlSessionID
+        state.beginAppearance()
+        _ = state.makeFrontPreview(background: background, size: view.bounds.size)
+        state.onSnapshotReady = { [weak self] image in
+            guard let self, let image, self.curlSessionID == session else { return }
+            // 只把图交给仍对着同一张正页的背页；卷到别页不能串图。
+            guard let front = self.activeBackPage?.front,
+                  self.index(of: front) == index else { return }
+            self.curlBackside.attach(snapshot: image)
+        }
+        state.requestSnapshot(
+            of: view,
+            scale: view.window?.screen.scale ?? UIScreen.main.scale
+        )
+        state.endAppearance()
+    }
+
+    /// 卷曲开始：把当前正页做成镜像背页（`front` 弱引用 + `mirror` 翻转图）。
+    /// 依据：A 栏〈卷曲状态机·补证51〉「EPUBBackPageController: front / mirror」。
+    private func beginBackside(for front: UIViewController) {
+        curlBackside.release()
+        activeBackPage = nil
+        let index = index(of: front) ?? displayed
+        let state = snapshotState(for: index)
+        let view = front.view
+        if state.frontPreview == nil, view.bounds.width >= 1, view.bounds.height >= 1 {
+            _ = state.makeFrontPreview(
+                background: source?.pageBackground ?? .systemBackground,
+                size: view.bounds.size
+            )
+        }
+        activeBackPage = curlBackside.prepare(
+            front: front,
+            snapshot: state,
+            dimming: curlDimming
+        )
+        // 旋转后的首帧：用旋转前保留的画面先盖住背页（依据：清单项 5）。
+        if !state.isCurlReady, let rotationSnapshot {
+            activeBackPage?.apply(snapshot: rotationSnapshot)
+        }
+        // 手势开始时快照可能还没取过：先立纸色背页，图到了由 onSnapshotReady 补。
+        captureSnapshot(for: index, controller: front)
+    }
+
+    private func endBackside(cancelled: Bool) {
+        if cancelled {
+            curlBackside.cancelCustomBackside()
+        } else {
+            curlBackside.release()
+        }
+        activeBackPage = nil
+        inPlaceTurnPending = false
+        if cancelled { rotationSnapshot = nil; lastLayoutSize = view.bounds.size }
     }
 
     // MARK: - Data source
@@ -613,6 +801,11 @@ final class JingyePagedHost: UIViewController,
         willTransitionTo pendingViewControllers: [UIViewController]
     ) {
         userDragging = true
+        // 被卷起的那一页（当前正页）就是镜像背页的 front（依据：A 栏
+        //〈卷曲状态机·补证51〉「EPUBBackPageController: front / mirror」）。
+        if let front = pageViewController.viewControllers?.first {
+            beginBackside(for: front)
+        }
     }
 
     /// True while a finger-driven curl is in flight. UIKit also asks the data
@@ -664,11 +857,16 @@ final class JingyePagedHost: UIViewController,
         userDragging = false
         let visible = pageViewController.viewControllers?.first
         if completed, let index = visible.flatMap(index(of:)) {
+            endBackside(cancelled: false)
             commitTurn(index: index, direction: index >= displayed ? .forward : .reverse)
+            if let visible {
+                captureSnapshot(for: index, controller: visible)
+            }
             return
         }
         // Cancelled: the reader stays where they were, and the neighbour
         // caches are rebuilt around the page they are actually looking at.
+        endBackside(cancelled: true)
         pendingCurlTarget = nil
         scheduleFrontPreparation(around: displayed)
         // Nothing may touch the pager until UIKit has finished flushing —

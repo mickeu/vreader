@@ -11,12 +11,12 @@ struct TXTChapterIndexBuilderTests {
 
     // MARK: - Helpers
 
-    /// The first enabled rule (中文章节通用) for testing with CJK chapter patterns.
+    /// 第N章 / 第N回 / 第N节 (the reference reader's primary CJK rule).
     private var chineseChapterRule: TXTTocRule {
         TXTTocRuleEngine.defaultRules.first(where: { $0.id == 1 })!
     }
 
-    /// The English Chapter/Section/Part rule.
+    /// The reference reader's English `Chapter N` rule.
     private var englishChapterRule: TXTTocRule {
         TXTTocRuleEngine.defaultRules.first(where: { $0.id == 3 })!
     }

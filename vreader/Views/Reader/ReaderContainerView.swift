@@ -1105,7 +1105,8 @@ struct ReaderContainerView: View {
                 modelContainer: modelContext.container,
                 settingsStore: settingsStore,
                 ttsService: ttsService,
-                readerToken: readerToken
+                readerToken: readerToken,
+                tocEntries: tocEntries
             )
             .id(epubHostIdentity(fingerprint))
         case .epubReadium:

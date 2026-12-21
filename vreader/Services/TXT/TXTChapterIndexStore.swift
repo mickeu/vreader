@@ -31,7 +31,7 @@ enum TXTChapterIndexStore {
 
     /// Increment when `TXTTocRuleEngine.defaultRules` changes shape, or when the
     /// synthetic-chapter thresholds change.
-    static let currentRuleVersion = 2
+    static let currentRuleVersion = 3
 
     // MARK: - Public API
 

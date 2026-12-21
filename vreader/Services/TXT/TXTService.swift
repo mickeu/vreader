@@ -324,9 +324,9 @@ actor TXTService: TXTServiceProtocol {
         if let rule, let regex = try? NSRegularExpression(
             pattern: rule.rule, options: [.anchorsMatchLines]
         ) {
-            let matches = regex.matches(
+            let matches = TXTTocRuleEngine.chapterMatches(
                 in: fullText as String,
-                range: NSRange(location: 0, length: totalUTF16)
+                regex: regex
             )
             for match in matches {
                 guard match.range.location != NSNotFound else { continue }
@@ -885,7 +885,7 @@ actor TXTService: TXTServiceProtocol {
         // after it, or the heading's own anchors stop matching and the TOC
         // loses the chapter.
         let headingShape = try? NSRegularExpression(
-            pattern: #"^\s*(第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+\s*[章节回卷部篇集]|序章|楔子|尾声|后记|番外|Chapter\s+\w+)"#,
+            pattern: #"^\s*(?:第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+\s*[章回节卷部集]|[卷部集]\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+|Chapter\s+[0-9IVXLCDM]+|序章|楔子|序言|引子|前言|后记|後記|尾声|尾聲|终章|終章|大结局|番外|【\s*(?:第\s*)?[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+\s*[章回节卷部集])"#,
             options: [.caseInsensitive]
         )
 
@@ -897,8 +897,15 @@ actor TXTService: TXTServiceProtocol {
             return headingShape?.firstMatch(in: line, range: range) != nil
         }
 
+        // The reference app's own "finished sentence" class, byte for byte
+        // from its print-boundary join regex:
+        //   [。，.！？!?；;：:、」』”’）)〕】》〉…—]$
+        // A line ending in any of these is a finished sentence; anything
+        // else (，、：； included) ran on into the next line.
         let terminal: Set<Character> = [
-            "。", "！", "？", "!", "?", "…", ".", "”", "」", "』", "）", ")"
+            "。", "，", ".", "！", "？", "!", "?", "；", ";", "：", ":",
+            "、", "」", "』", "”", "’", "）", ")", "〕", "】", "》", "〉",
+            "…", "—"
         ]
 
         func quoteBalance(_ s: String) -> Int {

@@ -98,6 +98,18 @@ extension TXTReaderContainerView {
               lastBandSize.height > 1,
               !attributedText.string.isEmpty
         else { return }
+        // Arm the chapter landing right here, in the same runloop turn the new
+        // text is published. The surface seats a freshly cut chapter from its
+        // text alone; with no jump armed it reused the previous chapter's
+        // page number (clamped into the new chapter), showed that page for a
+        // frame, and then snapped to the landing — the shrink-and-bounce on
+        // every chapter turn. Arming earlier (before the rebuild) would send
+        // the jump to the OLD chapter still on screen; arming later (after
+        // the debounce) is the bounce itself.
+        if let landing = pendingPagedLanding,
+           landing.targetChapterIndex == viewModel.currentChapterIdx {
+            armPagedLandingJump(target: landing.targetChapterIndex, edge: landing.edge)
+        }
         schedulePagedRepagination(attributedText: attributedText, viewportSize: lastBandSize)
     }
 
@@ -240,7 +252,11 @@ extension TXTReaderContainerView {
             // The latest-request token prevents stale geometry/text work from
             // running. Re-check the active layout too: a queued paged request
             // may outlive a Paged → Scroll switch or this view's teardown.
+            // And a request queued by the PREVIOUS chapter must not run once
+            // the chapter moved on: it would paginate this chapter with the
+            // old chapter's text and consume the new chapter's landing.
             guard isPagedChapterMode,
+                  viewModel.currentChapterIdx == request.chapterIndex,
                   uiState.takeScheduledPagination(request) else { return }
             repaginatePagedChapter(attributedText: attributedText, viewportSize: viewportSize)
         }
@@ -365,8 +381,25 @@ extension TXTReaderContainerView {
     ) {
         guard viewModel.currentChapterIdx != target else { return }
         pendingPagedLanding = nil
+        // The armed landing offset belongs to the chapter that never loaded;
+        // left behind it would jump the old chapter to a foreign position.
+        viewModel.pendingPagedJumpOffset = nil
         uiState.visiblePageCount = pages ?? uiState.visiblePageCount
         uiState.pagedCurrentPage = page ?? uiState.pagedCurrentPage
+    }
+
+    /// Hands the paged surface the edge it must land on, in the NEW chapter's
+    /// local UTF-16 coordinates, before that chapter's text arrives.
+    private func armPagedLandingJump(target: Int, edge: TXTPagedLanding.Edge) {
+        let length: Int
+        if let chapters = viewModel.chapterIndex?.chapters,
+           chapters.indices.contains(target), chapters[target].textLengthUTF16 > 0 {
+            length = chapters[target].textLengthUTF16
+        } else {
+            length = 0
+        }
+        viewModel.pendingPagedJumpOffset = edge == .firstPage ? 0 : max(length - 1, 0)
+        viewModel.pendingPagedJumpToken &+= 1
     }
 
     /// The chapter forward/back buttons. In paged layout a new chapter opens
@@ -380,9 +413,10 @@ extension TXTReaderContainerView {
         }
         let target = viewModel.currentChapterIdx + delta
         guard target >= 0, target < (viewModel.chapterIndex?.chapters.count ?? 0) else { return }
+        let edge: TXTPagedLanding.Edge = delta > 0 ? .firstPage : .lastPage
         pendingPagedLanding = TXTPagedLanding(
             targetChapterIndex: target,
-            edge: delta > 0 ? .firstPage : .lastPage
+            edge: edge
         )
         uiState.visiblePageCount = 0
         if delta > 0 { await viewModel.nextChapter() } else { await viewModel.previousChapter() }

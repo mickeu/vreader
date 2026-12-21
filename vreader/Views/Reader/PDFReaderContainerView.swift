@@ -51,8 +51,9 @@ struct PDFReaderContainerView: View {
     @Environment(ReaderChromeState.self) var chrome
     /// Pending PDF text selection event for highlight action menu.
     @State var pendingSelectionEvent: ReaderSelectionEvent?
-    /// Whether the highlight action sheet is visible.
-    @State private var showHighlightSheet = false
+    /// 长按选字的 token 缓存：卡片只带文本，真实事件（含 PDF 锚点）在这里等动作
+    /// 把 token 带回来（与 EPUB 同一套 `EPUBSelectionTokenCache` 形状）。
+    @State private var selectionTokenCache = EPUBSelectionTokenCache()
     /// Saved highlights to restore as visible annotations when the document loads.
     @State var savedHighlightRecords: [HighlightRecord]?
     /// Pending highlight to create as a visible annotation after persist.
@@ -309,7 +310,36 @@ struct PDFReaderContainerView: View {
         .onReceive(NotificationCenter.default.publisher(for: .readerTextSelected)) { notification in
             guard let event = notification.object as? ReaderSelectionEvent else { return }
             pendingSelectionEvent = event
-            showHighlightSheet = true
+            // 选字 → 同款小卡片（颜色 / 笔记 / 翻译 / 问 AI / 阅读），不用系统
+            // confirmationDialog。锚点在 token 缓存里，动作靠 token 取回。
+            let token = selectionTokenCache.store(event)
+            let info = TextSelectionInfo(
+                selectedText: event.selectedText,
+                startUTF16: 0,
+                endUTF16: event.selectedText.utf16.count
+            )
+            SelectionPopoverRequest.post(selection: info, requestToken: token)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .readerHighlightRequested)) { note in
+            guard let event = selectionTokenCache.resolve(
+                token: note.userInfo?["selectionRequestToken"] as? UUID
+            ) else { return }
+            pendingSelectionEvent = event
+            if let container = modelContainer {
+                handleHighlightAction(
+                    event: event,
+                    container: container,
+                    color: resolveHighlightColor(from: note)
+                )
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .readerAnnotationRequested)) { note in
+            guard let event = selectionTokenCache.resolve(
+                token: note.userInfo?["selectionRequestToken"] as? UUID
+            ) else { return }
+            pendingSelectionEvent = event
+            noteText = ""
+            showNoteSheet = true
         }
         // Bug #88: re-render highlights after annotation import
         .onReceive(NotificationCenter.default.publisher(for: .readerHighlightsDidImport)) { _ in
@@ -329,27 +359,10 @@ struct PDFReaderContainerView: View {
             }
             savedHighlightRecords?.removeAll { $0.highlightId == highlightId }
         }
-        .confirmationDialog(L10n.text("ui.text.selection"),
-            isPresented: $showHighlightSheet,
-            titleVisibility: .visible
-        ) {
-            Button(L10n.text("reader.highlight")) {
-                guard let event = pendingSelectionEvent,
-                      let container = modelContainer else { return }
-                handleHighlightAction(event: event, container: container)
-            }
-            Button(L10n.text("annotations.add.note")) {
-                noteText = ""
-                showNoteSheet = true
-            }
-            Button(L10n.text("reader.copy")) {
-                guard let event = pendingSelectionEvent else { return }
-                UIPasteboard.general.string = event.selectedText
-            }
-            Button(L10n.text("backup.cancel"), role: .cancel) {
-                pendingSelectionEvent = nil
-            }
-        }
+        .selectionPopoverPresenter(
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
+            onDismiss: { selectionTokenCache.clear() }
+        )
         .sheet(isPresented: $showNoteSheet) {
             pdfNoteInputSheet
         }

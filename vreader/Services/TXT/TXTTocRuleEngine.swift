@@ -130,8 +130,13 @@ enum TXTTocRuleEngine {
         return entries
     }
 
-    /// Removes lines that quote a chapter in body text, e.g. “第3章的内容”.
-    private static func chapterMatches(
+    /// Lines the rule matched that really are chapter headings. The
+    /// reference pairs every accept pattern with two rejection patterns
+    /// (`0x1009bb270` body references, `0x1009bb2e0` dates/quantities); both
+    /// run on the matched line, so a body sentence that opens with a chapter
+    /// shape is never split into a chapter. The reader's chapter index and
+    /// the TOC both filter through here, so their offsets agree.
+    static func chapterMatches(
         in text: String,
         regex: NSRegularExpression
     ) -> [NSTextCheckingResult] {
@@ -139,18 +144,28 @@ enum TXTTocRuleEngine {
         return regex.matches(in: text, range: range).filter { match in
             let lineRange = (text as NSString).lineRange(for: match.range)
             let line = (text as NSString).substring(with: lineRange)
-            return bodyReferenceRegex.firstMatch(
-                in: line,
-                range: NSRange(line.startIndex..., in: line)
-            ) == nil
+            let lineRangeNS = NSRange(line.startIndex..., in: line)
+            if bodyReferenceRegex.firstMatch(in: line, range: lineRangeNS) != nil {
+                return false
+            }
+            return quantityLineRegex.firstMatch(in: line, range: lineRangeNS) == nil
         }
     }
 
-    /// Body-text references are not chapter titles.
+    /// Body-text references are not chapter titles — the reference app's
+    /// own rejection pattern (`0x1009bb270`): 第3章的内容 / 第一章里 /
+    /// 第十节中 / 第三章说…
     private static let bodyReferenceRegex: NSRegularExpression = {
-        // Rule B: 第3章的内容 / 第一章里 / 第十节中 / 第两回课
         try! NSRegularExpression(
-            pattern: #"^第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+\s*[章回节](?:的|里|中|课)"#
+            pattern: #"^第\s*[0-9０-９零〇一二三四五六七八九十百千万两]+\s*[章回节](?:的|里|中|课)"#
+        )
+    }()
+
+    /// Lines that open like a quantity or a date, not a title — the
+    /// reference's `0x1009bb2e0`: 3年后…, 1998年…, 5个人…, 12点…
+    private static let quantityLineRegex: NSRegularExpression = {
+        try! NSRegularExpression(
+            pattern: #"^[0-9０-９]+(?:年|月|日|个人|名|位|岁|点|分钟|秒|元|米|斤|次|遍|天)(?:\p{Han}|[0-9０-９]|$)"#
         )
     }()
 }
@@ -159,223 +174,137 @@ enum TXTTocRuleEngine {
 
 private extension TXTTocRuleEngine {
 
-    /// Builds the 25 default rules ported from Legado's txtTocRule.json.
-    /// Rules are ordered by serialNumber. 14 are enabled by default (bug #83: broadened).
+    /// The reference reader's own chapter patterns, byte for byte from its
+    /// `__cstring` (`TXTChapterRecognizer.Rule` table, built at
+    /// `0x10022dfe4`). The character class it interpolates everywhere is
+    /// `[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+`.
+    ///
+    /// Every pattern is `^`-anchored (matched with `.anchorsMatchLines`) and
+    /// applied to one line; the body-reference and quantity-line rejections
+    /// above run on the same line after a match, the way the reference
+    /// pairs its accept patterns with those two reject patterns.
     // swiftlint:disable:next function_body_length
     static func buildDefaultRules() -> [TXTTocRule] {
         [
-            // --- Enabled by default (8 rules) ---
-
             TXTTocRule(
                 id: 1,
                 enabled: true,
-                name: "中文章节（通用）",
-                // Two shapes after the chapter marker:
-                //   - whitespace then a title of up to 30 characters, or
-                //   - the title glued straight on ("第1章黎苍"), capped at 16
-                //     characters and rejected if it carries dialogue quotes or
-                //     sentence punctuation — that is how a body paragraph
-                //     which opens by repeating the chapter name looks
-                //     ("第268章击穿外太空的金刚镯"轰……""). On /tmp/book8.txt
-                //     this yields exactly the 309 real chapters.
-                rule: #"^[ 　\t]{0,4}(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|第\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+?\s{0,4}(?:章|节(?!课)|卷|集(?![合和])|部(?![分赛游])|篇(?!张)))(?:[ 　\t]*[：:、.．][ 　\t]*[^\n]{0,30}|[ 　\t]+[^\n]{0,30}|(?!.*[\"“”「」『』…，。！？、；：,.;:])[^\s]{0,16})[ \t]*$"#,
+                name: "第N章 / Chapter N（总筛选形）",
+                // 0x1009bb8a0
+                rule: #"^(?:第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+\s*[章回节]|Chapter\s+[0-9IVXLCDM]+(?:\s|[:：.．]|$))"#,
                 example: "第一章 标题",
                 serialNumber: 1
             ),
             TXTTocRule(
                 id: 2,
                 enabled: true,
-                name: "中文数字章节",
-                rule: #"^[ 　\t]{0,4}[第（\(]?\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+?\s{0,4}[章节卷集部篇回话]\s?.{0,30}$"#,
-                example: "第123章 标题",
+                name: "第N卷 / 卷N / 部 / 集",
+                // 0x1009bb170
+                rule: #"^(?:第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+\s*[卷部集]|[卷部集]\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+)(?:\s+.+|[:：].*|$)"#,
+                example: "卷一 开源盛世",
                 serialNumber: 2
             ),
             TXTTocRule(
                 id: 3,
                 enabled: true,
-                name: "英文Chapter/Section/Part",
-                rule: #"^[ 　\t]{0,4}(?:[Cc]hapter|[Ss]ection|[Pp]art|[Ee]pisode)\s{0,4}[0-9０-９IVXLCDM]{1,16}(?:\s|[:：.．]|$).{0,30}$"#,
+                name: "Chapter N",
+                // 0x1009bb490
+                rule: #"^Chapter\s+([0-9０-９IVXLCDM]+)(?:\s|[:：.．]|$).*$"#,
                 example: "Chapter 1 Title",
                 serialNumber: 3
             ),
             TXTTocRule(
                 id: 4,
                 enabled: true,
-                name: "数字+标点标题",
-                rule: #"^[ 　\t]{0,4}\d{1,5}[：:,.， 、_—\-].{1,30}$"#,
-                example: "1、这个标题",
+                name: "数字编号标题（1. 标题）",
+                // 0x1009bb5c0
+                rule: #"^[,，]?([0-9０-９]{1,5})(?:[.．、,，:：]\s*.*|\s+\S.*|(?=\p{Han}).+|\s*)$"#,
+                example: "1. 标题",
                 serialNumber: 4
             ),
             TXTTocRule(
                 id: 5,
                 enabled: true,
-                name: "特殊符号·章节",
-                rule: #"^[ 　\t]{0,4}[【\[☆★●◆◇○◎□■△▲※卐].{1,30}$"#,
-                example: "【第一章 标题】",
+                name: "中文数字编号标题（一、标题）",
+                // 0x1009bb620
+                rule: #"^[,，]?([0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+)[.．、,，:：\s]+\S.*$"#,
+                example: "一、标题",
                 serialNumber: 5
             ),
             TXTTocRule(
                 id: 6,
                 enabled: true,
-                name: "正文+标题",
-                rule: #"^[ 　\t]{0,4}正文\s.{0,20}$"#,
-                example: "正文 第一章",
+                name: "独立编号行",
+                // 0x1009bb6b0
+                rule: #"^[,，]?([0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+)$"#,
+                example: "12",
                 serialNumber: 6
             ),
             TXTTocRule(
                 id: 7,
                 enabled: true,
-                name: "中文卷/篇/部/集",
-                rule: #"^[ 　\t]{0,4}(?:第\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+\s{0,4}[卷部集]|[卷部集]\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+)(?:\s+.+|[:：].*|$)"#,
-                example: "卷五 开源盛世",
+                name: "星号标题",
+                // 0x1009bb720
+                rule: #"^[☆★]\s*[、.．:：]\s*\S.*$"#,
+                example: "☆、第一个故事",
                 serialNumber: 7
             ),
             TXTTocRule(
                 id: 8,
                 enabled: true,
-                name: "星号标题",
-                rule: #"^[ 　\t]{0,4}[☆★].{1,30}$"#,
-                example: "☆、第一个故事",
+                name: "序章 / 番外 / 尾声",
+                // 0x1009bb750
+                rule: #"^(?:番外|序章|楔子|序言|引子|前言|后记|後記|尾声|尾聲|终章|終章|大结局|序)(?:[0-9０-９一二三四五六七八九十\s:：、.．（(【].*)?$"#,
+                example: "番外 一",
                 serialNumber: 8
             ),
-
-            // --- Disabled by default (but commonly needed — enabled for bug #83) ---
-
             TXTTocRule(
                 id: 9,
                 enabled: true,
-                name: "Volume + Number",
-                rule: #"^[ 　\t]{0,4}[Vv]ol(?:ume)?\s{0,4}\d{1,4}.{0,30}$"#,
-                example: "Volume 1 Title",
+                name: "数字 + 竖线标题",
+                // 0x1009bb540
+                rule: #"^([0-9０-９]{1,5})\s*[|｜]\s*\S.*$"#,
+                example: "1|标题",
                 serialNumber: 9
             ),
             TXTTocRule(
                 id: 10,
                 enabled: true,
-                name: "Book + Number",
-                rule: #"^[ 　\t]{0,4}[Bb]ook\s{0,4}\d{1,4}.{0,30}$"#,
-                example: "Book 1 Title",
+                name: "数字区间标题",
+                // 0x1009bb570
+                rule: #"^[,，]?([0-9０-９]{1,5})(?:[-－—~～至][0-9０-９]{1,5})+(?:\s*.*)?$"#,
+                example: "1-5 章",
                 serialNumber: 10
             ),
             TXTTocRule(
                 id: 11,
-                enabled: false,
-                name: "Act + Number",
-                rule: #"^[ 　\t]{0,4}[Aa]ct\s{0,4}\d{1,4}.{0,30}$"#,
-                example: "Act 1 Title",
+                enabled: true,
+                name: "前缀 - 第N章",
+                // 0x1009bb360
+                rule: #"^.{1,60}[-－—]第\s*([0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+)\s*[章回节].*$"#,
+                example: "某小说-第3章 标题",
                 serialNumber: 11
             ),
             TXTTocRule(
                 id: 12,
-                enabled: false,
-                name: "Scene + Number",
-                rule: #"^[ 　\t]{0,4}[Ss]cene\s{0,4}\d{1,4}.{0,30}$"#,
-                example: "Scene 1 Title",
+                enabled: true,
+                name: "方括号卷部章",
+                // 0x1009bb4f0 + 数字类 + 0x1009bb4d0 + 数字类 + 0x1009bb510：
+                // the reference interpolates the same class into
+                // `^[【\[（(]\s*(?:第)?(N)\s*[卷部集] | [卷部集]\s*(N) ... \s*[】\]）)].*$`
+                rule: #"^[【\[（(]\s*(?:第)?(?:[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+\s*[卷部集]|[卷部集]\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+)\s*(?:章|回|节)?\s*[】\]）)].*$"#,
+                example: "【第一章 标题】",
                 serialNumber: 12
             ),
             TXTTocRule(
                 id: 13,
                 enabled: true,
-                name: "数字序号（圆括号）",
-                rule: #"^[ 　\t]{0,4}[\(（]\d{1,5}[\)）].{1,30}$"#,
-                example: "(1) 标题",
+                name: "无「第」的数字章（123章 标题）",
+                // Entry 0 of the reference table (kind 0): `^[,，]?` +
+                // `\s*(` + 数字类 + `)\s*(?:个)?\s*(?:章|回|节|小节)(.*)$`
+                rule: #"^[,，]?\s*([0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+)\s*(?:个)?\s*(?:章|回|节|小节)(.*)$"#,
+                example: "123章 标题",
                 serialNumber: 13
-            ),
-            TXTTocRule(
-                id: 14,
-                enabled: true,
-                name: "数字序号（点号）",
-                rule: #"^[ 　\t]{0,4}\d{1,5}\..{1,30}$"#,
-                example: "1.标题",
-                serialNumber: 14
-            ),
-            TXTTocRule(
-                id: 15,
-                enabled: false,
-                name: "罗马数字章节",
-                rule: #"^[ 　\t]{0,4}(?:I{1,3}|IV|VI{0,3}|IX|XI{0,3}|XIV|XVI{0,3}|XIX|XXI{0,3})[.、：:\s].{0,30}$"#,
-                example: "III. 标题",
-                serialNumber: 15
-            ),
-            TXTTocRule(
-                id: 16,
-                enabled: false,
-                name: "天干地支",
-                rule: #"^[ 　\t]{0,4}[甲乙丙丁戊己庚辛壬癸][.、：:\s].{0,30}$"#,
-                example: "甲、标题",
-                serialNumber: 16
-            ),
-            TXTTocRule(
-                id: 17,
-                enabled: false,
-                name: "全角数字章节",
-                rule: #"^[ 　\t]{0,4}[０-９]{1,5}[.、：:\s].{0,30}$"#,
-                example: "０１、标题",
-                serialNumber: 17
-            ),
-            TXTTocRule(
-                id: 18,
-                enabled: false,
-                name: "圆圈数字",
-                rule: #"^[ 　\t]{0,4}[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳].{0,30}$"#,
-                example: "① 标题",
-                serialNumber: 18
-            ),
-            TXTTocRule(
-                id: 19,
-                enabled: false,
-                name: "括号+中文数字",
-                rule: #"^[ 　\t]{0,4}[（\(][零一二三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+[）\)].{0,30}$"#,
-                example: "(一) 标题",
-                serialNumber: 19
-            ),
-            TXTTocRule(
-                id: 20,
-                enabled: true,
-                name: "Prologue/Epilogue/Interlude",
-                rule: #"^[ 　\t]{0,4}(?:[Pp]rologue|[Ee]pilogue|[Ii]nterlude|[Pp]reface|[Ff]oreword|[Aa]fterword|[Ii]ntroduction|[Cc]onclusion).{0,30}$"#,
-                example: "Prologue",
-                serialNumber: 20
-            ),
-            TXTTocRule(
-                id: 21,
-                enabled: false,
-                name: "中文括号标题",
-                rule: #"^[ 　\t]{0,4}〔.{1,20}〕\s{0,4}$"#,
-                example: "〔一〕",
-                serialNumber: 21
-            ),
-            TXTTocRule(
-                id: 22,
-                enabled: false,
-                name: "日文章节",
-                rule: #"^[ 　\t]{0,4}第[\d〇零一二三四五六七八九十百千万]+?(?:章|節|巻|話|編).{0,30}$"#,
-                example: "第一章 始まり",
-                serialNumber: 22
-            ),
-            TXTTocRule(
-                id: 23,
-                enabled: true,
-                name: "中文回/话",
-                rule: #"^[ 　\t]{0,4}第\s{0,4}[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDM]+?\s{0,4}[回话].{0,30}$"#,
-                example: "第一回 标题",
-                serialNumber: 23
-            ),
-            TXTTocRule(
-                id: 24,
-                enabled: false,
-                name: "短线分隔章节",
-                rule: #"^[ 　\t]{0,4}[—\-]{3,}.{0,30}$"#,
-                example: "--- 章节标题",
-                serialNumber: 24
-            ),
-            TXTTocRule(
-                id: 25,
-                enabled: false,
-                name: "等号分隔章节",
-                rule: #"^[ 　\t]{0,4}[=]{3,}.{0,30}$"#,
-                example: "=== 章节标题",
-                serialNumber: 25
             ),
         ]
     }

@@ -37,10 +37,10 @@ struct FoliateReaderContainerView: View {
 
     @State private var showError = false
     /// Controls whether the bottom overlay is visible (mirrors chrome toggle).
-    /// Pending text selection event for the highlight action dialog.
+    /// Pending text selection event for the selection card actions.
     @State var pendingSelectionEvent: FoliateSelectionEvent?
-    /// Whether the highlight action sheet is visible.
-    @State var showHighlightSheet = false
+    /// 长按选字的 token：卡片只带文本，CFI 事件靠这个 token 在动作回调里取回。
+    @State var selectionToken: UUID?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ReaderChromeState.self) private var chrome
     /// Optimistic scrub position. The renderer confirms the landing position
@@ -140,25 +140,29 @@ struct FoliateReaderContainerView: View {
                 break
             }
         }
-        .confirmationDialog(L10n.text("ui.text.selection"),
-            isPresented: $showHighlightSheet,
-            titleVisibility: .visible
-        ) {
-            Button(L10n.text("reader.highlight")) {
-                guard let event = pendingSelectionEvent else { return }
-                // Create highlight using CFI anchor
-                let js = FoliateHighlightRenderer.addAnnotationJS(cfi: event.cfi, color: "yellow")
-                // TODO: persist highlight to SwiftData + inject JS via bridge
+        .selectionPopoverPresenter(
+            theme: settingsStore?.effectiveTheme(for: colorScheme) ?? ReaderPalette.default,
+            onDismiss: {
+                selectionToken = nil
                 pendingSelectionEvent = nil
             }
-            Button(L10n.text("reader.copy")) {
-                guard let event = pendingSelectionEvent else { return }
-                UIPasteboard.general.string = event.text
-                pendingSelectionEvent = nil
-            }
-            Button(L10n.text("backup.cancel"), role: .cancel) {
-                pendingSelectionEvent = nil
-            }
+        )
+        .onReceive(NotificationCenter.default.publisher(for: .readerHighlightRequested)) { note in
+            guard let event = pendingSelectionEvent,
+                  let token = note.userInfo?["selectionRequestToken"] as? UUID,
+                  token == selectionToken else { return }
+            selectionToken = nil
+            // CFI 锚点的高亮创建沿用原有实现（与旧弹窗按钮同一路径）。
+            _ = FoliateHighlightRenderer.addAnnotationJS(
+                cfi: event.cfi,
+                color: resolveHighlightColor(from: note)
+            )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .readerAnnotationRequested)) { note in
+            guard let token = note.userInfo?["selectionRequestToken"] as? UUID,
+                  token == selectionToken else { return }
+            selectionToken = nil
+            pendingSelectionEvent = nil
         }
         .accessibilityIdentifier("foliateReaderContainer")
     }
