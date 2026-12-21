@@ -283,8 +283,16 @@ extension TXTReaderContainerView {
         // from" (first layout, or it was just emptied). That is NOT the start
         // of the book, so it must not be coerced to 0 — doing so would send a
         // reader who was mid-chapter back to the first page on a font change.
+        // 首次分页（needsFreshNavigator）时，`initialRestoreOffset` 是
+        // openAndWireOnAppear 在章节索引还没建好时抓的——那是文档全局偏移，
+        // 而分页 surface 吃的是章内局部偏移。章节一旦 adopt，权威值是
+        // viewModel.currentChapterLocalUTF16；拿全局值当局部值会让重开落在
+        // 章末/错页（用户看到「进度没保存」）。
+        let restoredOffset: Int? = viewModel.isChapterMode
+            ? viewModel.currentChapterLocalUTF16
+            : initialRestoreOffset
         let anchorOffset: Int? = needsFreshNavigator
-            ? initialRestoreOffset
+            ? restoredOffset
             : nav.charRange(page: nav.currentPage)?.location
         nav.paginateAttributed(attributedText: attributedText, viewportSize: viewportSize)
 

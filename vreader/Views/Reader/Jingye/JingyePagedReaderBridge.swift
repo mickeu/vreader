@@ -134,7 +134,9 @@ final class JingyePagedReaderController: UIViewController {
             guard let self else { return }
             self.confirmLandedJump(at: page)
             self.onPageChanged?(page)
-            guard self.pendingJumpToken == nil else { return }
+            // 不再用 pendingJumpToken 拦截 offset 上报：一旦某个 jump 令牌
+            // 没被清掉，之后所有翻页的进度都不会保存。上报本身只更新位置，
+            // 不会清掉待落地 jump。
             if let offset = self.currentDocumentOffset() {
                 self.onOffsetChanged?(offset)
             }
@@ -586,7 +588,7 @@ final class JingyePagedReaderController: UIViewController {
         // the page the reader was on before the tap. Same two reports the
         // curl host makes when it seats.
         onPageChanged?(clamped)
-        if pendingJumpToken == nil, let offset = currentDocumentOffset() {
+        if let offset = currentDocumentOffset() {
             onOffsetChanged?(offset)
         }
         DispatchQueue.main.async { [weak self] in
