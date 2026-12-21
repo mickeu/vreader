@@ -523,9 +523,9 @@ final class JingyeEPUBPageView: UIView {
         let page = pageIndex
         let themeCSS = css
         layoutTask?.cancel()
-        let previous = layoutTask
+        // 不等待旧链：旧链的 JS 循环按 generation 门立即退栈，等待旧链只会
+        // 让翻页后的新页在 alpha=0 下被旧链拖住（日志里每页停顿/超时）。
         let task = Task { @MainActor [weak self] in
-            await previous?.value
             guard let self, !Task.isCancelled, !self.stopped,
                   self.layoutToken == token else { return }
             // 注意：0x1009b5630 脚本自己声明 `const pageWidth`，参数里再给
@@ -551,6 +551,14 @@ final class JingyeEPUBPageView: UIView {
                 // 本 App 主题表 + 首段标记；排在分页表之前，不改参考 CSS 内容。
                 try await self.runScriptVoid(Self.themeScript, arguments: arguments)
                 guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
+                // 分栏与样式已就位：立刻滚到本页列并显示文字，不等 rAF/计页/
+                // 对齐链（隐藏页的定时器会被 WebKit 节流到秒级，等完整链就是
+                // 每翻一页先空白一段的原因）。
+                self.web.evaluateJavaScript(
+                    "scrollTo(\(page) * (window.jingyeEPUBPageWidth || innerWidth), 0);",
+                    completionHandler: nil
+                )
+                self.revealWeb()
                 // 项 13 / 规格 A3：0x1009af7c0 双 rAF。
                 try await self.runScriptVoid(Self.doubleFrameScript, arguments: [:])
                 guard !Task.isCancelled, !self.stopped, self.layoutToken == token else { return }
@@ -748,6 +756,7 @@ final class JingyeEPUBPageView: UIView {
     /// html overflow:hidden、pageTop 32 / pageBottom 12 缺省）。
     private static let paginationCSSScript = #"""
     if (typeof window.jingyeViewportAlignment === 'number' && window.jingyeViewportAlignment > generation) throw new Error('superseded');
+    window.jingyeViewportAlignment = generation;
     // Adding an EPUB viewport meta tag and attaching a preloaded WebView can update
     // WebKit's viewport asynchronously. Never paginate the temporary 980px viewport.
     if (typeof viewportWidth === 'number' && typeof viewportHeight === 'number') {
@@ -856,6 +865,7 @@ final class JingyeEPUBPageView: UIView {
     if (typeof window.jingyeViewportAlignment === 'number' && window.jingyeViewportAlignment > generation) throw new Error('superseded');
 
     await new Promise(resolve => setTimeout(resolve, 30));
+    if (window.jingyeViewportAlignment !== generation) throw new Error('superseded');
     // Margins, forced breaks and empty blocks can create trailing columns without ink.
     // Count the last visible text/media fragment, rather than those layout-only columns.
     let contentRight = 0;

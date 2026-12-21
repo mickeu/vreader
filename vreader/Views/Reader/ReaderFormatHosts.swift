@@ -244,6 +244,8 @@ struct EPUBReaderHost: View {
                                 page: pageInChapter,
                                 pageCount: pageCount
                             )
+                            // 翻页即落盘，实时保持阅读进度（不等 2s 去抖/离开回调）。
+                            Task { await viewModel.persistPositionNow() }
                         },
                         fingerprintKey: fingerprint.canonicalKey,
                         tocEntries: tocEntries

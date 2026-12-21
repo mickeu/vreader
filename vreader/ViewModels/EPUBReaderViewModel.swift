@@ -209,7 +209,8 @@ final class EPUBReaderViewModel {
             EPUBPosition(
                 href: item.href,
                 progression: intra,
-                totalProgression: estimateTotalProgression(spineIndex: spineIndex),
+                // 全书进度带上章内页进度，翻页时实时变化而不是只在换章时跳。
+                totalProgression: estimateTotalProgression(spineIndex: spineIndex, within: intra),
                 cfi: nil
             )
         )
@@ -261,9 +262,10 @@ final class EPUBReaderViewModel {
 
     // MARK: - Private: Navigation Helpers
 
-    private func estimateTotalProgression(spineIndex: Int) -> Double {
-        guard let metadata, metadata.spineCount > 1 else { return 0 }
-        return Double(spineIndex) / Double(metadata.spineCount - 1)
+    private func estimateTotalProgression(spineIndex: Int, within: Double = 0) -> Double {
+        guard let metadata, metadata.spineCount > 0 else { return 0 }
+        let clampedWithin = min(max(within, 0), 1)
+        return (Double(spineIndex) + clampedWithin) / Double(metadata.spineCount)
     }
 
     // MARK: - Private: Error Description

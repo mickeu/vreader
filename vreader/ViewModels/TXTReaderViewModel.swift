@@ -1403,6 +1403,12 @@ final class TXTReaderViewModel {
         isLoading = false
     }
 
+    /// 立即写一次当前位置（翻页/自动翻页用），不等 2s 去抖。
+    func persistPositionNow() async {
+        guard textContent != nil, isOpenComplete else { return }
+        await positionService.saveNow(locator: makeLocator())
+    }
+
     /// Called when the app moves to background while reader is open.
     /// Awaits the position save to guarantee it completes before iOS suspends.
     func onBackground() async {
