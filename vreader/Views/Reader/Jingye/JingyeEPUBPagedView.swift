@@ -490,14 +490,18 @@ final class JingyeEPUBReaderController: UIViewController {
     private func selectWord(at point: CGPoint, in space: UIView) {
         guard let source else { return }
         let index = livePageIndex()
-        guard let page = source.pageView(at: index) else { return }
+        guard let page = source.pageView(at: index),
+              let chapterAtGesture = source.chapterRef(at: index)?.chapter else { return }
         let pointInPage = page.convert(point, from: space)
         page.selectWord(at: pointInPage) { [weak self] hit in
             guard let self, let hit else { return }
-            guard self.source === source, let chapter = source.chapterRef(at: index)?.chapter else {
+            // 与 visibleHeading/chapterOffset 回调同一约定：页面重排后旧扁平下标
+            // 可能指向另一章，必须校验锚点与章号一致才交付。
+            guard self.source === source, source.isAnchor(index),
+                  source.chapterRef(at: index)?.chapter == chapterAtGesture else {
                 return
             }
-            self.onWordSelected?(hit, chapter)
+            self.onWordSelected?(hit, chapterAtGesture)
         }
     }
 
