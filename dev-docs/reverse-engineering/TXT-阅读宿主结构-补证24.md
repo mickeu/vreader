@@ -11,16 +11,20 @@
 
 | # | 点名条目（承接补证23 §四） | 状态 | 一句话结论 |
 |---|---|---|---|
-| 1 | 未证实-4：`__swift5_capture` 3 条 CaptureDescriptor 归属 | **进行中** | 待填 |
-| 2 | 未证实-5：`ReaderBackgroundCropGeometry.zoom` 字段类型 | **闭合（草稿）** | 槽 `0x100b1dcf0` 的 8B 值 `22 0a 00 00 00 00 10 80` = dyld chained-fixup **BIND**（bit63=1，ordinal=0xa22=2594，addend=0）→ 符号 `_$s12CoreGraphics7CGFloatVMn`（`r358_binds.json`）⇒ 字段静态类型 = **CoreGraphics.CGFloat**（arm64 上 = Double，8 B） |
-| 3 | 未证实-6：内嵌 Swift 运行时副本（`__text` 尾 139 函数）来源 | **进行中** | 待填 |
-| 4 | 未证实-7：`0x1009d7478` / `0x1009e73f8` 两条假阳性的父描述符结构 | **进行中** | 待填 |
+| 1 | 未证实-4：`__swift5_capture` 3 条 CaptureDescriptor 归属 | **见 补证24b** | 见 补证24b §2.1（闭合：节为内联记录数组 1474 条，3 条 = 序号 #603/#610/#648；各有 1 条 chained-fixup rebase 槽 → 闭包私有元数据（Kind 0x400 HeapLocalVariable）→ 创建点 `0x1001df7e8` / `0x1001ee2a8` / `0x10020c738`） |
+| 2 | 未证实-5：`ReaderBackgroundCropGeometry.zoom` 字段类型 | **闭合** | 槽 `0x100b1dcf0` 的 8B 值 `22 0a 00 00 00 00 10 80` = dyld chained-fixup **BIND**（bit63=1，ordinal=0xa22=2594，addend=0）→ 符号 `_$s12CoreGraphics7CGFloatVMn`（`r358_binds.json`）⇒ 字段静态类型 = **CoreGraphics.CGFloat**（arm64 上 = Double，8 B） |
+| 3 | 未证实-6：内嵌 Swift 运行时副本（`__text` 尾 139 函数）来源 | **闭合（部分，决定性）** |
+| 4 | 未证实-7：`0x1009d7478` / `0x1009e73f8` 两条假阳性的父描述符结构 | **见 补证24b** | 见 补证24b §2.2（闭合：不是描述符；`Parent rel32=0` 被无 null 判定的 `rel()` 退化成「自身地址」拼出的伪 Module 描述符，名字 rel 碰巧落在裸 C 串 `UIKit` / `__C`） |
 
 ## 二、证据链（地址 / 指令原文 / 中文解释）
 
-### 2.1 条目 1：`__swift5_capture` 3 条 CaptureDescriptor 归属
+### 2.1 条目 1：`__swift5_capture` 3 条 CaptureDescriptor 归属 —— **闭合（详见 `补证24b.md` §2.1）**
 
-（后补）
+本支（433c2）已闭合，结论摘要：
+
+* `__swift5_capture`（`0x100abca00..0x100ac33d8`）是**内联记录顺序数组**（非 4B 指针表）：顺序走 `12 + 4*nc + 8*ns` 恰好 **1474 条**、终点精确 = 节尾 `0x100ac33d8`。三条点名头 = **序号 #603（`0x100abf5a0`）/ #610（`0x100abf614`）/ #648（`0x100abf8c4`）**，捕获类型分别是 `{UIImage, ReaderBackgroundCropGeometry}` / `{ReaderBackgroundCropper, ReaderBackgroundCropGeometry}` / `{LibraryTXTFilter}`（`NumMetadataSources = NumBindings = 0`）。
+* 上一轮「4B/8B/rebase 入边全 0」**被推翻**：每个头各有一条 **chained-fixup rebase** 槽（`0x100b27dd0` / `0x100b27f10` / `0x100b29008`），槽位于 0x28 B 的「闭包私有元数据」（`GenHeap.cpp:520-566`：析构指针 / 空 witness / `MetadataKind=0x400 HeapLocalVariable` / offsetToFirstElement / `CaptureDescriptor`）。
+* 元数据地址（`0x100b27dc0` / `0x100b27f00` / `0x100b28ff8`）各有 1 条 `adrp+add` 站点（`0x1001df8ac` / `0x1001ee874` / `0x10020cd54`）→ `_swift_allocObject`（`0x100976ca0`），所在函数 = **`0x1001df7e8` / `0x1001ee2a8` / `0x10020c738`**，size 0x50 / 动态 / 0x20 与捕获布局逐一吻合。
 
 ### 2.2 条目 2：`ReaderBackgroundCropGeometry.zoom` 字段类型 —— **闭合：`CGFloat`（CoreGraphics.CGFloat，arm64 = Double，8 B）**
 
@@ -152,9 +156,9 @@ __DATA.__swift56_hooks  非零 0 / 22   （文件里全 0）
 
 **判定（条目 3）**：**是（部分）** —— 4 个 hook 节的 6 个槽**确实**指向 `__text` 尾部这片 139 函数，其中 `__swift_hooks[11]` 与 `__swift51_hooks[11]` 共同指向 `0x100970008`（1300 B，内含 `equalContexts` 0x1009709d4 的调用点 0x1009702c0）。另有 31 条 chained-fixup 槽（含 `__DATA_CONST.__const` 19 条、`__DATA.__data` 6 条）把这片函数当作**函数指针表**引用 ⇒ 「这片函数是被按节/静态表挂钩使用」的结论，本轮从"推断"升级为**实测**。**未定部分（停点）**：4 个 hook 结构各自的**槽位字段名**（Swift 侧 `SwiftHooks` / `Swift51Hooks` / `Swift56Hooks` / `_swift_async_hook` 的成员定义）本机源码（`/tmp/rt_dl` 等）没有，外网 `grep.app` / `sourcegraph` 被拦（429/403）、`raw.githubusercontent` 找不到该符号定义文件 ⇒ **槽名未证实**，只给索引与靶函数；`__swift5_entry`（`0x100ac9518`，8 B = `c4 08 97 ff 01 00 00 00`，rel32 = −6879036 → `0x100439ddc`）的语义亦未展开（指向主体 `__text` 的一个函数，不是内嵌区间）。
 
-### 2.4 条目 4：`0x1009d7478` / `0x1009e73f8` 的父描述符
+### 2.4 条目 4：`0x1009d7478` / `0x1009e73f8` 的父描述符 —— **闭合（详见 `补证24b.md` §2.2）**
 
-（后补）
+结论摘要：两处的「父描述符」**不是描述符**。`Parent` 相对偏移为 0 在 ABI 里表示**无父**（`/tmp/rt_dl/ABIMetadata.h:3078-3080`），上一轮 `rel(a) = a + s32(a)` 未做 null 判定 ⇒ 把 `cand+4` 自身当地址；而 `cand+4`（4 个 0 字节）= `Flags 0` → 被读成 `kind=0 Module`，其 `Name` 字段（`cand+0xc`）rel 恰好分别落到 `__const` 的 ASCII 串 `UIKit`（`0x100979508`，`55 49 6b 69 74 00`）与 `__cstring` 的 `__C`（`0x1009a0995`，`5f 5f 43 00`）。穷举 `__constg_swiftt` 全部 Name 字段：指向这两串的**只有**这两个伪父自己 ⇒ 裸 C 字符串巧合。两候选本身也是垃圾（`Flags=0xff650890` / `0xffe83950`，`kindSpecificFlags` 被污染、`Name rel=0`）。
 
 ## 三、更正
 
