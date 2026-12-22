@@ -672,7 +672,7 @@ final class JingyePagedReaderController: UIViewController {
     /// time to finish its own housekeeping since the last page change.
     private var scrollAllowsBoundary: Bool {
         if scrollBoundaryGestureSpent {
-            if Self.hasActiveGesture(in: scrollPager?.view ?? view) { return false }
+            if scrollPagerGestureActive { return false }
             scrollBoundaryGestureSpent = false
         }
         if scrollIsTurning { return true }
@@ -700,16 +700,26 @@ final class JingyePagedReaderController: UIViewController {
     private static let boundaryGesturePollLimit = 150
 
     private func pollBoundaryGestureEnd(token: Int, ticks: Int = 0) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+        // 20 ms for the first 3 s, then 100 ms. The latch is never dropped
+        // while a recogniser is still mid-gesture.
+        let delay: TimeInterval = ticks < Self.boundaryGesturePollLimit ? 0.02 : 0.1
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.scrollBoundaryGestureClearToken == token,
                   self.scrollBoundaryGestureSpent else { return }
-            if Self.hasActiveGesture(in: self.scrollPager?.view ?? self.view),
-               ticks < Self.boundaryGesturePollLimit {
+            if self.scrollPagerGestureActive {
                 self.pollBoundaryGestureEnd(token: token, ticks: ticks + 1)
             } else {
                 self.scrollBoundaryGestureSpent = false
             }
         }
+    }
+
+    /// Live gesture inside the slide pager only. The outer view also carries
+    /// the curl host's recognisers; reading those locked the slide boundary
+    /// after a mode switch.
+    private var scrollPagerGestureActive: Bool {
+        guard let pager = scrollPager else { return false }
+        return Self.hasActiveGesture(in: pager.view)
     }
 
     /// True while the slide pager may still be flushing a controller swap.
@@ -753,7 +763,7 @@ final class JingyePagedReaderController: UIViewController {
     private func reportScrollBoundary(_ direction: Int) {
         guard !scrollBoundaryFired else { return }
         scrollBoundaryFired = true
-        scrollBoundaryGestureSpent = Self.hasActiveGesture(in: scrollPager?.view ?? view)
+        scrollBoundaryGestureSpent = scrollPagerGestureActive
         if scrollBoundaryGestureSpent { startBoundaryGestureEndPoll() }
         let generation = scrollBoundaryGeneration
         // Posted on the next turn, like the EPUB controller: a listener that
