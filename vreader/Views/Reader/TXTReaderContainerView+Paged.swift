@@ -84,7 +84,9 @@ extension TXTReaderContainerView {
         // The string may already have been rebuilt while no band existed; in
         // that case the rebuild's own request was dropped and this is the only
         // chance to cut pages.
-        if let attributed = chapterAttrString, !attributed.string.isEmpty {
+        // An empty chapter string still goes through the cut: the paginator
+        // returns one blank page for it, same as the post-rebuild request.
+        if let attributed = chapterAttrString {
             schedulePagedRepagination(attributedText: attributed, viewportSize: band)
         }
     }
