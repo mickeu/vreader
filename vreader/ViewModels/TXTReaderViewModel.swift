@@ -1628,7 +1628,7 @@ extension TXTReaderViewModel: TXTTextViewBridgeDelegate {
     /// 连续滚动桥（TXTChunkedReaderBridge）上报文档全局偏移：分页章节模式
     /// 下这是冷窗口/切模式残留滚动面的上报，不能当章内偏移写进来。
     func documentGlobalOffsetDidChange(topCharOffsetUTF16: Int) {
-        if isChapterMode && layoutPreference == .paged { return }
+        if isChapterMode, layoutPreference == .paged || chapterOffsetIndex == nil { return }
         updateScrollPosition(charOffsetUTF16: topCharOffsetUTF16)
     }
 

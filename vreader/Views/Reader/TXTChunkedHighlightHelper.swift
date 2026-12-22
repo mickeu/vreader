@@ -88,7 +88,7 @@ extension TXTChunkedReaderBridge.Coordinator {
         // or compute a pre-layout offset that resolves to the PREVIOUS chapter —
         // leaving the highlight stale. Reporting the target here makes a TOC tap's
         // position update authoritative regardless of when the physical scroll lands.
-        delegate?.scrollPositionDidChange(topCharOffsetUTF16: globalOffset)
+        delegate?.documentGlobalOffsetDidChange(topCharOffsetUTF16: globalOffset)
     }
 
     // MARK: - Highlight (Bug #53)
