@@ -342,8 +342,10 @@ final class JingyePagedHost: UIViewController,
         // A boundary swipe can leave willTransitionTo's flag set without a
         // matching didFinishAnimating (no transition started). Clear it here
         // or `request`/`drainQueue` never run this bind and the new chapter
-        // never gets its gesture-owning page controllers.
-        userDragging = false
+        // never gets its gesture-owning page controllers. Only once no
+        // recogniser is mid-gesture, though: a reflow that lands during a
+        // live curl must queue behind it instead of clearing the flag.
+        clearStaleDragIfSafe(olderThan: 0)
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
@@ -436,7 +438,9 @@ final class JingyePagedHost: UIViewController,
     /// mid-turn yanks the pager out from under the reader's finger.
     func rebind(source: JingyePageProviding, index: Int) {
         settledAt = CFAbsoluteTimeGetCurrent()
-        userDragging = false
+        // Same rule as bind: a reflow arriving mid-curl waits for the gesture
+        // to end instead of wiping the drag flag and swapping pages under it.
+        clearStaleDragIfSafe(olderThan: 0)
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
