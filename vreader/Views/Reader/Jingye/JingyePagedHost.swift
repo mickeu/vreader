@@ -621,6 +621,7 @@ final class JingyePagedHost: UIViewController,
     private var idleRetryScheduled = false
 
     private func drainIdle() {
+        clearStaleDragIfSafe(olderThan: 1.5)
         guard !transitioning, !flushing, !userDragging,
               !Self.hasActivePan(in: pager.view), !idleWork.isEmpty else {
             if !idleWork.isEmpty { scheduleIdleRetry() }
@@ -712,6 +713,10 @@ final class JingyePagedHost: UIViewController,
     private var queueRetryScheduled = false
 
     private func drainQueue() {
+        // A swipe whose didFinishAnimating never arrives would hold the flag
+        // for good and starve every queued turn, so the retried drain lets a
+        // long-stale flag go once nothing is mid-gesture.
+        clearStaleDragIfSafe(olderThan: 1.5)
         // settle/flush/拖动/手势未结束前不能重放：与 request 同一组安全判据。
         guard !transitioning, !flushing, !userDragging,
               !Self.hasActivePan(in: pager.view) else {
@@ -921,9 +926,9 @@ final class JingyePagedHost: UIViewController,
     /// finger that was still on it (`.began`/`.changed` pan or a settling
     /// transition). Only clear once no recogniser is mid-gesture and the
     /// transition is old enough that its callbacks are not coming.
-    private func clearStaleDragIfSafe() {
+    private func clearStaleDragIfSafe(olderThan: TimeInterval = 0.5) {
         guard userDragging, !Self.hasActiveGesture(in: pager.view) else { return }
-        guard CFAbsoluteTimeGetCurrent() - dragStartedAt > 0.5 else { return }
+        guard CFAbsoluteTimeGetCurrent() - dragStartedAt > olderThan else { return }
         userDragging = false
     }
 
