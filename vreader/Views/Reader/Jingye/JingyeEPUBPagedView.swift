@@ -589,6 +589,9 @@ final class JingyeEPUBReaderController: UIViewController {
 
     private func livePageIndex() -> Int {
         if isCurl { return host.currentIndex }
+        if let source, mountedSource === source, let cell = mountedCell {
+            return source.index(of: cell)
+        }
         if let visible = scrollPager?.viewControllers?.first as? JingyePageController {
             return visible.pageIndex
         }
@@ -1064,7 +1067,11 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
     }
 
     private func pageIndexOf(_ controller: UIViewController) -> Int? {
-        (controller as? JingyePageController)?.pageIndex
+        // EPUB 页按 (章,页) 身份回查当前页表：index 在别章测量后已漂移。
+        if let page = controller as? JingyeEPUBPageController, let source {
+            return source.index(of: page.ref)
+        }
+        return (controller as? JingyePageController)?.pageIndex
     }
 }
 

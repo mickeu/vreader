@@ -595,14 +595,19 @@ final class JingyePagedHost: UIViewController,
     private var idleRetryScheduled = false
 
     private func drainIdle() {
-        guard !transitioning, !flushing, !userDragging, !idleWork.isEmpty else { return }
+        guard !transitioning, !flushing, !userDragging,
+              !Self.hasActivePan(in: pager.view), !idleWork.isEmpty else {
+            if !idleWork.isEmpty { scheduleIdleRetry() }
+            return
+        }
         let work = idleWork
         idleWork = []
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             // 取出到执行之间又开始了新的 flush/transition：放回队列并定时重试，
             // 避免拆页落在正在卷曲的页上，也避免手势取消不触发 settle 时饿死。
-            guard !self.transitioning, !self.flushing, !self.userDragging else {
+            guard !self.transitioning, !self.flushing, !self.userDragging,
+                  !Self.hasActivePan(in: self.pager.view) else {
                 self.idleWork.insert(contentsOf: work, at: 0)
                 self.scheduleIdleRetry()
                 return

@@ -167,7 +167,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     func makePage(at index: Int) -> UIViewController? {
         guard index >= 0, index < cells.count else { return nil }
         let cell = cells[index]
-        let page = JingyeEPUBPageController(index: index)
+        let page = JingyeEPUBPageController(index: index, ref: cell)
         page.view.backgroundColor = pageBackground
         // A page view belongs to exactly one controller. Re-attaching a
         // cached one is what UIKit does NOT support: the pager pre-fetches
@@ -371,7 +371,18 @@ final class JingyeEPUBPageSource: JingyePageProviding {
 
 /// One page the system curls. The content is a real web view, not a bitmap.
 @MainActor
-final class JingyeEPUBPageController: JingyePageController {}
+final class JingyeEPUBPageController: JingyePageController {
+    /// (章,页) 身份：页数表重排后扁平 index 会漂移，按 ref 回查当前列表。
+    let ref: JingyeEPUBPageRef
+
+    init(index: Int, ref: JingyeEPUBPageRef) {
+        self.ref = ref
+        super.init(index: index)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+}
 
 #endif
 
