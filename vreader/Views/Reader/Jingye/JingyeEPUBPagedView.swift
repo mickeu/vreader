@@ -741,11 +741,21 @@ final class JingyeEPUBReaderController: UIViewController {
         }
     }
 
+    /// 落页之后再揭晓，避免先显示旧的占位页（章首页）再跳到保存页。
+    private func revealAfterSeat(_ source: JingyeEPUBPageSource) {
+        let reveal: () -> Void = { [weak self] in
+            guard let self else { return }
+            self.applyInitialRevealMask(for: source)
+        }
+        if isCurl {
+            host.whenIdle(reveal)
+        } else {
+            whenScrollIdle(reveal)
+        }
+    }
+
     private func rebind() {
         guard let source, view.bounds.width > 1 else { return }
-        if !source.isAwaitingInitialProgress {
-            applyInitialRevealMask(for: source)
-        }
         // The chapter the reader went back into has now been measured: take
         // its real last page instead of the placeholder page 0.
         if let chapter = pendingLastPageChapter, source.isMeasured(chapter) {
@@ -759,10 +769,12 @@ final class JingyeEPUBReaderController: UIViewController {
                 // Fall through to the ordinary re-layout below.
                 if !isCurl {
                     seatScrollPager(at: source.index(of: source.anchor))
+                    revealAfterSeat(source)
                     return
                 }
                 host.rebind(source: source, index: source.index(of: source.anchor))
                 report(source.index(of: source.anchor))
+                revealAfterSeat(source)
                 return
             }
             let last = source.pageCountInChapter(chapter) - 1
@@ -774,12 +786,14 @@ final class JingyeEPUBReaderController: UIViewController {
             } else {
                 seatScrollPager(at: index)
             }
+            revealAfterSeat(source)
             return
         }
         if !isCurl {
             // A chapter measured itself; the slide pager is showing pages from
             // the list that just changed under it.
             seatScrollPager(at: source.index(of: source.anchor))
+            revealAfterSeat(source)
             return
         }
         // A chapter reporting a new page count rebuilds the flat list, and the
@@ -789,6 +803,7 @@ final class JingyeEPUBReaderController: UIViewController {
         // out from under the reader's finger.
         let index = source.index(of: source.anchor)
         host.rebind(source: source, index: index)
+        revealAfterSeat(source)
     }
 
     /// The band the text may occupy, in this controller's coordinates. Stored
