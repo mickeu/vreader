@@ -84,8 +84,12 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
             isCurl: isCurl,
             highlightRange: highlightRange
         )
-        // A re-layout inside apply already resolved the parked jump.
-        if controller.hasPendingJump {
+        // A re-layout inside apply already resolved the parked jump. Only
+        // jump immediately when the page source already holds this text:
+        // a chapter swap delivers the new jump before the new chapter text
+        // is rendered, and seating it on the old source would land a page in
+        // the old chapter and clear the pending jump.
+        if controller.hasPendingJump, controller.holdsText(fullAttributedText) {
             controller.requestJump(offset: jumpOffset, token: jumpToken)
         }
     }
@@ -255,6 +259,10 @@ final class JingyePagedReaderController: UIViewController {
     /// True when the page source already holds exactly this text. Chapter text
     /// arrives as a different string that renders identically (same font, same
     /// size), so the reflow signature alone cannot see a chapter change.
+    func holdsText(_ attributed: NSAttributedString?) -> Bool {
+        textIsCurrent(attributed)
+    }
+
     private func textIsCurrent(_ attributed: NSAttributedString?) -> Bool {
         guard let source = pageSource else { return attributed == nil }
         guard let attributed else { return false }
