@@ -34,6 +34,8 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     /// 版式指纹（CSS 与带宽），页数缓存用；由分页控制器设置。
     var cacheCss: String = ""
     var cacheWidth: CGFloat = 0
+    private let startProgressValue: Double
+    private var hasMeasuredAny = false
     /// 每章要画的高亮（章节下标 → 高亮列表）。页面建出来和列表变化时都会下发。
     private(set) var chapterHighlights: [Int: [JingyeEPUBHighlight]] = [:]
 
@@ -84,6 +86,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         self.readRoot = readRoot
         self.css = css
         self.pageBackground = pageBackground
+        self.startProgressValue = startProgression
         self.onRelayout = onRelayout
         // Until a chapter lays out it is assumed to be one page, so the reader
         // opens and turns immediately instead of waiting for a whole-book
@@ -113,6 +116,32 @@ final class JingyeEPUBPageSource: JingyePageProviding {
             pendingInitialProgress = true
         }
         rebuildCells()
+    }
+
+    /// 首帧真实布局宽度与 configure 时的宽度不同（横屏冷启动/分屏）时，
+    /// 用正确宽度重新载入缓存页数并重算锚点。仅在任何章被测量前生效。
+    @discardableResult
+    func reloadCache(css: String, pageMargin: CGFloat, width: CGFloat, insets: UIEdgeInsets) -> Bool {
+        cacheCss = css
+        cacheWidth = width
+        self.insets = insets
+        guard !hasMeasuredAny, width > 1, !chapters.isEmpty else { return false }
+        let loaded = chapters.map {
+            JingyeEPUBPageCountCache.load(chapterURL: $0, css: css, pageMargin: pageMargin,
+                                         width: width, insets: insets)
+        }
+        guard loaded.contains(where: { $0 != nil }) else { return false }
+        let previous = pageCounts
+        pageCounts = loaded
+        let chapter = min(max(anchor.chapter, 0), chapters.count - 1)
+        let count = max(pageCounts[chapter] ?? 1, 1)
+        let page = min(max(Int((startProgressValue * Double(count)).rounded()), 0), count - 1)
+        anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
+        pendingInitialProgress = startProgressValue > 0 && pageCounts[chapter] == nil
+        initialProgressChapter = chapter
+        initialProgression = min(max(startProgressValue, 0), 1)
+        rebuildCells()
+        return pageCounts != previous
     }
 
     // MARK: - JingyePageProviding
@@ -158,6 +187,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
             guard self.pageCounts[chapter] != count else { return }
             let previousCount = self.pageCounts[chapter]
             self.pageCounts[chapter] = count
+            self.hasMeasuredAny = true
             JingyeEPUBPageCountCache.store(
                 count: count,
                 chapterURL: self.chapters.indices.contains(chapter) ? self.chapters[chapter] : nil,

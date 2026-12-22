@@ -200,7 +200,23 @@ final class JingyeEPUBReaderController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let band = readingBand
-        if view.bounds.width > 1 { source?.cacheWidth = view.bounds.width }
+        if view.bounds.width > 1, let source {
+            if source.reloadCache(css: css, pageMargin: pageMargin,
+                                  width: view.bounds.width, insets: currentInsets) {
+                needsInitialBind = false
+                applyInitialRevealMask(for: source)
+                let index = source.index(of: source.anchor)
+                if isCurl {
+                    host.rebind(source: source, index: index)
+                    report(index)
+                } else {
+                    seatScrollPager(at: index)
+                }
+                revealAfterSeat(source)
+                if bandChanged { lastBand = band; onReadingBand?(band) }
+                return
+            }
+        }
         let bandChanged = band.width > 1 && band.height > 1 && band != lastBand
         // A configure that arrived before the view was on screen deferred its
         // bind; the band here is the first real one, so this is where it lands.
@@ -771,7 +787,8 @@ final class JingyeEPUBReaderController: UIViewController {
 
     private func rebind() {
         guard let source, view.bounds.width > 1 else { return }
-        source.cacheWidth = view.bounds.width
+        source.reloadCache(css: css, pageMargin: pageMargin,
+                           width: view.bounds.width, insets: currentInsets)
         // The chapter the reader went back into has now been measured: take
         // its real last page instead of the placeholder page 0.
         if let chapter = pendingLastPageChapter, source.isMeasured(chapter) {
