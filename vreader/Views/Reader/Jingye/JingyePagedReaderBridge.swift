@@ -401,6 +401,10 @@ final class JingyePagedReaderController: UIViewController {
 
     /// Parks a jump for the next layout to consume (see `relayout`).
     func seedJump(offset: Int, token: Int) {
+        // Every cross-chapter landing arms a fresh token, and the container
+        // zeroed its page count on that turn: forget what was published so
+        // the next apply republishes even when the text is byte-identical.
+        if token != pendingJumpToken { lastPublishedPageCount = -1 }
         pendingJumpOffset = offset
         pendingJumpToken = token
     }
