@@ -382,6 +382,11 @@ final class JingyePagedHost: UIViewController,
             // page, a table-of-contents jump or a chapter landing, the
             // container's idea of the current page stayed behind — and the
             // next boundary decision was made from it.
+            // 程序化换页结束后收起拖动标志：即便 setViewControllers 同步
+            // 触发过 willTransitionTo，也不能让 userDragging 残留（会卡住
+            // request/whenIdle 队列）。真正的拖动在 request 守卫处已入队，
+            // 只有 didFinishAnimating 之后才会执行到这里。
+            self.userDragging = false
             self.onPageChanged?(clamped)
         }
     }
@@ -408,6 +413,11 @@ final class JingyePagedHost: UIViewController,
             // page, a table-of-contents jump or a chapter landing, the
             // container's idea of the current page stayed behind — and the
             // next boundary decision was made from it.
+            // 程序化换页结束后收起拖动标志：即便 setViewControllers 同步
+            // 触发过 willTransitionTo，也不能让 userDragging 残留（会卡住
+            // request/whenIdle 队列）。真正的拖动在 request 守卫处已入队，
+            // 只有 didFinishAnimating 之后才会执行到这里。
+            self.userDragging = false
             self.onPageChanged?(clamped)
         }
     }
@@ -451,6 +461,11 @@ final class JingyePagedHost: UIViewController,
             // page, a table-of-contents jump or a chapter landing, the
             // container's idea of the current page stayed behind — and the
             // next boundary decision was made from it.
+            // 程序化换页结束后收起拖动标志：即便 setViewControllers 同步
+            // 触发过 willTransitionTo，也不能让 userDragging 残留（会卡住
+            // request/whenIdle 队列）。真正的拖动在 request 守卫处已入队，
+            // 只有 didFinishAnimating 之后才会执行到这里。
+            self.userDragging = false
             self.onPageChanged?(clamped)
         }
     }
@@ -477,6 +492,11 @@ final class JingyePagedHost: UIViewController,
             // page, a table-of-contents jump or a chapter landing, the
             // container's idea of the current page stayed behind — and the
             // next boundary decision was made from it.
+            // 程序化换页结束后收起拖动标志：即便 setViewControllers 同步
+            // 触发过 willTransitionTo，也不能让 userDragging 残留（会卡住
+            // request/whenIdle 队列）。真正的拖动在 request 守卫处已入队，
+            // 只有 didFinishAnimating 之后才会执行到这里。
+            self.userDragging = false
             self.onPageChanged?(clamped)
         }
     }
