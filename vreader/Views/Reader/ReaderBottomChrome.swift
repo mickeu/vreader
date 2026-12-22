@@ -320,7 +320,7 @@ struct ReaderBottomChrome: View {
     @MainActor static var cardHeight: CGFloat {
         let label = UIFontMetrics(forTextStyle: .footnote)
             .scaledValue(for: UIFont.preferredFont(forTextStyle: .footnote).lineHeight)
-        return 10 + (label + 6 + 30) + 10 + 44 + 10
+        return 10 + (max(label, 30) + 6 + 30) + 10 + 44 + 10
     }
 
     /// 卡片 + 卡片底部安全区（底栏显示时从屏幕底边向上占用的总高度）。
