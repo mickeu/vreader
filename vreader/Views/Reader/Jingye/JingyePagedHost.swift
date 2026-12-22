@@ -561,7 +561,7 @@ final class JingyePagedHost: UIViewController,
     }
 
     private func pollBoundaryGestureEnd(token: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
             guard let self, self.boundaryGestureClearToken == token,
                   self.boundaryAwaitingGestureEnd else { return }
             if Self.hasActiveGesture(in: self.pager.view) {
@@ -936,6 +936,10 @@ final class JingyePagedHost: UIViewController,
     ) {
         userDragging = true
         dragStartedAt = CFAbsoluteTimeGetCurrent()
+        // A new transition is a new gesture: its boundary quota is fresh. The
+        // poll only catches lift-off on its next tick, which a very fast
+        // second swipe could outrun.
+        boundaryAwaitingGestureEnd = false
         // 被卷起的那一页（当前正页）就是镜像背页的 front（依据：A 栏
         //〈卷曲状态机·补证51〉「EPUBBackPageController: front / mirror」）。
         if let front = pageViewController.viewControllers?.first {

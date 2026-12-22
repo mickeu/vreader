@@ -152,13 +152,17 @@ final class JingyePagedReaderController: UIViewController {
         // A turn past the last page of a chapter is the reader asking for the
         // next one. Posted as the same notification the container already
         // answers for side taps and auto-turn, so chapter loading has one path.
-        curlHost.onBoundary = { delta in
+        curlHost.onBoundary = { [weak self] delta in
+            guard let self else { return }
             let name: Notification.Name = delta > 0 ? .readerNextPage : .readerPreviousPage
             // Posted on the next runloop turn, like the EPUB controller: this
             // runs inside the pager's own data-source callback, and a receiver
             // that starts a chapter load synchronously would be doing it while
-            // UIKit is still asking for a neighbour.
-            DispatchQueue.main.async {
+            // UIKit is still asking for a neighbour. The generation check drops
+            // it when the pager was swapped or torn down in between.
+            let generation = self.scrollBoundaryGeneration
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.scrollBoundaryGeneration == generation else { return }
                 NotificationCenter.default.post(name: name, object: nil)
             }
         }
@@ -688,7 +692,7 @@ final class JingyePagedReaderController: UIViewController {
     }
 
     private func pollBoundaryGestureEnd(token: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
             guard let self, self.scrollBoundaryGestureClearToken == token,
                   self.scrollBoundaryGestureSpent else { return }
             if Self.hasActiveGesture(in: self.scrollPager?.view ?? self.view) {
@@ -796,6 +800,8 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         willTransitionTo pendingViewControllers: [UIViewController]
     ) {
         scrollTransitionActive = true
+        // A new transition is a new gesture: its boundary quota is fresh.
+        scrollBoundaryGestureSpent = false
     }
 
     func pageViewController(

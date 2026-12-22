@@ -95,9 +95,12 @@ extension TXTReaderContainerView {
     func requestPagedRepaginationForCurrentChapter(attributedText: NSAttributedString) {
         guard isPagedChapterMode,
               lastBandSize.width > 1,
-              lastBandSize.height > 1,
-              !attributedText.string.isEmpty
+              lastBandSize.height > 1
         else { return }
+        // An empty chapter string still has to reach the cut: the paginator
+        // now yields one blank page for it, and skipping here left
+        // `pendingPagedLanding` armed forever so every later turn was gated
+        // out on `pendingPagedLanding == nil`.
         // Arm the chapter landing right here, in the same runloop turn the new
         // text is published. The surface seats a freshly cut chapter from its
         // text alone; with no jump armed it reused the previous chapter's
@@ -433,9 +436,16 @@ extension TXTReaderContainerView {
             targetChapterIndex: target,
             edge: edge
         )
+        // Same rollback bookkeeping as `crossPagedChapter`: a failed load has
+        // to hand the old chapter's numbers back, or the surface stays at
+        // zero pages and every turn is gated out.
+        let previousPages = uiState.visiblePageCount
+        let previousPage = uiState.pagedCurrentPage
         uiState.visiblePageCount = 0
         if delta > 0 { await viewModel.nextChapter() } else { await viewModel.previousChapter() }
-        restorePagingIfChapterDidNotLoad(target: target)
+        restorePagingIfChapterDidNotLoad(
+            target: target, pages: previousPages, page: previousPage
+        )
     }
 
     /// Every "go to this place" request arrives in DOCUMENT coordinates —
