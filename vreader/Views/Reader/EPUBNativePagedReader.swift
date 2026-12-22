@@ -210,11 +210,9 @@ struct EPUBNativePagedReader: View {
                     bottomInset: ReaderBottomChrome.textBottomReserve,
                     pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
+                    onJumpApplied: { jumpRequest = nil },
                     onPageChanged: { newPage in
                         page = newPage
-                        // The jump (if any) has landed; a later TOC tap must
-                        // be able to move again.
-                        jumpRequest = nil
                     },
                     onChapterChanged: { spine, pageInChapter, pageCount in
                         if onScreen?.spine != spine { pageHeading = nil }

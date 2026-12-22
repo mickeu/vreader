@@ -34,7 +34,9 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     /// 版式指纹（CSS 与带宽），页数缓存用；由分页控制器设置。
     var cacheCss: String = ""
     var cacheWidth: CGFloat = 0
+    var cacheHeight: CGFloat = 0
     private let startProgressValue: Double
+    private let startChapterIndex: Int
     private var hasMeasuredAny = false
     /// 每章要画的高亮（章节下标 → 高亮列表）。页面建出来和列表变化时都会下发。
     private(set) var chapterHighlights: [Int: [JingyeEPUBHighlight]] = [:]
@@ -107,6 +109,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         let chapter = pageCounts.isEmpty
             ? 0
             : min(max(startChapter, 0), chapterURLs.count - 1)
+        startChapterIndex = chapter
         let pageCount = pageCounts.isEmpty ? 1 : max(pageCounts[chapter] ?? 1, 1)
         let page = min(max(Int((startProgression * Double(pageCount)).rounded()), 0), pageCount - 1)
         anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
@@ -118,30 +121,45 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         rebuildCells()
     }
 
-    /// 首帧真实布局宽度与 configure 时的宽度不同（横屏冷启动/分屏）时，
-    /// 用正确宽度重新载入缓存页数并重算锚点。仅在任何章被测量前生效。
+    /// 首帧真实布局与 configure 时的不同（横屏冷启动/分屏）时，用正确宽高
+    /// 重新载入缓存页数并重算锚点。仅在任何章被测量前生效；只在实际重载并
+    /// 改动了页数表时才返回 true（无副作用查询）。
     @discardableResult
-    func reloadCache(css: String, pageMargin: CGFloat, width: CGFloat, insets: UIEdgeInsets) -> Bool {
+    func reloadCache(
+        css: String, pageMargin: CGFloat, width: CGFloat, height: CGFloat, insets: UIEdgeInsets
+    ) -> Bool {
+        let metricsChanged = width != cacheWidth || height != cacheHeight
         cacheCss = css
         cacheWidth = width
+        cacheHeight = height
         self.insets = insets
-        guard !hasMeasuredAny, width > 1, !chapters.isEmpty else { return false }
+        guard metricsChanged, !hasMeasuredAny, width > 1, height > 1, !chapters.isEmpty else {
+            return false
+        }
         let loaded = chapters.map {
             JingyeEPUBPageCountCache.load(chapterURL: $0, css: css, pageMargin: pageMargin,
-                                         width: width, insets: insets)
+                                         width: width, height: height, insets: insets)
         }
         guard loaded.contains(where: { $0 != nil }) else { return false }
-        let previous = pageCounts
+        // 与现有表一模一样时不能动 anchor/pending：那是纯查询。
+        guard loaded != pageCounts else { return false }
         pageCounts = loaded
         let chapter = min(max(anchor.chapter, 0), chapters.count - 1)
         let count = max(pageCounts[chapter] ?? 1, 1)
-        let page = min(max(Int((startProgressValue * Double(count)).rounded()), 0), count - 1)
+        // 只有锚点仍在开卷章时才套保存的开卷进度；已翻到别章的不能错套。
+        let page: Int
+        if chapter == startChapterIndex {
+            page = min(max(Int((startProgressValue * Double(count)).rounded()), 0), count - 1)
+        } else {
+            page = min(max(anchor.page, 0), count - 1)
+        }
         anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
-        pendingInitialProgress = startProgressValue > 0 && pageCounts[chapter] == nil
-        initialProgressChapter = chapter
+        pendingInitialProgress = startProgressValue > 0 && chapter == startChapterIndex
+            && pageCounts[chapter] == nil
+        initialProgressChapter = startChapterIndex
         initialProgression = min(max(startProgressValue, 0), 1)
         rebuildCells()
-        return pageCounts != previous
+        return true
     }
 
     // MARK: - JingyePageProviding
@@ -182,18 +200,20 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         let chapter = cell.chapter
         view.onPageCount = { [weak self] count in
             guard let self else { return }
+            // 进过实测即算测过：计数与缓存一致时也不能让 reloadCache 再改锚点。
+            self.hasMeasuredAny = true
             // The same count again (a re-flow at the same size) must not
             // rebuild the list: every rebuild moves the anchor.
             guard self.pageCounts[chapter] != count else { return }
             let previousCount = self.pageCounts[chapter]
             self.pageCounts[chapter] = count
-            self.hasMeasuredAny = true
             JingyeEPUBPageCountCache.store(
                 count: count,
                 chapterURL: self.chapters.indices.contains(chapter) ? self.chapters[chapter] : nil,
                 css: self.cacheCss,
                 pageMargin: self.pageMargin,
                 width: self.cacheWidth,
+                height: self.cacheHeight,
                 insets: self.insets
             )
             // 保存的章内进度在首次测量后才可换算成真实页号。
@@ -370,27 +390,28 @@ enum JingyeEPUBPageCountCache {
     }
 
     private static func key(chapterURL: URL?, css: String, pageMargin: CGFloat,
-                            width: CGFloat, insets: UIEdgeInsets) -> String? {
+                            width: CGFloat, height: CGFloat, insets: UIEdgeInsets) -> String? {
         guard let chapterURL, !css.isEmpty else { return nil }
         let cssHash = stableHash(css)
         let pathHash = stableHash(chapterURL.path)
         return "\(cssHash)|\(Int(pageMargin.rounded()))|\(Int(width.rounded()))|" +
-            "\(Int(insets.top.rounded()))|\(Int(insets.bottom.rounded()))|\(pathHash)"
+            "\(Int(height.rounded()))|\(Int(insets.top.rounded()))|" +
+            "\(Int(insets.bottom.rounded()))|\(pathHash)"
     }
 
     static func load(chapterURL: URL?, css: String, pageMargin: CGFloat,
-                     width: CGFloat, insets: UIEdgeInsets) -> Int? {
+                     width: CGFloat, height: CGFloat, insets: UIEdgeInsets) -> Int? {
         guard let key = key(chapterURL: chapterURL, css: css, pageMargin: pageMargin,
-                            width: width, insets: insets) else { return nil }
+                            width: width, height: height, insets: insets) else { return nil }
         let map = UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: Int]
         return map?[key]
     }
 
     static func store(count: Int, chapterURL: URL?, css: String, pageMargin: CGFloat,
-                      width: CGFloat, insets: UIEdgeInsets) {
+                      width: CGFloat, height: CGFloat, insets: UIEdgeInsets) {
         guard count > 0,
               let key = key(chapterURL: chapterURL, css: css, pageMargin: pageMargin,
-                            width: width, insets: insets) else { return }
+                            width: width, height: height, insets: insets) else { return }
         var map = (UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: Int]) ?? [:]
         guard map[key] != count else { return }
         map[key] = count

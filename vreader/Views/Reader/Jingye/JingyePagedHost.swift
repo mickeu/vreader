@@ -339,7 +339,6 @@ final class JingyePagedHost: UIViewController,
     /// a reflow does not throw the reader back to the top of the book.
     func bind(source: JingyePageProviding?, index: Int) {
         settledAt = CFAbsoluteTimeGetCurrent()
-        userDragging = false
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
@@ -391,11 +390,6 @@ final class JingyePagedHost: UIViewController,
     /// turned a page (or a chapter landed on a given page): binding would
     /// re-seat the anchor and kill the curl mid-flight.
     func seat(_ index: Int) {
-        // A programmatic seat supersedes any curl the reader had in flight:
-        // UIKit will not call `didFinishAnimating` for it, so the drag flag
-        // has to be cleared here or the next neighbour query at an edge
-        // would be read as a request to change chapter.
-        userDragging = false
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
         guard clamped != displayed else { return }
@@ -424,7 +418,6 @@ final class JingyePagedHost: UIViewController,
     /// mid-turn yanks the pager out from under the reader's finger.
     func rebind(source: JingyePageProviding, index: Int) {
         settledAt = CFAbsoluteTimeGetCurrent()
-        userDragging = false
         self.source = source
         preparedFronts.removeAll()
         preparedBacks.removeAll()
@@ -466,7 +459,6 @@ final class JingyePagedHost: UIViewController,
     /// (a reflow, a font change): no animation, no reset to page zero.
     func reseat(index: Int) {
         settledAt = CFAbsoluteTimeGetCurrent()
-        userDragging = false
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
         guard clamped != displayed || pager.viewControllers?.isEmpty ?? true else { return }
@@ -575,7 +567,7 @@ final class JingyePagedHost: UIViewController,
     /// `Task { @MainActor }` hop to tear down the old pages, which can run
     /// while UIKit still curls one of them — the page it renders goes white.
     func whenIdle(_ work: @escaping () -> Void) {
-        guard !transitioning, !flushing else {
+        guard !transitioning, !flushing, !userDragging else {
             idleWork.append(work)
             return
         }
@@ -585,7 +577,7 @@ final class JingyePagedHost: UIViewController,
     private var idleWork: [() -> Void] = []
 
     private func drainIdle() {
-        guard !transitioning, !flushing, !idleWork.isEmpty else { return }
+        guard !transitioning, !flushing, !userDragging, !idleWork.isEmpty else { return }
         let work = idleWork
         idleWork = []
         DispatchQueue.main.async {
@@ -610,7 +602,10 @@ final class JingyePagedHost: UIViewController,
         // `_flushViewController`'s assertion — the crash the old host died of.
         // A turn therefore waits for the next runloop, which is also when a
         // SwiftUI-driven update can no longer land inside the flush.
-        guard !transitioning, !flushing else {
+        // 手指正在卷曲（userDragging / pan 在动）时也不能抽走页面：等手势
+        // 结束（didFinishAnimating → commitSettle → drainQueue）再执行。
+        guard !transitioning, !flushing, !userDragging,
+              !Self.hasActivePan(in: pager.view) else {
             enqueue(direction, work)
             return
         }
@@ -646,6 +641,7 @@ final class JingyePagedHost: UIViewController,
     private var waitingReplay: (() -> Void)?
 
     private func drainQueue() {
+        guard !userDragging, !Self.hasActivePan(in: pager.view) else { return }
         guard let work = waitingReplay else { return }
         waitingReplay = nil
         waitingTurn = nil

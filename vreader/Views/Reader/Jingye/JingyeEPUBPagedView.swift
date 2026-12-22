@@ -31,6 +31,9 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
     let pageMargin: CGFloat
     /// A chapter to jump to (TOC / bookmark). Consumed once, then cleared.
     let jumpRequest: (chapter: Int, progression: Double)?
+    /// 跳转已落页：由容器通知上层把 jumpRequest 清掉（不用通用 onPageChanged
+    /// 清，否则任何一次测量触发的 report 都可能把还在路上的跳转吞掉）。
+    var onJumpApplied: (() -> Void)?
     let onPageChanged: (Int) -> Void
     var onChapterChanged: ((_ spine: Int, _ pageInChapter: Int, _ pageCount: Int) -> Void)?
     /// Fires once the host knows its real reading band.
@@ -63,6 +66,7 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
         controller.onChapterChanged = onChapterChanged
         controller.onReadingBand = onReadingBand
         controller.onWordSelected = onWordSelected
+        controller.onJumpApplied = onJumpApplied
         controller.chapterHeadings = chapterHeadings
         controller.onPageHeading = onPageHeading
         controller.applyHighlights(chapterHighlights)
@@ -74,6 +78,7 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
         controller.onChapterChanged = onChapterChanged
         controller.onReadingBand = onReadingBand
         controller.onWordSelected = onWordSelected
+        controller.onJumpApplied = onJumpApplied
         controller.chapterHeadings = chapterHeadings
         controller.onPageHeading = onPageHeading
         controller.applyHighlights(chapterHighlights)
@@ -86,20 +91,34 @@ struct JingyeEPUBPagedView: UIViewControllerRepresentable {
             isCurl: isCurl
         )
         if let jump = jumpRequest {
-            controller.jump(toChapter: jump.chapter, progression: jump.progression)
+            // 跳转不能同步跑在 SwiftUI 更新里：落页回调会写 @State（page /
+            // jumpRequest），触发 "Modifying state during view update"。下一
+            // runloop 再跳，并按请求值去重，避免同一请求每次 update 都重跳。
+            let coordinator = context.coordinator
+            if coordinator.lastJump?.chapter != jump.chapter
+                || coordinator.lastJump?.progression != jump.progression {
+                coordinator.lastJump = (jump.chapter, jump.progression)
+                DispatchQueue.main.async { [weak controller] in
+                    controller?.jump(toChapter: jump.chapter, progression: jump.progression)
+                }
+            }
+        } else {
+            context.coordinator.lastJump = nil
         }
     }
 
     static func dismantleUIViewController(
         _ controller: JingyeEPUBReaderController,
-        coordinator: ()
+        coordinator: Coordinator
     ) {
         controller.tearDown()
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator {}
+    final class Coordinator {
+        var lastJump: (chapter: Int, progression: Double)?
+    }
 }
 
 /// Hosts the system curl pager over a `JingyeEPUBPageSource`.
@@ -118,6 +137,13 @@ final class JingyeEPUBReaderController: UIViewController {
     var chapterHeadings: [[JingyeEPUBHeadingEntry]] = []
     /// 页内标题回调（0x1009b4020）。
     var onPageHeading: ((String) -> Void)?
+    /// 跳转已落页（由 jump 主动通知，不依赖通用 report）。
+    var onJumpApplied: (() -> Void)?
+
+    /// 当前屏上那页属于哪个页表、哪个 (章,页)：页数测量后列表变长但锚点页没变时
+    /// 不换控制器（换 = 新建 WKWebView 重新载入 → 空白/闪）。
+    private weak var mountedSource: JingyeEPUBPageSource?
+    private var mountedCell: JingyeEPUBPageRef?
 
     private let host = JingyePagedHost()
     private var source: JingyeEPUBPageSource?
@@ -203,7 +229,8 @@ final class JingyeEPUBReaderController: UIViewController {
         let bandChanged = band.width > 1 && band.height > 1 && band != lastBand
         if view.bounds.width > 1, let source {
             if source.reloadCache(css: css, pageMargin: pageMargin,
-                                  width: view.bounds.width, insets: currentInsets) {
+                                  width: view.bounds.width, height: view.bounds.height,
+                                  insets: currentInsets) {
                 needsInitialBind = false
                 applyInitialRevealMask(for: source)
                 let index = source.index(of: source.anchor)
@@ -286,7 +313,7 @@ final class JingyeEPUBReaderController: UIViewController {
         let cachedCounts = chapterURLs.map {
             JingyeEPUBPageCountCache.load(
                 chapterURL: $0, css: css, pageMargin: pageMargin,
-                width: layoutWidth, insets: currentInsets
+                width: layoutWidth, height: layoutHeight, insets: currentInsets
             )
         }
         let source = JingyeEPUBPageSource(
@@ -308,6 +335,7 @@ final class JingyeEPUBReaderController: UIViewController {
         source.insets = currentInsets
         source.cacheCss = css
         source.cacheWidth = layoutWidth
+        source.cacheHeight = layoutHeight
         source.applyHighlights(chapterHighlights)
         // A second configure replaces the list wholesale; the one it displaces
         // still owns live web views and nobody else can reach them — but it may
@@ -402,6 +430,7 @@ final class JingyeEPUBReaderController: UIViewController {
         replacement.insets = currentInsets
         replacement.cacheCss = css
         replacement.cacheWidth = layoutWidth
+        replacement.cacheHeight = layoutHeight
         replacement.applyHighlights(chapterHighlights)
         source = replacement
         // A stylesheet/margin swap re-cuts every column; it must go through the
@@ -431,7 +460,10 @@ final class JingyeEPUBReaderController: UIViewController {
     }
 
     func jump(toChapter chapter: Int, progression: Double) {
-        guard let source, chapter >= 0, chapter < source.chapters.count else { return }
+        guard let source, chapter >= 0, chapter < source.chapters.count else {
+            notifyJumpApplied()
+            return
+        }
         // A chapter that has not been measured yet pretends to be one page, so
         // "the last page of the previous chapter" would land on its first.
         // Remember the ask and take the real last page once it is measured.
@@ -461,6 +493,13 @@ final class JingyeEPUBReaderController: UIViewController {
         if !source.isAwaitingInitialProgress {
             revealAfterSeat(source)
         }
+        notifyJumpApplied()
+    }
+
+    /// 通知上层这次跳转已落页（异步，避开 SwiftUI 的 view update 期写状态）。
+    private func notifyJumpApplied() {
+        guard let onJumpApplied else { return }
+        DispatchQueue.main.async { onJumpApplied() }
     }
 
     func tearDown() {
@@ -653,8 +692,16 @@ final class JingyeEPUBReaderController: UIViewController {
     }
 
     private func seatScrollPager(at index: Int) {
-        guard let source, source.pageCount > 0,
-              let page = source.makePage(at: index) else { return }
+        guard let source, source.pageCount > 0 else { return }
+        // 可见页已经是锚点页（只是尺寸/页数表变了）：不重建控制器，否则
+        // makePage 会新建 WKWebView 重新载入，白一下再等分页。
+        if !scrollFlushing,
+           let visible = scrollPager?.viewControllers?.first as? JingyePageController,
+           visible.pageIndex == index,
+           mountedSource === source, mountedCell == source.anchor {
+            return
+        }
+        guard let page = source.makePage(at: index) else { return }
         // A second swap before UIKit finishes flushing the first trips
         // `_flushViewController`. One per runloop turn, latest wins.
         guard !scrollFlushing else {
@@ -784,7 +831,8 @@ final class JingyeEPUBReaderController: UIViewController {
     private func rebind() {
         guard let source, view.bounds.width > 1 else { return }
         source.reloadCache(css: css, pageMargin: pageMargin,
-                           width: view.bounds.width, insets: currentInsets)
+                           width: view.bounds.width, height: view.bounds.height,
+                           insets: currentInsets)
         // The chapter the reader went back into has now been measured: take
         // its real last page instead of the placeholder page 0.
         if let chapter = pendingLastPageChapter, source.isMeasured(chapter) {
@@ -831,6 +879,13 @@ final class JingyeEPUBReaderController: UIViewController {
         // it if a curl is in flight, so a measurement can never yank the page
         // out from under the reader's finger.
         let index = source.index(of: source.anchor)
+        if host.currentIndex == index, mountedSource === source, mountedCell == source.anchor {
+            // 屏上这页就是锚点页（只是后面/前面某章页数变了）：目录投影变了，
+            // 可见页没变。rebind 会换一个新控制器 + 新建 WKWebView 重新载入，
+            // 白一下再等分页——就是切章/测量时的空白闪页。
+            revealAfterSeat(source)
+            return
+        }
         host.rebind(source: source, index: index)
         revealAfterSeat(source)
     }
@@ -839,6 +894,10 @@ final class JingyeEPUBReaderController: UIViewController {
     /// so a change can be detected: it is what decides where columns break.
     private var layoutWidth: CGFloat {
         view.bounds.width > 1 ? view.bounds.width : UIScreen.main.bounds.width
+    }
+
+    private var layoutHeight: CGFloat {
+        view.bounds.height > 1 ? view.bounds.height : UIScreen.main.bounds.height
     }
 
     private var currentInsets: UIEdgeInsets {
@@ -866,6 +925,10 @@ final class JingyeEPUBReaderController: UIViewController {
         applyInsetsToSource()
         source.setAnchor(index: index)
         source.evictPages(keeping: index)
+        if let mounted = source.chapterRef(at: index) {
+            mountedSource = source
+            mountedCell = JingyeEPUBPageRef(chapter: mounted.chapter, page: mounted.page)
+        }
         onPageChanged?(index)
         if let ref = source.chapterRef(at: index) {
             // 未测量章上报 pageCount=0：宿主据此更新当前章/标题，但
