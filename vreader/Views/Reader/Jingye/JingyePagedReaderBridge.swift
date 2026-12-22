@@ -244,6 +244,11 @@ final class JingyePagedReaderController: UIViewController {
         // this guard and do nothing: the pages on screen kept the old paper
         // until the next layout pass rebuilt them.
         pageSource?.applyColors(config)
+        // Two chapters can carry byte-identical text (consecutive empty
+        // chapters): nothing gets re-cut, so `relayout` never reports a count
+        // and the container stays at the zero the chapter turn wrote — which
+        // gates every later turn out. Republish the live count.
+        onPageCount?(pageSource?.pageCount ?? 0)
         // The reader turned a page: move the pager there. Binding again would
         // re-seat the anchor and kill the curl that is mid-flight — every turn
         // looked like "nothing happened", and at a chapter's last page the
