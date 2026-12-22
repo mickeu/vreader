@@ -303,13 +303,8 @@ final class JingyePagedReaderController: UIViewController {
 
     private func relayout(band: CGSize, inputsChanged: Bool = false, anchor: Int? = nil) {
         guard let attributed, let config, band.width > 1, band.height > 1 else { return }
-        let createdSource = pageSource == nil
         let source = pageSource ?? JingyeTextPagedView(attributed: attributed, config: config)
         pageSource = source
-        // A brand-new source means a chapter or a re-cut: the seat that follows
-        // lands on an edge page, and UIKit's neighbour query right after it is
-        // bookkeeping, not a chapter turn. Ordinary page turns do not set this.
-        if createdSource { scrollSettledAt = CFAbsoluteTimeGetCurrent() }
         // Typeface, size, spacing and margins live INSIDE the page source; the
         // signature only says "something changed", so the new inputs have to be
         // handed over or the pages keep being cut with the old ones.
@@ -365,7 +360,6 @@ final class JingyePagedReaderController: UIViewController {
         // it here keeps it from arriving as a chapter change in the new mode.
         scrollBoundaryGeneration &+= 1
         scrollBoundaryFired = false
-        scrollBoundarySuppressUntil = 0
         scrollBoundaryGestureSpent = false
         scrollBoundaryGestureClearToken &+= 1
         lastPublishedPageCount = -1
@@ -636,8 +630,6 @@ final class JingyePagedReaderController: UIViewController {
         // against a stale value and seat the reader back.
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
-        scrollSettledAt = CFAbsoluteTimeGetCurrent()
-        scrollBoundarySuppressUntil = scrollSettledAt + 1.2
         confirmLandedJump(at: clamped)
         // A programmatic seat (side tap, TOC jump, chapter landing) is not a
         // drag: `didFinishAnimating` never fires for it, so the reading
@@ -681,11 +673,6 @@ final class JingyePagedReaderController: UIViewController {
         return false
     }
 
-    /// When the pager last settled a page change of its own. UIKit asks the
-    /// data source for neighbours right after that; at a chapter edge such a
-    /// query is bookkeeping, not the reader asking for a chapter.
-    private var scrollSettledAt: CFAbsoluteTime = 0
-
     /// A boundary counts if a finger is on the page, or the pager has had
     /// time to finish its own housekeeping since the last page change.
     private var scrollAllowsBoundary: Bool {
@@ -697,8 +684,7 @@ final class JingyePagedReaderController: UIViewController {
         return scrollIsTurning
     }
 
-    /// 落页后的边界抑制窗 + 同一次手势已换章标记。
-    private var scrollBoundarySuppressUntil: CFAbsoluteTime = 0
+    /// 同一次手势已换章标记。
     private var scrollBoundaryGestureSpent = false
     /// Bumped whenever the gesture-end poll is superseded (teardown/pager swap).
     private var scrollBoundaryGestureClearToken = 0
@@ -764,7 +750,6 @@ final class JingyePagedReaderController: UIViewController {
         scrollTransitionActive = false
         scrollBoundaryGeneration &+= 1
         scrollBoundaryFired = false
-        scrollBoundarySuppressUntil = 0
         scrollBoundaryGestureSpent = false
         scrollBoundaryGestureClearToken &+= 1
         lastPublishedPageCount = -1
@@ -842,8 +827,6 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         transitionCompleted completed: Bool
     ) {
         scrollTransitionActive = false
-        scrollSettledAt = CFAbsoluteTimeGetCurrent()
-        scrollBoundarySuppressUntil = scrollSettledAt + 1.0
         guard completed,
               let visible = pageViewController.viewControllers?.first,
               let index = index(of: visible) else { return }
