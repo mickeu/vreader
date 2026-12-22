@@ -1464,8 +1464,9 @@ final class TXTReaderViewModel {
         let locator = makeLocator()
         lifecycle.recordProgressAndScheduleSave(locator: locator)
         // 分页翻页（仿真/平移）实时落盘：放在抑制窗检查之后，恢复落位窗口内
-        // 的瞬时上报不会覆盖存档。滚动模式仍走 2s 去抖。
-        if isChapterMode, layoutPreference == .paged {
+        // 的瞬时上报不会覆盖存档。按表面几何判断（章内上报 + 无连续偏移表），
+        // 不依赖 layoutPreference（openChapterBased 预热路径不写该值）。
+        if isChapterMode, chapterOffsetIndex == nil {
             let vm = self
             Task { @MainActor in await vm.persistPositionNow() }
         }

@@ -204,11 +204,9 @@ struct EPUBNativePagedReader: View {
                     startProgression: startProgression,
                     isCurl: settingsStore.pageTurnAnimation == .curl,
                     topInset: ReaderTextMetrics.firstLineTop,
-                    // The chrome floats over the page, so when it is up the
-                    // text has to clear it: a fixed 12pt reserve put the last
-                    // lines of every page underneath the bar.
-                    bottomInset: ReaderBottomChrome.textBottomReserve
-                        + (chrome.bottomBarVisible ? ReaderBottomChrome.contentHeight + 24 : 0),
+                    // 底栏是浮层：显隐不能改分页版面，否则点屏开关底栏会重排、
+                    // 页数跳变（34↔29）并"跳/闪"。固定留白，与 TXT 分页一致。
+                    bottomInset: ReaderBottomChrome.textBottomReserve,
                     pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
                     onPageChanged: { newPage in

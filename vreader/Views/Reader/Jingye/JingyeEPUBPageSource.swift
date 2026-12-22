@@ -53,6 +53,11 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     /// stable: when an earlier chapter turns out to be five pages rather than
     /// the one assumed, every later page shifts.
     private(set) var anchor: JingyeEPUBPageRef
+    /// 首开时保存的章内页比例：测量前每章只有 1 页，按它算不出真实页号，
+    /// 必须等本章页数首次测量后再落页（否则每次都回到章首页）。
+    private var initialProgressChapter: Int?
+    private var initialProgression: Double = 0
+    private var pendingInitialProgress = false
     /// Bumped whenever `cells` is rebuilt.
     private(set) var layoutGeneration = 0
 
@@ -97,6 +102,11 @@ final class JingyeEPUBPageSource: JingyePageProviding {
         let pageCount = pageCounts.isEmpty ? 1 : max(pageCounts[chapter] ?? 1, 1)
         let page = min(max(Int(startProgression * Double(pageCount)), 0), pageCount - 1)
         anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
+        if startProgression > 0, !pageCounts.isEmpty, pageCounts[chapter] == nil {
+            initialProgressChapter = chapter
+            initialProgression = min(max(startProgression, 0), 1)
+            pendingInitialProgress = true
+        }
         rebuildCells()
     }
 
@@ -142,6 +152,16 @@ final class JingyeEPUBPageSource: JingyePageProviding {
             // rebuild the list: every rebuild moves the anchor.
             guard self.pageCounts[chapter] != count else { return }
             self.pageCounts[chapter] = count
+            // 保存的章内进度在首次测量后才可换算成真实页号。
+            if self.pendingInitialProgress, let pendingChapter = self.initialProgressChapter,
+               pendingChapter == chapter {
+                if self.anchor.chapter == chapter, self.anchor.page == 0 {
+                    let pages = max(count, 1)
+                    let page = min(max(Int(self.initialProgression * Double(pages)), 0), pages - 1)
+                    self.anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
+                }
+                self.pendingInitialProgress = false
+            }
             self.rebuildCells()
             self.onRelayout?()
         }
@@ -180,6 +200,10 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     func setAnchor(index: Int) {
         guard index >= 0, index < cells.count else { return }
         anchor = cells[index]
+        if pendingInitialProgress, let pendingChapter = initialProgressChapter,
+           anchor != JingyeEPUBPageRef(chapter: pendingChapter, page: 0) {
+            pendingInitialProgress = false
+        }
     }
 
     /// True when the page at `index` is still the one the reader is on. Used to

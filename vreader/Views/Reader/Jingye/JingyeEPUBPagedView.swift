@@ -785,7 +785,10 @@ final class JingyeEPUBReaderController: UIViewController {
         source.evictPages(keeping: index)
         onPageChanged?(index)
         if let ref = source.chapterRef(at: index) {
-            onChapterChanged?(ref.chapter, ref.page, ref.pageCount)
+            // 未测量章页数恒为 1，此时上报会把保存的章内进度覆盖成 0/N。
+            if source.isMeasured(ref.chapter) {
+                onChapterChanged?(ref.chapter, ref.page, ref.pageCount)
+            }
             // 页内标题（依据：规格 §5.3 / 清单项 16）：脚本优先 TOC fragment，
             // 其次 h1/h2/h3/role=heading，再 document.title/fallback，最后
             // sectionLabel；只把仍停在同一页的结果交出去。
