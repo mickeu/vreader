@@ -158,6 +158,16 @@ struct EPUBNativePagedReader: View {
         return "\(spine + 1) / \(chapterURLs.count)"
     }
 
+    /// Href → spine 下标：与 EPUBScrollAnchorResolver 同一套容错匹配（去
+    /// #fragment、路径后缀、百分号编码）。精确相等会漏掉带 fragment 的
+    /// locator，TOC/书签跳转与高亮静默失效。
+    private func spineIndex(forHref href: String) -> Int? {
+        EPUBScrollAnchorResolver.matchIndex(
+            forStoredHref: href,
+            spineHrefs: spineItems.map { $0.href }
+        )
+    }
+
     /// 每章的 TOC 条目：按 spine href 对到章节，fragment 取 locator.href 的
     /// `#` 之后（依据：规格 §5.3 / 清单项 16）。
     private var chapterHeadingEntries: [[JingyeEPUBHeadingEntry]] {
@@ -262,7 +272,7 @@ struct EPUBNativePagedReader: View {
         .onReceive(NotificationCenter.default.publisher(for: .readerNavigateToLocator)) { notification in
             guard let locator = notification.object as? Locator,
                   let href = locator.href,
-                  let spine = spineItems.firstIndex(where: { $0.href == href })
+                  let spine = spineIndex(forHref: href)
             else { return }
             jumpToChapter(spine, progression: locator.progression ?? 0)
         }
@@ -328,7 +338,7 @@ struct EPUBNativePagedReader: View {
         for record in highlightRecords {
             guard case .epub(let href, _, let range)? = record.anchor,
                   !range.startContainerPath.isEmpty,
-                  let chapter = spineItems.firstIndex(where: { $0.href == href })
+                  let chapter = spineIndex(forHref: href)
             else { continue }
             map[chapter, default: []].append(
                 JingyeEPUBHighlight(
