@@ -31,6 +31,9 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     /// kept clear under it, and the side margins.
     var insets: UIEdgeInsets = .zero
     var onRelayout: (() -> Void)?
+    /// 版式指纹（CSS 与带宽），页数缓存用；由分页控制器设置。
+    var cacheCss: String = ""
+    var cacheWidth: CGFloat = 0
     /// 每章要画的高亮（章节下标 → 高亮列表）。页面建出来和列表变化时都会下发。
     private(set) var chapterHighlights: [Int: [JingyeEPUBHighlight]] = [:]
 
@@ -155,6 +158,14 @@ final class JingyeEPUBPageSource: JingyePageProviding {
             guard self.pageCounts[chapter] != count else { return }
             let previousCount = self.pageCounts[chapter]
             self.pageCounts[chapter] = count
+            JingyeEPUBPageCountCache.store(
+                count: count,
+                chapterURL: self.chapters.indices.contains(chapter) ? self.chapters[chapter] : nil,
+                css: self.cacheCss,
+                pageMargin: self.pageMargin,
+                width: self.cacheWidth,
+                insets: self.insets
+            )
             // 保存的章内进度在首次测量后才可换算成真实页号。
             if self.pendingInitialProgress, let pendingChapter = self.initialProgressChapter,
                pendingChapter == chapter {
@@ -313,3 +324,48 @@ final class JingyeEPUBPageSource: JingyePageProviding {
 final class JingyeEPUBPageController: JingyePageController {}
 
 #endif
+
+
+/// 章节页数缓存：同一版式（CSS/页宽/页边距）下把测得的页数按章记下来，
+/// 重开时直接按保存的章内进度算页号，不再先露占位章首页。
+enum JingyeEPUBPageCountCache {
+    private static let defaultsKey = "jingye.epub.pageCounts.v1"
+    private static let limit = 400
+
+    private static func stableHash(_ text: String) -> UInt64 {
+        var h: UInt64 = 5381
+        for b in text.utf8 { h = (h &* 33) ^ UInt64(b) }
+        return h
+    }
+
+    private static func key(chapterURL: URL?, css: String, pageMargin: CGFloat,
+                            width: CGFloat, insets: UIEdgeInsets) -> String? {
+        guard let chapterURL, !css.isEmpty else { return nil }
+        let cssHash = stableHash(css)
+        let pathHash = stableHash(chapterURL.path)
+        return "\(cssHash)|\(Int(pageMargin.rounded()))|\(Int(width.rounded()))|" +
+            "\(Int(insets.top.rounded()))|\(Int(insets.bottom.rounded()))|\(pathHash)"
+    }
+
+    static func load(chapterURL: URL?, css: String, pageMargin: CGFloat,
+                     width: CGFloat, insets: UIEdgeInsets) -> Int? {
+        guard let key = key(chapterURL: chapterURL, css: css, pageMargin: pageMargin,
+                            width: width, insets: insets) else { return nil }
+        let map = UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: Int]
+        return map?[key]
+    }
+
+    static func store(count: Int, chapterURL: URL?, css: String, pageMargin: CGFloat,
+                      width: CGFloat, insets: UIEdgeInsets) {
+        guard count > 0,
+              let key = key(chapterURL: chapterURL, css: css, pageMargin: pageMargin,
+                            width: width, insets: insets) else { return }
+        var map = (UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: Int]) ?? [:]
+        guard map[key] != count else { return }
+        map[key] = count
+        if map.count > limit {
+            map = Dictionary(uniqueKeysWithValues: Array(map).suffix(limit))
+        }
+        UserDefaults.standard.set(map, forKey: defaultsKey)
+    }
+}

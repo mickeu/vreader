@@ -265,6 +265,12 @@ final class JingyeEPUBReaderController: UIViewController {
         self.pageMargin = pageMargin
         sourceID &+= 1
         let id = sourceID
+        let cachedCounts = chapterURLs.map {
+            JingyeEPUBPageCountCache.load(
+                chapterURL: $0, css: css, pageMargin: pageMargin,
+                width: layoutWidth, insets: currentInsets
+            )
+        }
         let source = JingyeEPUBPageSource(
             chapterURLs: chapterURLs,
             readRoot: readRoot,
@@ -273,6 +279,7 @@ final class JingyeEPUBReaderController: UIViewController {
             startChapter: startChapter,
             startProgression: startProgression,
             pageMargin: pageMargin,
+            carriedPageCounts: cachedCounts,
             onRelayout: { [weak self] in
                 guard let self, self.sourceID == id else { return }
                 self.rebind()
@@ -281,6 +288,8 @@ final class JingyeEPUBReaderController: UIViewController {
         // The band has to be in place BEFORE the first page is built: a page
         // measured at zero insets caches the wrong column count.
         source.insets = currentInsets
+        source.cacheCss = css
+        source.cacheWidth = layoutWidth
         source.applyHighlights(chapterHighlights)
         // A second configure replaces the list wholesale; the one it displaces
         // still owns live web views and nobody else can reach them — but it may
@@ -374,6 +383,8 @@ final class JingyeEPUBReaderController: UIViewController {
             }
         )
         replacement.insets = currentInsets
+        replacement.cacheCss = css
+        replacement.cacheWidth = layoutWidth
         replacement.applyHighlights(chapterHighlights)
         source = replacement
         // A stylesheet/margin swap re-cuts every column; it must go through the
@@ -808,6 +819,10 @@ final class JingyeEPUBReaderController: UIViewController {
 
     /// The band the text may occupy, in this controller's coordinates. Stored
     /// so a change can be detected: it is what decides where columns break.
+    private var layoutWidth: CGFloat {
+        view.bounds.width > 1 ? view.bounds.width : UIScreen.main.bounds.width
+    }
+
     private var currentInsets: UIEdgeInsets {
         get {
             UIEdgeInsets(
