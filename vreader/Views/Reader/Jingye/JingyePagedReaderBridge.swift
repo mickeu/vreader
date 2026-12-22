@@ -129,6 +129,11 @@ final class JingyePagedReaderController: UIViewController {
     /// A slide-pager transition is running; a tap must not swap its controllers.
     private var scrollTransitionActive = false
     private lazy var scrollGestureDelegate = SimultaneousGestureDelegate()
+    /// 章边朝外滑：系统 pager 在章边不会给邻居页，手势就在边界上报，
+    /// 只认“章末左滑 / 章首右滑”，其余滑动完全交给系统分页器本身。
+    private lazy var chapterSwipeDelegate = SimultaneousGestureDelegate()
+    private var edgeSwipeLeft: UISwipeGestureRecognizer?
+    private var edgeSwipeRight: UISwipeGestureRecognizer?
     private var pageSource: JingyeTextPagedView?
     private var config: TXTViewConfig?
     private var attributed: NSAttributedString?
@@ -182,6 +187,7 @@ final class JingyePagedReaderController: UIViewController {
         curlHost.onSelectWord = { [weak self] word, offset, text in
             self?.postSelection(word: word, offset: offset, text: text)
         }
+        installChapterSwipes()
         addChild(curlHost)
         curlHost.view.frame = view.bounds
         curlHost.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -500,6 +506,45 @@ final class JingyePagedReaderController: UIViewController {
         )
     }
 
+    private func installChapterSwipes() {
+        let left = UISwipeGestureRecognizer(target: self, action: #selector(handleChapterSwipe(_:)))
+        left.direction = .left
+        left.delegate = chapterSwipeDelegate
+        left.cancelsTouchesInView = false
+        left.delaysTouchesBegan = false
+        left.delaysTouchesEnded = false
+        view.addGestureRecognizer(left)
+        edgeSwipeLeft = left
+        let right = UISwipeGestureRecognizer(target: self, action: #selector(handleChapterSwipe(_:)))
+        right.direction = .right
+        right.delegate = chapterSwipeDelegate
+        right.cancelsTouchesInView = false
+        right.delaysTouchesBegan = false
+        right.delaysTouchesEnded = false
+        view.addGestureRecognizer(right)
+        edgeSwipeRight = right
+    }
+
+    @objc private func handleChapterSwipe(_ gesture: UISwipeGestureRecognizer) {
+        guard gesture.state == .ended, let source = pageSource, source.pageCount > 0 else { return }
+        let index = livePageIndex()
+        if gesture.direction == .left, index >= source.pageCount - 1 {
+            requestChapterBoundary(+1)
+        } else if gesture.direction == .right, index <= 0 {
+            requestChapterBoundary(-1)
+        }
+    }
+
+    private func requestChapterBoundary(_ delta: Int) {
+        // Next runloop turn: this runs while UIKit is still finishing the
+        // gesture it recognised, and the receiver swaps the whole chapter.
+        let generation = scrollBoundaryGeneration
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.scrollBoundaryGeneration == generation else { return }
+            self.onChapterBoundary?(delta)
+        }
+    }
+
     /// The page on screen right now, from whichever pager is mounted.
     private func livePageIndex() -> Int {
         if isCurl { return curlHost.currentIndex }
@@ -744,6 +789,10 @@ final class JingyePagedReaderController: UIViewController {
         scrollPress = nil
         if let tap = scrollTap { view.removeGestureRecognizer(tap) }
         scrollTap = nil
+        if let swipe = edgeSwipeLeft { view.removeGestureRecognizer(swipe) }
+        edgeSwipeLeft = nil
+        if let swipe = edgeSwipeRight { view.removeGestureRecognizer(swipe) }
+        edgeSwipeRight = nil
         pendingScrollSeat = nil
         awaitingLandedJump = nil
         scrollFlushing = false
