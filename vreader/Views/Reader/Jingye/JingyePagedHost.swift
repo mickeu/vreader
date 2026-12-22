@@ -401,7 +401,7 @@ final class JingyePagedHost: UIViewController,
     /// turned a page (or a chapter landed on a given page): binding would
     /// re-seat the anchor and kill the curl mid-flight.
     func seat(_ index: Int) {
-        userDragging = false
+        clearStaleDragIfSafe()
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
         guard clamped != displayed else { return }
@@ -484,7 +484,7 @@ final class JingyePagedHost: UIViewController,
     /// (a reflow, a font change): no animation, no reset to page zero.
     func reseat(index: Int) {
         settledAt = CFAbsoluteTimeGetCurrent()
-        userDragging = false
+        clearStaleDragIfSafe()
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
         guard clamped != displayed || pager.viewControllers?.isEmpty ?? true else { return }
@@ -898,6 +898,7 @@ final class JingyePagedHost: UIViewController,
         willTransitionTo pendingViewControllers: [UIViewController]
     ) {
         userDragging = true
+        dragStartedAt = CFAbsoluteTimeGetCurrent()
         // 被卷起的那一页（当前正页）就是镜像背页的 front（依据：A 栏
         //〈卷曲状态机·补证51〉「EPUBBackPageController: front / mirror」）。
         if let front = pageViewController.viewControllers?.first {
@@ -909,6 +910,22 @@ final class JingyePagedHost: UIViewController,
     /// source for neighbours when it settles a programmatic seat; at a chapter
     /// edge that query used to be read as a reader request to change chapter.
     private var userDragging = false
+
+    /// When `willTransitionTo` last armed `userDragging`, so a flag whose
+    /// `didFinishAnimating` never arrived can be told apart from a curl that
+    /// is still settling under the reader's finger.
+    private var dragStartedAt: CFAbsoluteTime = 0
+
+    /// Drops a stale drag flag without cutting short a live curl: a seat that
+    /// cleared `userDragging` outright could take the page out from under a
+    /// finger that was still on it (`.began`/`.changed` pan or a settling
+    /// transition). Only clear once no recogniser is mid-gesture and the
+    /// transition is old enough that its callbacks are not coming.
+    private func clearStaleDragIfSafe() {
+        guard userDragging, !Self.hasActiveGesture(in: pager.view) else { return }
+        guard CFAbsoluteTimeGetCurrent() - dragStartedAt > 0.5 else { return }
+        userDragging = false
+    }
 
     /// Whether the reader themselves is turning the page right now: either a
     /// curl transition is under way, or the curl pan is live under a finger.
