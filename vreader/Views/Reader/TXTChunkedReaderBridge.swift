@@ -1374,7 +1374,7 @@ struct TXTChunkedReaderBridge: UIViewRepresentable {
                 chunkStartOffset: chunkStartOffsets[chunkIndex],
                 chunkUTF16Count: chunks[chunkIndex].utf16.count
             )
-            delegate?.scrollPositionDidChange(topCharOffsetUTF16: offset)
+            delegate?.documentGlobalOffsetDidChange(topCharOffsetUTF16: offset)
         }
     }
 }

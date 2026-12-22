@@ -115,6 +115,13 @@ final class BilingualTXTBridgeDelegateAdapter: NSObject, TXTTextViewBridgeDelega
         wrapped?.scrollPositionDidChange(topCharOffsetUTF16: routed)
     }
 
+    func documentGlobalOffsetDidChange(topCharOffsetUTF16: Int) {
+        let routed = BilingualTXTBridgeDelegateAdapter.routeDisplayPositionToSource(
+            displayOffset: topCharOffsetUTF16, map: segmentMap
+        )
+        wrapped?.documentGlobalOffsetDidChange(topCharOffsetUTF16: routed)
+    }
+
     /// Best-effort projection of a display offset to source: returns
     /// the source offset directly if the display offset is in a
     /// `.source` segment, otherwise returns the end of the most

@@ -63,5 +63,13 @@ protocol TXTTextViewBridgeDelegate: AnyObject {
     func selectionDidChange(utf16Range: UTF16Range)
     /// Called when the visible scroll position changes. Offset is in UTF-16 units.
     func scrollPositionDidChange(topCharOffsetUTF16: Int)
+    /// 连续滚动桥（文档全局偏移）专用入口；默认转发到章内入口。
+    func documentGlobalOffsetDidChange(topCharOffsetUTF16: Int)
+}
+
+extension TXTTextViewBridgeDelegate {
+    func documentGlobalOffsetDidChange(topCharOffsetUTF16: Int) {
+        scrollPositionDidChange(topCharOffsetUTF16: topCharOffsetUTF16)
+    }
 }
 #endif

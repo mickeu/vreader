@@ -1620,10 +1620,15 @@ final class TXTReaderViewModel {
 
 #if canImport(UIKit)
 extension TXTReaderViewModel: TXTTextViewBridgeDelegate {
+    /// 章内滚动桥（TXTTextViewBridge）上报章内局部偏移，任何时候都接受。
     func scrollPositionDidChange(topCharOffsetUTF16: Int) {
-        // 分页章节模式下这是冷窗口/切模式残留滚动面的文档全局偏移，不能当
-        // 章内偏移写进来（会把当前页和保存位置一起带偏）。
-        if isChapterMode, layoutPreference == .paged || chapterOffsetIndex == nil { return }
+        updateScrollPosition(charOffsetUTF16: topCharOffsetUTF16)
+    }
+
+    /// 连续滚动桥（TXTChunkedReaderBridge）上报文档全局偏移：分页章节模式
+    /// 下这是冷窗口/切模式残留滚动面的上报，不能当章内偏移写进来。
+    func documentGlobalOffsetDidChange(topCharOffsetUTF16: Int) {
+        if isChapterMode && layoutPreference == .paged { return }
         updateScrollPosition(charOffsetUTF16: topCharOffsetUTF16)
     }
 
