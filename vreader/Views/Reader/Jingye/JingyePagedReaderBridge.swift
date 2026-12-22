@@ -134,6 +134,10 @@ final class JingyePagedReaderController: UIViewController {
     private var lastBand: CGSize = .zero
     /// Only a band change re-cuts the pages; a theme change repaints them.
     private var reflowSignature = ""
+    /// Last page count handed to the container, so an unchanged cut does not
+    /// republish inside `updateUIViewController` (an observed write there
+    /// re-enters SwiftUI and can spin).
+    private var lastPublishedPageCount = -1
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -248,7 +252,10 @@ final class JingyePagedReaderController: UIViewController {
         // chapters): nothing gets re-cut, so `relayout` never reports a count
         // and the container stays at the zero the chapter turn wrote — which
         // gates every later turn out. Republish the live count.
-        onPageCount?(pageSource?.pageCount ?? 0)
+        if let count = pageSource?.pageCount, count != lastPublishedPageCount {
+            lastPublishedPageCount = count
+            onPageCount?(count)
+        }
         // The reader turned a page: move the pager there. Binding again would
         // re-seat the anchor and kill the curl that is mid-flight — every turn
         // looked like "nothing happened", and at a chapter's last page the
@@ -321,6 +328,7 @@ final class JingyePagedReaderController: UIViewController {
         // The container gates chapter turns on this count. Publishing it here
         // as well as from `relayout` means a re-cut that skipped (same box,
         // new chapter) cannot leave the reader stuck at "0 pages".
+        lastPublishedPageCount = source.pageCount
         onPageCount?(source.pageCount)
         // Resolve a waiting jump BEFORE the one seat below: jumping and then
         // seating again showed page 0 for a frame and then snapped to the
@@ -355,6 +363,7 @@ final class JingyePagedReaderController: UIViewController {
         scrollBoundarySuppressUntil = 0
         scrollBoundaryGestureSpent = false
         scrollBoundaryGestureClearToken &+= 1
+        lastPublishedPageCount = -1
         // Keep the page the reader is actually on. SwiftUI's binding can still
         // hold the previous index when a style switch arrives, and re-seating
         // from it threw the reader back a page ("it bounces after switching").
@@ -751,6 +760,7 @@ final class JingyePagedReaderController: UIViewController {
         scrollBoundarySuppressUntil = 0
         scrollBoundaryGestureSpent = false
         scrollBoundaryGestureClearToken &+= 1
+        lastPublishedPageCount = -1
     }
 
     /// One report per turn: `UIPageViewController` asks for the neighbour
