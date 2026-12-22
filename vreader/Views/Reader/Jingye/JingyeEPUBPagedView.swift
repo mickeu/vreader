@@ -701,13 +701,15 @@ final class JingyeEPUBReaderController: UIViewController {
            mountedSource === source, mountedCell == source.anchor {
             return
         }
-        guard let page = source.makePage(at: index) else { return }
         // A second swap before UIKit finishes flushing the first trips
-        // `_flushViewController`. One per runloop turn, latest wins.
+        // `_flushViewController`. One per runloop turn, latest wins. Check
+        // before building a page: makePage starts a real WKWebView load, and
+        // a queued seat would throw it away (or loss the tap when it is nil).
         guard !scrollFlushing else {
             pendingScrollSeat = index
             return
         }
+        guard let page = source.makePage(at: index) else { return }
         scrollFlushing = true
         // A programmatic swap ends any user drag it interrupted; leaving the
         // flag up would swallow side taps until the next drag happened to
