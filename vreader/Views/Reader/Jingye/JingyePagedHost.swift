@@ -530,6 +530,7 @@ final class JingyePagedHost: UIViewController,
     /// this resource. Reported upward so a chapter can be loaded; the page
     /// list cannot do that itself.
     func reportBoundary(_ delta: Int) {
+        DiagLog.write("DIAG hostReport delta=\(delta) gesture=\(Self.hasActiveGesture(in: pager.view)) latch=\(boundaryAwaitingGestureEnd) pages=\(source?.pageCount ?? -1) shown=\(displayed)")
         // UIKit asks for a neighbour more than once per drag, and a chapter
         // load per ask would fire a stack of jumps. At most one report per
         // runloop turn covers both edges: the pager never legitimately crosses
@@ -904,6 +905,7 @@ final class JingyePagedHost: UIViewController,
             // for the neighbour while it settles a seat — reporting then made
             // landing on page 0 turn straight back to the previous chapter,
             // whose last page turned straight forward again: an endless flip.
+            DiagLog.write("DIAG hostQ before idx=\(index) allows=\(boundaryIsReaderDriven) pages=\(source.pageCount) shown=\(displayed)")
             if boundaryIsReaderDriven { reportBoundary(-1) }
             return nil
         }
@@ -917,6 +919,7 @@ final class JingyePagedHost: UIViewController,
     ) -> UIViewController? {
         guard let index = index(of: viewController), let source else { return nil }
         guard index + 1 < source.pageCount else {
+            DiagLog.write("DIAG hostQ after idx=\(index) allows=\(boundaryIsReaderDriven) pages=\(source.pageCount) shown=\(displayed)")
             if boundaryIsReaderDriven { reportBoundary(1) }
             return nil
         }

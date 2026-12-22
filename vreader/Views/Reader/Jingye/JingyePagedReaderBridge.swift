@@ -533,6 +533,7 @@ final class JingyePagedReaderController: UIViewController {
                   source === edgePanSource, livePageIndex() == edgePanStartIndex else { return }
             let dx = gesture.translation(in: view).x
             let dy = gesture.translation(in: view).y
+            DiagLog.write("DIAG edgePan dx=\(Int(dx)) dy=\(Int(dy)) start=\(edgePanStartIndex) live=\(livePageIndex()) pages=\(source.pageCount) same=\(source === edgePanSource)")
             guard abs(dx) > 30, abs(dx) > abs(dy) else { return }
             if dx < 0, edgePanStartIndex >= source.pageCount - 1 {
                 reportScrollBoundary(+1)
@@ -827,6 +828,7 @@ final class JingyePagedReaderController: UIViewController {
     private var scrollBoundaryGeneration = 0
 
     private func reportScrollBoundary(_ direction: Int) {
+        DiagLog.write("DIAG brReport dir=\(direction) active=\(scrollPagerGestureActive) trans=\(scrollTransitionActive) spent=\(scrollBoundaryGestureSpent) fired=\(scrollBoundaryFired) live=\(livePageIndex()) pages=\(pageSource?.pageCount ?? -1)")
         guard !scrollBoundaryFired else { return }
         scrollBoundaryFired = true
         scrollBoundaryGestureSpent = scrollPagerGestureActive
@@ -860,6 +862,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
             // Only a drag is a chapter change: UIKit asks for the neighbour
             // while it settles a seat too, and answering that as a boundary
             // made a chapter landing flip to the previous chapter and back.
+            DiagLog.write("DIAG brQ before idx=\(index) allows=\(scrollAllowsBoundary) active=\(scrollPagerGestureActive) trans=\(scrollTransitionActive) pages=\(source.pageCount)")
             if scrollAllowsBoundary { reportScrollBoundary(-1) }
             return nil
         }
@@ -874,6 +877,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         // chapter; a controller whose page cannot be resolved is not.
         guard let source = pageSource, let index = index(of: viewController) else { return nil }
         guard index + 1 < source.pageCount else {
+            DiagLog.write("DIAG brQ after idx=\(index) allows=\(scrollAllowsBoundary) active=\(scrollPagerGestureActive) trans=\(scrollTransitionActive) pages=\(source.pageCount)")
             if scrollAllowsBoundary { reportScrollBoundary(+1) }
             return nil
         }
