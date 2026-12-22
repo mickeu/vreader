@@ -411,15 +411,13 @@ final class JingyeEPUBReaderController: UIViewController {
         // its views were stopped below: a blank sheet until something else
         // happened to re-measure.
         let index = replacement.index(of: replacement.anchor)
+        applyInitialRevealMask(for: replacement)
         if isCurl {
-            applyInitialRevealMask(for: replacement)
             host.rebind(source: replacement, index: index)
         } else {
             installScrollPagerIfNeeded()
-            applyInitialRevealMask(for: replacement)
             seatScrollPager(at: index)
         }
-        applyInitialRevealMask(for: replacement)
         // The rebuilt list renders the new stylesheet; the old pages still
         // hold the previous one and their own WebContent processes. They are
         // unreachable from the pager now, so stopping them is safe — once
@@ -491,6 +489,8 @@ final class JingyeEPUBReaderController: UIViewController {
         scrollPress = nil
         if let tap = scrollTap { view.removeGestureRecognizer(tap) }
         scrollTap = nil
+        initialRevealWorkItem?.cancel()
+        initialRevealWorkItem = nil
         host.tearDown()
         host.willMove(toParent: nil)
         host.view.removeFromSuperview()
@@ -750,11 +750,8 @@ final class JingyeEPUBReaderController: UIViewController {
     private func applyInitialRevealMask(for source: JingyeEPUBPageSource) {
         let awaiting = source.isAwaitingInitialProgress
         let alpha: CGFloat = awaiting ? 0 : 1
-        if isCurl {
-            host.view.alpha = alpha
-        } else {
-            scrollPager?.view.alpha = alpha
-        }
+        host.view.alpha = alpha
+        scrollPager?.view.alpha = alpha
         if awaiting {
             initialRevealWorkItem?.cancel()
             let item = DispatchWorkItem { [weak self] in

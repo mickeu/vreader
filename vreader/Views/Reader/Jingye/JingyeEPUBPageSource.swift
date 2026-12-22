@@ -356,6 +356,7 @@ final class JingyeEPUBPageController: JingyePageController {}
 #endif
 
 
+#if canImport(UIKit)
 /// 章节页数缓存：同一版式（CSS/页宽/页边距）下把测得的页数按章记下来，
 /// 重开时直接按保存的章内进度算页号，不再先露占位章首页。
 enum JingyeEPUBPageCountCache {
@@ -394,9 +395,12 @@ enum JingyeEPUBPageCountCache {
         guard map[key] != count else { return }
         map[key] = count
         if map.count > limit {
-            let trimmed = map.map { ($0.key, $0.value) }.suffix(limit)
-            map = Dictionary(uniqueKeysWithValues: Array(trimmed))
+            for k in Array(map.keys) where k != key && map.count > limit {
+                map.removeValue(forKey: k)
+            }
         }
         UserDefaults.standard.set(map, forKey: defaultsKey)
     }
 }
+
+#endif
