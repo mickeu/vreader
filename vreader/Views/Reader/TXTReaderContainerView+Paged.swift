@@ -482,6 +482,7 @@ extension TXTReaderContainerView {
     /// 上报即代表已在章边，只算目标章、覆盖 landing、异步换章；不再
     /// 依赖 `visiblePageCount`/`pendingPagedLanding` 这些会被换章清零的状态。
     func handlePagedBoundaryTurn(_ delta: Int) {
+        DiagLog.write("txt boundaryTurn delta=\(delta) ch=\(viewModel.currentChapterIdx) landing=\(pendingPagedLanding != nil)")
         // 上一次换章还在路上（landing 未落定）时忽略第二次边界上报：
         // 否则按已推进的 chapterIdx 再 +1 会连跳一章。landing 在落页时清空。
         guard isPagedChapterMode, delta != 0, pendingPagedLanding == nil else { return }
@@ -495,6 +496,7 @@ extension TXTReaderContainerView {
     }
 
     func handlePagedNextPage() {
+        DiagLog.write("txt nextPage via notification page=\(uiState.pagedCurrentPage) count=\(uiState.visiblePageCount) landing=\(pendingPagedLanding != nil)")
         // Zero pages means the surface has not cut this chapter yet. Treating
         // that as "the chapter is empty, so this is its edge" jumped a whole
         // chapter on the first tap after opening a book.
@@ -527,6 +529,7 @@ extension TXTReaderContainerView {
     }
 
     func handlePagedPreviousPage() {
+        DiagLog.write("txt prevPage via notification page=\(uiState.pagedCurrentPage) count=\(uiState.visiblePageCount) landing=\(pendingPagedLanding != nil)")
         guard isPagedChapterMode, uiState.visiblePageCount > 0,
               pendingPagedLanding == nil else { return }
         switch TXTPagedChapterAdvance.previous(

@@ -528,6 +528,7 @@ final class JingyePagedReaderController: UIViewController {
             let dy = gesture.translation(in: view).y
             // 必须是横向为主的拖动，且起手页就在对应的章边。
             guard abs(dx) > 30, abs(dx) > abs(dy) else { return }
+            DiagLog.write("txt edgePan dx=\(Int(dx)) dy=\(Int(dy)) start=\(edgePanStartIndex) pages=\(source.pageCount)")
             if dx < 0, edgePanStartIndex >= source.pageCount - 1 {
                 requestChapterBoundary(+1)
             } else if dx > 0, edgePanStartIndex <= 0 {
@@ -541,6 +542,7 @@ final class JingyePagedReaderController: UIViewController {
     private func requestChapterBoundary(_ delta: Int) {
         // Next runloop turn: this runs while UIKit is still finishing the
         // gesture it recognised, and the receiver swaps the whole chapter.
+        DiagLog.write("txt charBoundary delta=\(delta) pages=\(pageSource?.pageCount ?? -1) live=\(livePageIndex())")
         let generation = scrollBoundaryGeneration
         DispatchQueue.main.async { [weak self] in
             guard let self, self.scrollBoundaryGeneration == generation else { return }

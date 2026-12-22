@@ -531,6 +531,7 @@ final class JingyePagedHost: UIViewController,
         // 一次手势只换一次章：手指还压在屏幕上时，换章后的新页邻居查询
         // 不能顺着同一次拖动再报边界（否则会来回弹章）。
         boundaryAwaitingGestureEnd = Self.hasActiveGesture(in: pager.view)
+        DiagLog.write("host boundary delta=\(delta) gesture=\(boundaryAwaitingGestureEnd)")
         if boundaryAwaitingGestureEnd { startBoundaryGestureEndPoll() }
         DispatchQueue.main.async { [weak self] in self?.boundaryReported = false }
         onBoundary?(delta)
