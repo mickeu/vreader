@@ -592,6 +592,7 @@ final class JingyePagedHost: UIViewController,
     }
 
     private var idleWork: [() -> Void] = []
+    private var idleRetryScheduled = false
 
     private func drainIdle() {
         guard !transitioning, !flushing, !userDragging, !idleWork.isEmpty else { return }
@@ -599,13 +600,26 @@ final class JingyePagedHost: UIViewController,
         idleWork = []
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            // 取出到执行之间又开始了新的 flush/transition：放回队列，等下一次
-            // commitSettle/markFlushing 再排，避免拆页落在正在卷曲的页上。
+            // 取出到执行之间又开始了新的 flush/transition：放回队列并定时重试，
+            // 避免拆页落在正在卷曲的页上，也避免手势取消不触发 settle 时饿死。
             guard !self.transitioning, !self.flushing, !self.userDragging else {
                 self.idleWork.insert(contentsOf: work, at: 0)
+                self.scheduleIdleRetry()
                 return
             }
             work.forEach { $0() }
+        }
+    }
+
+    private func scheduleIdleRetry() {
+        guard !idleRetryScheduled else { return }
+        idleRetryScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self else { return }
+            self.idleRetryScheduled = false
+            guard !self.idleWork.isEmpty else { return }
+            self.drainIdle()
+            if !self.idleWork.isEmpty { self.scheduleIdleRetry() }
         }
     }
 
@@ -660,17 +674,35 @@ final class JingyePagedHost: UIViewController,
         // the reader asked for is still wanted once the pager is free.
         waitingTurn = direction
         waitingReplay = work
+        scheduleQueueRetry()
     }
 
     private var waitingReplay: (() -> Void)?
+    private var queueRetryScheduled = false
 
     private func drainQueue() {
-        // settle/flush 未结束前不能重放：与 request 同一组安全判据，取出即清。
-        guard !transitioning, !flushing, !userDragging else { return }
+        // settle/flush/拖动/手势未结束前不能重放：与 request 同一组安全判据。
+        guard !transitioning, !flushing, !userDragging,
+              !Self.hasActivePan(in: pager.view) else {
+            if waitingReplay != nil { scheduleQueueRetry() }
+            return
+        }
         guard let work = waitingReplay else { return }
         waitingReplay = nil
         waitingTurn = nil
         work()
+    }
+
+    private func scheduleQueueRetry() {
+        guard !queueRetryScheduled else { return }
+        queueRetryScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self else { return }
+            self.queueRetryScheduled = false
+            guard self.waitingReplay != nil else { return }
+            self.drainQueue()
+            if self.waitingReplay != nil { self.scheduleQueueRetry() }
+        }
     }
 
     // MARK: - Neighbour preparation
