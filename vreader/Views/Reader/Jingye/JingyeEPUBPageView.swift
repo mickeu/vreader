@@ -188,13 +188,7 @@ final class JingyeEPUBPageView: UIView {
         // isHidden=false + alpha=0 仍不显示未排版文档，但计时器正常跑。
         web.isHidden = false
         web.alpha = 0
-        let fallback = DispatchWorkItem { [weak self] in
-            guard let self, self.window != nil, !self.stopped, self.web.alpha == 0 else { return }
-            DiagLog.write("epub page ch=\(self.pageIndex) reveal timeout")
-            self.revealWeb()
-        }
-        revealWorkItem = fallback
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8.0, execute: fallback)
+        armRevealFallback()
         addSubview(web)
         // The page is paged by the CSS columns and by `scrollTo`, never by the
         // web view's own scroll: leaving its pan enabled let the web view take
@@ -243,12 +237,17 @@ final class JingyeEPUBPageView: UIView {
         super.didMoveToWindow()
         if window != nil {
             // 预取页离屏时 WebKit 会把 setTimeout 节流到秒级，分页链必然超时；
-            // 进窗口后再真正起链。
+            // 进窗口后再真正起链。若 8s 兜底在离屏期间已到期被吞掉（页面还在
+            // alpha=0），进窗时必须重挂，否则分页链再卡住就是永久空白页。
+            if web.alpha == 0 { armRevealFallback() }
+            retryLoadOrReveal()
             refreshColumns()
         } else {
             layoutTask?.cancel()
             layoutTask = nil
             layoutToken &+= 1
+            revealWorkItem?.cancel()
+            revealWorkItem = nil
         }
     }
 
@@ -294,7 +293,30 @@ final class JingyeEPUBPageView: UIView {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        loadFailed = false
         web.loadFileURL(chapterURL, allowingReadAccessTo: readRoot)
+    }
+
+    /// 加载失败收起：本地文件失败多因进程被杀/短暂不可读，进窗后重试一次；
+    /// 再败就露出页面背景，避免 alpha 永远停在 0 的空白页。
+    private func handleLoadFailure(_ error: Error) {
+        let ns = error as NSError
+        if ns.code == NSURLErrorCancelled { return }
+        loadFailed = true
+        DiagLog.write("epub page ch=\(pageIndex) load failed \(ns.code)")
+        if window != nil { retryLoadOrReveal() }
+    }
+
+    private func retryLoadOrReveal() {
+        guard loadFailed, !loadedDocument else { return }
+        if loadRetryCount < 1 {
+            loadRetryCount += 1
+            loadFailed = false
+            loaded = false
+            load()
+        } else {
+            revealWeb()
+        }
     }
 
     /// How far into the chapter this page's first column starts, as a 0…1
@@ -701,9 +723,14 @@ final class JingyeEPUBPageView: UIView {
             // process: show the raw page rather than a page that stays hidden
             // forever.
             DiagLog.write("epub page ch=\(pageIndex) paginate failed \(reason)")
-            if window != nil, paginationFailureRetries < 1 {
-                paginationFailureRetries += 1
-                DispatchQueue.main.async { [weak self] in self?.refreshColumns() }
+            if paginationFailureRetries < 1 {
+                let retryToken = token
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, !self.stopped, self.window != nil,
+                          self.layoutToken == retryToken else { return }
+                    self.paginationFailureRetries += 1
+                    self.refreshColumns()
+                }
                 return
             }
             revealWeb()
@@ -726,6 +753,20 @@ final class JingyeEPUBPageView: UIView {
         }
     }
 
+    /// 挂 8s 兜底揭示：离屏时 WebKit 把定时器节流到秒级，兜底若在离屏期间
+    /// 到期就被吞掉；进窗后（alpha 仍为 0）重挂一次，避免永久空白。
+    private func armRevealFallback(after delay: TimeInterval = 8.0) {
+        revealWorkItem?.cancel()
+        let fallback = DispatchWorkItem { [weak self] in
+            guard let self, !self.stopped, self.web.alpha == 0 else { return }
+            guard self.window != nil else { return }
+            DiagLog.write("epub page ch=\(self.pageIndex) reveal timeout")
+            self.revealWeb()
+        }
+        revealWorkItem = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: fallback)
+    }
+
     /// 揭示 web view 并取消兜底计时（alpha 由 0→1）。
     private func revealWeb() {
         revealWorkItem?.cancel()
@@ -738,6 +779,8 @@ final class JingyeEPUBPageView: UIView {
     private var layoutTask: Task<Void, Never>?
     private var revealWorkItem: DispatchWorkItem?
     private var paginationFailureRetries = 0
+    private var loadFailed = false
+    private var loadRetryCount = 0
 
     /// Bumped on every column refresh. A measurement that comes back after
     /// the box moved again describes a layout that no longer exists.
@@ -990,6 +1033,8 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             // hand-over once the page has actually loaded.
             guard !self.stopped else { return }
             self.loadedDocument = true
+            self.loadFailed = false
+            self.loadRetryCount = 0
             self.webViewGestureShouldYield()
             // 每页文档加载完成：把本章的高亮画上（`refreshColumns` 会重建
             // 样式表并滚到本页，高亮是 CSS Highlight API，不随重排丢）。
@@ -1001,6 +1046,26 @@ extension JingyeEPUBPageView: WKNavigationDelegate {
             // documentEnd, before this callback, so this one measure already
             // sees the settled width.
             self.refreshColumns()
+        }
+    }
+
+    nonisolated func webView(
+        _ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error
+    ) {
+        MainActor.assumeIsolated { [self] in
+            guard !self.stopped else { return }
+            self.handleLoadFailure(error)
+        }
+    }
+
+    nonisolated func webView(
+        _ webView: WKWebView,
+        didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: Error
+    ) {
+        MainActor.assumeIsolated { [self] in
+            guard !self.stopped else { return }
+            self.handleLoadFailure(error)
         }
     }
 }
