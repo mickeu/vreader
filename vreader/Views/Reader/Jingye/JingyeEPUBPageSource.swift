@@ -364,7 +364,8 @@ enum JingyeEPUBPageCountCache {
         guard map[key] != count else { return }
         map[key] = count
         if map.count > limit {
-            map = Dictionary(uniqueKeysWithValues: Array(map).suffix(limit))
+            let trimmed = map.map { ($0.key, $0.value) }.suffix(limit)
+            map = Dictionary(uniqueKeysWithValues: Array(trimmed))
         }
         UserDefaults.standard.set(map, forKey: defaultsKey)
     }
