@@ -398,9 +398,7 @@ struct MDReaderContainerView: View {
                 onReadingBand: { size in
                     lastBandSize = size
                     updatePaginationIfNeeded(viewportSize: size)
-                },
-                // MD is one continuous document: there is no chapter to cross.
-                onChapterBoundary: { _ in }
+                }
             )
             // No `.id(...)`: the host swaps its own page controller, so a
             // style switch keeps the paginator and its page breaks.

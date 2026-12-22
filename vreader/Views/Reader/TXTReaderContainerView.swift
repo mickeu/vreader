@@ -398,15 +398,20 @@ struct TXTReaderContainerView: View {
                 uiState.autoPageTurner?.pause()
             }
             .onReceive(NotificationCenter.default.publisher(for: .readerNextPage)) { _ in
-                // Bug #284 / GH #1261: in paged chapter mode the turn may cross
-                // a chapter boundary — route through the cross-chapter handler
-                // (which pauses the auto-turner itself per bug #131 semantics).
                 guard isPagedMode else { return }
-                handlePagedNextPage()
+                if isPagedChapterMode {
+                    turnChapter(by: 1)
+                } else {
+                    handlePagedNextPage()
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .readerPreviousPage)) { _ in
                 guard isPagedMode else { return }
-                handlePagedPreviousPage()
+                if isPagedChapterMode {
+                    turnChapter(by: -1)
+                } else {
+                    handlePagedPreviousPage()
+                }
             }
             .onChange(of: settingsStore?.autoPageTurn) { _, newValue in
                 // Bug #131: live-apply the autoPageTurn toggle.

@@ -189,11 +189,6 @@ extension TXTReaderContainerView {
                         if token == viewModel.pendingPagedJumpToken {
                             viewModel.pendingPagedJumpOffset = nil
                         }
-                    },
-                    // 章界的翻页直接由 pager 交上来：到达即已在章边，
-                    // 照 EPUB 的 turnChapter 只算目标章并置 landing。
-                    onChapterBoundary: { delta in
-                        handlePagedBoundaryTurn(delta)
                     }
                 )
                 // No `.id(...)`: the host swaps its own page controller, so a
@@ -478,25 +473,25 @@ extension TXTReaderContainerView {
         viewModel.pendingPagedJumpToken &+= 1
     }
 
-    /// 章界翻页（pager 直接上报，对齐 EPUB 的 `turnChapter(by:)`）：
-    /// 上报即代表已在章边，只算目标章、覆盖 landing、异步换章；不再
-    /// 依赖 `visiblePageCount`/`pendingPagedLanding` 这些会被换章清零的状态。
-    func handlePagedBoundaryTurn(_ delta: Int) {
-        DiagLog.write("txt boundaryTurn delta=\(delta) ch=\(viewModel.currentChapterIdx) landing=\(pendingPagedLanding != nil)")
-        // 上一次换章还在路上（landing 未落定）时忽略第二次边界上报：
-        // 否则按已推进的 chapterIdx 再 +1 会连跳一章。landing 在落页时清空。
-        guard isPagedChapterMode, delta != 0, pendingPagedLanding == nil else { return }
-        let target = viewModel.currentChapterIdx + delta
-        let chapters = viewModel.chapterIndex?.chapters ?? []
-        guard target >= 0, target < chapters.count else { return }
-        let edge: TXTPagedLanding.Edge = delta > 0 ? .firstPage : .lastPage
-        pendingPagedLanding = TXTPagedLanding(targetChapterIndex: target, edge: edge)
+    /// A page turn past the last page of this chapter. The pager reports it as
+    /// the same `.readerNextPage` a text reader posts, so it is answered here:
+    /// the next chapter, at its first page. Same shape as the EPUB paged
+    /// reader's `turnChapter(by:)`: decide by the chapter on screen, never by
+    /// the page count the chapter turn itself just cleared.
+    func turnChapter(by delta: Int) {
+        guard isPagedChapterMode, delta != 0 else { return }
+        let current = viewModel.currentChapterIdx
+        let target = current + delta
+        guard target >= 0, target < (viewModel.chapterIndex?.chapters.count ?? 0) else { return }
+        pendingPagedLanding = TXTPagedLanding(
+            targetChapterIndex: target,
+            edge: delta > 0 ? .firstPage : .lastPage
+        )
         crossPagedChapter(to: target)
         uiState.autoPageTurner?.pause()
     }
 
     func handlePagedNextPage() {
-        DiagLog.write("txt nextPage via notification page=\(uiState.pagedCurrentPage) count=\(uiState.visiblePageCount) landing=\(pendingPagedLanding != nil)")
         // Zero pages means the surface has not cut this chapter yet. Treating
         // that as "the chapter is empty, so this is its edge" jumped a whole
         // chapter on the first tap after opening a book.
@@ -529,7 +524,6 @@ extension TXTReaderContainerView {
     }
 
     func handlePagedPreviousPage() {
-        DiagLog.write("txt prevPage via notification page=\(uiState.pagedCurrentPage) count=\(uiState.visiblePageCount) landing=\(pendingPagedLanding != nil)")
         guard isPagedChapterMode, uiState.visiblePageCount > 0,
               pendingPagedLanding == nil else { return }
         switch TXTPagedChapterAdvance.previous(

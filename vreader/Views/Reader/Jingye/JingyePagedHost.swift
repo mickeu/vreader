@@ -150,6 +150,7 @@ final class JingyePagedHost: UIViewController,
         boundaryGestureClearToken &+= 1
         boundaryAwaitingGestureEnd = false
         boundaryReported = false
+        landingGuardUntil = 0
         turnQueue.removeAll()
         _ = bumpGeneration()
         pager.dataSource = nil
@@ -341,6 +342,7 @@ final class JingyePagedHost: UIViewController,
     /// append and on a re-layout; the page controller itself is NOT rebuilt, so
     /// a reflow does not throw the reader back to the top of the book.
     func bind(source: JingyePageProviding?, index: Int) {
+        settledAt = CFAbsoluteTimeGetCurrent()
         // A boundary swipe can leave willTransitionTo's flag set without a
         // matching didFinishAnimating (no transition started). Clear it here
         // or `request`/`drainQueue` never run this bind and the new chapter
@@ -386,6 +388,7 @@ final class JingyePagedHost: UIViewController,
             // 落页后取一次栅格（依据：A 栏 curlSnapshot / frontPreview /
             // onSnapshotReady 三项协同）。
             self.captureSnapshot(for: clamped, controller: page)
+            self.markProgrammaticLanding()
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -418,6 +421,7 @@ final class JingyePagedHost: UIViewController,
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
             self.captureSnapshot(for: clamped, controller: page)
+            self.markProgrammaticLanding()
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -437,6 +441,7 @@ final class JingyePagedHost: UIViewController,
     /// is the one every later re-measure must use, or a measurement landing
     /// mid-turn yanks the pager out from under the reader's finger.
     func rebind(source: JingyePageProviding, index: Int) {
+        settledAt = CFAbsoluteTimeGetCurrent()
         // Same rule as bind: a reflow arriving mid-curl waits for the gesture
         // to end instead of wiping the drag flag and swapping pages under it.
         clearStaleDragIfSafe(olderThan: 0)
@@ -468,6 +473,7 @@ final class JingyePagedHost: UIViewController,
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
             self.captureSnapshot(for: clamped, controller: page)
+            self.markProgrammaticLanding()
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -485,6 +491,7 @@ final class JingyePagedHost: UIViewController,
     /// Re-seats the current page after a source changed its page list under us
     /// (a reflow, a font change): no animation, no reset to page zero.
     func reseat(index: Int) {
+        settledAt = CFAbsoluteTimeGetCurrent()
         clearStaleDragIfSafe()
         guard let source, source.pageCount > 0 else { return }
         let clamped = min(max(index, 0), source.pageCount - 1)
@@ -499,6 +506,7 @@ final class JingyePagedHost: UIViewController,
             self.scheduleFrontPreparation(around: clamped)
             self.commitSettle()
             self.captureSnapshot(for: clamped, controller: page)
+            self.markProgrammaticLanding()
             // A programmatic seat moves the reader just as a turn does. The
             // host used to report only on a user turn, so after opening at a
             // page, a table-of-contents jump or a chapter landing, the
@@ -531,7 +539,6 @@ final class JingyePagedHost: UIViewController,
         // 一次手势只换一次章：手指还压在屏幕上时，换章后的新页邻居查询
         // 不能顺着同一次拖动再报边界（否则会来回弹章）。
         boundaryAwaitingGestureEnd = Self.hasActiveGesture(in: pager.view)
-        DiagLog.write("host boundary delta=\(delta) gesture=\(boundaryAwaitingGestureEnd)")
         if boundaryAwaitingGestureEnd { startBoundaryGestureEndPoll() }
         DispatchQueue.main.async { [weak self] in self?.boundaryReported = false }
         onBoundary?(delta)
@@ -559,14 +566,10 @@ final class JingyePagedHost: UIViewController,
     private static let boundaryGesturePollLimit = 150
 
     private func pollBoundaryGestureEnd(token: Int, ticks: Int = 0) {
-        // 20 ms for the first 3 s, then 100 ms. The latch is never dropped
-        // while a recogniser is still mid-gesture, so a long hold at the edge
-        // cannot pass for a fresh gesture.
-        let delay: TimeInterval = ticks < Self.boundaryGesturePollLimit ? 0.02 : 0.1
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
             guard let self, self.boundaryGestureClearToken == token,
                   self.boundaryAwaitingGestureEnd else { return }
-            if Self.hasActiveGesture(in: self.pager.view) {
+            if Self.hasActiveGesture(in: self.pager.view), ticks < Self.boundaryGesturePollLimit {
                 self.pollBoundaryGestureEnd(token: token, ticks: ticks + 1)
             } else {
                 self.boundaryAwaitingGestureEnd = false
@@ -996,10 +999,17 @@ final class JingyePagedHost: UIViewController,
     /// When the pager last settled a page change of its own. UIKit asks the
     /// data source for neighbours right after that; at a chapter edge such a
     /// query is the pager's bookkeeping, not the reader asking for a chapter.
+    private var settledAt: CFAbsoluteTime = 0
 
     /// 程序化落页后的边界抑制窗：新章第一页/旧章末页落地时 UIKit 会按 settle
     /// 流程查询邻居，刚换上的页控制器与手势还没接上，这种查询不是读者要换章。
+    private var landingGuardUntil: CFAbsoluteTime = 0
 
+    private func markProgrammaticLanding() {
+        let now = CFAbsoluteTimeGetCurrent()
+        settledAt = now
+        landingGuardUntil = now + 1.2
+    }
 
     /// A boundary only counts if a finger is on the page or the pager has had
     /// time to finish its own bookkeeping since the last page change. 程序化
@@ -1013,9 +1023,10 @@ final class JingyePagedHost: UIViewController,
             if gestureActive { return false }
             boundaryAwaitingGestureEnd = false
         }
-        // 只认当前真实手势：落页后 UIKit 的空闲邻居查询（即使 0.8/1.2s 后）
-        // 不是读者要换章，之前的时间窗放行让新章被查询再报边界，来回弹章。
-        return gestureActive
+        if gestureActive { return true }
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now >= landingGuardUntil else { return false }
+        return now - settledAt > 0.8
     }
 
     func pageViewController(
@@ -1027,6 +1038,8 @@ final class JingyePagedHost: UIViewController,
         pending = false
         userDragging = false
         // 手势刚结束，UIKit 会顺手问一次邻居：这不是读者又要换章。
+        settledAt = CFAbsoluteTimeGetCurrent()
+        landingGuardUntil = settledAt + 1.0
         let visible = pageViewController.viewControllers?.first
         if completed, let index = visible.flatMap(index(of:)) {
             endBackside(cancelled: false)
