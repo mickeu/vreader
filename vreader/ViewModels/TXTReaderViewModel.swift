@@ -1623,7 +1623,7 @@ extension TXTReaderViewModel: TXTTextViewBridgeDelegate {
     func scrollPositionDidChange(topCharOffsetUTF16: Int) {
         // 分页章节模式下这是冷窗口/切模式残留滚动面的文档全局偏移，不能当
         // 章内偏移写进来（会把当前页和保存位置一起带偏）。
-        if isChapterMode && chapterOffsetIndex == nil { return }
+        if isChapterMode && layoutPreference == .paged { return }
         updateScrollPosition(charOffsetUTF16: topCharOffsetUTF16)
     }
 

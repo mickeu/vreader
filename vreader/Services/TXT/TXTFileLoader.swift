@@ -171,16 +171,24 @@ extension TXTFileLoader {
             // global offset lookup below.
             if let href = savedLocator.href,
                let parsed = parseChapterHref(href),
-               parsed.chapterIndex >= 0, parsed.chapterIndex < chapters.count,
-               let savedOffset = savedLocator.charOffsetUTF16,
-               chapters[parsed.chapterIndex].globalStartUTF16 >= 0,
-               savedOffset >= chapters[parsed.chapterIndex].globalStartUTF16,
-               savedOffset < chapters[parsed.chapterIndex].globalStartUTF16
-                   + chapters[parsed.chapterIndex].textLengthUTF16 {
-                let maxLocal = max(chapters[parsed.chapterIndex].textLengthUTF16 - 1, 0)
-                let local = min(max(savedOffset - chapters[parsed.chapterIndex].globalStartUTF16, 0), maxLocal)
-                AppLogger.txt.debug("resolve: via href → chIdx=\(parsed.chapterIndex) local=\(local)")
-                return (parsed.chapterIndex, local, true)
+               parsed.chapterIndex >= 0, parsed.chapterIndex < chapters.count {
+                let chapter = chapters[parsed.chapterIndex]
+                let maxLocal = max(chapter.textLengthUTF16 - 1, 0)
+                if let savedOffset = savedLocator.charOffsetUTF16, chapter.globalStartUTF16 >= 0 {
+                    let inRange = savedOffset >= chapter.globalStartUTF16
+                        && savedOffset < chapter.globalStartUTF16 + chapter.textLengthUTF16
+                    if inRange {
+                        let local = min(max(savedOffset - chapter.globalStartUTF16, 0), maxLocal)
+                        AppLogger.txt.debug("resolve: via href → chIdx=\(parsed.chapterIndex) local=\(local)")
+                        return (parsed.chapterIndex, local, true)
+                    }
+                    // 章号与全局偏移不一致：章号只是提示，交给全局偏移查找。
+                } else {
+                    // 只有章号的老存档：照旧信 href。
+                    let local = min(max(parsed.localOffset, 0), maxLocal)
+                    AppLogger.txt.debug("resolve: href-only → chIdx=\(parsed.chapterIndex) local=\(local)")
+                    return (parsed.chapterIndex, local, true)
+                }
             }
 
             // Fallback: global UTF-16 offset binary search (legacy locators)

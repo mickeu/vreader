@@ -735,7 +735,7 @@ struct GH30UnifiedChapterTests {
             bookFingerprint: chapterFingerprint,
             href: "txtchapter:2:5", progression: nil, totalProgression: nil,
             cfi: nil, page: nil,
-            charOffsetUTF16: 99999, // Wrong global offset — should be ignored
+            charOffsetUTF16: (ch1Text as NSString).length + (ch2Text as NSString).length + 5,
             charRangeStartUTF16: nil, charRangeEndUTF16: nil,
             textQuote: nil, textContextBefore: nil, textContextAfter: nil
         )
@@ -746,8 +746,9 @@ struct GH30UnifiedChapterTests {
 
         await vm.openChapterBased(url: chapterTestURL)
 
-        // Should use href (chapter 2, offset 5), not the wrong charOffsetUTF16
+        // href 与全局偏移一致时落在第 3 章章内偏移 5。
         #expect(vm.currentChapterIdx == 2)
+        #expect(vm.currentChapterLocalUTF16 == 5)
         #expect(vm.currentChapterText == ch3Text)
     }
 

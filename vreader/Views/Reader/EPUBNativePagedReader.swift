@@ -208,7 +208,7 @@ struct EPUBNativePagedReader: View {
                     // 页数跳变（34↔29）并"跳/闪"。留白恒定为底栏高度，既
                     // 不重排也不让底栏盖住末行。
                     bottomInset: ReaderBottomChrome.textBottomReserve
-                        + ReaderBottomChrome.contentHeight + 24,
+                        + ReaderBottomChrome.chromeHeight + 8,
                     pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
                     onPageChanged: { newPage in
