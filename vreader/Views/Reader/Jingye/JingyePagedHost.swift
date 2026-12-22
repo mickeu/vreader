@@ -919,7 +919,7 @@ final class JingyePagedHost: UIViewController,
     ) -> UIViewController? {
         guard let index = index(of: viewController), let source else { return nil }
         guard index + 1 < source.pageCount else {
-            DiagLog.write("DIAG hostQ after idx=\(index) allows=\(boundaryIsReaderDriven) pages=\(source?.pageCount ?? -1) shown=\(displayed)")
+            DiagLog.write("DIAG hostQ after idx=\(index) allows=\(boundaryIsReaderDriven) pages=\(source.pageCount) shown=\(displayed)")
             if boundaryIsReaderDriven { reportBoundary(1) }
             return nil
         }
