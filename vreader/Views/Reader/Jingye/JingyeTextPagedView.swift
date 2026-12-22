@@ -42,8 +42,16 @@ final class JingyeTextPaginator {
             guard let scalar = Unicode.Scalar(unit), whitespace.contains(scalar) else { break }
             total -= 1
         }
-        guard total > 0, textSize.width > 1, textSize.height > 1 else {
+        guard textSize.width > 1, textSize.height > 1 else {
             pages = []
+            return pages
+        }
+        // A chapter of nothing but whitespace/newlines trims to zero here,
+        // and an empty page list leaves the container at 0 pages — every turn
+        // is then gated on `visiblePageCount > 0` and the reader is stuck in
+        // the chapter. One blank page keeps the turn out of it.
+        guard total > 0 else {
+            pages = [Page(range: NSRange(location: 0, length: attributed.length))]
             return pages
         }
         // The key has to cover everything that changes line breaking: a
