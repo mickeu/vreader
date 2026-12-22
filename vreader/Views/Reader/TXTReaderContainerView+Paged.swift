@@ -482,7 +482,9 @@ extension TXTReaderContainerView {
     /// 上报即代表已在章边，只算目标章、覆盖 landing、异步换章；不再
     /// 依赖 `visiblePageCount`/`pendingPagedLanding` 这些会被换章清零的状态。
     func handlePagedBoundaryTurn(_ delta: Int) {
-        guard isPagedChapterMode, delta != 0 else { return }
+        // 上一次换章还在路上（landing 未落定）时忽略第二次边界上报：
+        // 否则按已推进的 chapterIdx 再 +1 会连跳一章。landing 在落页时清空。
+        guard isPagedChapterMode, delta != 0, pendingPagedLanding == nil else { return }
         let target = viewModel.currentChapterIdx + delta
         let chapters = viewModel.chapterIndex?.chapters ?? []
         guard target >= 0, target < chapters.count else { return }
