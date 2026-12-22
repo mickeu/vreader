@@ -728,7 +728,6 @@ final class JingyePagedReaderController: UIViewController {
         scrollBoundarySuppressUntil = 0
         scrollBoundaryGestureSpent = false
         scrollBoundaryGestureClearToken &+= 1
-        awaitingLandedJump = nil
     }
 
     /// One report per turn: `UIPageViewController` asks for the neighbour

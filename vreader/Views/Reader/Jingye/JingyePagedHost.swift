@@ -964,14 +964,6 @@ final class JingyePagedHost: UIViewController,
         userDragging = false
     }
 
-    /// Whether the reader themselves is turning the page right now: either a
-    /// curl transition is under way, or the curl pan is live under a finger.
-    /// A neighbour query that answers false is UIKit settling a seat.
-    private var readerIsTurning: Bool {
-        if userDragging { return true }
-        return Self.hasActiveGesture(in: pager.view)
-    }
-
     /// True if a pan recognizer in this subtree is mid-drag（只拦拖动，不拦
     /// 内部 tap 识别器，否则底栏单击会被误挡）。
     private static func hasActivePan(in view: UIView) -> Bool {
@@ -1017,12 +1009,16 @@ final class JingyePagedHost: UIViewController,
     /// A boundary only counts if a finger is on the page or the pager has had
     /// time to finish its own bookkeeping since the last page change. 程序化
     /// 落页的抑制窗只压住无手势的邻居查询，读者自己拖到边界永远算数。
+    /// 判据只看真实手势状态：`userDragging` 是 willTransitionTo 置的，它可能
+    /// 落在手势已经抬起、didFinishAnimating 还没到的结算窗里；那一拍若短路掉
+    /// 落页抑制窗，刚换上的新章会被一次结算邻居查询再报边界弹回上一章。
     private var boundaryIsReaderDriven: Bool {
+        let gestureActive = Self.hasActiveGesture(in: pager.view)
         if boundaryAwaitingGestureEnd {
-            if Self.hasActiveGesture(in: pager.view) { return false }
+            if gestureActive { return false }
             boundaryAwaitingGestureEnd = false
         }
-        if readerIsTurning { return true }
+        if gestureActive { return true }
         let now = CFAbsoluteTimeGetCurrent()
         guard now >= landingGuardUntil else { return false }
         return now - settledAt > 0.8
