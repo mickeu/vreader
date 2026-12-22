@@ -162,7 +162,12 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
     /// Top of the first line, measured from the SCREEN edge — constant, per the
     /// reader's requirement, and independent of chrome visibility.
     var topInset: CGFloat { ReaderTextMetrics.firstLineTop }
-    var bottomInset: CGFloat { ReaderBottomChrome.textBottomReserve }
+    /// 两行空白再加 home 指示条：正文最后一行不贴屏幕下缘（用户要求）。
+    var bottomInset: CGFloat {
+        let lineHeight = UIFont.systemFont(ofSize: config.fontSize).lineHeight + config.lineSpacing
+        let homeBar = window?.safeAreaInsets.bottom ?? 34
+        return max(ReaderBottomChrome.textBottomReserve, lineHeight * 2 + homeBar)
+    }
     var sideInset: CGFloat { config.pageMargin }
 
     init(attributed: NSAttributedString, config: TXTViewConfig) {
