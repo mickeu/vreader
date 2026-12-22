@@ -51,10 +51,11 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
-        // A jump that arrives with the very first layout has to be in place
-        // before that layout, or the pager seats page 0 and jumps after it:
-        // a visible flash on every reopen.
-        if controller.hasNoPageSource, let offset = jumpOffset {
+        // A jump has to be parked before layout: a chapter swap creates a
+        // fresh page source inside apply, and without the pending jump it
+        // would first seat the stale page and only then snap (the jump on
+        // every chapter switch).
+        if let offset = jumpOffset {
             controller.seedJump(offset: offset, token: jumpToken)
         }
         controller.apply(
@@ -73,7 +74,7 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
-        if controller.hasNoPageSource, let offset = jumpOffset {
+        if let offset = jumpOffset {
             controller.seedJump(offset: offset, token: jumpToken)
         }
         controller.apply(
@@ -83,7 +84,10 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
             isCurl: isCurl,
             highlightRange: highlightRange
         )
-        controller.requestJump(offset: jumpOffset, token: jumpToken)
+        // A re-layout inside apply already resolved the parked jump.
+        if controller.hasPendingJump {
+            controller.requestJump(offset: jumpOffset, token: jumpToken)
+        }
     }
 
     static func dismantleUIViewController(
@@ -228,6 +232,8 @@ final class JingyePagedReaderController: UIViewController {
         // looked like "nothing happened", and at a chapter's last page the
         // turn that should have loaded the next chapter was swallowed.
         guard pageChanged, !switched else { return }
+        // 尚有未落地的跳转：旧 page 绑定值晚到会把跳转目标顶掉（重开/换章闪回页 0）。
+        guard pendingJumpOffset == nil else { return }
         if isCurl {
             curlHost.seat(page)
         } else {
@@ -355,6 +361,9 @@ final class JingyePagedReaderController: UIViewController {
     /// True until the first page source exists: the only moment a jump can
     /// be handed over ahead of the layout that will consume it.
     var hasNoPageSource: Bool { pageSource == nil }
+
+    /// 还有未落地的跳转（布局阶段会自行消费）。
+    var hasPendingJump: Bool { pendingJumpOffset != nil }
 
     /// Parks a jump for the next layout to consume (see `relayout`).
     func seedJump(offset: Int, token: Int) {

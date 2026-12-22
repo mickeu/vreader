@@ -315,17 +315,6 @@ struct ReaderBottomChrome: View {
         return 14 + metrics + 14 + button
     }
 
-    /// 当前卡片实际高度：上下 10pt 内边距 + 章节条（11pt 文字 + 6pt 间距 +
-    /// 30pt 步进按钮）+ 10pt 间距 + 44pt 工具栏。
-    @MainActor static var cardHeight: CGFloat {
-        let label = UIFontMetrics(forTextStyle: .footnote)
-            .scaledValue(for: UIFont.preferredFont(forTextStyle: .footnote).lineHeight)
-        return 10 + (max(label, 30) + 6 + 30) + 10 + 44 + 10
-    }
-
-    /// 卡片 + 卡片底部安全区（底栏显示时从屏幕底边向上占用的总高度）。
-    @MainActor static var chromeHeight: CGFloat { cardHeight + bottomInset }
-
     // MARK: - Per-button mapping
 
     /// Toolbar notification posted on tap. `ReaderContainerView`

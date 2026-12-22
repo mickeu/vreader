@@ -207,8 +207,7 @@ struct EPUBNativePagedReader: View {
                     // 底栏是浮层：显隐不能改分页版面，否则点屏开关底栏会重排、
                     // 页数跳变（34↔29）并"跳/闪"。留白恒定为底栏高度，既
                     // 不重排也不让底栏盖住末行。
-                    bottomInset: ReaderBottomChrome.textBottomReserve
-                        + ReaderBottomChrome.chromeHeight + 8,
+                    bottomInset: ReaderBottomChrome.textBottomReserve,
                     pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
                     onPageChanged: { newPage in

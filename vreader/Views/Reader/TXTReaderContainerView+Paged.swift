@@ -291,12 +291,13 @@ extension TXTReaderContainerView {
         // 而分页 surface 吃的是章内局部偏移。章节一旦 adopt，权威值是
         // viewModel.currentChapterLocalUTF16；拿全局值当局部值会让重开落在
         // 章末/错页（用户看到「进度没保存」）。
+        let pendingBridgeJump = viewModel.pendingPagedJumpOffset
         let anchorOffset: Int? = needsFreshNavigator
             ? (viewModel.consumePagedRestoreAnchor(chapterIndex: viewModel.currentChapterIdx)
                 ?? (viewModel.isChapterMode
                     ? viewModel.currentChapterLocalUTF16
                     : initialRestoreOffset))
-            : nav.charRange(page: nav.currentPage)?.location
+            : (pendingBridgeJump ?? nav.charRange(page: nav.currentPage)?.location)
         nav.paginateAttributed(attributedText: attributedText, viewportSize: viewportSize)
 
         // A fresh navigator is also created after a cross-chapter turn. Only
@@ -361,7 +362,7 @@ extension TXTReaderContainerView {
             landedThisPass = true
         }
 
-        if restoreByOffset || landedThisPass || pendingPagedLanding != nil {
+        if restoreByOffset || landedThisPass || pendingPagedLanding != nil || pendingBridgeJump != nil {
             // The pending jump reports the landed page; syncing here would
             // write the other cut's page number over it. A landing aimed at
             // another chapter must also skip sync (new navigator is at page 0).

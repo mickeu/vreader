@@ -148,6 +148,7 @@ final class JingyeEPUBReaderController: UIViewController {
     /// Chapter whose real last page is still owed (it had no measured count
     /// when the reader asked to go back into it).
     private var pendingLastPageChapter: Int?
+    private var initialRevealWorkItem: DispatchWorkItem?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -300,12 +301,15 @@ final class JingyeEPUBReaderController: UIViewController {
         needsInitialBind = false
         let index = source.index(of: source.anchor)
         if isCurl {
+            applyInitialRevealMask(for: source)
             host.bind(source: source, index: index)
             report(index)
         } else {
             installScrollPagerIfNeeded()
+            applyInitialRevealMask(for: source)
             seatScrollPager(at: index)
         }
+        applyInitialRevealMask(for: source)
         if let displaced, displaced !== source {
             // Next turn: `bind` installs the new controller synchronously, and
             // stopping a page UIKit still holds would blank it.
@@ -380,11 +384,14 @@ final class JingyeEPUBReaderController: UIViewController {
         // happened to re-measure.
         let index = replacement.index(of: replacement.anchor)
         if isCurl {
+            applyInitialRevealMask(for: replacement)
             host.rebind(source: replacement, index: index)
         } else {
             installScrollPagerIfNeeded()
+            applyInitialRevealMask(for: replacement)
             seatScrollPager(at: index)
         }
+        applyInitialRevealMask(for: replacement)
         // The rebuilt list renders the new stylesheet; the old pages still
         // hold the previous one and their own WebContent processes. They are
         // unreachable from the pager now, so stopping them is safe — once
@@ -709,8 +716,36 @@ final class JingyeEPUBReaderController: UIViewController {
     /// The seat waiting for the next turn, if any.
     private var pendingScrollSeat: Int?
 
+    /// 首开保存进度尚未测量完成时把分页层透明，测量并落到保存页后再显示。
+    private func applyInitialRevealMask(for source: JingyeEPUBPageSource) {
+        let awaiting = source.isAwaitingInitialProgress
+        let alpha: CGFloat = awaiting ? 0 : 1
+        if isCurl {
+            host.view.alpha = alpha
+        } else {
+            scrollPager?.view.alpha = alpha
+        }
+        if awaiting {
+            initialRevealWorkItem?.cancel()
+            let item = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.host.view.alpha = 1
+                self.scrollPager?.view.alpha = 1
+                self.initialRevealWorkItem = nil
+            }
+            initialRevealWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: item)
+        } else {
+            initialRevealWorkItem?.cancel()
+            initialRevealWorkItem = nil
+        }
+    }
+
     private func rebind() {
         guard let source, view.bounds.width > 1 else { return }
+        if !source.isAwaitingInitialProgress {
+            applyInitialRevealMask(for: source)
+        }
         // The chapter the reader went back into has now been measured: take
         // its real last page instead of the placeholder page 0.
         if let chapter = pendingLastPageChapter, source.isMeasured(chapter) {

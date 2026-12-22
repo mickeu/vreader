@@ -60,6 +60,8 @@ final class JingyeEPUBPageSource: JingyePageProviding {
     private var pendingInitialProgress = false
     /// Bumped whenever `cells` is rebuilt.
     private(set) var layoutGeneration = 0
+    /// 首开恢复的页尚未测量完成：界面先隐藏，避免闪一下章首页再跳到保存页。
+    var isAwaitingInitialProgress: Bool { pendingInitialProgress }
 
     var pageCount: Int { cells.count }
 
