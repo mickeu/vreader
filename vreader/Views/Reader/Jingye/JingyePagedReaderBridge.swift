@@ -693,10 +693,8 @@ final class JingyePagedReaderController: UIViewController {
             if scrollPagerGestureActive { return false }
             scrollBoundaryGestureSpent = false
         }
-        if scrollIsTurning { return true }
-        let now = CFAbsoluteTimeGetCurrent()
-        guard now >= scrollBoundarySuppressUntil else { return false }
-        return now - scrollSettledAt > 0.8
+        // 只认当前真实手势：平移页空闲时的邻居查询不是读者要换章。
+        return scrollIsTurning
     }
 
     /// 落页后的边界抑制窗 + 同一次手势已换章标记。

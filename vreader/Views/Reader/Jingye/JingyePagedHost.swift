@@ -1027,10 +1027,9 @@ final class JingyePagedHost: UIViewController,
             if gestureActive { return false }
             boundaryAwaitingGestureEnd = false
         }
-        if gestureActive { return true }
-        let now = CFAbsoluteTimeGetCurrent()
-        guard now >= landingGuardUntil else { return false }
-        return now - settledAt > 0.8
+        // 只认当前真实手势：落页后 UIKit 的空闲邻居查询（即使 0.8/1.2s 后）
+        // 不是读者要换章，之前的时间窗放行让新章被查询再报边界，来回弹章。
+        return gestureActive
     }
 
     func pageViewController(
