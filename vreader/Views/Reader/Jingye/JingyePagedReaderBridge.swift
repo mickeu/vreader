@@ -134,6 +134,10 @@ final class JingyePagedReaderController: UIViewController {
     private var lastBand: CGSize = .zero
     /// Only a band change re-cuts the pages; a theme change repaints them.
     private var reflowSignature = ""
+    /// Last page count handed to the container, so an unchanged cut does not
+    /// republish inside `updateUIViewController` (an observed write there
+    /// re-enters SwiftUI and can spin).
+    private var lastPublishedPageCount = -1
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -248,7 +252,10 @@ final class JingyePagedReaderController: UIViewController {
         // chapters): nothing gets re-cut, so `relayout` never reports a count
         // and the container stays at the zero the chapter turn wrote — which
         // gates every later turn out. Republish the live count.
-        onPageCount?(pageSource?.pageCount ?? 0)
+        if let count = pageSource?.pageCount, count != lastPublishedPageCount {
+            lastPublishedPageCount = count
+            onPageCount?(count)
+        }
         // The reader turned a page: move the pager there. Binding again would
         // re-seat the anchor and kill the curl that is mid-flight — every turn
         // looked like "nothing happened", and at a chapter's last page the
@@ -321,6 +328,7 @@ final class JingyePagedReaderController: UIViewController {
         // The container gates chapter turns on this count. Publishing it here
         // as well as from `relayout` means a re-cut that skipped (same box,
         // new chapter) cannot leave the reader stuck at "0 pages".
+        lastPublishedPageCount = source.pageCount
         onPageCount?(source.pageCount)
         // Resolve a waiting jump BEFORE the one seat below: jumping and then
         // seating again showed page 0 for a frame and then snapped to the
@@ -353,6 +361,7 @@ final class JingyePagedReaderController: UIViewController {
         scrollBoundaryGeneration &+= 1
         scrollBoundaryFired = false
         scrollBoundarySuppressUntil = 0
+        lastPublishedPageCount = -1
         scrollBoundaryGestureSpent = false
         scrollBoundaryGestureClearToken &+= 1
         // Keep the page the reader is actually on. SwiftUI's binding can still
@@ -392,6 +401,9 @@ final class JingyePagedReaderController: UIViewController {
 
     /// Parks a jump for the next layout to consume (see `relayout`).
     func seedJump(offset: Int, token: Int) {
+        // A fresh cross-chapter token means the container zeroed its count:
+        // forget what was published so the next apply republishes.
+        if token != pendingJumpToken { lastPublishedPageCount = -1 }
         pendingJumpOffset = offset
         pendingJumpToken = token
     }
@@ -618,6 +630,11 @@ final class JingyePagedReaderController: UIViewController {
         // against a stale value and seat the reader back.
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
+        // setViewControllers(animated: false) can still call willTransitionTo
+        // synchronously, and didFinishAnimating never arrives for a programmatic
+        // swap — left true, the flag kept every side tap off and made every
+        // idle neighbour query count as a turn.
+        scrollTransitionActive = false
         scrollSettledAt = CFAbsoluteTimeGetCurrent()
         scrollBoundarySuppressUntil = scrollSettledAt + 1.2
         confirmLandedJump(at: clamped)
@@ -633,6 +650,7 @@ final class JingyePagedReaderController: UIViewController {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.scrollFlushing = false
+            self.scrollTransitionActive = false
             if let queued = self.pendingScrollSeat {
                 self.pendingScrollSeat = nil
                 self.seatScrollPager(at: queued)
@@ -707,11 +725,13 @@ final class JingyePagedReaderController: UIViewController {
     private static let boundaryGesturePollLimit = 150
 
     private func pollBoundaryGestureEnd(token: Int, ticks: Int = 0) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+        // 20 ms for the first 3 s, then 100 ms; the latch is never dropped
+        // while a recogniser is still mid-gesture.
+        let delay: TimeInterval = ticks < Self.boundaryGesturePollLimit ? 0.02 : 0.1
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.scrollBoundaryGestureClearToken == token,
                   self.scrollBoundaryGestureSpent else { return }
-            if self.scrollPagerGestureActive,
-               ticks < Self.boundaryGesturePollLimit {
+            if self.scrollPagerGestureActive {
                 self.pollBoundaryGestureEnd(token: token, ticks: ticks + 1)
             } else {
                 self.scrollBoundaryGestureSpent = false
@@ -746,6 +766,7 @@ final class JingyePagedReaderController: UIViewController {
         scrollBoundaryGeneration &+= 1
         scrollBoundaryFired = false
         scrollBoundarySuppressUntil = 0
+        lastPublishedPageCount = -1
         scrollBoundaryGestureSpent = false
         scrollBoundaryGestureClearToken &+= 1
     }

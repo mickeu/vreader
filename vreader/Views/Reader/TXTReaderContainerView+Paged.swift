@@ -479,7 +479,9 @@ extension TXTReaderContainerView {
     /// reader's `turnChapter(by:)`: decide by the chapter on screen, never by
     /// the page count the chapter turn itself just cleared.
     func turnChapter(by delta: Int) {
-        guard isPagedChapterMode, delta != 0 else { return }
+        // 上一次换章还在路上时忽略第二次边界上报，否则 target 会按已推进的
+        // chapterIdx 再 +1 连跳一章；landing 落页时清空。
+        guard isPagedChapterMode, delta != 0, pendingPagedLanding == nil else { return }
         let current = viewModel.currentChapterIdx
         let target = current + delta
         guard target >= 0, target < (viewModel.chapterIndex?.chapters.count ?? 0) else { return }

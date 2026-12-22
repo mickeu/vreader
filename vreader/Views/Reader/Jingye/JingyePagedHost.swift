@@ -566,10 +566,13 @@ final class JingyePagedHost: UIViewController,
     private static let boundaryGesturePollLimit = 150
 
     private func pollBoundaryGestureEnd(token: Int, ticks: Int = 0) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+        // 20 ms for the first 3 s, then 100 ms; the latch is never dropped
+        // while a recogniser is still mid-gesture.
+        let delay: TimeInterval = ticks < Self.boundaryGesturePollLimit ? 0.02 : 0.1
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.boundaryGestureClearToken == token,
                   self.boundaryAwaitingGestureEnd else { return }
-            if Self.hasActiveGesture(in: self.pager.view), ticks < Self.boundaryGesturePollLimit {
+            if Self.hasActiveGesture(in: self.pager.view) {
                 self.pollBoundaryGestureEnd(token: token, ticks: ticks + 1)
             } else {
                 self.boundaryAwaitingGestureEnd = false
