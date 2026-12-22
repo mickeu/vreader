@@ -532,12 +532,18 @@ final class JingyePagedHost: UIViewController,
             reportBoundary(delta)
             return
         }
-        let target = raw
         let direction: JingyeTurnDirection = delta > 0 ? .forward : .reverse
         let generation = bumpGeneration()
         request(direction: direction) { [weak self] in
-            guard let self, self.inputGeneration == generation,
-                  let page = source.makePage(at: target) else { return }
+            guard let self, self.inputGeneration == generation else { return }
+            // 排队期间手势卷曲可能已提交到别的页：目标按当前 displayed 重算，
+            // 不能用入队时算死的绝对页号（否则把读者拽回旧页/落点错页）。
+            let target = self.displayed + delta
+            guard target >= 0, target < source.pageCount else {
+                self.reportBoundary(delta)
+                return
+            }
+            guard let page = source.makePage(at: target) else { return }
             self.isTapLocked = true
             self.pending = true
             self.inPlaceTurnPending = true
