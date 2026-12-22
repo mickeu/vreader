@@ -542,7 +542,12 @@ final class JingyePagedReaderController: UIViewController {
         let point = gesture.location(in: view)
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
-        let region = readerTapRegion(at: point, in: bounds)
+        // 平移分页保留原项目的左右三分区单击翻页：到章边由 turnScrollPage
+        // 上报边界通知换章；中间三分之一开关底栏。
+        let third = bounds.width / 3
+        let region: ReaderTapRegion = point.x < third
+            ? .previous
+            : (point.x > bounds.width - third ? .next : .toggleChrome)
         switch region {
         case .previous:
             turnScrollPage(by: -1)
@@ -550,8 +555,6 @@ final class JingyePagedReaderController: UIViewController {
             turnScrollPage(by: 1)
         case .toggleChrome:
             postReaderTapRegion(at: point, in: bounds)
-        case nil:
-            break
         }
     }
 
