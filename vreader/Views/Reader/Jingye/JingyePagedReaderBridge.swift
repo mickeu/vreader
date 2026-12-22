@@ -129,11 +129,12 @@ final class JingyePagedReaderController: UIViewController {
     /// A slide-pager transition is running; a tap must not swap its controllers.
     private var scrollTransitionActive = false
     private lazy var scrollGestureDelegate = SimultaneousGestureDelegate()
-    /// 章边朝外滑：系统 pager 在章边不会给邻居页，手势就在边界上报，
-    /// 只认“章末左滑 / 章首右滑”，其余滑动完全交给系统分页器本身。
+    /// 章边朝外滑：系统 pager 在章边不会给邻居页，手势就在边界上报。
+    /// 用 pan 而不是 swipe：慢拖也要能切章；在 .began 记下起始页，只有
+    /// 起手就在章末/章首且朝外拖才换章，其余情况一律交给系统 pager。
     private lazy var chapterSwipeDelegate = SimultaneousGestureDelegate()
-    private var edgeSwipeLeft: UISwipeGestureRecognizer?
-    private var edgeSwipeRight: UISwipeGestureRecognizer?
+    private var edgePan: UIPanGestureRecognizer?
+    private var edgePanStartIndex: Int = -1
     private var pageSource: JingyeTextPagedView?
     private var config: TXTViewConfig?
     private var attributed: NSAttributedString?
@@ -507,31 +508,33 @@ final class JingyePagedReaderController: UIViewController {
     }
 
     private func installChapterSwipes() {
-        let left = UISwipeGestureRecognizer(target: self, action: #selector(handleChapterSwipe(_:)))
-        left.direction = .left
-        left.delegate = chapterSwipeDelegate
-        left.cancelsTouchesInView = false
-        left.delaysTouchesBegan = false
-        left.delaysTouchesEnded = false
-        view.addGestureRecognizer(left)
-        edgeSwipeLeft = left
-        let right = UISwipeGestureRecognizer(target: self, action: #selector(handleChapterSwipe(_:)))
-        right.direction = .right
-        right.delegate = chapterSwipeDelegate
-        right.cancelsTouchesInView = false
-        right.delaysTouchesBegan = false
-        right.delaysTouchesEnded = false
-        view.addGestureRecognizer(right)
-        edgeSwipeRight = right
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleChapterPan(_:)))
+        pan.delegate = chapterSwipeDelegate
+        pan.cancelsTouchesInView = false
+        pan.delaysTouchesBegan = false
+        pan.maximumNumberOfTouches = 1
+        view.addGestureRecognizer(pan)
+        edgePan = pan
     }
 
-    @objc private func handleChapterSwipe(_ gesture: UISwipeGestureRecognizer) {
-        guard gesture.state == .ended, let source = pageSource, source.pageCount > 0 else { return }
-        let index = livePageIndex()
-        if gesture.direction == .left, index >= source.pageCount - 1 {
-            requestChapterBoundary(+1)
-        } else if gesture.direction == .right, index <= 0 {
-            requestChapterBoundary(-1)
+    @objc private func handleChapterPan(_ gesture: UIPanGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            edgePanStartIndex = pageSource?.pageCount ?? 0 > 0 ? livePageIndex() : -1
+        case .ended:
+            guard let source = pageSource, source.pageCount > 0, edgePanStartIndex >= 0 else { return }
+            defer { edgePanStartIndex = -1 }
+            let dx = gesture.translation(in: view).x
+            let dy = gesture.translation(in: view).y
+            // 必须是横向为主的拖动，且起手页就在对应的章边。
+            guard abs(dx) > 30, abs(dx) > abs(dy) else { return }
+            if dx < 0, edgePanStartIndex >= source.pageCount - 1 {
+                requestChapterBoundary(+1)
+            } else if dx > 0, edgePanStartIndex <= 0 {
+                requestChapterBoundary(-1)
+            }
+        default:
+            break
         }
     }
 
@@ -789,10 +792,9 @@ final class JingyePagedReaderController: UIViewController {
         scrollPress = nil
         if let tap = scrollTap { view.removeGestureRecognizer(tap) }
         scrollTap = nil
-        if let swipe = edgeSwipeLeft { view.removeGestureRecognizer(swipe) }
-        edgeSwipeLeft = nil
-        if let swipe = edgeSwipeRight { view.removeGestureRecognizer(swipe) }
-        edgeSwipeRight = nil
+        if let pan = edgePan { view.removeGestureRecognizer(pan) }
+        edgePan = nil
+        edgePanStartIndex = -1
         pendingScrollSeat = nil
         awaitingLandedJump = nil
         scrollFlushing = false
