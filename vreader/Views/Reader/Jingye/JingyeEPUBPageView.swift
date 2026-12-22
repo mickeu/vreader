@@ -189,7 +189,7 @@ final class JingyeEPUBPageView: UIView {
         web.isHidden = false
         web.alpha = 0
         let fallback = DispatchWorkItem { [weak self] in
-            guard let self, !self.stopped, self.web.alpha == 0 else { return }
+            guard let self, self.window != nil, !self.stopped, self.web.alpha == 0 else { return }
             DiagLog.write("epub page ch=\(self.pageIndex) reveal timeout")
             self.revealWeb()
         }
@@ -236,6 +236,19 @@ final class JingyeEPUBPageView: UIView {
             guard insets != oldValue else { return }
             applyPageInsets(insets)
             setNeedsLayout()
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            // 预取页离屏时 WebKit 会把 setTimeout 节流到秒级，分页链必然超时；
+            // 进窗口后再真正起链。
+            refreshColumns()
+        } else {
+            layoutTask?.cancel()
+            layoutTask = nil
+            layoutToken &+= 1
         }
     }
 
@@ -508,7 +521,7 @@ final class JingyeEPUBPageView: UIView {
     /// finishes loading — the doc may finish before the first layout, so this
     /// is also the place that catches up once `geometry` becomes usable.
     private func refreshColumns() {
-        guard !stopped, geometry.isMeasurable, loadedDocument else { return }
+        guard !stopped, window != nil, geometry.isMeasurable, loadedDocument else { return }
         layoutToken &+= 1
         let token = layoutToken
         // 新布局抢占旧对齐循环（依据：清单项 12/13，参考 cstring 0x1009b3950
@@ -688,6 +701,11 @@ final class JingyeEPUBPageView: UIView {
             // process: show the raw page rather than a page that stays hidden
             // forever.
             DiagLog.write("epub page ch=\(pageIndex) paginate failed \(reason)")
+            if window != nil, paginationFailureRetries < 1 {
+                paginationFailureRetries += 1
+                DispatchQueue.main.async { [weak self] in self?.refreshColumns() }
+                return
+            }
             revealWeb()
             // 失败可能发生在「旧 extent 已删、新 extent 未建」之间，按当前
             // scrollWidth 补一个 1px extent，避免末页 scrollTo 被 clamp。
@@ -695,6 +713,7 @@ final class JingyeEPUBPageView: UIView {
                 _ = try? await self?.runScriptVoid(Self.ensureExtentScript, arguments: [:], timeout: 2)
             }
         case .pages(let count, let aligned):
+            paginationFailureRetries = 0
             let pages = max(count, 1)
             DiagLog.write(
                 "epub page ch=\(pageIndex) count=\(pages) w=\(Int(geometry.pageWidth)) "
@@ -718,6 +737,7 @@ final class JingyeEPUBPageView: UIView {
     /// 串行化分页链：新链先取消旧链并等旧链退出，避免两条链交错改滚动位置。
     private var layoutTask: Task<Void, Never>?
     private var revealWorkItem: DispatchWorkItem?
+    private var paginationFailureRetries = 0
 
     /// Bumped on every column refresh. A measurement that comes back after
     /// the box moved again describes a layout that no longer exists.
