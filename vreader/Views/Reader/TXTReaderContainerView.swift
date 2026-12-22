@@ -370,8 +370,14 @@ struct TXTReaderContainerView: View {
             .onChange(of: viewModel.currentOffsetUTF16) { _, _ in
                 updateChapterScrollFraction()
             }
-            .onChange(of: viewModel.currentChapterIdx) { _, _ in
+            .onChange(of: viewModel.currentChapterIdx) { _, newValue in
                 updateChapterScrollFraction()
+                // 从别处（目录/书签/TTS）跳到别的章后，之前排队的换章 landing
+                // 已经作废；留着会永远卡住后续切章（守卫按 pendingPagedLanding == nil 拦）。
+                if let landing = pendingPagedLanding,
+                   landing.targetChapterIndex != newValue {
+                    pendingPagedLanding = nil
+                }
             }
             .onChange(of: scenePhase) { _, newPhase in
                 switch newPhase {
