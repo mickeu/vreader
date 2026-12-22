@@ -576,14 +576,16 @@ final class JingyePagedReaderController: UIViewController {
     private func seatScrollPager(at page: Int) {
         guard let source = pageSource, source.pageCount > 0 else { return }
         let clamped = min(max(page, 0), source.pageCount - 1)
-        guard let target = source.makePage(at: clamped) else { return }
         // Same assertion as the curl pager: a second swap before UIKit has
         // finished flushing the first one trips `_flushViewController`. One
-        // swap per runloop turn, latest request wins.
+        // swap per runloop turn, latest request wins. Check before building
+        // the page: makePage starts a real WKWebView load that a queued seat
+        // would throw away (or lose the tap when it returns nil).
         guard !scrollFlushing else {
             pendingScrollSeat = clamped
             return
         }
+        guard let target = source.makePage(at: clamped) else { return }
         scrollFlushing = true
         // A programmatic swap ends any drag it interrupted. Leaving the flag
         // up would swallow every side tap until a drag happened to end a

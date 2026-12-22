@@ -549,6 +549,10 @@ final class JingyeEPUBReaderController: UIViewController {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
             scrollPager = nil
+            // 旧的平移座位队列作废：否则切回卷曲后回放的旧 index 会覆盖
+            // anchor/mountedCell，而卷曲宿主还停在原页（脱节/错页）。
+            pendingScrollSeat = nil
+            scrollFlushing = false
             scrollPress?.isEnabled = false
             // Visible again: hiding it for the slide layout must not leave the
             // reader looking at the bare background.
@@ -695,6 +699,7 @@ final class JingyeEPUBReaderController: UIViewController {
     }
 
     private func seatScrollPager(at index: Int) {
+        guard !isCurl, scrollPager != nil else { return }
         guard let source, source.pageCount > 0 else { return }
         // 可见页已经是锚点页（只是尺寸/页数表变了）：不重建控制器，否则
         // makePage 会新建 WKWebView 重新载入，白一下再等分页。
