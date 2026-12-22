@@ -185,10 +185,12 @@ final class JingyeEPUBReaderController: UIViewController {
         // wants the next spine item. Reported upward so the owner can load it.
         host.onBoundary = { [weak self] delta in
             guard let self else { return }
-            if delta < 0 {
-                NotificationCenter.default.post(name: .readerPreviousPage, object: nil)
-            } else {
-                NotificationCenter.default.post(name: .readerNextPage, object: nil)
+            let name: Notification.Name = delta < 0 ? .readerPreviousPage : .readerNextPage
+            // 与 TXT 桥一致：下一拍投递，并按代际作废换 pager/销毁后残留的通知。
+            let generation = self.scrollBoundaryGeneration
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.scrollBoundaryGeneration == generation else { return }
+                NotificationCenter.default.post(name: name, object: nil)
             }
         }
         // 卷曲页的长按由 host 转发过来（WebKit 页面只能异步取词）；平移页没有
