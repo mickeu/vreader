@@ -189,6 +189,11 @@ extension TXTReaderContainerView {
                         if token == viewModel.pendingPagedJumpToken {
                             viewModel.pendingPagedJumpOffset = nil
                         }
+                    },
+                    // 章界的翻页直接由 pager 交上来：到达即已在章边，
+                    // 照 EPUB 的 turnChapter 只算目标章并置 landing。
+                    onChapterBoundary: { delta in
+                        handlePagedBoundaryTurn(delta)
                     }
                 )
                 // No `.id(...)`: the host swaps its own page controller, so a
@@ -471,6 +476,20 @@ extension TXTReaderContainerView {
         guard viewModel.pendingPagedJumpOffset != local else { return }
         viewModel.pendingPagedJumpOffset = local
         viewModel.pendingPagedJumpToken &+= 1
+    }
+
+    /// 章界翻页（pager 直接上报，对齐 EPUB 的 `turnChapter(by:)`）：
+    /// 上报即代表已在章边，只算目标章、覆盖 landing、异步换章；不再
+    /// 依赖 `visiblePageCount`/`pendingPagedLanding` 这些会被换章清零的状态。
+    func handlePagedBoundaryTurn(_ delta: Int) {
+        guard isPagedChapterMode, delta != 0 else { return }
+        let target = viewModel.currentChapterIdx + delta
+        let chapters = viewModel.chapterIndex?.chapters ?? []
+        guard target >= 0, target < chapters.count else { return }
+        let edge: TXTPagedLanding.Edge = delta > 0 ? .firstPage : .lastPage
+        pendingPagedLanding = TXTPagedLanding(targetChapterIndex: target, edge: edge)
+        crossPagedChapter(to: target)
+        uiState.autoPageTurner?.pause()
     }
 
     func handlePagedNextPage() {

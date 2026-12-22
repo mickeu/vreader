@@ -43,6 +43,9 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
     /// container clears its pending jump ONLY on this, so an offset report
     /// from a previous page turn cannot wipe a request that has not run yet.
     var onJumpLanded: ((Int) -> Void)? = nil
+    /// 越过章界的翻页请求，直接交给容器（对齐 EPUB 的 turnChapter）：
+    /// 到达这里的通知本身就意味着“已经在章边”，不再回头用页数判断。
+    var onChapterBoundary: ((Int) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> JingyePagedReaderController {
         let controller = JingyePagedReaderController()
@@ -51,6 +54,7 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
+        controller.onChapterBoundary = onChapterBoundary
         // A jump has to be parked before layout: a chapter swap creates a
         // fresh page source inside apply, and without the pending jump it
         // would first seat the stale page and only then snap (the jump on
@@ -74,6 +78,7 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
+        controller.onChapterBoundary = onChapterBoundary
         if let offset = jumpOffset {
             controller.seedJump(offset: offset, token: jumpToken)
         }
@@ -116,6 +121,7 @@ final class JingyePagedReaderController: UIViewController {
     var onPageCount: ((Int) -> Void)?
     var onOffsetChanged: ((Int) -> Void)?
     var onJumpLanded: ((Int) -> Void)?
+    var onChapterBoundary: ((Int) -> Void)?
 
     private let curlHost = JingyePagedHost()
     private var scrollPager: UIPageViewController?
@@ -167,7 +173,11 @@ final class JingyePagedReaderController: UIViewController {
             let generation = self.scrollBoundaryGeneration
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.scrollBoundaryGeneration == generation else { return }
-                NotificationCenter.default.post(name: name, object: nil)
+                if let handler = self.onChapterBoundary {
+                    handler(delta)
+                } else {
+                    NotificationCenter.default.post(name: name, object: nil)
+                }
             }
         }
         // 长按选字：原工程长按屏幕任意位置会选中文字并弹出卡片（颜色/笔记/
@@ -785,10 +795,14 @@ final class JingyePagedReaderController: UIViewController {
         // `UIPageViewController` data source callback.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.scrollBoundaryGeneration == generation else { return }
-            NotificationCenter.default.post(
-                name: direction > 0 ? .readerNextPage : .readerPreviousPage,
-                object: nil
-            )
+            if let handler = self.onChapterBoundary {
+                handler(direction)
+            } else {
+                NotificationCenter.default.post(
+                    name: direction > 0 ? .readerNextPage : .readerPreviousPage,
+                    object: nil
+                )
+            }
             // Released only after the post returns. A listener that swaps the
             // chapter does it synchronously inside this call, and the old
             // pager can still ask for its neighbour while that happens — with
