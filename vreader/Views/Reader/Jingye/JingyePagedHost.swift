@@ -147,6 +147,10 @@ final class JingyePagedHost: UIViewController,
         pending = false
         isTapLocked = false
         flushing = false
+        boundaryGestureClearToken &+= 1
+        boundaryAwaitingGestureEnd = false
+        boundaryReported = false
+        landingGuardUntil = 0
         turnQueue.removeAll()
         _ = bumpGeneration()
         pager.dataSource = nil
@@ -535,6 +539,7 @@ final class JingyePagedHost: UIViewController,
         // 一次手势只换一次章：手指还压在屏幕上时，换章后的新页邻居查询
         // 不能顺着同一次拖动再报边界（否则会来回弹章）。
         boundaryAwaitingGestureEnd = Self.hasActiveGesture(in: pager.view)
+        if boundaryAwaitingGestureEnd { startBoundaryGestureEndPoll() }
         DispatchQueue.main.async { [weak self] in self?.boundaryReported = false }
         onBoundary?(delta)
     }
@@ -543,6 +548,29 @@ final class JingyePagedHost: UIViewController,
     private var boundaryReported = false
     /// 同一次按下的手势已经触发过换章，抬手前不再报边界。
     private var boundaryAwaitingGestureEnd = false
+    /// Bumped whenever the gesture-end poll is superseded (tearDown).
+    private var boundaryGestureClearToken = 0
+
+    /// Clears the per-gesture latch once the finger lifts. The data source is
+    /// only asked again while a drag is live, so a latch that waited for the
+    /// next boundary query stayed set after the chapter turn and swallowed
+    /// every later boundary swipe until some idle query happened.
+    private func startBoundaryGestureEndPoll() {
+        boundaryGestureClearToken &+= 1
+        pollBoundaryGestureEnd(token: boundaryGestureClearToken)
+    }
+
+    private func pollBoundaryGestureEnd(token: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self, self.boundaryGestureClearToken == token,
+                  self.boundaryAwaitingGestureEnd else { return }
+            if Self.hasActiveGesture(in: self.pager.view) {
+                self.pollBoundaryGestureEnd(token: token)
+            } else {
+                self.boundaryAwaitingGestureEnd = false
+            }
+        }
+    }
 
     private func requestTurn(by delta: Int) {
         guard let source, source.pageCount > 0, delta != 0, !isTapLocked else { return }

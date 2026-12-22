@@ -525,6 +525,7 @@ final class JingyeEPUBReaderController: UIViewController {
         scrollBoundaryReported = false
         scrollBoundarySuppressUntil = 0
         scrollBoundaryGestureSpent = false
+        scrollBoundaryGestureClearToken &+= 1
         pendingLastPageChapter = nil
         if let press = scrollPress { view.removeGestureRecognizer(press) }
         scrollPress = nil
@@ -549,6 +550,7 @@ final class JingyeEPUBReaderController: UIViewController {
         scrollBoundaryReported = false
         scrollBoundarySuppressUntil = 0
         scrollBoundaryGestureSpent = false
+        scrollBoundaryGestureClearToken &+= 1
         if isCurl {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
@@ -802,6 +804,28 @@ final class JingyeEPUBReaderController: UIViewController {
     /// 手指仍在屏上，新章首页被继续往边界拖时再报一次边界，直接弹回上一章。
     private var scrollBoundarySuppressUntil: CFAbsoluteTime = 0
     private var scrollBoundaryGestureSpent = false
+    /// Bumped whenever the gesture-end poll is superseded (teardown/swap).
+    private var scrollBoundaryGestureClearToken = 0
+
+    /// Clears the per-gesture latch once the finger lifts: the pager only asks
+    /// for neighbours while a drag is live, so a latch waiting for the next
+    /// boundary query would swallow later chapter turns.
+    private func startBoundaryGestureEndPoll() {
+        scrollBoundaryGestureClearToken &+= 1
+        pollBoundaryGestureEnd(token: scrollBoundaryGestureClearToken)
+    }
+
+    private func pollBoundaryGestureEnd(token: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self, self.scrollBoundaryGestureClearToken == token,
+                  self.scrollBoundaryGestureSpent else { return }
+            if Self.hasActiveGesture(in: self.scrollPager?.view ?? self.view) {
+                self.pollBoundaryGestureEnd(token: token)
+            } else {
+                self.scrollBoundaryGestureSpent = false
+            }
+        }
+    }
 
     /// A boundary counts if a finger is on the page, or the pager has had
     /// time to finish its own housekeeping since the last page change.
@@ -1072,6 +1096,7 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         guard !scrollBoundaryReported else { return }
         scrollBoundaryReported = true
         scrollBoundaryGestureSpent = Self.hasActiveGesture(in: scrollPager?.view ?? view)
+        if scrollBoundaryGestureSpent { startBoundaryGestureEndPoll() }
         let generation = scrollBoundaryGeneration
         // Posted on the NEXT run loop, not here: this runs inside the pager's
         // own data-source callback, and a receiver that re-binds the pager
