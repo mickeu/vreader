@@ -585,15 +585,14 @@ final class JingyeEPUBReaderController: UIViewController {
         let point = gesture.location(in: view)
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
-        switch readerTapRegion(at: point, in: bounds) {
+        guard let region = slideTapRegion(at: point, in: bounds) else { return }
+        switch region {
         case .previous:
             turnScroll(by: -1)
         case .next:
             turnScroll(by: 1)
         case .toggleChrome:
             postReaderTapRegion(at: point, in: bounds)
-        case nil:
-            break
         }
     }
 

@@ -23,6 +23,16 @@ func readerTapRegion(at point: CGPoint, in bounds: CGRect) -> ReaderTapRegion? {
     return .toggleChrome
 }
 
+/// 平移分页（UIPageViewController 样式）的左右三分区：左/右三分之一翻页，
+/// 中间开关底栏。原项目 paged 口径；卷曲/静页仍走 `readerTapRegion`。
+func slideTapRegion(at point: CGPoint, in bounds: CGRect) -> ReaderTapRegion? {
+    guard bounds.width > 0, bounds.height > 0 else { return nil }
+    let third = bounds.width / 3
+    if point.x < third { return .previous }
+    if point.x > bounds.width - third { return .next }
+    return .toggleChrome
+}
+
 /// Dispatches a resolved reader command through the existing notification API.
 ///
 /// `isPaged` keeps the legacy scroll-mode contract: a scrolling surface has no
