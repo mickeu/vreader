@@ -751,12 +751,14 @@ struct TXTReaderContainerView: View {
 
 
     private var chapterPagesReadout: String {
-        if isPagedMode, let nav = uiState.pageNavigator, nav.totalPages > 0 {
+        // 以屏上分页器（Core Text）的页数为准：TextKit navigator 的切页不同，
+        // 它的 totalPages 常多一页/差一页（底栏显示 6 页而实际 5 页的来源）。
+        if isPagedMode, uiState.visiblePageCount > 0 {
             return String(
                 format: L10n.text("reader.txt.page.progress %lld %lld", comment: ""),
                 // %lld reads a `long long` off the varargs list; an Int does not.
-                Int64(uiState.pagedCurrentPage + 1),
-                Int64(nav.totalPages)
+                Int64(min(uiState.pagedCurrentPage + 1, uiState.visiblePageCount)),
+                Int64(uiState.visiblePageCount)
             )
         }
         return ScrollProgressHelper.readingProgressLabel(chapterScrollFraction)

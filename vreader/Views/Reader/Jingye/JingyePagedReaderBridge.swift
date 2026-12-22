@@ -223,7 +223,10 @@ final class JingyePagedReaderController: UIViewController {
             // A new chapter is a new string: reusing the cached page source
             // would keep the OLD text cut into pages and only move the index,
             // so the reader saw the previous chapter's paper.
-            if textChanged { pageSource = nil }
+            if textChanged {
+                pageSource?.removeFromSuperview()
+                pageSource = nil
+            }
             relayout(band: view.bounds.size, inputsChanged: true, anchor: anchor)
             return
         }
@@ -597,6 +600,8 @@ final class JingyePagedReaderController: UIViewController {
         // against a stale value and seat the reader back.
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
+        scrollSettledAt = CFAbsoluteTimeGetCurrent()
+        scrollBoundarySuppressUntil = scrollSettledAt + 1.2
         confirmLandedJump(at: clamped)
         // A programmatic seat (side tap, TOC jump, chapter landing) is not a
         // drag: `didFinishAnimating` never fires for it, so the reading
@@ -648,8 +653,19 @@ final class JingyePagedReaderController: UIViewController {
     /// A boundary counts if a finger is on the page, or the pager has had
     /// time to finish its own housekeeping since the last page change.
     private var scrollAllowsBoundary: Bool {
-        scrollIsTurning || CFAbsoluteTimeGetCurrent() - scrollSettledAt > 0.8
+        if scrollBoundaryGestureSpent {
+            if Self.hasActiveGesture(in: scrollPager?.view ?? view) { return false }
+            scrollBoundaryGestureSpent = false
+        }
+        if scrollIsTurning { return true }
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now >= scrollBoundarySuppressUntil else { return false }
+        return now - scrollSettledAt > 0.8
     }
+
+    /// 落页后的边界抑制窗 + 同一次手势已换章标记。
+    private var scrollBoundarySuppressUntil: CFAbsoluteTime = 0
+    private var scrollBoundaryGestureSpent = false
 
     /// True while the slide pager may still be flushing a controller swap.
     private var scrollFlushing = false
@@ -689,6 +705,7 @@ final class JingyePagedReaderController: UIViewController {
     private func reportScrollBoundary(_ direction: Int) {
         guard !scrollBoundaryFired else { return }
         scrollBoundaryFired = true
+        scrollBoundaryGestureSpent = Self.hasActiveGesture(in: scrollPager?.view ?? view)
         let generation = scrollBoundaryGeneration
         // Posted on the next turn, like the EPUB controller: a listener that
         // swaps the pager's content synchronously would be doing it inside a
@@ -752,6 +769,8 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         transitionCompleted completed: Bool
     ) {
         scrollTransitionActive = false
+        scrollSettledAt = CFAbsoluteTimeGetCurrent()
+        scrollBoundarySuppressUntil = scrollSettledAt + 1.0
         guard completed,
               let visible = pageViewController.viewControllers?.first,
               let index = index(of: visible) else { return }

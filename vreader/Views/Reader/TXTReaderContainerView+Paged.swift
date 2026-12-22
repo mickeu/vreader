@@ -301,15 +301,13 @@ extension TXTReaderContainerView {
                 ?? (viewModel.isChapterMode
                     ? viewModel.currentChapterLocalUTF16
                     : initialRestoreOffset))
-            : (pendingBridgeJump ?? nav.charRange(page: nav.currentPage)?.location)
+            : (pendingBridgeJump ?? viewModel.currentChapterLocalUTF16)
         nav.paginateAttributed(attributedText: attributedText, viewportSize: viewportSize)
 
         // A fresh navigator is also created after a cross-chapter turn. Only
         // the initial book restore may use the old chapter-local offset;
         // otherwise a nonzero offset from the prior chapter briefly lands the
         // new chapter at that same local position before its edge landing.
-        var restoreByOffset = false
-        var landedThisPass = false
         if pendingPagedLanding == nil, let anchorOffset, anchorOffset > 0 {
             nav.jumpToOffset(utf16Offset: anchorOffset)
             if needsFreshNavigator {
@@ -320,7 +318,6 @@ extension TXTReaderContainerView {
                 // to the surface reopened the book one page early.
                 viewModel.pendingPagedJumpOffset = anchorOffset
                 viewModel.pendingPagedJumpToken &+= 1
-                restoreByOffset = true
             }
         }
         uiState.pageNavigator = nav
@@ -363,18 +360,9 @@ extension TXTReaderContainerView {
             if viewModel.currentChapterLocalUTF16 == 0 {
                 viewModel.updateScrollPosition(charOffsetUTF16: target, immediate: true)
             }
-            landedThisPass = true
         }
-
-        if restoreByOffset || landedThisPass || pendingPagedLanding != nil || pendingBridgeJump != nil {
-            // The pending jump reports the landed page; syncing here would
-            // write the other cut's page number over it. A landing aimed at
-            // another chapter must also skip sync (new navigator is at page 0).
-            return
-        }
-        if let offset = uiState.syncPagedState() {
-            viewModel.updateScrollPosition(charOffsetUTF16: offset)
-        }
+        // 位置只由 CoreText 页面的 onOffsetChanged 上报；TextKit navigator 的
+        // page 号切法不同（常差一页），拿它 sync 会把刚恢复的页打回上一页。
     }
 
     /// Loads `target` as the next page of a chapter turn. The visible page
@@ -437,6 +425,7 @@ extension TXTReaderContainerView {
             if delta > 0 { await viewModel.nextChapter() } else { await viewModel.previousChapter() }
             return
         }
+        guard pendingPagedLanding == nil else { return }
         let target = viewModel.currentChapterIdx + delta
         guard target >= 0, target < (viewModel.chapterIndex?.chapters.count ?? 0) else { return }
         let edge: TXTPagedLanding.Edge = delta > 0 ? .firstPage : .lastPage
@@ -476,21 +465,22 @@ extension TXTReaderContainerView {
         // Zero pages means the surface has not cut this chapter yet. Treating
         // that as "the chapter is empty, so this is its edge" jumped a whole
         // chapter on the first tap after opening a book.
-        guard isPagedChapterMode, uiState.visiblePageCount > 0 else { return }
-        // The pages on screen are cut by the surface; `nav` holds a second,
-        // different cut. Asking the navigator "am I on the last page?" answers
-        // for the wrong page list, so the surface's own numbers are used.
-        let nav = uiState.pageNavigator
+        guard isPagedChapterMode, uiState.visiblePageCount > 0,
+              pendingPagedLanding == nil else { return }
+        // The pages on screen are cut by the surface; the TextKit navigator
+        // holds a second, different cut, so the surface's own numbers are used.
         switch TXTPagedChapterAdvance.next(
             currentPage: uiState.pagedCurrentPage,
             totalPages: uiState.visiblePageCount,
             hasNextChapter: viewModel.hasNextChapter
         ) {
         case .withinChapter:
-            nav?.nextPage()
-            if let offset = uiState.syncPagedState() {
-                viewModel.updateScrollPosition(charOffsetUTF16: offset, immediate: true)
-            }
+            // 页由 CoreText surface 切：改 page 绑定让其 seat 下一页，再由它
+            // 的 onOffsetChanged 回报真实位置。TextKit navigator page 号与它
+            // 差一页，不能拿来 sync 或用它算位置。
+            let target = min(uiState.pagedCurrentPage + 1, max(uiState.visiblePageCount - 1, 0))
+            guard target != uiState.pagedCurrentPage else { break }
+            uiState.pagedCurrentPage = target
         case .crossToNextChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx + 1, edge: .firstPage)
             // The old chapter's page count means nothing for the new one;
@@ -504,18 +494,17 @@ extension TXTReaderContainerView {
     }
 
     func handlePagedPreviousPage() {
-        guard isPagedChapterMode, uiState.visiblePageCount > 0 else { return }
-        let nav = uiState.pageNavigator
+        guard isPagedChapterMode, uiState.visiblePageCount > 0,
+              pendingPagedLanding == nil else { return }
         switch TXTPagedChapterAdvance.previous(
             currentPage: uiState.pagedCurrentPage,
             totalPages: uiState.visiblePageCount,
             hasPreviousChapter: viewModel.hasPreviousChapter
         ) {
         case .withinChapter:
-            nav?.previousPage()
-            if let offset = uiState.syncPagedState() {
-                viewModel.updateScrollPosition(charOffsetUTF16: offset, immediate: true)
-            }
+            let target = max(uiState.pagedCurrentPage - 1, 0)
+            guard target != uiState.pagedCurrentPage else { break }
+            uiState.pagedCurrentPage = target
         case .crossToPreviousChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx - 1, edge: .lastPage)
             crossPagedChapter(to: viewModel.currentChapterIdx - 1)

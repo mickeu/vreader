@@ -32,7 +32,16 @@ final class JingyeTextPaginator {
     /// The framesetter is reused across pages (one instance per text + size),
     /// which is what keeps a long chapter from being re-typeset per page.
     func paginate(attributed: NSAttributedString, textSize: CGSize) -> [Page] {
-        let total = attributed.length
+        // 末尾的换行/空白不产生可读内容：Core Text 会给它们单独切出一页，
+        // 屏幕上就是「原本 5 页显示 6 页」的空白页。按可见文本末尾收口。
+        let ns = attributed.string as NSString
+        var total = ns.length
+        let whitespace = CharacterSet.whitespacesAndNewlines
+        while total > 0 {
+            let unit = ns.character(at: total - 1)
+            guard let scalar = Unicode.Scalar(unit), whitespace.contains(scalar) else { break }
+            total -= 1
+        }
         guard total > 0, textSize.width > 1, textSize.height > 1 else {
             pages = []
             return pages
