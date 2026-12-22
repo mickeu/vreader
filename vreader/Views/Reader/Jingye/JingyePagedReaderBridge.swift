@@ -358,10 +358,6 @@ final class JingyePagedReaderController: UIViewController {
         pageSource?.documentOffset(forPage: livePageIndex())
     }
 
-    /// True until the first page source exists: the only moment a jump can
-    /// be handed over ahead of the layout that will consume it.
-    var hasNoPageSource: Bool { pageSource == nil }
-
     /// 还有未落地的跳转（布局阶段会自行消费）。
     var hasPendingJump: Bool { pendingJumpOffset != nil }
 
