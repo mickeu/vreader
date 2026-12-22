@@ -733,6 +733,7 @@ final class JingyeEPUBReaderController: UIViewController {
         // end a transition that no longer exists.
         scrollTransitionActive = false
         scrollPager?.setViewControllers([page], direction: .forward, animated: false)
+        scrollTransitionActive = false
         scrollSettledAt = CFAbsoluteTimeGetCurrent()
         scrollBoundarySuppressUntil = scrollSettledAt + 1.2
         // UIKit has taken it; this is the only place the slide pager's real

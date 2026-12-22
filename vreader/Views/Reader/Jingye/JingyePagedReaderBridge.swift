@@ -678,6 +678,12 @@ final class JingyePagedReaderController: UIViewController {
         // against a stale value and seat the reader back.
         pendingPage = clamped
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
+        // `setViewControllers(animated: false)` can still call
+        // `willTransitionTo` synchronously (it sets the flag), while
+        // `didFinishAnimating` never arrives for a programmatic swap — left
+        // true, `scrollIsTurning` would be true forever and every idle
+        // neighbour query became a chapter turn (endless ping-pong).
+        scrollTransitionActive = false
         confirmLandedJump(at: clamped)
         // A programmatic seat (side tap, TOC jump, chapter landing) is not a
         // drag: `didFinishAnimating` never fires for it, so the reading
@@ -691,6 +697,7 @@ final class JingyePagedReaderController: UIViewController {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.scrollFlushing = false
+            self.scrollTransitionActive = false
             if let queued = self.pendingScrollSeat {
                 self.pendingScrollSeat = nil
                 self.seatScrollPager(at: queued)
