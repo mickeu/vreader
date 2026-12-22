@@ -696,9 +696,10 @@ final class JingyeEPUBReaderController: UIViewController {
         // 可见页已经是锚点页（只是尺寸/页数表变了）：不重建控制器，否则
         // makePage 会新建 WKWebView 重新载入，白一下再等分页。
         if !scrollFlushing,
-           let visible = scrollPager?.viewControllers?.first as? JingyePageController,
-           visible.pageIndex == index,
+           scrollPager?.viewControllers?.first as? JingyePageController != nil,
            mountedSource === source, mountedCell == source.anchor {
+            // 页表重排后扁平 index 会漂移，不能用 visible.pageIndex 比较：
+            // mountedCell 记的是(章,页)身份，锚点未变就是同一页，不重建。
             return
         }
         // A second swap before UIKit finishes flushing the first trips
