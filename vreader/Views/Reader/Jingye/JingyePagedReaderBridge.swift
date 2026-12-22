@@ -123,6 +123,12 @@ final class JingyePagedReaderController: UIViewController {
     /// A slide-pager transition is running; a tap must not swap its controllers.
     private var scrollTransitionActive = false
     private lazy var scrollGestureDelegate = SimultaneousGestureDelegate()
+    /// 章边朝外滑：系统 pager 在章边不给邻居页，手势在边界上报。pan 记起手页
+    /// 与起手页源，只有起手就在章末/章首且同一源朝外拖才换章，其余不干预。
+    private lazy var chapterSwipeDelegate = SimultaneousGestureDelegate()
+    private var edgePan: UIPanGestureRecognizer?
+    private var edgePanStartIndex: Int = -1
+    private var edgePanSource: JingyeTextPagedView?
     private var pageSource: JingyeTextPagedView?
     private var config: TXTViewConfig?
     private var attributed: NSAttributedString?
@@ -177,6 +183,7 @@ final class JingyePagedReaderController: UIViewController {
         curlHost.onSelectWord = { [weak self] word, offset, text in
             self?.postSelection(word: word, offset: offset, text: text)
         }
+        installChapterSwipes()
         addChild(curlHost)
         curlHost.view.frame = view.bounds
         curlHost.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -505,6 +512,38 @@ final class JingyePagedReaderController: UIViewController {
         )
     }
 
+    private func installChapterSwipes() {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleChapterPan(_:)))
+        pan.delegate = chapterSwipeDelegate
+        pan.cancelsTouchesInView = false
+        pan.delaysTouchesBegan = false
+        pan.maximumNumberOfTouches = 1
+        view.addGestureRecognizer(pan)
+        edgePan = pan
+    }
+
+    @objc private func handleChapterPan(_ gesture: UIPanGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            edgePanSource = pageSource
+            edgePanStartIndex = pageSource?.pageCount ?? 0 > 0 ? livePageIndex() : -1
+        case .ended:
+            defer { edgePanStartIndex = -1; edgePanSource = nil }
+            guard let source = pageSource, source.pageCount > 0, edgePanStartIndex >= 0,
+                  source === edgePanSource, livePageIndex() == edgePanStartIndex else { return }
+            let dx = gesture.translation(in: view).x
+            let dy = gesture.translation(in: view).y
+            guard abs(dx) > 30, abs(dx) > abs(dy) else { return }
+            if dx < 0, edgePanStartIndex >= source.pageCount - 1 {
+                reportScrollBoundary(+1)
+            } else if dx > 0, edgePanStartIndex <= 0 {
+                reportScrollBoundary(-1)
+            }
+        default:
+            break
+        }
+    }
+
     /// The page on screen right now, from whichever pager is mounted.
     private func livePageIndex() -> Int {
         if isCurl { return curlHost.currentIndex }
@@ -706,10 +745,9 @@ final class JingyePagedReaderController: UIViewController {
             if scrollPagerGestureActive { return false }
             scrollBoundaryGestureSpent = false
         }
-        if scrollIsTurning { return true }
-        let now = CFAbsoluteTimeGetCurrent()
-        guard now >= scrollBoundarySuppressUntil else { return false }
-        return now - scrollSettledAt > 0.8
+        // 只认当前真实手势：落页后 UIKit 的空闲邻居查询不是读者要换章，
+        // 之前的时间窗放行让新章被查询再报边界，来回弹章。
+        return scrollIsTurning
     }
 
     /// 落页后的边界抑制窗 + 同一次手势已换章标记。
@@ -765,6 +803,10 @@ final class JingyePagedReaderController: UIViewController {
         scrollPress = nil
         if let tap = scrollTap { view.removeGestureRecognizer(tap) }
         scrollTap = nil
+        if let pan = edgePan { view.removeGestureRecognizer(pan) }
+        edgePan = nil
+        edgePanStartIndex = -1
+        edgePanSource = nil
         pendingScrollSeat = nil
         awaitingLandedJump = nil
         scrollFlushing = false
