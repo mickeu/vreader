@@ -172,8 +172,12 @@ extension TXTReaderContainerView {
                     // Same temporary highlight the scrolling surface paints, so
                     // a search hit looks the same in both layouts.
                     highlightRange: uiState.highlightRange,
-                    jumpOffset: viewModel.pendingPagedJumpOffset,
-                    jumpToken: viewModel.pendingPagedJumpToken,
+                    // 新章文本还没替换进来时不要把新章 jump 交给旧章页源：
+                    // 那会在旧章里翻页并提前把 pending jump 消费掉。
+                    jumpOffset: chapterAttrChapter == viewModel.currentChapterIdx
+                        ? viewModel.pendingPagedJumpOffset : nil,
+                    jumpToken: chapterAttrChapter == viewModel.currentChapterIdx
+                        ? viewModel.pendingPagedJumpToken : 0,
                     onReadingBand: onReadingBand,
                     onJumpLanded: { token in
                         // Clear only the request that actually landed.

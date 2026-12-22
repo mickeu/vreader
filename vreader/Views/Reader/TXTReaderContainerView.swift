@@ -98,6 +98,8 @@ struct TXTReaderContainerView: View {
     /// Pre-built attributed string for chapter-based display (WI-6).
     /// Bug #284: `internal` (was `private`) so the paged extension paginates it.
     @State var chapterAttrString: NSAttributedString?
+    /// `chapterAttrString` 对应的章号；换章文本尚未重建时不把新章的 jump 交给旧页源。
+    @State var chapterAttrChapter: Int = -1
     @State private var chapterScrollFraction: Double = 0
 
     /// Bug #284 / GH #1261: when a paged cross-chapter turn fires, the VM loads
@@ -908,6 +910,7 @@ struct TXTReaderContainerView: View {
             // asking for a cut would then land behind the newer one.
             guard !Task.isCancelled else { return }
             chapterAttrString = composed.attributedString
+            chapterAttrChapter = viewModel.currentChapterIdx
             // The paged surface can only cut pages once this string exists:
             // the surface is entered on the layout intent alone, so a fresh
             // build is the first moment that has both new text and a settled
