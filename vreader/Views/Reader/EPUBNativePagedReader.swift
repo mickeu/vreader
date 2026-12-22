@@ -205,8 +205,10 @@ struct EPUBNativePagedReader: View {
                     isCurl: settingsStore.pageTurnAnimation == .curl,
                     topInset: ReaderTextMetrics.firstLineTop,
                     // 底栏是浮层：显隐不能改分页版面，否则点屏开关底栏会重排、
-                    // 页数跳变（34↔29）并"跳/闪"。固定留白，与 TXT 分页一致。
-                    bottomInset: ReaderBottomChrome.textBottomReserve,
+                    // 页数跳变（34↔29）并"跳/闪"。留白恒定为底栏高度，既
+                    // 不重排也不让底栏盖住末行。
+                    bottomInset: ReaderBottomChrome.textBottomReserve
+                        + ReaderBottomChrome.contentHeight + 24,
                     pageMargin: settingsStore.typography.pageMargin,
                     jumpRequest: jumpRequest,
                     onPageChanged: { newPage in
@@ -218,7 +220,11 @@ struct EPUBNativePagedReader: View {
                     onChapterChanged: { spine, pageInChapter, pageCount in
                         if onScreen?.spine != spine { pageHeading = nil }
                         onScreen = (spine, pageInChapter, pageCount)
-                        onChapterChanged?(spine, pageInChapter, pageCount)
+                        // pageCount == 0：章页数尚未测量，只更新当前章显示，
+                        // 不写进度（避免把未测量章存成第 0 页）。
+                        if pageCount > 0 {
+                            onChapterChanged?(spine, pageInChapter, pageCount)
+                        }
                     },
                     onWordSelected: { hit, chapter in
                         handleWordSelection(hit, chapter: chapter)
@@ -268,7 +274,7 @@ struct EPUBNativePagedReader: View {
             // the local `page` counter would report a page index as if it were
             // a chapter-local position; `onScreen` is written by every turn
             // and by the initial jump.
-            if let seen = onScreen {
+            if let seen = onScreen, seen.pageCount > 0 {
                 onChapterChanged?(seen.spine, seen.pageInChapter, seen.pageCount)
             }
             onLeave?()
@@ -276,7 +282,7 @@ struct EPUBNativePagedReader: View {
         // 切后台就立刻落盘：翻页后的 2s 去抖保存会在 App 挂起前丢掉。
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active else { return }
-            if let seen = onScreen {
+            if let seen = onScreen, seen.pageCount > 0 {
                 onChapterChanged?(seen.spine, seen.pageInChapter, seen.pageCount)
             }
             onLeave?()

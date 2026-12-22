@@ -1432,7 +1432,7 @@ final class TXTReaderViewModel {
     /// `currentChapterIdx` is DERIVED from it. In chapter (Paged) mode, the
     /// bridge reports chapter-local offsets and the global offset is computed.
     /// In non-chapter mode, local == global.
-    func updateScrollPosition(charOffsetUTF16: Int) {
+    func updateScrollPosition(charOffsetUTF16: Int, immediate: Bool = false) {
         guard textContent != nil, isOpenComplete else { return }
         let clamped = clampOffset(charOffsetUTF16)
 
@@ -1464,9 +1464,9 @@ final class TXTReaderViewModel {
         let locator = makeLocator()
         lifecycle.recordProgressAndScheduleSave(locator: locator)
         // 分页翻页（仿真/平移）实时落盘：放在抑制窗检查之后，恢复落位窗口内
-        // 的瞬时上报不会覆盖存档。按表面几何判断（章内上报 + 无连续偏移表），
-        // 不依赖 layoutPreference（openChapterBased 预热路径不写该值）。
-        if isChapterMode, chapterOffsetIndex == nil {
+        // 的瞬时上报不会覆盖存档。由分页回调传 immediate 决定（滚动桥走 2s
+        // 去抖，避免章内滚动表面每 0.1s 写一次库）。
+        if immediate, isChapterMode, chapterOffsetIndex == nil {
             let vm = self
             Task { @MainActor in await vm.persistPositionNow() }
         }
@@ -1623,7 +1623,7 @@ extension TXTReaderViewModel: TXTTextViewBridgeDelegate {
     func scrollPositionDidChange(topCharOffsetUTF16: Int) {
         // 分页章节模式下这是冷窗口/切模式残留滚动面的文档全局偏移，不能当
         // 章内偏移写进来（会把当前页和保存位置一起带偏）。
-        if isChapterMode && layoutPreference == .paged { return }
+        if isChapterMode && chapterOffsetIndex == nil { return }
         updateScrollPosition(charOffsetUTF16: topCharOffsetUTF16)
     }
 

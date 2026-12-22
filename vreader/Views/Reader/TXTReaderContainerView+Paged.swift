@@ -166,7 +166,7 @@ extension TXTReaderContainerView {
                         // jump is NOT cleared here — an offset report can come
                         // from a page turn that was already in flight and would
                         // wipe a jump that has not run yet.
-                        viewModel.updateScrollPosition(charOffsetUTF16: offset)
+                        viewModel.updateScrollPosition(charOffsetUTF16: offset, immediate: true)
                         nav.jumpToOffset(utf16Offset: offset)
                     },
                     // Same temporary highlight the scrolling surface paints, so
@@ -356,7 +356,7 @@ extension TXTReaderContainerView {
             nav.jumpToOffset(utf16Offset: target)
             // 仅当位置仍是新章 0 时预置到 landing 目标，避免覆盖用户已翻的新页。
             if viewModel.currentChapterLocalUTF16 == 0 {
-                viewModel.updateScrollPosition(charOffsetUTF16: target)
+                viewModel.updateScrollPosition(charOffsetUTF16: target, immediate: true)
             }
             landedThisPass = true
         }
@@ -483,7 +483,9 @@ extension TXTReaderContainerView {
         ) {
         case .withinChapter:
             nav?.nextPage()
-            if let offset = uiState.syncPagedState() { viewModel.updateScrollPosition(charOffsetUTF16: offset) }
+            if let offset = uiState.syncPagedState() {
+                viewModel.updateScrollPosition(charOffsetUTF16: offset, immediate: true)
+            }
         case .crossToNextChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx + 1, edge: .firstPage)
             // The old chapter's page count means nothing for the new one;
@@ -506,7 +508,9 @@ extension TXTReaderContainerView {
         ) {
         case .withinChapter:
             nav?.previousPage()
-            if let offset = uiState.syncPagedState() { viewModel.updateScrollPosition(charOffsetUTF16: offset) }
+            if let offset = uiState.syncPagedState() {
+                viewModel.updateScrollPosition(charOffsetUTF16: offset, immediate: true)
+            }
         case .crossToPreviousChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx - 1, edge: .lastPage)
             crossPagedChapter(to: viewModel.currentChapterIdx - 1)

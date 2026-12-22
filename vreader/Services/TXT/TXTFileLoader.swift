@@ -164,13 +164,23 @@ extension TXTFileLoader {
 
             // GH #30: Prefer chapter-encoded href (no offset drift)
             AppLogger.txt.debug("resolve: href=\(savedLocator.href ?? "nil") offset=\(savedLocator.charOffsetUTF16 ?? -1)")
+            // The chapter stamp is only a hint: chapter boundaries are
+            // regenerated when the splitting rule changes, so require the
+            // saved global offset to still agree with that chapter's range
+            // (same rule as publishChapter). Otherwise fall through to the
+            // global offset lookup below.
             if let href = savedLocator.href,
                let parsed = parseChapterHref(href),
-               parsed.chapterIndex >= 0, parsed.chapterIndex < chapters.count {
-                let maxLocal = chapters[parsed.chapterIndex].textLengthUTF16
-                let clamped = min(max(parsed.localOffset, 0), max(maxLocal, 0))
-                AppLogger.txt.debug("resolve: via href → chIdx=\(parsed.chapterIndex) local=\(clamped)")
-                return (parsed.chapterIndex, clamped, true)
+               parsed.chapterIndex >= 0, parsed.chapterIndex < chapters.count,
+               let savedOffset = savedLocator.charOffsetUTF16,
+               chapters[parsed.chapterIndex].globalStartUTF16 >= 0,
+               savedOffset >= chapters[parsed.chapterIndex].globalStartUTF16,
+               savedOffset < chapters[parsed.chapterIndex].globalStartUTF16
+                   + chapters[parsed.chapterIndex].textLengthUTF16 {
+                let maxLocal = max(chapters[parsed.chapterIndex].textLengthUTF16 - 1, 0)
+                let local = min(max(savedOffset - chapters[parsed.chapterIndex].globalStartUTF16, 0), maxLocal)
+                AppLogger.txt.debug("resolve: via href → chIdx=\(parsed.chapterIndex) local=\(local)")
+                return (parsed.chapterIndex, local, true)
             }
 
             // Fallback: global UTF-16 offset binary search (legacy locators)

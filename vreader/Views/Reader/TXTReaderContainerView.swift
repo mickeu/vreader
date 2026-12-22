@@ -773,7 +773,7 @@ struct TXTReaderContainerView: View {
         // side-effect before pagination creates the turner.
         uiState.onAutoAdvancePersist = { [weak viewModel] offset in
             guard let offset, let viewModel, !scrollTrackingSuppressed else { return }
-            viewModel.updateScrollPosition(charOffsetUTF16: offset)
+            viewModel.updateScrollPosition(charOffsetUTF16: offset, immediate: true)
         }
         // PERF: open already called by TXTReaderHost — skip if content loaded.
         if viewModel.textContent == nil && viewModel.currentChapterText == nil {

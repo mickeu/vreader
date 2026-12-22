@@ -100,7 +100,7 @@ final class JingyeEPUBPageSource: JingyePageProviding {
             ? 0
             : min(max(startChapter, 0), chapterURLs.count - 1)
         let pageCount = pageCounts.isEmpty ? 1 : max(pageCounts[chapter] ?? 1, 1)
-        let page = min(max(Int(startProgression * Double(pageCount)), 0), pageCount - 1)
+        let page = min(max(Int((startProgression * Double(pageCount)).rounded()), 0), pageCount - 1)
         anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
         if startProgression > 0, !pageCounts.isEmpty, pageCounts[chapter] == nil {
             initialProgressChapter = chapter
@@ -151,16 +151,25 @@ final class JingyeEPUBPageSource: JingyePageProviding {
             // The same count again (a re-flow at the same size) must not
             // rebuild the list: every rebuild moves the anchor.
             guard self.pageCounts[chapter] != count else { return }
+            let previousCount = self.pageCounts[chapter]
             self.pageCounts[chapter] = count
             // 保存的章内进度在首次测量后才可换算成真实页号。
             if self.pendingInitialProgress, let pendingChapter = self.initialProgressChapter,
                pendingChapter == chapter {
                 if self.anchor.chapter == chapter, self.anchor.page == 0 {
                     let pages = max(count, 1)
-                    let page = min(max(Int(self.initialProgression * Double(pages)), 0), pages - 1)
+                    let page = min(max(Int((self.initialProgression * Double(pages)).rounded()), 0), pages - 1)
                     self.anchor = JingyeEPUBPageRef(chapter: chapter, page: page)
                 }
                 self.pendingInitialProgress = false
+            } else if let previousCount, previousCount > 0,
+                      self.anchor.chapter == chapter, self.pageCounts.count > chapter {
+                // 字体重排等改变页数：锚点按比例换算成新页号，否则页码漂移。
+                let scaled = Int((Double(self.anchor.page) / Double(previousCount) * Double(max(count, 1))).rounded())
+                self.anchor = JingyeEPUBPageRef(
+                    chapter: chapter,
+                    page: min(max(scaled, 0), max(count, 1) - 1)
+                )
             }
             self.rebuildCells()
             self.onRelayout?()

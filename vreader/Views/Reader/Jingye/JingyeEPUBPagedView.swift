@@ -412,7 +412,7 @@ final class JingyeEPUBReaderController: UIViewController {
         }
         pendingLastPageChapter = nil
         let pages = max(source.pageCountInChapter(chapter), 1)
-        let page = min(max(Int(progression * Double(pages)), 0), pages - 1)
+        let page = min(max(Int((progression * Double(pages)).rounded()), 0), pages - 1)
         let index = source.index(of: JingyeEPUBPageRef(chapter: chapter, page: page))
         source.setAnchor(index: index)
         // In slide mode the curl host is hidden: seating it would move the
@@ -785,10 +785,13 @@ final class JingyeEPUBReaderController: UIViewController {
         source.evictPages(keeping: index)
         onPageChanged?(index)
         if let ref = source.chapterRef(at: index) {
-            // 未测量章页数恒为 1，此时上报会把保存的章内进度覆盖成 0/N。
-            if source.isMeasured(ref.chapter) {
-                onChapterChanged?(ref.chapter, ref.page, ref.pageCount)
-            }
+            // 未测量章上报 pageCount=0：宿主据此更新当前章/标题，但
+            // 不写进度存档（未测量时页数恒为 1 会把进度覆盖成 0/N）。
+            onChapterChanged?(
+                ref.chapter,
+                ref.page,
+                source.isMeasured(ref.chapter) ? ref.pageCount : 0
+            )
             // 页内标题（依据：规格 §5.3 / 清单项 16）：脚本优先 TOC fragment，
             // 其次 h1/h2/h3/role=heading，再 document.title/fallback，最后
             // sectionLabel；只把仍停在同一页的结果交出去。
