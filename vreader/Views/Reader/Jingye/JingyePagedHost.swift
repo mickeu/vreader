@@ -525,15 +525,18 @@ final class JingyePagedHost: UIViewController,
 
     private func requestTurn(by delta: Int) {
         guard let source, source.pageCount > 0, delta != 0, !isTapLocked else { return }
+        let direction: JingyeTurnDirection = delta > 0 ? .forward : .reverse
+        // 先 bump：边界路径也要让此前排队的 turn 失效（最新输入胜出）。
+        let generation = bumpGeneration()
         let raw = displayed + delta
         // Past either end of this resource there is no page to build. That is
         // a chapter boundary, and the owner is the only one that can act on it.
         guard raw >= 0, raw < source.pageCount else {
+            waitingReplay = nil
+            waitingTurn = nil
             reportBoundary(delta)
             return
         }
-        let direction: JingyeTurnDirection = delta > 0 ? .forward : .reverse
-        let generation = bumpGeneration()
         request(direction: direction) { [weak self] in
             guard let self, self.inputGeneration == generation else { return }
             // 排队期间手势卷曲可能已提交到别的页：目标按当前 displayed 重算，
