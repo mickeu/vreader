@@ -817,12 +817,16 @@ final class JingyeEPUBReaderController: UIViewController {
         pollBoundaryGestureEnd(token: scrollBoundaryGestureClearToken)
     }
 
-    private func pollBoundaryGestureEnd(token: Int) {
+    /// Poll ticks before giving up on the lift-off (150 × 20 ms ≈ 3 s).
+    private static let boundaryGesturePollLimit = 150
+
+    private func pollBoundaryGestureEnd(token: Int, ticks: Int = 0) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
             guard let self, self.scrollBoundaryGestureClearToken == token,
                   self.scrollBoundaryGestureSpent else { return }
-            if Self.hasActiveGesture(in: self.scrollPager?.view ?? self.view) {
-                self.pollBoundaryGestureEnd(token: token)
+            if Self.hasActiveGesture(in: self.scrollPager?.view ?? self.view),
+               ticks < Self.boundaryGesturePollLimit {
+                self.pollBoundaryGestureEnd(token: token, ticks: ticks + 1)
             } else {
                 self.scrollBoundaryGestureSpent = false
             }
@@ -1073,8 +1077,6 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
         willTransitionTo pendingViewControllers: [UIViewController]
     ) {
         scrollTransitionActive = true
-        // A new transition is a new gesture: its boundary quota is fresh.
-        scrollBoundaryGestureSpent = false
     }
 
     func pageViewController(
