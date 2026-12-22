@@ -668,11 +668,18 @@ final class JingyePagedReaderController: UIViewController {
     /// query is bookkeeping, not the reader asking for a chapter.
     private var scrollSettledAt: CFAbsoluteTime = 0
 
+    /// Live gesture inside the slide pager only (the outer view also carries
+    /// the curl host's recognisers).
+    private var scrollPagerGestureActive: Bool {
+        guard let pager = scrollPager else { return false }
+        return Self.hasActiveGesture(in: pager.view)
+    }
+
     /// A boundary counts if a finger is on the page, or the pager has had
     /// time to finish its own housekeeping since the last page change.
     private var scrollAllowsBoundary: Bool {
         if scrollBoundaryGestureSpent {
-            if Self.hasActiveGesture(in: scrollPager?.view ?? view) { return false }
+            if scrollPagerGestureActive { return false }
             scrollBoundaryGestureSpent = false
         }
         if scrollIsTurning { return true }
@@ -703,7 +710,7 @@ final class JingyePagedReaderController: UIViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
             guard let self, self.scrollBoundaryGestureClearToken == token,
                   self.scrollBoundaryGestureSpent else { return }
-            if Self.hasActiveGesture(in: self.scrollPager?.view ?? self.view),
+            if self.scrollPagerGestureActive,
                ticks < Self.boundaryGesturePollLimit {
                 self.pollBoundaryGestureEnd(token: token, ticks: ticks + 1)
             } else {
@@ -753,7 +760,7 @@ final class JingyePagedReaderController: UIViewController {
     private func reportScrollBoundary(_ direction: Int) {
         guard !scrollBoundaryFired else { return }
         scrollBoundaryFired = true
-        scrollBoundaryGestureSpent = Self.hasActiveGesture(in: scrollPager?.view ?? view)
+        scrollBoundaryGestureSpent = scrollPagerGestureActive
         if scrollBoundaryGestureSpent { startBoundaryGestureEndPoll() }
         let generation = scrollBoundaryGeneration
         // Posted on the next turn, like the EPUB controller: a listener that
