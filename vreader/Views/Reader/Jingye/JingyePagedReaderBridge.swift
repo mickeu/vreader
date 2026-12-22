@@ -372,6 +372,11 @@ final class JingyePagedReaderController: UIViewController {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
             scrollPager = nil
+            // 旧的平移座位队列作废（同 EPUB）：否则切回卷曲后旧 index 的
+            // 座位回调会覆盖 pendingPage/上报屏上不存在的页号。
+            pendingScrollSeat = nil
+            scrollFlushing = false
+            scrollTransitionActive = false
             scrollPress?.isEnabled = false
             if let source = pageSource {
                 curlHost.rebind(source: source, index: anchor)
@@ -607,6 +612,7 @@ final class JingyePagedReaderController: UIViewController {
     }
 
     private func seatScrollPager(at page: Int) {
+        guard !isCurl, scrollPager != nil else { return }
         guard let source = pageSource, source.pageCount > 0 else { return }
         let clamped = min(max(page, 0), source.pageCount - 1)
         // Same assertion as the curl pager: a second swap before UIKit has
