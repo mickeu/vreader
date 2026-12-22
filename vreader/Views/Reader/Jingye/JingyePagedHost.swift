@@ -587,11 +587,8 @@ final class JingyePagedHost: UIViewController,
     /// `Task { @MainActor }` hop to tear down the old pages, which can run
     /// while UIKit still curls one of them — the page it renders goes white.
     func whenIdle(_ work: @escaping () -> Void) {
-        guard !transitioning, !flushing, !userDragging else {
-            idleWork.append(work)
-            return
-        }
-        DispatchQueue.main.async(execute: work)
+        idleWork.append(work)
+        drainIdle()
     }
 
     private var idleWork: [() -> Void] = []
@@ -600,7 +597,14 @@ final class JingyePagedHost: UIViewController,
         guard !transitioning, !flushing, !userDragging, !idleWork.isEmpty else { return }
         let work = idleWork
         idleWork = []
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            // 取出到执行之间又开始了新的 flush/transition：放回队列，等下一次
+            // commitSettle/markFlushing 再排，避免拆页落在正在卷曲的页上。
+            guard !self.transitioning, !self.flushing, !self.userDragging else {
+                self.idleWork.insert(contentsOf: work, at: 0)
+                return
+            }
             work.forEach { $0() }
         }
     }
@@ -661,7 +665,8 @@ final class JingyePagedHost: UIViewController,
     private var waitingReplay: (() -> Void)?
 
     private func drainQueue() {
-        guard !userDragging, !Self.hasActivePan(in: pager.view) else { return }
+        // settle/flush 未结束前不能重放：与 request 同一组安全判据，取出即清。
+        guard !transitioning, !flushing, !userDragging else { return }
         guard let work = waitingReplay else { return }
         waitingReplay = nil
         waitingTurn = nil
