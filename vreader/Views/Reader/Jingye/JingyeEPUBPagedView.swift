@@ -523,6 +523,8 @@ final class JingyeEPUBReaderController: UIViewController {
         // Anything the dying pager queued is now stale.
         scrollBoundaryGeneration &+= 1
         scrollBoundaryReported = false
+        scrollBoundarySuppressUntil = 0
+        scrollBoundaryGestureSpent = false
         pendingLastPageChapter = nil
         if let press = scrollPress { view.removeGestureRecognizer(press) }
         scrollPress = nil
@@ -545,6 +547,8 @@ final class JingyeEPUBReaderController: UIViewController {
         // not land as a chapter change on the pager that replaces it.
         scrollBoundaryGeneration &+= 1
         scrollBoundaryReported = false
+        scrollBoundarySuppressUntil = 0
+        scrollBoundaryGestureSpent = false
         if isCurl {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
@@ -726,6 +730,7 @@ final class JingyeEPUBReaderController: UIViewController {
         scrollTransitionActive = false
         scrollPager?.setViewControllers([page], direction: .forward, animated: false)
         scrollSettledAt = CFAbsoluteTimeGetCurrent()
+        scrollBoundarySuppressUntil = scrollSettledAt + 1.2
         // UIKit has taken it; this is the only place the slide pager's real
         // position is known. Everything that reads or persists progress hangs
         // off it, so it is reported here rather than at the tap site.
@@ -793,10 +798,22 @@ final class JingyeEPUBReaderController: UIViewController {
     /// query is bookkeeping, not the reader asking for a chapter.
     private var scrollSettledAt: CFAbsoluteTime = 0
 
+    /// 落页后的边界抑制窗 + 同一次手势已换章标记。没有它们，边界换章后
+    /// 手指仍在屏上，新章首页被继续往边界拖时再报一次边界，直接弹回上一章。
+    private var scrollBoundarySuppressUntil: CFAbsoluteTime = 0
+    private var scrollBoundaryGestureSpent = false
+
     /// A boundary counts if a finger is on the page, or the pager has had
     /// time to finish its own housekeeping since the last page change.
     private var scrollAllowsBoundary: Bool {
-        scrollIsTurning || CFAbsoluteTimeGetCurrent() - scrollSettledAt > 0.8
+        if scrollBoundaryGestureSpent {
+            if Self.hasActiveGesture(in: scrollPager?.view ?? view) { return false }
+            scrollBoundaryGestureSpent = false
+        }
+        if scrollIsTurning { return true }
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now >= scrollBoundarySuppressUntil else { return false }
+        return now - scrollSettledAt > 0.8
     }
 
     /// True while the slide pager may still be flushing a controller swap.
@@ -1040,6 +1057,7 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
     ) {
         scrollTransitionActive = false
         scrollSettledAt = CFAbsoluteTimeGetCurrent()
+        scrollBoundarySuppressUntil = scrollSettledAt + 1.0
         drainScrollIdle()
         guard completed,
               let visible = pageViewController.viewControllers?.first,
@@ -1053,6 +1071,7 @@ extension JingyeEPUBReaderController: UIPageViewControllerDataSource, UIPageView
     private func reportScrollBoundary(_ delta: Int) {
         guard !scrollBoundaryReported else { return }
         scrollBoundaryReported = true
+        scrollBoundaryGestureSpent = Self.hasActiveGesture(in: scrollPager?.view ?? view)
         let generation = scrollBoundaryGeneration
         // Posted on the NEXT run loop, not here: this runs inside the pager's
         // own data-source callback, and a receiver that re-binds the pager
