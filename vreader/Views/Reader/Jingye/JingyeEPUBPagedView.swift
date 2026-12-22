@@ -200,6 +200,7 @@ final class JingyeEPUBReaderController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let band = readingBand
+        let bandChanged = band.width > 1 && band.height > 1 && band != lastBand
         if view.bounds.width > 1, let source {
             if source.reloadCache(css: css, pageMargin: pageMargin,
                                   width: view.bounds.width, insets: currentInsets) {
@@ -217,7 +218,6 @@ final class JingyeEPUBReaderController: UIViewController {
                 return
             }
         }
-        let bandChanged = band.width > 1 && band.height > 1 && band != lastBand
         // A configure that arrived before the view was on screen deferred its
         // bind; the band here is the first real one, so this is where it lands.
         // The bind has just installed pages for this band — asking for a
