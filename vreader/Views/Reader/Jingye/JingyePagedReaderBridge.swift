@@ -572,13 +572,13 @@ final class JingyePagedReaderController: UIViewController {
         case .ended:
             let start = scrollBoundarySwipeStart
             scrollBoundarySwipeStart = nil
-            guard !scrollTransitionActive, !scrollFlushing,
-                  let source = pageSource, let start,
-                  let delta = ReaderChapterSwipe.boundaryDirection(
-                      translation: gesture.translation(in: view),
-                      geometry: view.bounds.width,
-                      startedAtBoundary: start == 0 ? true : start == source.pageCount - 1
-                  ) else {
+            guard !scrollTransitionActive, !scrollFlushing, let start,
+                  let source = pageSource else { return }
+            guard let delta = ReaderChapterSwipe.boundaryDirection(
+                translation: gesture.translation(in: view),
+                geometry: view.bounds.width,
+                startedAtBoundary: start == 0 ? true : start == source.pageCount - 1
+            ) else {
                 DiagLog.write("jingye boundary swipe start=\(start) tx=\(Int(gesture.translation(in: view).x)) "
                     + "pages=\(source.pageCount) trans=\(scrollTransitionActive) flushing=\(scrollFlushing)")
                 return
