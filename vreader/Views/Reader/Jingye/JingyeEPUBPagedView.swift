@@ -515,7 +515,6 @@ final class JingyeEPUBReaderController: UIViewController {
         scrollIdleWork.removeAll()
         scrollFlushing = false
         scrollTransitionActive = false
-        // Anything the dying pager queued is now stale.
         pendingLastPageChapter = nil
         if let press = scrollPress { view.removeGestureRecognizer(press) }
         scrollPress = nil
@@ -534,8 +533,6 @@ final class JingyeEPUBReaderController: UIViewController {
     /// Swaps the pager for the selected turn style, keeping the page the
     /// reader is actually on — a setting change must not move them.
     private func installPager(anchor: Int) {
-        // The pager being replaced may have queued a boundary report; it must
-        // not land as a chapter change on the pager that replaces it.
         if isCurl {
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
@@ -593,9 +590,7 @@ final class JingyeEPUBReaderController: UIViewController {
         return source?.index(of: source?.anchor ?? JingyeEPUBPageRef(chapter: 0, page: 0)) ?? 0
     }
 
-    /// A slide pager answers drags only. A tap on either side is ours: turn
-    /// one page, or — at a chapter edge — report the boundary so the owner
-    /// loads the neighbouring spine item.
+    /// A slide pager answers drags only. A tap on either side turns one page.
     /// The slide pager's drag recogniser. It lives on the pager's internal
     /// scroll view, not on `pager.view` itself — looking at the root found
     /// nothing and the guard never fired.
