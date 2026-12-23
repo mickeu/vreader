@@ -553,6 +553,9 @@ final class JingyePagedReaderController: UIViewController {
             view.addGestureRecognizer(press)
             scrollPress = press
             scrollTap?.require(toFail: press)
+        }
+        // 重装平移 pager 时 press 已存在，新 pan 也要补上让位关系。
+        if let press = scrollPress {
             scrollBoundaryPan?.require(toFail: press)
         }
     }
