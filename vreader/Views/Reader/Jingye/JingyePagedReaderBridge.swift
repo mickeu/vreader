@@ -158,11 +158,15 @@ final class JingyePagedReaderController: UIViewController {
         let outward = delta > 0 ? dx <= -threshold : dx >= threshold
         let inward = delta > 0 ? dx >= threshold : dx <= -threshold
         if outward {
+            DiagLog.write("DIAG brDir delta=\(delta) dx=\(Int(dx)) tracks=\(scrollTouchProbe?.trackCount ?? -1) touching=\(scrollTouchProbe?.isTouching ?? false) ticks=\(ticks)")
             cancelPendingBoundary()
             reportScrollBoundary(delta)
             return
         }
         if inward || ticks >= 300 || !scrollTouchInFlight {
+            if ticks <= 2 {
+                DiagLog.write("DIAG brCancel delta=\(delta) dx=\(Int(dx)) tracks=\(scrollTouchProbe?.trackCount ?? -1) inFlight=\(scrollTouchInFlight) ticks=\(ticks)")
+            }
             cancelPendingBoundary()
             return
         }

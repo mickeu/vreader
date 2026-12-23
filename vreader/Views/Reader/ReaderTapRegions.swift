@@ -135,6 +135,7 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
     private var observerDelegate: SimultaneousGestureDelegate?
 
     var isTouching: Bool { !tracks.isEmpty }
+    var trackCount: Int { tracks.count }
 
     /// 活动手指里最晚按下的时刻；落座之前按下的触摸不算新一轮章界手势。
     var lastTouchBeganAt: CFAbsoluteTime {
@@ -144,16 +145,18 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
 
     /// 手指相对按下点的横向位移：绝对值最大的一根活动手指；抬手后返回最后
     /// 一次拖动的最终位移。章界换章只看它（朝外为负/正），不读任何系统 pan。
+    /// 只取「最晚按下的那根手指」的位移：另一根搭在屏幕上/旧手指的位移
+    /// 不能用来判方向（多指时取最大位移会把停留手指的漂移当本笔方向）。
     var dragTranslationX: CGFloat {
         guard !tracks.isEmpty else {
             return CFAbsoluteTimeGetCurrent() - lastDragEndAt <= 0.15 ? lastDragX : 0
         }
-        var best: CGFloat = 0
+        var newest: Track?
         for track in tracks.values {
-            let dx = track.current.x - track.start.x
-            if abs(dx) > abs(best) { best = dx }
+            if newest == nil || track.beganAt >= newest!.beganAt { newest = track }
         }
-        return best
+        guard let track = newest else { return 0 }
+        return track.current.x - track.start.x
     }
 
     static func passive() -> ReaderTouchProbeRecognizer {
