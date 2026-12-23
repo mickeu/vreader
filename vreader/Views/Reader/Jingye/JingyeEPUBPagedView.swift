@@ -178,8 +178,7 @@ final class JingyeEPUBReaderController: UIViewController {
         view.backgroundColor = .clear
         host.onPageChanged = { [weak self] index in self?.report(index) }
 
-        // The page list is one resource; a turn past its end means the reader
-        // wants the next spine item. Reported upward so the owner can load it.
+        // 页表是整书的：边界只在整书首/末页到达，向上转给容器（越界即忽略）。
         host.onBoundary = { [weak self] delta in
             let name: Notification.Name = delta < 0 ? .readerPreviousPage : .readerNextPage
             // 手势回调里不同步换章：下一拍投递；控制器释放后不再发。

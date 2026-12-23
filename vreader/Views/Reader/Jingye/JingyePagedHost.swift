@@ -707,9 +707,6 @@ final class JingyePagedHost: UIViewController,
     private var queueRetryScheduled = false
 
     private func drainQueue() {
-        // A swipe whose didFinishAnimating never arrives would hold the flag
-        // for good and starve every queued turn, so the retried drain lets a
-        // long-stale flag go once nothing is mid-gesture.
         // settle/flush/拖动/手势未结束前不能重放：与 request 同一组安全判据。
         guard !transitioning, !flushing, !userDragging,
               !Self.hasActivePan(in: pager.view) else {
