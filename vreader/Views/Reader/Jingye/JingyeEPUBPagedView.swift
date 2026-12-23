@@ -180,10 +180,11 @@ final class JingyeEPUBReaderController: UIViewController {
 
         // The page list is one resource; a turn past its end means the reader
         // wants the next spine item. Reported upward so the owner can load it.
-        host.onBoundary = { delta in
+        host.onBoundary = { [weak self] delta in
             let name: Notification.Name = delta < 0 ? .readerPreviousPage : .readerNextPage
-            // 手势回调里不同步换章：下一拍投递，避免接收者在 UIKit 手势中重绑 pager。
-            DispatchQueue.main.async {
+            // 手势回调里不同步换章：下一拍投递；控制器释放后不再发。
+            DispatchQueue.main.async { [weak self] in
+                guard self != nil else { return }
                 NotificationCenter.default.post(name: name, object: nil)
             }
         }
