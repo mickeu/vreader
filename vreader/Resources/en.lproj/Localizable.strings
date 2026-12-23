@@ -1145,6 +1145,7 @@
 "settings.close" = "Close";
 "reader.epub.pagefail" = "This book could not be laid out.";
 "reader.settings" = "Settings";
+"reader.assistant" = "Assistant";
 "reader.chapter.position %lld %lld" = "Section %lld of %lld";
 "settings.sampling.hint" = "Lower randomness gives steadier answers (good for translation and summaries); higher gives more variety (good for chat and writing). Max answer length caps a single reply.";
 "library.search.index.unavailable" = "The search index could not be opened. Please try again later.";

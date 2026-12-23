@@ -342,7 +342,7 @@ struct ReaderBottomChrome: View {
         case .contents: return L10n.text("reader.contents")
         case .notes:    return L10n.text("stats.notes")
         case .display:  return L10n.text("reader.settings")
-        case .ai:       return "AI"
+        case .ai:       return L10n.text("reader.assistant")
         }
     }
 }
