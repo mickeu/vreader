@@ -195,10 +195,9 @@ struct TXTReaderContainerView: View {
     /// `isPagedChapterMode` below.
     private var isChapterlessPagedFallback: Bool {
         guard settingsStore?.epubLayout == .paged else { return false }
-        // Empty file: the index landed and has nothing in it. That is
-        // chapterless for real, unlike "the index is still building".
-        if let index = viewModel.chapterIndex, index.chapters.isEmpty { return true }
-        return viewModel.chapterIndex == nil && !viewModel.wantsPagedLayout
+        // 只有章索引到了且里面没有章节，才叫「这本书没有章节」——索引还没到
+        // 是分页在路上，视图继续显示手上的文字，不是这个分支。
+        return viewModel.chapterIndex?.chapters.isEmpty == true
     }
 
     /// Whether the ViewModel is rendering chaptered TXT as one continuous
@@ -1744,7 +1743,7 @@ struct TXTReaderContainerView: View {
     /// value is wired into the accessibility contract so VoiceOver users are
     /// never told a page turn is available when it is not.
     private var chapterlessPagedFallbackAccessibilityHint: String? {
-        settingsStore?.epubLayout == .paged && viewModel.chapterIndex == nil
+        isChapterlessPagedFallback
             ? L10n.text("reader.txt.no.chapters.continuous.accessibility.hint")
             : nil
     }

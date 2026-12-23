@@ -1129,21 +1129,20 @@ final class TXTReaderViewModel {
     /// Makes a freshly built index usable: picks the chapter under the saved
     /// position and publishes the chapter text the paged surface renders.
     private func adoptChapterIndex(_ index: TXTChapterIndex, text: String) {
+        // 记下索引本身，哪怕里面没有章节：「索引已到」是状态的一部分——
+        // 视图靠 chapterIndex 是否已到来区分「索引还在建（分页在路上）」和
+        // 「这本书真的没有章节」。不记的话空书和在建永远长得一样，视图只
+        // 能拿分页意图去猜，猜错就是那条误闪的提示。
+        chapterIndex = index
         // An empty index means the file itself is empty: every non-empty file
         // goes through the synthetic split, which always produces at least one
-        // chapter. Keep the reader's intent and show the paged surface with no
-        // pages rather than silently dropping back to scrolling, which is what
-        // made a switch look like it had been undone.
+        // chapter.
         guard !index.chapters.isEmpty else {
             DiagLog.write("adoptChapterIndex: empty book, nothing to paginate")
             return
         }
         // Index + loader are shared data: both layouts need them (TOC, chapter
-        // jumps). The CHAPTER DISPLAY state below is paged-only — publishing it
-        // in the scrolling layout flipped `isChapterMode` on and left the model
-        // in a mixed state that depended on which branch the view happened to
-        // evaluate first.
-        chapterIndex = index
+        // jumps).
         chapterContentLoader = TXTChapterContentLoader(decodedText: text, encoding: .utf8)
 
         // Publish the chapter surface only when the reader is actually asking
