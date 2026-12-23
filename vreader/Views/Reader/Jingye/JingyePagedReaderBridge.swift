@@ -562,18 +562,38 @@ final class JingyePagedReaderController: UIViewController {
 
     /// 平移页章界换章：抬手后按整笔位移判定（同卷曲宿主），
     /// 章末页左滑报下一章、章首页右滑报上一章；其余滑动由系统分页器翻页。
+    /// 起手的页记在 `.began`：系统平移动画会把索引推到邻页，
+    /// `.ended` 时再读就只能读到已经翻过去的那一页。
     @objc private func handleScrollBoundarySwipe(_ gesture: UIPanGestureRecognizer) {
-        guard !isCurl, gesture.state == .ended, !scrollTransitionActive, !scrollFlushing,
-              let source = pageSource,
-              let delta = ReaderChapterSwipe.boundaryDirection(
-                  translation: gesture.translation(in: view),
-                  velocity: gesture.velocity(in: view),
-                  geometry: view.bounds.width,
-                  index: livePageIndex(),
-                  pageCount: source.pageCount
-              ) else { return }
-        reportScrollBoundary(delta)
+        guard !isCurl else { return }
+        switch gesture.state {
+        case .began:
+            scrollBoundarySwipeStart = livePageIndex()
+        case .ended:
+            let start = scrollBoundarySwipeStart
+            scrollBoundarySwipeStart = nil
+            guard !scrollTransitionActive, !scrollFlushing,
+                  let source = pageSource, let start,
+                  let delta = ReaderChapterSwipe.boundaryDirection(
+                      translation: gesture.translation(in: view),
+                      geometry: view.bounds.width,
+                      startedAtBoundary: start == 0 ? true : start == source.pageCount - 1
+                  ) else {
+                DiagLog.write("jingye boundary swipe start=\(start) tx=\(Int(gesture.translation(in: view).x)) "
+                    + "pages=\(source.pageCount) trans=\(scrollTransitionActive) flushing=\(scrollFlushing)")
+                return
+            }
+            DiagLog.write("jingye boundary swipe report delta=\(delta) start=\(start) pages=\(source.pageCount)")
+            reportScrollBoundary(delta)
+        case .cancelled, .failed:
+            scrollBoundarySwipeStart = nil
+        default:
+            break
+        }
     }
+
+    /// 章界 pan 起手那一笔的页号。`.ended` 时 `livePageIndex()` 可能已是邻页。
+    private var scrollBoundarySwipeStart: Int?
 
     /// The slide pager's drag recogniser. It lives on the pager's internal
     /// scroll view, not on `pager.view` itself — looking at the root found
@@ -595,6 +615,8 @@ final class JingyePagedReaderController: UIViewController {
         // top of it would swap the controller mid-transition and then let
         // `didFinishAnimating` report a different page straight after.
         guard gesture.state == .ended, !isCurl, !scrollTransitionActive else { return }
+        DiagLog.write("jingye slide tap at=\(Int(gesture.location(in: view).x)) band=\(Int(view.bounds.width)) "
+            + "page=\(livePageIndex()) pages=\(pageSource?.pageCount ?? -1)")
         if let pan = scrollPanRecognizer, pan.state == .changed {
             return
         }
@@ -711,6 +733,7 @@ final class JingyePagedReaderController: UIViewController {
         scrollTransitionActive = false
         scrollBoundaryGeneration &+= 1
         scrollBoundaryFired = false
+        scrollBoundarySwipeStart = nil
         lastPublishedPageCount = -1
     }
 

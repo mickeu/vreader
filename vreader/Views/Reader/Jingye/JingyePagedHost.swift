@@ -142,6 +142,7 @@ final class JingyePagedHost: UIViewController,
         waitingTurn = nil
         idleWork.removeAll()
         userDragging = false
+        boundarySwipeStart = nil
         // 状态全部复位，避免实例被复用时 isBusy/isInteracting 永久为真。
         transitioning = false
         pending = false
@@ -254,6 +255,8 @@ final class JingyePagedHost: UIViewController,
     private var longPress: UILongPressGestureRecognizer?
     private var pagingTap: ReaderPagingTapGestureRecognizer?
     private var boundaryPan: UIPanGestureRecognizer?
+    /// 章界 pan 起手那一笔的页号。`.ended` 时 `displayed` 可能已被系统推过界。
+    private var boundarySwipeStart: Int?
 
     /// A side tap turns a page and a centre tap toggles the bar. In curl the
     /// page controller already turns a side tap by itself, so only the centre
@@ -283,17 +286,28 @@ final class JingyePagedHost: UIViewController,
 
     /// 章界换章只由读者自己的横滑决定：抬手后按整笔位移判定，
     /// 停在章末页左滑报下一章、章首页右滑报上一章；其余滑动由系统翻页。
+    /// 起手的页记在 `.began`：系统卷曲会把 `displayed` 推过界之后才抬
+    /// 手，`.ended` 时再读就只剩下一页的页码。
     @objc private func handleBoundarySwipe(_ gesture: UIPanGestureRecognizer) {
-        guard gesture.state == .ended, let source,
-              !transitioning, !pending, !userDragging,
-              let delta = ReaderChapterSwipe.boundaryDirection(
-                  translation: gesture.translation(in: view),
-                  velocity: gesture.velocity(in: view),
-                  geometry: view.bounds.width,
-                  index: displayed,
-                  pageCount: source.pageCount
-              ) else { return }
-        reportBoundary(delta)
+        switch gesture.state {
+        case .began:
+            boundarySwipeStart = displayed
+        case .ended:
+            let start = boundarySwipeStart
+            boundarySwipeStart = nil
+            guard let source, let start,
+                  !transitioning, !pending, !userDragging,
+                  let delta = ReaderChapterSwipe.boundaryDirection(
+                      translation: gesture.translation(in: view),
+                      geometry: view.bounds.width,
+                      startedAtBoundary: start == 0 ? true : start == source.pageCount - 1
+                  ) else { return }
+            reportBoundary(delta)
+        case .cancelled, .failed:
+            boundarySwipeStart = nil
+        default:
+            break
+        }
     }
 
     /// The page pan must wait for a deliberate press, or word selection is

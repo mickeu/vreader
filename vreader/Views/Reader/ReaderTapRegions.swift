@@ -109,29 +109,26 @@ final class ReaderPagingTapGestureRecognizer: UIGestureRecognizer {
     }
 }
 
-/// 章界横滑判定：照抄静页阅读 0x100438da8（手势 ended 后按整笔位移、速度与
-/// 几何量分类），且只在停在章首页右滑 / 章末页左滑时返回换章方向
-/// （+1 下一章、-1 上一章），其余返回 nil。
+/// 章界横滑判定：读者停在章末页左滑报下一章、章首页右滑报上一章。
+///
+/// 只看两件事：起手的那一页是不是章界（`startedAtBoundary`），以及整笔
+/// 位移朝不朝章外。速度不参与判定——iOS 抬手时的 `velocity.x` 常在几百
+/// 到上千 pt/s，而整笔位移只有几十到几百 pt，任何以速度为分母的门槛都会
+/// 把所有正常快滑拒掉；`|vx| * 0.8 <= |tx|` 就是这样的门槛。
 enum ReaderChapterSwipe {
     static func boundaryDirection(
         translation: CGPoint,
-        velocity: CGPoint,
         geometry: CGFloat,
-        index: Int,
-        pageCount: Int
+        startedAtBoundary: Bool
     ) -> Int? {
-        guard pageCount > 0, abs(translation.x) > abs(translation.y) else { return nil }
+        guard startedAtBoundary, abs(translation.x) > abs(translation.y) else { return nil }
         let length = hypot(translation.x, translation.y)
         let threshold: CGFloat = abs(translation.y) < 180
             ? max(geometry * 0.05, 22)
             : max(geometry * 0.04, 18)
         guard length >= threshold else { return nil }
-        guard abs(velocity.x) * 0.8 <= abs(translation.x) else { return nil }
-        guard !(abs(translation.y) < 80 && translation.x * velocity.x < 0) else { return nil }
-        let delta = translation.x > 0 ? -1 : 1
-        if delta > 0, index == pageCount - 1 { return 1 }
-        if delta < 0, index == 0 { return -1 }
-        return nil
+        // 右滑（tx > 0）只可能是回上一章，左滑只可能是去下一章。
+        return translation.x > 0 ? -1 : 1
     }
 }
 
