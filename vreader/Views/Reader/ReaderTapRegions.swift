@@ -126,8 +126,13 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
     /// 让其余手指被当成「已抬手」。
     private var tracks: [ObjectIdentifier: Track] = [:]
     private var lastBeganAt: CFAbsoluteTime = 0
-    /// 最近一次拖动结束时最后一根手指的横向位移（抬手后邻居查询仍会用到）。
+    /// 最近一次拖动结束时最后一根手指的横向位移：只给抬手后 0.15s 内到达的
+    /// 邻居查询用，更早的旧值不许再当方向（否则上一笔滑动会把下一笔翻页判反）。
     private var lastDragX: CGFloat = 0
+    private var lastDragEndAt: CFAbsoluteTime = 0
+    /// 保持 delegate 强引用：系统分页 pan 识别时会取消别的手势，没有同时
+    /// 识别 delegate 探针会被 touchesCancelled、位移清空。
+    private var observerDelegate: SimultaneousGestureDelegate?
 
     var isTouching: Bool { !tracks.isEmpty }
 
@@ -140,7 +145,9 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
     /// 手指相对按下点的横向位移：绝对值最大的一根活动手指；抬手后返回最后
     /// 一次拖动的最终位移。章界换章只看它（朝外为负/正），不读任何系统 pan。
     var dragTranslationX: CGFloat {
-        guard !tracks.isEmpty else { return lastDragX }
+        guard !tracks.isEmpty else {
+            return CFAbsoluteTimeGetCurrent() - lastDragEndAt <= 0.15 ? lastDragX : 0
+        }
         var best: CGFloat = 0
         for track in tracks.values {
             let dx = track.current.x - track.start.x
@@ -154,6 +161,9 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
         probe.cancelsTouchesInView = false
         probe.delaysTouchesBegan = false
         probe.delaysTouchesEnded = false
+        let observer = SimultaneousGestureDelegate()
+        probe.observerDelegate = observer
+        probe.delegate = observer
         return probe
     }
 
@@ -161,6 +171,7 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
         let now = CFAbsoluteTimeGetCurrent()
         lastBeganAt = now
         lastDragX = 0
+        lastDragEndAt = 0
         for touch in touches {
             let point = touch.location(in: view)
             tracks[ObjectIdentifier(touch)] = Track(beganAt: now, start: point, current: point)
@@ -187,12 +198,15 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
                 tracks.removeValue(forKey: id)
             }
         }
+        lastDragEndAt = CFAbsoluteTimeGetCurrent()
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         for touch in touches {
             tracks.removeValue(forKey: ObjectIdentifier(touch))
         }
+        lastDragX = 0
+        lastDragEndAt = 0
     }
 
     override func reset() {
