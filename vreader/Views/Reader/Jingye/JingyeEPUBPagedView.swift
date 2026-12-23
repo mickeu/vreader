@@ -181,10 +181,11 @@ final class JingyeEPUBReaderController: UIViewController {
         // The page list is one resource; a turn past its end means the reader
         // wants the next spine item. Reported upward so the owner can load it.
         host.onBoundary = { delta in
-            NotificationCenter.default.post(
-                name: delta < 0 ? .readerPreviousPage : .readerNextPage,
-                object: nil
-            )
+            let name: Notification.Name = delta < 0 ? .readerPreviousPage : .readerNextPage
+            // 手势回调里不同步换章：下一拍投递，避免接收者在 UIKit 手势中重绑 pager。
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: name, object: nil)
+            }
         }
         // 卷曲页的长按由 host 转发过来（WebKit 页面只能异步取词）；平移页没有
         // host 在场，另装一只长按。
