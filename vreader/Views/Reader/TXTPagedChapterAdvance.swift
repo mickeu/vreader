@@ -97,6 +97,13 @@ struct TXTPagedLanding: Equatable {
     let targetChapterIndex: Int
     /// Which edge of the target chapter to land on.
     let edge: Edge
+    /// The character offset the edge works out to, parked here the moment the
+    /// turn is requested. It belongs to `targetChapterIndex`, so it must be
+    /// carried with the landing: the surface is still showing the previous
+    /// chapter, and the container's own update path (a fresh navigator, an
+    /// empty chapter string) would otherwise hand the bridge a jump that the
+    /// old text cannot answer.
+    var jumpOffset: Int?
 
     enum Edge: Equatable {
         /// Forward cross — land on the target chapter's first page.

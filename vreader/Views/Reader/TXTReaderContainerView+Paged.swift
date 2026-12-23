@@ -103,18 +103,10 @@ extension TXTReaderContainerView {
         // now yields one blank page for it, and skipping here left
         // `pendingPagedLanding` armed forever so every later turn was gated
         // out on `pendingPagedLanding == nil`.
-        // Arm the chapter landing right here, in the same runloop turn the new
-        // text is published. The surface seats a freshly cut chapter from its
-        // text alone; with no jump armed it reused the previous chapter's
-        // page number (clamped into the new chapter), showed that page for a
-        // frame, and then snapped to the landing — the shrink-and-bounce on
-        // every chapter turn. Arming earlier (before the rebuild) would send
-        // the jump to the OLD chapter still on screen; arming later (after
-        // the debounce) is the bounce itself.
-        if let landing = pendingPagedLanding,
-           landing.targetChapterIndex == viewModel.currentChapterIdx {
-            armPagedLandingJump(target: landing.targetChapterIndex, edge: landing.edge)
-        }
+        // The landing offset is armed when the turn is requested and consumed
+        // in the chapter fetch (see `loadChapterNavigator`). Nothing to arm
+        // here: re-arming would park it on the view model while the surface is
+        // still cutting the previous chapter's text.
         schedulePagedRepagination(attributedText: attributedText, viewportSize: lastBandSize)
     }
 
@@ -352,18 +344,22 @@ extension TXTReaderContainerView {
             case .lastPage:
                 target = max(chapterText.utf16.count - 1, 0)
             }
+            // The offset was parked on the landing when the turn was asked for;
+            // it is handed to the surface only now, when the chapter being cut
+            // is the one it belongs to.
+            let jump = landing.jumpOffset ?? target
             pendingPagedLanding = nil
-            viewModel.pendingPagedJumpOffset = target
+            viewModel.pendingPagedJumpOffset = jump
             // A fresh request gets a fresh token: the old value may belong to
             // a TOC jump that was still outstanding, and the bridge clears a
             // pending jump by token.
             viewModel.pendingPagedJumpToken &+= 1
             // 新 navigator 也要落到 landing 页，否则它停在 0 页，后续点「上一页」
             // 会按 navigator 的 page 0 把位置打回章首。
-            nav.jumpToOffset(utf16Offset: target)
+            nav.jumpToOffset(utf16Offset: jump)
             // 仅当位置仍是新章 0 时预置到 landing 目标，避免覆盖用户已翻的新页。
             if viewModel.currentChapterLocalUTF16 == 0 {
-                viewModel.updateScrollPosition(charOffsetUTF16: target, immediate: true)
+                viewModel.updateScrollPosition(charOffsetUTF16: jump, immediate: true)
             }
         }
         // 位置只由 CoreText 页面的 onOffsetChanged 上报；TextKit navigator 的
@@ -417,8 +413,13 @@ extension TXTReaderContainerView {
         } else {
             length = 0
         }
-        viewModel.pendingPagedJumpOffset = edge == .firstPage ? 0 : max(length - 1, 0)
-        viewModel.pendingPagedJumpToken &+= 1
+        // The offset is parked ON THE LANDING, not in the view model. While the
+        // old chapter is still drawn, `viewModel.pendingPagedJumpOffset` is
+        // exactly what the paged surface is fed every update — and the surface
+        // would park a jump meant for the new chapter onto the old text. It is
+        // handed over only once that chapter's text is the one being cut.
+        let offset: Int = edge == .firstPage ? 0 : max(length - 1, 0)
+        pendingPagedLanding?.jumpOffset = offset
     }
 
     /// The chapter forward/back buttons. In paged layout a new chapter opens
@@ -438,6 +439,7 @@ extension TXTReaderContainerView {
             targetChapterIndex: target,
             edge: edge
         )
+        armPagedLandingJump(target: target, edge: edge)
         // Same rollback bookkeeping as `crossPagedChapter`: a failed load has
         // to hand the old chapter's numbers back, or the surface stays at
         // zero pages and every turn is gated out.
@@ -489,6 +491,10 @@ extension TXTReaderContainerView {
             targetChapterIndex: target,
             edge: delta > 0 ? .firstPage : .lastPage
         )
+        // Arm the edge NOW, while the chapter list is still the one that has
+        // the target's length. The landing carries the offset through the load
+        // so the old chapter on screen is never handed a jump it cannot answer.
+        armPagedLandingJump(target: target, edge: delta > 0 ? .firstPage : .lastPage)
         crossPagedChapter(to: target)
         uiState.autoPageTurner?.pause()
     }
@@ -515,6 +521,7 @@ extension TXTReaderContainerView {
             uiState.pagedCurrentPage = target
         case .crossToNextChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx + 1, edge: .firstPage)
+            armPagedLandingJump(target: viewModel.currentChapterIdx + 1, edge: .firstPage)
             // The old chapter's page count means nothing for the new one;
             // leaving it behind let a fast second tap judge the boundary by
             // numbers from the chapter the reader just left.
@@ -539,6 +546,7 @@ extension TXTReaderContainerView {
             uiState.pagedCurrentPage = target
         case .crossToPreviousChapter:
             pendingPagedLanding = TXTPagedLanding(targetChapterIndex: viewModel.currentChapterIdx - 1, edge: .lastPage)
+            armPagedLandingJump(target: viewModel.currentChapterIdx - 1, edge: .lastPage)
             crossPagedChapter(to: viewModel.currentChapterIdx - 1)
         default:
             break
