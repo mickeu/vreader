@@ -297,7 +297,7 @@ final class JingyePagedHost: UIViewController,
         let outward = delta > 0 ? dx <= -threshold : dx >= threshold
         let inward = delta > 0 ? dx >= threshold : dx <= -threshold
         if outward {
-            DiagLog.write("DIAG hostDir delta=\(delta) dx=\(Int(dx)) tracks=\(touchProbe?.trackCount ?? -1) touching=\(touchProbe?.isTouching ?? false) active=\(Self.hasActiveGesture(in: pager.view)) ticks=\(ticks)")
+            DiagLog.write("DIAG hostDir delta=\(delta) dx=\(Int(dx)) tracks=\(touchProbe?.trackCount ?? -1) touching=\(touchProbe?.isTouching ?? false) active=\(Self.hasActiveGesture(in: pager.view)) ticks=\(ticks) sx=\(Int(touchProbe?.newestTrackStartX ?? -1)) cx=\(Int(touchProbe?.newestTrackCurrentX ?? -1))")
             cancelPendingBoundary()
             reportBoundary(delta)
             return

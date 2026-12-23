@@ -136,6 +136,17 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
 
     var isTouching: Bool { !tracks.isEmpty }
     var trackCount: Int { tracks.count }
+    /// 最晚按下那根手指的起止点（诊断日志用）。
+    var newestTrackStartX: CGFloat {
+        var newest: Track?
+        for track in tracks.values where newest == nil || track.beganAt >= newest!.beganAt { newest = track }
+        return newest?.start.x ?? -1
+    }
+    var newestTrackCurrentX: CGFloat {
+        var newest: Track?
+        for track in tracks.values where newest == nil || track.beganAt >= newest!.beganAt { newest = track }
+        return newest?.current.x ?? -1
+    }
 
     /// 活动手指里最晚按下的时刻；落座之前按下的触摸不算新一轮章界手势。
     var lastTouchBeganAt: CFAbsoluteTime {
@@ -178,6 +189,7 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
         for touch in touches {
             let point = touch.location(in: view)
             tracks[ObjectIdentifier(touch)] = Track(beganAt: now, start: point, current: point)
+            DiagLog.write("DIAG probeBegan x=\(Int(point.x)) y=\(Int(point.y)) n=\(tracks.count)")
         }
     }
 
@@ -202,6 +214,9 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
             }
         }
         lastDragEndAt = CFAbsoluteTimeGetCurrent()
+        for touch in touches {
+            DiagLog.write("DIAG probeEnd x=\(Int(touch.location(in: view).x)) dx=\(Int(lastDragX)) left=\(tracks.count)")
+        }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
