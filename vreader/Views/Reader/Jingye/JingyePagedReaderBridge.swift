@@ -127,6 +127,50 @@ final class JingyePagedReaderController: UIViewController {
     private var scrollTouchProbe: ReaderTouchProbeRecognizer?
     /// 最近一次落座/结算时刻：此前按下的触摸不算新的章界手势。
     private var scrollSeatAt: CFAbsoluteTime = 0
+    /// 章界邻居查询的换章意图：等平移手势方向确认朝外才上报（章首页
+    /// 往章内拖也会被问 before，不能直接换章）。
+    private var pendingBoundaryDelta = 0
+    private var pendingBoundaryIndex = -1
+    private var pendingBoundaryToken = 0
+
+    private func cancelPendingBoundary() {
+        pendingBoundaryDelta = 0
+        pendingBoundaryIndex = -1
+        pendingBoundaryToken &+= 1
+    }
+
+    private func noteScrollBoundaryQuery(_ delta: Int, index: Int) {
+        pendingBoundaryDelta = delta
+        pendingBoundaryIndex = index
+        pendingBoundaryToken &+= 1
+        pollScrollBoundaryDirection(token: pendingBoundaryToken, ticks: 0)
+    }
+
+    private func pollScrollBoundaryDirection(token: Int, ticks: Int) {
+        guard pendingBoundaryToken == token, pendingBoundaryDelta != 0 else { return }
+        guard pageSource?.pageCount ?? 0 > 0, livePageIndex() == pendingBoundaryIndex else {
+            if pendingBoundaryToken == token { cancelPendingBoundary() }
+            return
+        }
+        let delta = pendingBoundaryDelta
+        let dx = scrollTouchProbe?.dragTranslationX ?? 0
+        let threshold: CGFloat = 10
+        let outward = delta > 0 ? dx <= -threshold : dx >= threshold
+        let inward = delta > 0 ? dx >= threshold : dx <= -threshold
+        if outward {
+            cancelPendingBoundary()
+            reportScrollBoundary(delta)
+            return
+        }
+        if inward || ticks >= 300 || !scrollTouchInFlight {
+            cancelPendingBoundary()
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+            self?.pollScrollBoundaryDirection(token: token, ticks: ticks + 1)
+        }
+    }
+
     private var pageSource: JingyeTextPagedView?
     private var config: TXTViewConfig?
     private var attributed: NSAttributedString?
@@ -372,6 +416,7 @@ final class JingyePagedReaderController: UIViewController {
             scrollPager = nil
             scrollTouchProbe = nil
             scrollSeatAt = 0
+            cancelPendingBoundary()
             // 旧的平移座位队列作废（同 EPUB）：否则切回卷曲后旧 index 的
             // 座位回调会覆盖 pendingPage/上报屏上不存在的页号。
             pendingScrollSeat = nil
@@ -639,6 +684,7 @@ final class JingyePagedReaderController: UIViewController {
         // SwiftUI refresh still carrying the pre-seat binding — compare
         // against a stale value and seat the reader back.
         pendingPage = clamped
+        cancelPendingBoundary()
         scrollSeatAt = CFAbsoluteTimeGetCurrent()
         scrollPager?.setViewControllers([target], direction: .forward, animated: false)
         // setViewControllers(animated: false) can still call willTransitionTo
@@ -766,6 +812,9 @@ final class JingyePagedReaderController: UIViewController {
         if let probe = scrollTouchProbe { scrollPager?.view.removeGestureRecognizer(probe) }
         scrollTouchProbe = nil
         scrollSeatAt = 0
+        pendingBoundaryDelta = 0
+        pendingBoundaryIndex = -1
+        pendingBoundaryToken &+= 1
         scrollPager?.view.removeFromSuperview()
         scrollPager?.removeFromParent()
         scrollPager = nil
@@ -792,6 +841,7 @@ final class JingyePagedReaderController: UIViewController {
     private var scrollBoundaryGeneration = 0
 
     private func reportScrollBoundary(_ direction: Int) {
+        cancelPendingBoundary()
         DiagLog.write("DIAG brReport dir=\(direction) inFlight=\(scrollTouchInFlight) allows=\(scrollPagerGestureActive) trans=\(scrollTransitionActive) spent=\(scrollBoundaryGestureSpent) fired=\(scrollBoundaryFired) live=\(livePageIndex()) pages=\(pageSource?.pageCount ?? -1)")
         guard !scrollBoundaryFired else { return }
         scrollBoundaryFired = true
@@ -827,7 +877,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
             // while it settles a seat too, and answering that as a boundary
             // made a chapter landing flip to the previous chapter and back.
             DiagLog.write("DIAG brQ before idx=\(index) allows=\(scrollAllowsBoundary) active=\(scrollPagerGestureActive) trans=\(scrollTransitionActive) pages=\(source.pageCount)")
-            if scrollAllowsBoundary { reportScrollBoundary(-1) }
+            if scrollAllowsBoundary { noteScrollBoundaryQuery(-1, index: index) }
             return nil
         }
         return source.makePage(at: index - 1)
@@ -842,7 +892,7 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         guard let source = pageSource, let index = index(of: viewController) else { return nil }
         guard index + 1 < source.pageCount else {
             DiagLog.write("DIAG brQ after idx=\(index) allows=\(scrollAllowsBoundary) active=\(scrollPagerGestureActive) trans=\(scrollTransitionActive) pages=\(source.pageCount)")
-            if scrollAllowsBoundary { reportScrollBoundary(+1) }
+            if scrollAllowsBoundary { noteScrollBoundaryQuery(1, index: index) }
             return nil
         }
         return source.makePage(at: index + 1)

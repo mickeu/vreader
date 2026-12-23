@@ -151,6 +151,9 @@ final class JingyePagedHost: UIViewController,
         boundaryAwaitingGestureEnd = false
         boundaryReported = false
         probeSeatAt = 0
+        pendingBoundaryDelta = 0
+        pendingBoundaryIndex = -1
+        pendingBoundaryToken &+= 1
         turnQueue.removeAll()
         _ = bumpGeneration()
         pager.dataSource = nil
@@ -262,6 +265,51 @@ final class JingyePagedHost: UIViewController,
     private var touchProbe: ReaderTouchProbeRecognizer?
     /// 最近一次落座/结算时刻：此前按下的手指不算新的章界手势。
     private var probeSeatAt: CFAbsoluteTime = 0
+    /// 章界邻居查询给出的换章意图：等分页手势的平移方向确认朝外才上报。
+    /// data-source 在边界页被问邻居并不代表读者要换章——在章首页往章内
+    /// 拖（去下一页）UIKit 也会问 before，之前直接上报就会翻回上一章。
+    private var pendingBoundaryDelta = 0
+    private var pendingBoundaryIndex = -1
+    private var pendingBoundaryToken = 0
+
+    private func cancelPendingBoundary() {
+        pendingBoundaryDelta = 0
+        pendingBoundaryIndex = -1
+        pendingBoundaryToken &+= 1
+    }
+
+    private func noteBoundaryQuery(_ delta: Int, index: Int) {
+        pendingBoundaryDelta = delta
+        pendingBoundaryIndex = index
+        pendingBoundaryToken &+= 1
+        pollBoundaryDirection(token: pendingBoundaryToken, ticks: 0)
+    }
+
+    private func pollBoundaryDirection(token: Int, ticks: Int) {
+        guard pendingBoundaryToken == token, pendingBoundaryDelta != 0,
+              source?.pageCount ?? 0 > 0, displayed == pendingBoundaryIndex else {
+            if pendingBoundaryToken == token { cancelPendingBoundary() }
+            return
+        }
+        let delta = pendingBoundaryDelta
+        let dx = touchProbe?.dragTranslationX ?? 0
+        let threshold: CGFloat = 10
+        let outward = delta > 0 ? dx <= -threshold : dx >= threshold
+        let inward = delta > 0 ? dx >= threshold : dx <= -threshold
+        if outward {
+            cancelPendingBoundary()
+            reportBoundary(delta)
+            return
+        }
+        if inward || ticks >= 300 || !readerTouchInFlight {
+            cancelPendingBoundary()
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+            self?.pollBoundaryDirection(token: token, ticks: ticks + 1)
+        }
+    }
+
 
     /// A side tap turns a page and a centre tap toggles the bar. In curl the
     /// page controller already turns a side tap by itself, so only the centre
@@ -537,6 +585,7 @@ final class JingyePagedHost: UIViewController,
     /// this resource. Reported upward so a chapter can be loaded; the page
     /// list cannot do that itself.
     func reportBoundary(_ delta: Int) {
+        cancelPendingBoundary()
         DiagLog.write("DIAG hostReport delta=\(delta) gesture=\(readerGestureUnderway) latch=\(boundaryAwaitingGestureEnd) pages=\(source?.pageCount ?? -1) shown=\(displayed)")
         // UIKit asks for a neighbour more than once per drag, and a chapter
         // load per ask would fire a stack of jumps. At most one report per
@@ -914,7 +963,7 @@ final class JingyePagedHost: UIViewController,
             // landing on page 0 turn straight back to the previous chapter,
             // whose last page turned straight forward again: an endless flip.
             DiagLog.write("DIAG hostQ before idx=\(index) allows=\(boundaryIsReaderDriven) pages=\(source?.pageCount ?? -1) shown=\(displayed)")
-            if boundaryIsReaderDriven { reportBoundary(-1) }
+            if boundaryIsReaderDriven { noteBoundaryQuery(-1, index: index) }
             return nil
         }
         if let prepared = preparedFronts[index - 1] { return prepared }
@@ -928,7 +977,7 @@ final class JingyePagedHost: UIViewController,
         guard let index = index(of: viewController), let source else { return nil }
         guard index + 1 < source.pageCount else {
             DiagLog.write("DIAG hostQ after idx=\(index) allows=\(boundaryIsReaderDriven) pages=\(source.pageCount) shown=\(displayed)")
-            if boundaryIsReaderDriven { reportBoundary(1) }
+            if boundaryIsReaderDriven { noteBoundaryQuery(1, index: index) }
             return nil
         }
         if let prepared = preparedBacks[index + 1] { return prepared }

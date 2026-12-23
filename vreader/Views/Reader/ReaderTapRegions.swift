@@ -116,16 +116,37 @@ final class ReaderPagingTapGestureRecognizer: UIGestureRecognizer {
 /// UIKit 的空闲查询。它只记录手指此刻是否在页上以及这次触摸何时按下，
 /// 从不改变自己或别的手势的识别结果（始终保持 `.possible`）。
 final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
-    /// 每根活动手指各自的按下时刻。必须按根计：多指时抬起一根不能让
-    /// 其余手指被当成「已抬手」。
-    private var activeTouches: [ObjectIdentifier: CFAbsoluteTime] = [:]
-    private var lastBeganAt: CFAbsoluteTime = 0
+    private struct Track {
+        let beganAt: CFAbsoluteTime
+        let start: CGPoint
+        var current: CGPoint
+    }
 
-    var isTouching: Bool { !activeTouches.isEmpty }
+    /// 每根活动手指各自的按下时刻与位移。必须按根计：多指时抬起一根不能
+    /// 让其余手指被当成「已抬手」。
+    private var tracks: [ObjectIdentifier: Track] = [:]
+    private var lastBeganAt: CFAbsoluteTime = 0
+    /// 最近一次拖动结束时最后一根手指的横向位移（抬手后邻居查询仍会用到）。
+    private var lastDragX: CGFloat = 0
+
+    var isTouching: Bool { !tracks.isEmpty }
 
     /// 活动手指里最晚按下的时刻；落座之前按下的触摸不算新一轮章界手势。
     var lastTouchBeganAt: CFAbsoluteTime {
-        activeTouches.values.max() ?? lastBeganAt
+        if !tracks.isEmpty { return tracks.values.map(\.beganAt).max() ?? lastBeganAt }
+        return lastBeganAt
+    }
+
+    /// 手指相对按下点的横向位移：绝对值最大的一根活动手指；抬手后返回最后
+    /// 一次拖动的最终位移。章界换章只看它（朝外为负/正），不读任何系统 pan。
+    var dragTranslationX: CGFloat {
+        guard !tracks.isEmpty else { return lastDragX }
+        var best: CGFloat = 0
+        for track in tracks.values {
+            let dx = track.current.x - track.start.x
+            if abs(dx) > abs(best) { best = dx }
+        }
+        return best
     }
 
     static func passive() -> ReaderTouchProbeRecognizer {
@@ -139,26 +160,44 @@ final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         let now = CFAbsoluteTimeGetCurrent()
         lastBeganAt = now
+        lastDragX = 0
         for touch in touches {
-            activeTouches[ObjectIdentifier(touch)] = now
+            let point = touch.location(in: view)
+            tracks[ObjectIdentifier(touch)] = Track(beganAt: now, start: point, current: point)
         }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        for touch in touches {
+            let id = ObjectIdentifier(touch)
+            guard var track = tracks[id] else { continue }
+            track.current = touch.location(in: view)
+            tracks[id] = track
+        }
+        lastDragX = dragTranslationX
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         for touch in touches {
-            activeTouches.removeValue(forKey: ObjectIdentifier(touch))
+            let id = ObjectIdentifier(touch)
+            if var track = tracks[id] {
+                track.current = touch.location(in: view)
+                let dx = track.current.x - track.start.x
+                if abs(dx) > abs(lastDragX) { lastDragX = dx }
+                tracks.removeValue(forKey: id)
+            }
         }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         for touch in touches {
-            activeTouches.removeValue(forKey: ObjectIdentifier(touch))
+            tracks.removeValue(forKey: ObjectIdentifier(touch))
         }
     }
 
     override func reset() {
         super.reset()
-        activeTouches.removeAll()
+        tracks.removeAll()
     }
 }
 
