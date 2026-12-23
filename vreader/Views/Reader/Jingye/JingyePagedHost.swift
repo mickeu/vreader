@@ -275,6 +275,8 @@ final class JingyePagedHost: UIViewController,
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handleBoundarySwipe(_:)))
         pan.delegate = gestureDelegate
         pan.cancelsTouchesInView = false
+        // 长按选词后的拖动手势不得被当作章界横滑：等长按判负（移动超阈值或抬手）再开始。
+        pan.require(toFail: press)
         view.addGestureRecognizer(pan)
         boundaryPan = pan
     }

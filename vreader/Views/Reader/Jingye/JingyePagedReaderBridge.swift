@@ -553,6 +553,7 @@ final class JingyePagedReaderController: UIViewController {
             view.addGestureRecognizer(press)
             scrollPress = press
             scrollTap?.require(toFail: press)
+            scrollBoundaryPan?.require(toFail: press)
         }
     }
 
