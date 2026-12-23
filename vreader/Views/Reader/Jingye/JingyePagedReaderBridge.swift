@@ -206,10 +206,17 @@ final class JingyePagedReaderController: UIViewController {
         highlightRange: NSRange?
     ) {
         self.pageSource?.highlightRange = highlightRange
-        let pageChanged = page != pendingPage
         self.attributed = attributed
         self.config = config
-        pendingPage = page
+        // The page the container names only counts while the text on screen is
+        // the text it is naming. A chapter turn publishes the new chapter's text
+        // one update BEFORE the container's page readout catches up, and that
+        // update carries the previous chapter's page number. Taking it moved the
+        // freshly landed chapter straight back to page 0 (or its last page) —
+        // the reader felt a hard tug and a snap back on every chapter turn.
+        let textChanged = !textIsCurrent(attributed)
+        let pageChanged = !textChanged && page != pendingPage
+        if !textChanged { pendingPage = page }
         // A style switch already picked the page the reader was on and seated
         // it. The binding that brought the switch in can still name the page
         // from before a TOC jump (a jump does not write it back), and the
@@ -225,7 +232,6 @@ final class JingyePagedReaderController: UIViewController {
             installPager(anchor: anchor)
         }
         let signature = reflowSignature(of: config, page: page)
-        let textChanged = !textIsCurrent(attributed)
         let sourceChanged = signature != reflowSignature || textChanged
         DiagLog.write(
             "jingye apply sig=(\(signature)) old=(\(reflowSignature)) text=(\(textChanged)) "
