@@ -6,6 +6,14 @@
 import SwiftUI
 import UIKit
 
+/// 一次跨章落地的结算：viewModel 是否真的换到了目标章。由容器写进
+/// `@State`，随 representable 的更新传给桥接控制器——不另留控制器引用。
+struct TXTChapterLandingSettlement: Equatable {
+    let chapter: Int
+    let succeeded: Bool
+    let token: Int
+}
+
 extension TXTReaderContainerView {
 
     /// Real TXT pagination is chapter-based. A chapterless document deliberately
@@ -110,6 +118,134 @@ extension TXTReaderContainerView {
         schedulePagedRepagination(attributedText: attributedText, viewportSize: lastBandSize)
     }
 
+    // MARK: - 邻章页表（章界翻页）
+
+    /// 邻章页表的输入指纹。任何会改分页或正文显示的输入变了，已备好的邻章
+    /// 页表就作废——重切出来的页别的都是这一套输入。
+    private func neighbourPlanKey(scheme: ColorScheme) -> String {
+        let config = settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig()
+        let conversion = settingsStore?.chineseConversion ?? .none
+        let band = lastBandSize
+        return "\(viewModel.currentChapterIdx)|\(config.fontSize)|\(config.fontName ?? "sys")"
+            + "|\(config.lineSpacing)|\(config.paragraphSpacing)|\(config.pageMargin)"
+            + "|\(config.letterSpacing)|\(config.firstLineIndentCharacters)"
+            + "|\(Int(band.width))x\(Int(band.height))|\(conversion.rawValue)|\(bilingualNonce)"
+    }
+
+    /// 作废全部邻章页表（换章、离开分页表面、版式变了）。
+    @MainActor
+    func resetNeighbourSources() {
+        neighbourPlanGeneration &+= 1
+        neighbourPreparing = []
+        if !neighbourSources.isEmpty { neighbourSources = [:] }
+    }
+
+    /// 只有临近章界才备邻章：在章末两页内备下一章首屏，在章首两页内备上一章
+    /// 末屏；离开这两个窗口就把不再需要的邻章作废。不能用「每次翻页都把上下
+    /// 章各切一遍」——那是两遍整章 Core Text 排版。
+    @MainActor
+    func refreshNeighbourSources(scheme: ColorScheme) {
+        guard isPagedChapterMode, landingChapterInFlight == nil,
+              let chapters = viewModel.chapterIndex?.chapters else {
+            if !neighbourSources.isEmpty { resetNeighbourSources() }
+            return
+        }
+        let plan = neighbourPlanKey(scheme: scheme)
+        if plan != neighbourPlan {
+            neighbourPlan = plan
+            resetNeighbourSources()
+        }
+        let page = uiState.pagedCurrentPage
+        let count = uiState.visiblePageCount
+        let current = viewModel.currentChapterIdx
+        var wanted: Set<Int> = []
+        if count > 0 {
+            if page >= count - 2, current + 1 < chapters.count { wanted.insert(current + 1) }
+            if page <= 1, current > 0 { wanted.insert(current - 1) }
+        }
+        if !neighbourSources.allSatisfy({ wanted.contains($0.key) }) {
+            neighbourSources = neighbourSources.filter { wanted.contains($0.key) }
+        }
+        let generation = neighbourPlanGeneration
+        for target in wanted.sorted()
+        where neighbourSources[target] == nil && !neighbourPreparing.contains(target) {
+            neighbourPreparing.insert(target)
+            Task { @MainActor in
+                await prepareNeighbourChapterSource(
+                    target: target, scheme: scheme, generation: generation
+                )
+            }
+        }
+    }
+
+    /// 把目标章排成页表备在 `neighbourSources` 里：文本取缓存的章节内容，
+    /// 属性串与当前章走同一条 `buildChapterDisplay`，版面由桥接控制器按当前
+    /// 阅读带切。
+    @MainActor
+    private func prepareNeighbourChapterSource(
+        target: Int, scheme: ColorScheme, generation: Int
+    ) async {
+        defer {
+            if generation == neighbourPlanGeneration { neighbourPreparing.remove(target) }
+        }
+        guard generation == neighbourPlanGeneration, isPagedChapterMode,
+              let chapters = viewModel.chapterIndex?.chapters,
+              chapters.indices.contains(target),
+              let loader = viewModel.chapterContentLoader else { return }
+        let text: String
+        do {
+            text = try await loader.loadChapter(chapters[target])
+        } catch { return }
+        guard generation == neighbourPlanGeneration, !Task.isCancelled else { return }
+        let config = settingsStore?.txtViewConfig(for: scheme) ?? TXTViewConfig()
+        let conversion = settingsStore?.chineseConversion ?? .none
+        guard let display = await buildChapterDisplay(
+            chapterText: text,
+            chapterIndex: target,
+            config: config,
+            conversion: conversion
+        ) else { return }
+        guard generation == neighbourPlanGeneration, !Task.isCancelled else { return }
+        // 排版期间章号可能已经动了：只收当前章的相邻章。
+        guard abs(target - viewModel.currentChapterIdx) == 1 else { return }
+        let source = JingyeTextPagedView(attributed: display.attributed, config: config)
+        source.chapterIndex = target
+        // 高亮是整书坐标：邻章页表也要知道自己在书里的位置，否则换章到手的
+        // 那一页要么不亮，要么亮错字。
+        source.chapterGlobalStartUTF16 = chapters[target].globalStartUTF16
+        source.chapterLengthUTF16 = display.attributed.length
+        neighbourSources[target] = source
+    }
+
+    /// 系统那一笔已经翻到邻章的页面上：页表在桥里接管为当前页源了，这里只让
+    /// viewModel 跟上目标章与落点页。不排队 landing、不再跳一次——页已经在那，
+    /// 那一跳会把刚落的邻章页闪回去重落。
+    @MainActor
+    func handleLandedChapterTurn(target: Int, page: Int, offset: Int, scheme: ColorScheme) {
+        guard isPagedChapterMode,
+              target >= 0, target < (viewModel.chapterIndex?.chapters.count ?? 0) else { return }
+        pendingPagedLanding = nil
+        landingChapterInFlight = target
+        neighbourSources = neighbourSources.filter { $0.key != target }
+        uiState.pagedCurrentPage = page
+        Task { @MainActor in
+            await viewModel.navigateToChapter(target, landingLocalUTF16: offset)
+            landingChapterInFlight = nil
+            let landed = viewModel.currentChapterIdx == target
+            if landed {
+                viewModel.updateScrollPosition(charOffsetUTF16: offset, immediate: true)
+            }
+            // 结果随下一帧 representable 更新交给桥：确认了才让旧页表撒手；
+            // 章节加载失败时让桥把屏上内容退回旧章并收回新章页表——否则画面
+            // 在新章、状态在旧章，位置保存/翻页/邻章预排全按错章走。
+            chapterLandingToken &+= 1
+            chapterLandingSettlement = TXTChapterLandingSettlement(
+                chapter: target, succeeded: landed, token: chapterLandingToken
+            )
+            refreshNeighbourSources(scheme: scheme)
+        }
+    }
+
     /// Mirrors the page readout into the relay the settings card reads.
     /// The page the reader is on, and how many the visible surface has. Both
     /// numbers come from the paginator that DRAWS the pages: the navigator's
@@ -152,10 +288,12 @@ extension TXTReaderContainerView {
                         // surface reports, never by copying a page NUMBER
                         // across two different paginators.
                         uiState.pagedCurrentPage = newPage
+                        refreshNeighbourSources(scheme: scheme)
                     },
                     onPageCount: { pages in
                         uiState.visiblePageCount = pages
                         publishPagePosition(pages: pages)
+                        refreshNeighbourSources(scheme: scheme)
                     },
                     onOffsetChanged: { offset in
                         // The single source of truth for the saved position:
@@ -181,7 +319,16 @@ extension TXTReaderContainerView {
                         if token == viewModel.pendingPagedJumpToken {
                             viewModel.pendingPagedJumpOffset = nil
                         }
-                    }
+                    },
+                    chapterIndex: chapterAttrChapter,
+                    neighbourSources: neighbourSources,
+                    chapterStarts: (viewModel.chapterIndex?.chapters ?? []).map(\.globalStartUTF16),
+                    onChapterLanded: { target, page, offset in
+                        handleLandedChapterTurn(
+                            target: target, page: page, offset: offset, scheme: scheme
+                        )
+                    },
+                    chapterLandingSettlement: chapterLandingSettlement
                 )
                 // No `.id(...)`: the host swaps its own page controller, so a
                 // style switch keeps the paginator and its page breaks.
@@ -191,7 +338,15 @@ extension TXTReaderContainerView {
                 .onChange(of: uiState.pagedCurrentPage) { _, _ in
                     publishPagePosition(pages: uiState.visiblePageCount)
                 }
-                .onAppear { publishPagePosition(pages: uiState.visiblePageCount) }
+                .onChange(of: viewModel.currentChapterIdx) { _, _ in
+                    // 章号动了（目录/翻章键）：旧的邻接关系作废，按新章重算。
+                    resetNeighbourSources()
+                    refreshNeighbourSources(scheme: scheme)
+                }
+                .onAppear {
+                    publishPagePosition(pages: uiState.visiblePageCount)
+                    refreshNeighbourSources(scheme: scheme)
+                }
                 // TTS publishes the sentence it is speaking. In paged layout
                 // there is no scroll view to follow it, so the reader has to
                 // be moved: the sentence's offset becomes a jump request.
@@ -205,6 +360,7 @@ extension TXTReaderContainerView {
                 .onDisappear {
                     PagePositionRelay.shared.text = nil
                     PagePositionRelay.shared.bookKey = nil
+                    resetNeighbourSources()
                 }
 
             } else {

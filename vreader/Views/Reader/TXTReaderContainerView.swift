@@ -108,6 +108,24 @@ struct TXTReaderContainerView: View {
     /// `repaginatePagedChapter`. Nil except during a cross-chapter transition.
     @State var pendingPagedLanding: TXTPagedLanding?
 
+    /// 邻章页表（章号 → 已排好版的页表）：只在临近章界时备好——离章界还有
+    /// 两页以上就作废，免得每次翻页都把邻章切一遍。系统那一笔手势在章界
+    /// 直接翻进邻章的真实页，页表就这样交过去。
+    @State var neighbourSources: [Int: JingyeTextPagedView] = [:]
+    /// 备邻章页表时用的输入指纹（章号/版式/转换/双语/阅读带）。变了就全部作废。
+    @State var neighbourPlan: String = ""
+    /// 页表作废计数：在途的预处理结果对不上就丢掉。
+    @State var neighbourPlanGeneration: Int = 0
+    /// 正在排版的邻章，避免同一章重复起任务。
+    @State var neighbourPreparing: Set<Int> = []
+    /// 系统那一笔已经翻进邻章，正在等 viewModel 把那一章装上。
+    @State var landingChapterInFlight: Int?
+    /// 跨章落地的结算结果（viewModel 是否真的换到了目标章）。写进状态、
+    /// 随 representable 更新交给桥：确认了旧页表才撒手，失败则退回旧章。
+    @State var chapterLandingSettlement: TXTChapterLandingSettlement?
+    /// 结算令牌：同一次加载只结算一次，重复更新不再触发。
+    @State var chapterLandingToken: Int = 0
+
     // MARK: - Shared UI State (Phase R3) + Highlight Coordination (Phase R4)
     @State var uiState = TextReaderUIState()
     @State var highlightRenderer: TextHighlightRenderer?
@@ -232,7 +250,8 @@ struct TXTReaderContainerView: View {
     /// flips or the current unit's translation count changes. Drives the
     /// `attrStringKey` rebuild so the chapter attrString re-renders the
     /// moment a prefetch lands.
-    private var bilingualNonce: String {
+    /// 邻章页表预处理（Paged 扩展）也要读它来算作废指纹。
+    var bilingualNonce: String {
         guard let vm = bilingualViewModel, vm.isEnabled else { return "off" }
         // Look up the unit by current chapter index — matches the TXT
         // adapter's identity.
@@ -835,6 +854,71 @@ struct TXTReaderContainerView: View {
 
     // MARK: - Attributed String Rebuild
 
+    /// 把一章正文排成显示用属性串（章节起始排版 + 简繁转换 + 双语合成）。
+    /// 当前章的重建与邻章页表预处理共用这一条路径：两边拿到的字符串逐字
+    /// 相同，换章接管页表之后 SwiftUI 那一帧的文本比对才会判定「没变」，
+    /// 不会把刚接管的邻章页表重切一遍。
+    @MainActor
+    func buildChapterDisplay(
+        chapterText: String,
+        chapterIndex: Int,
+        config: TXTViewConfig,
+        conversion: ChineseConversionDirection
+    ) async -> (
+        attributed: NSAttributedString,
+        segmentMap: BilingualDisplaySegmentMap,
+        displayText: String
+    )? {
+        let rawTitle = viewModel.chapterIndex.flatMap { index -> String? in
+            index.chapters.indices.contains(chapterIndex) ? index.chapters[chapterIndex].title : nil
+        }
+        let headingLineLength = TXTReaderViewModel.headingLineLength(
+            chapterText: chapterText, chapterTitle: rawTitle
+        )
+        let typographedAttrString: NSAttributedString
+        let displayText: String
+        if chapterText.utf16.count < 10_000 {
+            // Small chapter: build synchronously. SimpTradTransform is 1:1
+            // UTF-16 for BMP CJK; offsets stay valid.
+            displayText = conversion != .none
+                ? TextMapper.apply(transforms: [SimpTradTransform(direction: conversion)], to: chapterText).text
+                : chapterText
+            typographedAttrString = TXTAttributedStringBuilder.buildChapterStart(
+                text: displayText, config: config,
+                headingLineLength: headingLineLength
+            )
+        } else {
+            // The detached closure returns the converted display text
+            // alongside the typography result so the #1218 debug post can
+            // run on the main actor after the cancel check.
+            let result = await Task.detached(priority: .userInitiated) { () -> (wrapped: SendableAttributedString, displayText: String)? in
+                guard !Task.isCancelled else { return nil }
+                let converted = conversion != .none
+                    ? TextMapper.apply(transforms: [SimpTradTransform(direction: conversion)], to: chapterText).text
+                    : chapterText
+                guard !Task.isCancelled else { return nil }
+                let wrapped = TXTAttributedStringBuilder.buildChapterStartSendable(
+                    text: converted, config: config,
+                    headingLineLength: headingLineLength
+                )
+                return Task.isCancelled ? nil : (wrapped, converted)
+            }.value
+            guard !Task.isCancelled, let result else { return nil }
+            typographedAttrString = result.wrapped.value
+            displayText = result.displayText
+        }
+        // Feature #56 WI-12b: interleave bilingual translation runs when on
+        // for this chapter. Off-mode is a byte-identical identity pass-through.
+        let unit = TranslationUnitID(kind: .txtChapterIndex, value: String(chapterIndex))
+        let composed = BilingualDisplayPipeline.compose(
+            sourceAttributed: typographedAttrString,
+            unit: unit,
+            viewModel: bilingualViewModel
+        )
+        guard !Task.isCancelled else { return nil }
+        return (composed.attributedString, composed.segmentMap, displayText)
+    }
+
     /// Rebuilds the rendered attributed string for the current `attrStringKey`
     /// (chapter text / config / conversion / bilingual nonce). Extracted from
     /// the `.task(id:)` closure (Bug #284) so the body's modifier chain stays
@@ -866,73 +950,29 @@ struct TXTReaderContainerView: View {
             let isInitial = chapterAttrString == nil
             if isInitial { isBuildingInitialAttrString = true }
             defer { if isInitial { isBuildingInitialAttrString = false } }
-
-            // Feature #68: chapter-start typography (drop-cap + heading restyle).
-            // `buildChapterStart` only adds attributes — byte-identical string.
-            let headingLineLength = viewModel.currentChapterHeadingLineLength
-            let typographedAttrString: NSAttributedString
-            if chapterText.utf16.count < 10_000 {
-                // Small chapter: build synchronously. SimpTradTransform is 1:1
-                // UTF-16 for BMP CJK; offsets stay valid.
-                let displayText = conversion != .none
-                    ? TextMapper.apply(transforms: [SimpTradTransform(direction: conversion)], to: chapterText).text
-                    : chapterText
-                typographedAttrString = TXTAttributedStringBuilder.buildChapterStart(
-                    text: displayText, config: config,
-                    headingLineLength: headingLineLength
-                )
-                #if DEBUG
-                postRenderedTextForDebug(displayText)
-                #endif
-            } else {
-                // The detached closure returns the converted display text
-                // alongside the typography result so the #1218 debug post can
-                // run on the main actor after the cancel check.
-                let result = await Task.detached(priority: .userInitiated) { () -> (wrapped: SendableAttributedString, displayText: String)? in
-                    guard !Task.isCancelled else { return nil }
-                    let displayText = conversion != .none
-                        ? TextMapper.apply(transforms: [SimpTradTransform(direction: conversion)], to: chapterText).text
-                        : chapterText
-                    guard !Task.isCancelled else { return nil }
-                    let wrapped = TXTAttributedStringBuilder.buildChapterStartSendable(
-                        text: displayText, config: config,
-                        headingLineLength: headingLineLength
-                    )
-                    return Task.isCancelled ? nil : (wrapped, displayText)
-                }.value
-                guard !Task.isCancelled, let result else { return }
-                typographedAttrString = result.wrapped.value
-                #if DEBUG
-                postRenderedTextForDebug(result.displayText)
-                #endif
-            }
-
-            // Feature #56 WI-12b: interleave bilingual translation runs when on
-            // for this chapter. Off-mode is a byte-identical identity pass-through.
-            let unit = TranslationUnitID(
-                kind: .txtChapterIndex,
-                value: String(viewModel.currentChapterIdx)
-            )
-            let composed = BilingualDisplayPipeline.compose(
-                sourceAttributed: typographedAttrString,
-                unit: unit,
-                viewModel: bilingualViewModel
-            )
+            guard let display = await buildChapterDisplay(
+                chapterText: chapterText,
+                chapterIndex: viewModel.currentChapterIdx,
+                config: config,
+                conversion: conversion
+            ) else { return }
+            #if DEBUG
+            postRenderedTextForDebug(display.displayText)
+            #endif
             // The .task(id:) can already be cancelled (chapter or settings
             // moved on while this build ran); writing the stale string and
             // asking for a cut would then land behind the newer one.
-            guard !Task.isCancelled else { return }
-            chapterAttrString = composed.attributedString
+            chapterAttrString = display.attributed
             chapterAttrChapter = viewModel.currentChapterIdx
             // The paged surface can only cut pages once this string exists:
             // the surface is entered on the layout intent alone, so a fresh
             // build is the first moment that has both new text and a settled
             // band. Firing from an onChange of the build key would run BEFORE
             // this assignment and paginate the previous chapter.
-            requestPagedRepaginationForCurrentChapter(attributedText: composed.attributedString)
-            bilingualSegmentMap = composed.segmentMap
+            requestPagedRepaginationForCurrentChapter(attributedText: display.attributed)
+            bilingualSegmentMap = display.segmentMap
             bilingualBridgeDelegate = Self.makeBilingualDelegateIfNeeded(
-                map: composed.segmentMap, wrapping: viewModel
+                map: display.segmentMap, wrapping: viewModel
             )
             return
         }

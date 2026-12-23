@@ -111,9 +111,29 @@ final class JingyeTextPaginator {
     }
 }
 
+/// 邻章页表的出处：页源在章界向它要相邻章的页表。只有临近章界时才会
+/// 备好，没备好就是 nil——页源自己只负责取页，不做排版。
+@MainActor
+protocol JingyeNeighbourChapterProviding: AnyObject {
+    /// step = +1 下一章 / -1 上一章：相对当前章的相邻页表。
+    func neighbourChapter(step: Int) -> (chapterIndex: Int, source: JingyeTextPagedView)?
+}
+
 /// The whole text reader: a system pager whose pages are hand-drawn Core Text.
 @MainActor
 final class JingyeTextPagedView: UIView, JingyePageProviding {
+
+    /// 这一张页表属于哪一章。邻章页表由容器预排好后贴上来；换章落地时靠它
+    /// 和页表对象身份认页的来处——两张页表的页号会撞。
+    var chapterIndex: Int = -1
+    /// 这一章正文在整本书里的 UTF-16 起点。高亮是整书坐标，页切割是章内
+    /// 坐标，两者靠这一个数换算（章内 = 整书 − 起点）。
+    var chapterGlobalStartUTF16: Int = 0
+    /// 这一章正文的 UTF-16 长度。页切割取的是章内区间，所以整书高亮要先按
+    /// [起点, 起点+长度) 裁到本章，再减起点落到页上。
+    var chapterLengthUTF16: Int = 0
+    /// 邻章页表的出处（由桥接控制器实现）。
+    weak var neighbourProvider: JingyeNeighbourChapterProviding?
 
     /// Replaced when the reader changes typeface, size, spacing or margins:
     /// the cut pages are a function of both, so a new input forces a re-cut.
@@ -147,14 +167,23 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
             page.canvas?.searchHighlightRange = nil
             return
         }
-        let pageRange = paginator.pages[index].range
-        let overlap = NSIntersectionRange(pageRange, documentRange)
+        // 高亮是整书坐标，页区间是章内坐标：先按本章在书里的区间裁一刀，
+        // 再减章起点落到章内。邻章页表也是同一个换算（容器把它的章起点与
+        // 章长一起交给它），否则换章到手的那一页要么不亮，要么亮在错字上。
+        let chapterRange = NSRange(location: chapterGlobalStartUTF16, length: chapterLengthUTF16)
+        let overlap = NSIntersectionRange(
+            NSIntersectionRange(chapterRange, documentRange),
+            NSRange(
+                location: paginator.pages[index].range.location + chapterGlobalStartUTF16,
+                length: paginator.pages[index].range.length
+            )
+        )
         guard overlap.length > 0 else {
             page.canvas?.searchHighlightRange = nil
             return
         }
         page.canvas?.searchHighlightRange = NSRange(
-            location: overlap.location - pageRange.location,
+            location: overlap.location - chapterGlobalStartUTF16 - paginator.pages[index].range.location,
             length: overlap.length
         )
     }
@@ -338,6 +367,7 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
         ))
         page.view.addSubview(canvas)
         page.attach(canvas: canvas)
+        page.owner = self
         page.pageCharacterOffset = range.location
         page.pageTextForSelection = canvas.attributedText?.string
         pageCache[index] = page
@@ -346,19 +376,47 @@ final class JingyeTextPagedView: UIView, JingyePageProviding {
         evictPages(keeping: index)
         return page
     }
+
+    /// 章界邻页：step = +1 下一章首屏 / -1 上一章末屏。没备好返回 nil，
+    /// 系统那一笔手势自己停住，不会翻出空白页。
+    func makeNeighbourPage(step: Int) -> UIViewController? {
+        guard step != 0,
+              let neighbour = neighbourProvider?.neighbourChapter(step: step)
+        else { return nil }
+        let index = step > 0 ? 0 : neighbour.source.pageCount - 1
+        guard index >= 0 else { return nil }
+        return neighbour.source.makePage(at: index)
+    }
+
+    /// 页表被换下（换章接管了新页表）：还留着的旧章页面从视图里摘走、
+    /// 缓存清空，别让旧页在 pager 或视图树里留尸。
+    func releasePageControllers() {
+        for page in pageCache.values {
+            page.owner = nil
+            page.view.removeFromSuperview()
+            page.removeFromParent()
+        }
+        pageCache.removeAll()
+    }
 }
 
 @MainActor
-final class JingyeTextPageController: JingyePageController, JingyeSelectablePageProviding {
+final class JingyeTextPageController: JingyePageController, JingyeSelectablePageProviding,
+    JingyeChapterPageIdentifying {
     /// The page's own snapshot state, so the back face of a curl is the page
     /// the reader is looking at rather than a fresh render of the same range.
     let snapshot = JingyePageSnapshot()
     /// The Core Text canvas, once it is built.
     private(set) weak var canvas: CoreTextPageView?
+    /// 造出这张页的页表。换章落地时按它认页的来处：两张页表的页号会撞。
+    /// 强引用：一张页还在 pager 里时，它的页表不能被先放掉（页表退场时由
+    /// `releasePageControllers` 把这里清零，不成环）。
+    var owner: JingyeTextPagedView?
     var pageCharacterOffset: Int?
     var pageTextForSelection: String?
 
     var selectableView: SelectablePageView? { canvas }
+    var pageSourceOwner: JingyePageProviding? { owner }
 
     func attach(canvas: CoreTextPageView) {
         self.canvas = canvas

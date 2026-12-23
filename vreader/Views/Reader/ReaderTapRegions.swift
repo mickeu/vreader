@@ -109,29 +109,6 @@ final class ReaderPagingTapGestureRecognizer: UIGestureRecognizer {
     }
 }
 
-/// 章界横滑判定：读者停在章末页左滑报下一章、章首页右滑报上一章。
-///
-/// 只看两件事：起手的那一页是不是章界（`startedAtBoundary`），以及整笔
-/// 位移朝不朝章外。速度不参与判定——iOS 抬手时的 `velocity.x` 常在几百
-/// 到上千 pt/s，而整笔位移只有几十到几百 pt，任何以速度为分母的门槛都会
-/// 把所有正常快滑拒掉；`|vx| * 0.8 <= |tx|` 就是这样的门槛。
-enum ReaderChapterSwipe {
-    static func boundaryDirection(
-        translation: CGPoint,
-        geometry: CGFloat,
-        startedAtBoundary: Bool
-    ) -> Int? {
-        guard startedAtBoundary, abs(translation.x) > abs(translation.y) else { return nil }
-        let length = hypot(translation.x, translation.y)
-        let threshold: CGFloat = abs(translation.y) < 180
-            ? max(geometry * 0.05, 22)
-            : max(geometry * 0.04, 18)
-        guard length >= threshold else { return nil }
-        // 右滑（tx > 0）只可能是回上一章，左滑只可能是去下一章。
-        return translation.x > 0 ? -1 : 1
-    }
-}
-
 /// Preserves paging exclusivity while letting a deliberate selection press win.
 final class SimultaneousGestureDelegate: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(

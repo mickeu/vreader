@@ -43,6 +43,19 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
     /// container clears its pending jump ONLY on this, so an offset report
     /// from a previous page turn cannot wipe a request that has not run yet.
     var onJumpLanded: ((Int) -> Void)? = nil
+    /// 这一段属性串属于哪一章（`chapterAttrChapter`）。页源被邻章接管后，
+    /// 这一帧可能还带着旧章文本：按章号拦下，不拿旧文本把新章重切掉。
+    var chapterIndex: Int = -1
+    /// 已排好版的邻章页表（章号 → 页表）。只临近章界才有，换章前就备好。
+    var neighbourSources: [Int: JingyeTextPagedView] = [:]
+    /// 各章正文在整本书里的 UTF-16 起点（下标 = 章号）。高亮是整书坐标，
+    /// 页源切页是章内坐标，靠它换算。
+    var chapterStarts: [Int] = []
+    /// 系统那一笔翻进了邻章的真实页：目标章、落点页号、页首章内偏移。
+    var onChapterLanded: ((_ chapterIndex: Int, _ pageIndex: Int, _ localOffset: Int) -> Void)?
+    /// 跨章落地的结算（viewModel 是否真的换到了目标章）。同一次落地只结算
+    /// 一次：确认了旧页表才撒手，失败则屏上退回旧章、新章页表收回邻章缓存。
+    var chapterLandingSettlement: TXTChapterLandingSettlement? = nil
 
     func makeUIViewController(context: Context) -> JingyePagedReaderController {
         let controller = JingyePagedReaderController()
@@ -51,6 +64,7 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
+        controller.onChapterLanded = onChapterLanded
         // A jump has to be parked before layout: a chapter swap creates a
         // fresh page source inside apply, and without the pending jump it
         // would first seat the stale page and only then snap (the jump on
@@ -63,8 +77,12 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
             config: config,
             page: currentPage,
             isCurl: isCurl,
-            highlightRange: highlightRange
+            highlightRange: highlightRange,
+            chapterIndex: chapterIndex
         )
+        controller.setNeighbourSources(neighbourSources)
+        controller.setChapterStarts(chapterStarts)
+        controller.applyLandingSettlement(chapterLandingSettlement)
         return controller
     }
 
@@ -74,6 +92,7 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
         controller.onPageCount = onPageCount
         controller.onOffsetChanged = onOffsetChanged
         controller.onJumpLanded = onJumpLanded
+        controller.onChapterLanded = onChapterLanded
         if let offset = jumpOffset {
             controller.seedJump(offset: offset, token: jumpToken)
         }
@@ -82,8 +101,12 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
             config: config,
             page: currentPage,
             isCurl: isCurl,
-            highlightRange: highlightRange
+            highlightRange: highlightRange,
+            chapterIndex: chapterIndex
         )
+        controller.setNeighbourSources(neighbourSources)
+        controller.setChapterStarts(chapterStarts)
+        controller.applyLandingSettlement(chapterLandingSettlement)
         // A re-layout inside apply already resolved the parked jump. Only
         // jump immediately when the page source already holds this text:
         // a chapter swap delivers the new jump before the new chapter text
@@ -109,13 +132,16 @@ struct JingyePagedTextView: UIViewControllerRepresentable {
 /// Hosts either the system curl pager or the scroll pager, and switches between
 /// them on the spot — turning the setting must not need a reopen.
 @MainActor
-final class JingyePagedReaderController: UIViewController {
+final class JingyePagedReaderController: UIViewController, JingyeNeighbourChapterProviding {
 
     var onPageChanged: ((Int) -> Void)?
     var onReadingBand: ((CGSize) -> Void)?
     var onPageCount: ((Int) -> Void)?
     var onOffsetChanged: ((Int) -> Void)?
     var onJumpLanded: ((Int) -> Void)?
+    var onChapterLanded: ((_ chapterIndex: Int, _ pageIndex: Int, _ localOffset: Int) -> Void)?
+    /// 已结算的落地令牌：同一次结算只认一次。
+    private var handledLandingSettlementToken = -1
 
     private let curlHost = JingyePagedHost()
     private var scrollPager: UIPageViewController?
@@ -123,10 +149,27 @@ final class JingyePagedReaderController: UIViewController {
     /// A slide-pager transition is running; a tap must not swap its controllers.
     private var scrollTransitionActive = false
     private lazy var scrollGestureDelegate = SimultaneousGestureDelegate()
-    /// 平移页的章界横滑观察：抬手后按整笔位移判方向（同卷曲宿主）。
-    private var scrollBoundaryPan: UIPanGestureRecognizer?
 
     private var pageSource: JingyeTextPagedView?
+    /// 已经排好版、等着章界那一笔手势来取页的邻章页表（章号 → 页表）。
+    private var neighbours: [Int: JingyeTextPagedView] = [:]
+    /// 当前页源是哪一章（`apply(chapterIndex:)` 报上来的章号）。
+    private var currentChapterIndex = -1
+    /// 各章正文的整书 UTF-16 起点；高亮换算用。
+    private var chapterStarts: [Int] = []
+    /// 最近一次 `apply` 送来的整书坐标高亮。邻章页表预排时先别的高亮都不认，
+    /// 接管那一拍要把它补上，否则已经在屏上的高亮在换章那一页上不亮。
+    private var currentHighlightRange: NSRange?
+    /// 章节落地后等 viewModel 确认的那次换章：目标章、落点页、被换下的旧页表
+    /// 与它的页号。viewModel 加载失败时靠它把屏上内容退回旧章——否则画面在
+    /// 新章、状态在旧章，位置与翻页从此全错。
+    private var pendingChapterCommit: (
+        chapter: Int, page: Int, previous: JingyeTextPagedView?, previousPage: Int
+    )?
+    /// 页源已被邻章接管（系统那一笔翻进了邻章），正在等容器把新章文本交来。
+    private var adoptedNeighbourChapter: Int?
+    /// 被换下的那一章的章号：它迟到的文本更新要拦下。
+    private var adoptedFromChapter: Int?
     private var config: TXTViewConfig?
     private var attributed: NSAttributedString?
     private var isCurl = true
@@ -180,6 +223,11 @@ final class JingyePagedReaderController: UIViewController {
         curlHost.onSelectWord = { [weak self] word, offset, text in
             self?.postSelection(word: word, offset: offset, text: text)
         }
+        // 卷曲那一笔翻进了邻章：宿主已经切好页表与页号，这里接管页表并报换章。
+        curlHost.onNeighbourChapterLanded = { [weak self] owner, index in
+            guard let self, let source = owner as? JingyeTextPagedView else { return }
+            self.completeNeighbourLanding(source: source, pageIndex: index)
+        }
         addChild(curlHost)
         curlHost.view.frame = view.bounds
         curlHost.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -194,6 +242,7 @@ final class JingyePagedReaderController: UIViewController {
         lastBand = band
         onReadingBand?(band)
         relayout(band: band)
+        relayoutNeighbours(band: band)
     }
 
     // MARK: - Input
@@ -203,9 +252,38 @@ final class JingyePagedReaderController: UIViewController {
         config: TXTViewConfig,
         page: Int,
         isCurl: Bool,
-        highlightRange: NSRange?
+        highlightRange: NSRange?,
+        chapterIndex: Int
     ) {
+        currentHighlightRange = highlightRange
         self.pageSource?.highlightRange = highlightRange
+        for source in neighbours.values { source.highlightRange = highlightRange }
+        // 页源已经被邻章接管：这一帧 SwiftUI 还带着旧章文本（章号还是换章前
+        // 那一章），拿它比对会判定「文本变了」并把新章重切掉。等新章文本到了
+        // 再继续。
+        //
+        // 守卫只跳过「拿旧文本重切页源」这件事，不能整帧返回：邻章预排、
+        // 高亮、待落地跳转（TOC/搜索恰好在换章那一刻）都得照常同步，否则
+        // 新章文本迟迟不到时它们会一起被饿死。
+        if adoptedNeighbourChapter != nil {
+            // 章属性串还没建成（章号 -1）：这一帧没有可用的新章文本，放过去
+            // 只会把刚接管的邻章页源写成章号 -1、从此再也取不到邻章。
+            if chapterIndex < 0 { return }
+            if chapterIndex == adoptedFromChapter {
+                // 判断依据是文本本身，不是章号：只有这一帧确实是被换下那章的
+                // 文本（或与当前页源相同的文本）才停手。
+                let staleChapter = pageSource?.chapterIndex == chapterIndex
+                if staleChapter || (attributed != nil && !textIsCurrent(attributed)) {
+                    return
+                }
+            }
+        }
+        adoptedNeighbourChapter = nil
+        adoptedFromChapter = nil
+        if chapterIndex != currentChapterIndex {
+            currentChapterIndex = chapterIndex
+            dropNeighbours()
+        }
         self.attributed = attributed
         self.config = config
         // The page the container names only counts while the text on screen is
@@ -247,6 +325,10 @@ final class JingyePagedReaderController: UIViewController {
             // would keep the OLD text cut into pages and only move the index,
             // so the reader saw the previous chapter's paper.
             if textChanged {
+                pageSource?.neighbourProvider = nil
+                // 页控制器持有着它们的页表（`owner`）：不清掉就是把旧页表
+                // 连同页缓存一起留在内存里。
+                pageSource?.releasePageControllers()
                 pageSource?.removeFromSuperview()
                 pageSource = nil
             }
@@ -257,6 +339,7 @@ final class JingyePagedReaderController: UIViewController {
         // this guard and do nothing: the pages on screen kept the old paper
         // until the next layout pass rebuilt them.
         pageSource?.applyColors(config)
+        for source in neighbours.values { source.applyColors(config) }
         // Two chapters can carry byte-identical text (consecutive empty
         // chapters): nothing gets re-cut, so `relayout` never reports a count
         // and the container stays at the zero the chapter turn wrote — which
@@ -309,6 +392,11 @@ final class JingyePagedReaderController: UIViewController {
         guard let attributed, let config, band.width > 1, band.height > 1 else { return }
         let source = pageSource ?? JingyeTextPagedView(attributed: attributed, config: config)
         pageSource = source
+        source.chapterIndex = currentChapterIndex
+        // 高亮是整书坐标、页区间是章内坐标：章起点与章长随页源一起带上。
+        source.chapterGlobalStartUTF16 = chapterStart(of: currentChapterIndex) ?? source.chapterGlobalStartUTF16
+        source.chapterLengthUTF16 = attributed.length
+        source.neighbourProvider = self
         // Typeface, size, spacing and margins live INSIDE the page source; the
         // signature only says "something changed", so the new inputs have to be
         // handed over or the pages keep being cut with the old ones.
@@ -357,6 +445,230 @@ final class JingyePagedReaderController: UIViewController {
         if let landedToken { onJumpLanded?(landedToken) }
     }
 
+    /// 一章正文在整本书里的 UTF-16 起点。章索引还没建好（-1）时返回 nil，
+    /// 调用方保留原值——那一帧本来也没有整书坐标的高亮可用。
+    private func chapterStart(of chapter: Int) -> Int? {
+        guard chapter >= 0, chapterStarts.indices.contains(chapter) else { return nil }
+        return chapterStarts[chapter]
+    }
+
+    // MARK: - 邻章页表
+
+    /// 容器备好/换下的邻章页表（章号 → 页表）。当前章的那张就是页源本身，
+    /// 不成邻章；只收章号与页表自己贴的章号对得上的。
+    func setNeighbourSources(_ sources: [Int: JingyeTextPagedView]) {
+        let filtered = sources.filter {
+            $0.key != currentChapterIndex && $0.value.chapterIndex == $0.key
+        }
+        let unchanged = filtered.count == neighbours.count
+            && filtered.allSatisfy { neighbours[$0.key] === $0.value }
+        guard !unchanged else { return }
+        for (chapter, old) in neighbours where filtered[chapter] !== old {
+            detachNeighbour(old)
+        }
+        neighbours = filtered
+        for source in filtered.values {
+            source.neighbourProvider = self
+            if source.superview !== view {
+                source.isHidden = true
+                view.insertSubview(source, at: 0)
+            }
+            source.frame = CGRect(origin: .zero, size: view.bounds.size)
+            source.relayout(size: view.bounds.size)
+            source.highlightRange = currentHighlightRange
+        }
+        DiagLog.write("jingye neighbours=\(neighbours.keys.sorted())")
+    }
+
+    private func detachNeighbour(_ source: JingyeTextPagedView) {
+        source.neighbourProvider = nil
+        source.releasePageControllers()
+        source.removeFromSuperview()
+    }
+
+    private func dropNeighbours() {
+        guard !neighbours.isEmpty else { return }
+        for source in neighbours.values { detachNeighbour(source) }
+        neighbours.removeAll()
+    }
+
+    private func relayoutNeighbours(band: CGSize) {
+        for source in neighbours.values {
+            source.frame = CGRect(origin: .zero, size: band)
+            source.relayout(size: band)
+        }
+    }
+
+    /// 页表被换下：清掉它的页控制器与出处。用于被接管后换下的旧章页表
+    /// 和被作废的邻章页表。
+    ///
+    /// 页控制器的拆卸必须**延后一拍**：换章发生在 `didFinishAnimating` 里，
+    /// 那一刻 UIKit 可能还拿被换下那一章的最后一张页做完卷曲/平移收尾，甚至
+    /// 拿它去问反方向的邻居（按 owner 身份认页）。当场 removeFromParent /
+    /// 清 owner 会让收尾那一帧变白，也让反向滑认不出这一页。先只解绑邻章
+    /// 出身（从此不再被抓去当邻页），页控制器下一拍再拆。
+    private func discardSource(_ source: JingyeTextPagedView) {
+        source.neighbourProvider = nil
+        source.removeFromSuperview()
+        // 下一拍是主队列、主 actor 的回合：显式标 @MainActor 让闭包在 MainActor
+        // 上隔离执行，才能合法捕获同 actor 的 UIView 子类。
+        DispatchQueue.main.async { @MainActor [weak self, weak source] in
+            guard let self, let source, source !== self.pageSource else { return }
+            source.releasePageControllers()
+        }
+    }
+
+    /// 系统那一笔翻进了邻章的真实页：把那张页表接管为当前页源。
+    /// 先切页表与章号再报位置——页号与偏移都属于新章。
+    private func completeNeighbourLanding(source: JingyeTextPagedView, pageIndex: Int) {
+        let chapter = source.chapterIndex
+        guard chapter >= 0, source !== pageSource else { return }
+        let previous = currentChapterIndex
+        let previousSource = pageSource
+        let previousPage = pendingPage
+        pageSource = source
+        source.highlightRange = currentHighlightRange
+        currentChapterIndex = chapter
+        adoptedNeighbourChapter = chapter
+        adoptedFromChapter = previous
+        neighbours.removeValue(forKey: chapter)
+        dropNeighbours()
+        pendingPage = pageIndex
+        pendingJumpOffset = nil
+        pendingJumpToken = nil
+        awaitingLandedJump = nil
+        lastPublishedPageCount = source.pageCount
+        let offset = source.documentOffset(forPage: pageIndex) ?? 0
+        DiagLog.write("jingye chapter land chapter=\(chapter) page=\(pageIndex) pages=\(source.pageCount)")
+        pendingChapterCommit = (
+            chapter: chapter, page: pageIndex, previous: previousSource, previousPage: previousPage
+        )
+        onChapterLanded?(chapter, pageIndex, offset)
+        onPageCount?(source.pageCount)
+    }
+
+    /// 容器送回一次跨章落地的结算（令牌去重）：成功则确认、失败则回滚。
+    func applyLandingSettlement(_ settlement: TXTChapterLandingSettlement?) {
+        guard let settlement, settlement.token != handledLandingSettlementToken else { return }
+        handledLandingSettlementToken = settlement.token
+        // 结算是在 updateUIViewController 里送来的（SwiftUI 视图更新栈）：回滚
+        // 要换页源重报容器状态，必须挪到下一拍，别在视图更新中写状态。
+        DispatchQueue.main.async { @MainActor [weak self] in
+            guard let self else { return }
+            if settlement.succeeded {
+                self.confirmChapterLanding(chapter: settlement.chapter)
+            } else {
+                self.rollbackChapterLanding(chapter: settlement.chapter)
+            }
+        }
+    }
+
+    /// 容器确认 viewModel 已跟上目标章：旧页表这时才彻底撒手。
+    func confirmChapterLanding(chapter: Int) {
+        guard pendingChapterCommit?.chapter == chapter else { return }
+        if let previous = pendingChapterCommit?.previous, previous !== pageSource {
+            discardSource(previous)
+        }
+        pendingChapterCommit = nil
+    }
+
+    /// 容器没能装上目标章（章节加载失败）：屏上退回被换下的旧章页表。
+    /// 卷曲必须走 `rebind` 那一笔 `setViewControllers`——屏幕上那张还是新章
+    /// 的页，不换它就会「画面在新章、状态在旧章」；平移直接换控制器。
+    func rollbackChapterLanding(chapter: Int) {
+        guard let pending = pendingChapterCommit, pending.chapter == chapter else { return }
+        pendingChapterCommit = nil
+        let abandoned = pageSource
+        let previous = pending.previous
+        // 状态先退回旧章：哪怕没有旧页表可退（理论不可达），也别让 adopted
+        // 守卫把旧章以后的帧永久拦掉。
+        adoptedNeighbourChapter = nil
+        adoptedFromChapter = nil
+        let page: Int
+        if let previous {
+            page = min(max(pending.previousPage, 0), max(previous.pageCount - 1, 0))
+        } else {
+            page = pending.previousPage
+        }
+        pendingPage = page
+        guard let previous, abandoned !== previous else {
+            if let abandoned {
+                lastPublishedPageCount = abandoned.pageCount
+                onPageChanged?(page)
+                onPageCount?(abandoned.pageCount)
+            }
+            return
+        }
+        pageSource = previous
+        previousSourceSetup(previous)
+        currentChapterIndex = previous.chapterIndex
+        lastPublishedPageCount = previous.pageCount
+        if isCurl {
+            curlHost.rebind(source: previous, index: page)
+            onPageChanged?(page)
+            if let offset = previous.documentOffset(forPage: page) {
+                onOffsetChanged?(offset)
+            }
+        } else {
+            // 平移走正规座位入口：它自带 scrollFlushing 门控（一次 runloop 一次
+            // setViewControllers），并把落页与偏移回报出去。
+            pendingScrollSeat = nil
+            seatScrollPager(at: page)
+        }
+        // 新章页表不塞回邻章表（归容器的 neighbourSources 管，下次 refresh 会
+        // 按旧章重备）。卷曲那一笔 rebind 还在飞，等宿主空闲了再拆它。
+        if let abandoned, abandoned !== previous {
+            abandoned.neighbourProvider = nil
+            if isCurl {
+                curlHost.whenIdle { [weak self, weak abandoned] in
+                    guard let self, let abandoned, abandoned !== self.pageSource else { return }
+                    self.discardSource(abandoned)
+                }
+            } else {
+                discardSource(abandoned)
+            }
+        }
+        onPageCount?(previous.pageCount)
+        DiagLog.write("jingye chapter land rollback chapter=\(chapter) page=\(page)")
+    }
+
+    /// 回滚后把旧页表按当前页源重新接上（邻章出处、章起点、章长、高亮）。
+    private func previousSourceSetup(_ source: JingyeTextPagedView) {
+        source.neighbourProvider = self
+        source.chapterGlobalStartUTF16 = chapterStart(of: source.chapterIndex) ?? source.chapterGlobalStartUTF16
+        source.chapterLengthUTF16 = source.attributed.length
+        source.highlightRange = currentHighlightRange
+        if source.superview !== view {
+            source.isHidden = true
+            view.insertSubview(source, at: 0)
+        }
+        source.frame = CGRect(origin: .zero, size: view.bounds.size)
+        source.relayout(size: view.bounds.size)
+    }
+
+    /// 各章整书 UTF-16 起点。变了就把当前页源与所有邻章页表的章起点、
+    /// 章长一起刷新（高亮换算依赖它）。
+    func setChapterStarts(_ starts: [Int]) {
+        guard starts != chapterStarts else { return }
+        chapterStarts = starts
+        if let source = pageSource {
+            source.chapterGlobalStartUTF16 = chapterStart(of: currentChapterIndex) ?? source.chapterGlobalStartUTF16
+            source.chapterLengthUTF16 = source.attributed.length
+        }
+        for (chapter, source) in neighbours {
+            source.chapterGlobalStartUTF16 = chapterStart(of: chapter) ?? source.chapterGlobalStartUTF16
+            source.chapterLengthUTF16 = source.attributed.length
+        }
+    }
+
+    /// JingyeNeighbourChapterProviding：章界那一笔来要的邻章页表。
+    func neighbourChapter(step: Int) -> (chapterIndex: Int, source: JingyeTextPagedView)? {
+        guard step != 0, currentChapterIndex >= 0 else { return nil }
+        let target = currentChapterIndex + step
+        guard let source = neighbours[target], source.pageCount > 0 else { return nil }
+        return (target, source)
+    }
+
     // MARK: - Pager swap
 
     private func installPager(anchor: Int) {
@@ -370,8 +682,6 @@ final class JingyePagedReaderController: UIViewController {
         // from it threw the reader back a page ("it bounces after switching").
         pendingPage = anchor
         if isCurl {
-            if let pan = scrollBoundaryPan { scrollPager?.view.removeGestureRecognizer(pan) }
-            scrollBoundaryPan = nil
             scrollPager?.view.removeFromSuperview()
             scrollPager?.removeFromParent()
             scrollPager = nil
@@ -533,11 +843,6 @@ final class JingyePagedReaderController: UIViewController {
         view.addSubview(pager.view)
         pager.didMove(toParent: self)
         scrollPager = pager
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleScrollBoundarySwipe(_:)))
-        pan.delegate = scrollGestureDelegate
-        pan.cancelsTouchesInView = false
-        pager.view.addGestureRecognizer(pan)
-        scrollBoundaryPan = pan
         // A slide pager answers drags only: without this a side tap does
         // nothing, while the curl pager answers it through the system.
         if scrollTap == nil {
@@ -560,46 +865,7 @@ final class JingyePagedReaderController: UIViewController {
             scrollPress = press
             scrollTap?.require(toFail: press)
         }
-        // 重装平移 pager 时 press 已存在，新 pan 也要补上让位关系。
-        if let press = scrollPress {
-            scrollBoundaryPan?.require(toFail: press)
-        }
     }
-
-    /// 平移页章界换章：抬手后按整笔位移判定（同卷曲宿主），
-    /// 章末页左滑报下一章、章首页右滑报上一章；其余滑动由系统分页器翻页。
-    /// 起手的页记在 `.began`：系统平移动画会把索引推到邻页，
-    /// `.ended` 时再读就只能读到已经翻过去的那一页。
-    @objc private func handleScrollBoundarySwipe(_ gesture: UIPanGestureRecognizer) {
-        guard !isCurl else { return }
-        switch gesture.state {
-        case .began:
-            scrollBoundarySwipeStart = livePageIndex()
-        case .ended:
-            let start = scrollBoundarySwipeStart
-            scrollBoundarySwipeStart = nil
-            guard !scrollTransitionActive, !scrollFlushing, let start,
-                  let source = pageSource else { return }
-            guard let delta = ReaderChapterSwipe.boundaryDirection(
-                translation: gesture.translation(in: view),
-                geometry: view.bounds.width,
-                startedAtBoundary: start == 0 ? true : start == source.pageCount - 1
-            ) else {
-                DiagLog.write("jingye boundary swipe start=\(start) tx=\(Int(gesture.translation(in: view).x)) "
-                    + "pages=\(source.pageCount) trans=\(scrollTransitionActive) flushing=\(scrollFlushing)")
-                return
-            }
-            DiagLog.write("jingye boundary swipe report delta=\(delta) start=\(start) pages=\(source.pageCount)")
-            reportScrollBoundary(delta)
-        case .cancelled, .failed:
-            scrollBoundarySwipeStart = nil
-        default:
-            break
-        }
-    }
-
-    /// 章界 pan 起手那一笔的页号。`.ended` 时 `livePageIndex()` 可能已是邻页。
-    private var scrollBoundarySwipeStart: Int?
 
     /// The slide pager's drag recogniser. It lives on the pager's internal
     /// scroll view, not on `pager.view` itself — looking at the root found
@@ -720,12 +986,13 @@ final class JingyePagedReaderController: UIViewController {
         curlHost.tearDown()
         curlHost.view.removeFromSuperview()
         curlHost.removeFromParent()
+        dropNeighbours()
+        pageSource?.neighbourProvider = nil
+        pageSource?.releasePageControllers()
         pageSource?.removeFromSuperview()
         pageSource = nil
         scrollPager?.dataSource = nil
         scrollPager?.delegate = nil
-        if let pan = scrollBoundaryPan { scrollPager?.view.removeGestureRecognizer(pan) }
-        scrollBoundaryPan = nil
         scrollPager?.view.removeFromSuperview()
         scrollPager?.removeFromParent()
         scrollPager = nil
@@ -739,7 +1006,13 @@ final class JingyePagedReaderController: UIViewController {
         scrollTransitionActive = false
         scrollBoundaryGeneration &+= 1
         scrollBoundaryFired = false
-        scrollBoundarySwipeStart = nil
+        adoptedNeighbourChapter = nil
+        adoptedFromChapter = nil
+        pendingChapterCommit = nil
+        chapterStarts = []
+        currentHighlightRange = nil
+        currentChapterIndex = -1
+        onChapterLanded = nil
         lastPublishedPageCount = -1
     }
 
@@ -776,8 +1049,14 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
+        // 邻章页：它的来去由它自己的页表答（两张表的页号会撞，按页表身份认）。
+        if let page = viewController as? JingyeTextPageController,
+           let owner = page.owner, owner !== pageSource {
+            return owner.makePage(at: page.pageIndex - 1)
+        }
         guard let source = pageSource, let index = index(of: viewController) else { return nil }
-        guard index > 0 else { return nil }
+        // 章界：直接给目标章的真实页，系统那一笔手势自己滑过去。
+        if index <= 0 { return source.makeNeighbourPage(step: -1) }
         return source.makePage(at: index - 1)
     }
 
@@ -785,10 +1064,12 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        // A reader dragging past the last page is asking for the next
-        // chapter; a controller whose page cannot be resolved is not.
+        if let page = viewController as? JingyeTextPageController,
+           let owner = page.owner, owner !== pageSource {
+            return owner.makePage(at: page.pageIndex + 1)
+        }
         guard let source = pageSource, let index = index(of: viewController) else { return nil }
-        guard index + 1 < source.pageCount else { return nil }
+        if index + 1 >= source.pageCount { return source.makeNeighbourPage(step: 1) }
         return source.makePage(at: index + 1)
     }
 
@@ -806,9 +1087,14 @@ extension JingyePagedReaderController: UIPageViewControllerDataSource, UIPageVie
         transitionCompleted completed: Bool
     ) {
         scrollTransitionActive = false
-        guard completed,
-              let visible = pageViewController.viewControllers?.first,
-              let index = index(of: visible) else { return }
+        guard completed, let visible = pageViewController.viewControllers?.first else { return }
+        // 系统这一笔滑进了邻章的真实页：接管页表、报换章（唯一的落地时机）。
+        if let page = visible as? JingyeTextPageController,
+           let owner = page.owner, owner !== pageSource {
+            completeNeighbourLanding(source: owner, pageIndex: page.pageIndex)
+            return
+        }
+        guard let index = index(of: visible) else { return }
         pendingPage = index
         confirmLandedJump(at: index)
         onPageChanged?(index)

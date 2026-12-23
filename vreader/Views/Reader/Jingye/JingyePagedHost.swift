@@ -27,6 +27,21 @@ protocol JingyePageProviding: AnyObject {
     func makePage(at index: Int) -> UIViewController?
     /// Page background, so a curl's underside is paper rather than a hole.
     var pageBackground: UIColor { get }
+    /// 章界邻页：step = +1 下一章首屏 / -1 上一章末屏。没准备好返回 nil。
+    func makeNeighbourPage(step: Int) -> UIViewController?
+}
+
+extension JingyePageProviding {
+    /// 没有邻章页表的格式（EPUB 是整书扁平页表）不需要另给邻页。
+    @MainActor
+    func makeNeighbourPage(step: Int) -> UIViewController? { nil }
+}
+
+/// 一张页属于哪张页表、哪一章。章界换章落地时按页表对象身份认页的来处，
+/// 不能看页号：两张页表的 0 和末页都会撞号。
+@MainActor
+protocol JingyeChapterPageIdentifying: AnyObject {
+    var pageSourceOwner: JingyePageProviding? { get }
 }
 
 /// Which way a turn goes. One value per gesture kind, as in the reference:
@@ -142,7 +157,6 @@ final class JingyePagedHost: UIViewController,
         waitingTurn = nil
         idleWork.removeAll()
         userDragging = false
-        boundarySwipeStart = nil
         // 状态全部复位，避免实例被复用时 isBusy/isInteracting 永久为真。
         transitioning = false
         pending = false
@@ -169,15 +183,14 @@ final class JingyePagedHost: UIViewController,
         lastLayoutSize = .zero
         if let pan = pagingTap { view.removeGestureRecognizer(pan) }
         if let press = longPress { view.removeGestureRecognizer(press) }
-        if let pan = boundaryPan { view.removeGestureRecognizer(pan) }
         pagingTap = nil
         longPress = nil
-        boundaryPan = nil
         preparedFronts.removeAll()
         preparedBacks.removeAll()
         source = nil
         onPageChanged = nil
         onBoundary = nil
+        onNeighbourChapterLanded = nil
         onSelectWord = nil
         onLongPressPoint = nil
     }
@@ -193,6 +206,9 @@ final class JingyePagedHost: UIViewController,
     /// The page list only knows this resource's pages, so a boundary is where
     /// the reader means "next chapter", not "nothing".
     var onBoundary: ((Int) -> Void)?
+    /// 系统这一笔已经翻进邻章的真实页：宿主已把页表与本页号切到邻章，
+    /// 由持有页表与章节状态的一方（桥接控制器）接手换章与上报。
+    var onNeighbourChapterLanded: ((JingyePageProviding, Int) -> Void)?
     /// False while the source still has no pages (a chapter is loading).
     var isReady: Bool = true
 
@@ -254,9 +270,6 @@ final class JingyePagedHost: UIViewController,
     private lazy var gestureDelegate = SimultaneousGestureDelegate()
     private var longPress: UILongPressGestureRecognizer?
     private var pagingTap: ReaderPagingTapGestureRecognizer?
-    private var boundaryPan: UIPanGestureRecognizer?
-    /// 章界 pan 起手那一笔的页号。`.ended` 时 `displayed` 可能已被系统推过界。
-    private var boundarySwipeStart: Int?
 
     /// A side tap turns a page and a centre tap toggles the bar. In curl the
     /// page controller already turns a side tap by itself, so only the centre
@@ -275,39 +288,6 @@ final class JingyePagedHost: UIViewController,
         // 长按选词后抬手不得再被识别为单击（否则底栏被误开关）。
         tap.require(toFail: press)
         makePagePanWaitForLongPress()
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleBoundarySwipe(_:)))
-        pan.delegate = gestureDelegate
-        pan.cancelsTouchesInView = false
-        // 长按选词后的拖动手势不得被当作章界横滑：等长按判负（移动超阈值或抬手）再开始。
-        pan.require(toFail: press)
-        view.addGestureRecognizer(pan)
-        boundaryPan = pan
-    }
-
-    /// 章界换章只由读者自己的横滑决定：抬手后按整笔位移判定，
-    /// 停在章末页左滑报下一章、章首页右滑报上一章；其余滑动由系统翻页。
-    /// 起手的页记在 `.began`：系统卷曲会把 `displayed` 推过界之后才抬
-    /// 手，`.ended` 时再读就只剩下一页的页码。
-    @objc private func handleBoundarySwipe(_ gesture: UIPanGestureRecognizer) {
-        switch gesture.state {
-        case .began:
-            boundarySwipeStart = displayed
-        case .ended:
-            let start = boundarySwipeStart
-            boundarySwipeStart = nil
-            guard let source, let start,
-                  !transitioning, !pending, !userDragging,
-                  let delta = ReaderChapterSwipe.boundaryDirection(
-                      translation: gesture.translation(in: view),
-                      geometry: view.bounds.width,
-                      startedAtBoundary: start == 0 ? true : start == source.pageCount - 1
-                  ) else { return }
-            reportBoundary(delta)
-        case .cancelled, .failed:
-            boundarySwipeStart = nil
-        default:
-            break
-        }
     }
 
     /// The page pan must wait for a deliberate press, or word selection is
@@ -862,18 +842,27 @@ final class JingyePagedHost: UIViewController,
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        guard let index = index(of: viewController) else { return nil }
-        guard index > 0 else { return nil }
+        // 邻章页不属于当前页表：它的前后由它自己的页表答（页号会撞，只能按
+        // 页表对象身份认页）。
+        if let foreign = foreignSection(of: viewController) {
+            return foreign.owner.makePage(at: foreign.index - 1)
+        }
+        guard let index = index(of: viewController), let source else { return nil }
+        // 章界：直接给目标章的真实页，系统那一笔手势自己翻过去。
+        if index <= 0 { return source.makeNeighbourPage(step: -1) }
         if let prepared = preparedFronts[index - 1] { return prepared }
-        return source?.makePage(at: index - 1)
+        return source.makePage(at: index - 1)
     }
 
     func pageViewController(
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
+        if let foreign = foreignSection(of: viewController) {
+            return foreign.owner.makePage(at: foreign.index + 1)
+        }
         guard let index = index(of: viewController), let source else { return nil }
-        guard index + 1 < source.pageCount else { return nil }
+        if index + 1 >= source.pageCount { return source.makeNeighbourPage(step: 1) }
         if let prepared = preparedBacks[index + 1] { return prepared }
         return source.makePage(at: index + 1)
     }
@@ -888,6 +877,44 @@ final class JingyePagedHost: UIViewController,
             candidate = current.parent
         }
         return nil
+    }
+
+    /// 这一页是哪张别的页表给的（章界邻章页）。当前页表的页返回 nil——两张
+    /// 页表的页号会撞，不能只看页号，要看页表对象身份。
+    private func foreignSection(of controller: UIViewController) -> (owner: JingyePageProviding, index: Int)? {
+        var candidate: UIViewController? = controller
+        while let current = candidate {
+            if let page = current as? JingyePageController,
+               let identified = page as? JingyeChapterPageIdentifying,
+               let owner = identified.pageSourceOwner, owner !== source {
+                return (owner, page.pageIndex)
+            }
+            candidate = current.parent
+        }
+        return nil
+    }
+
+    /// 系统这一笔卷到了邻章的真实页：宿主状态（页表、当前页号）跟着切过去。
+    /// 不调 setViewControllers——那张页已经是屏幕上这一张。
+    func adoptLandedChapter(source: JingyePageProviding, index: Int) {
+        self.source = source
+        preparedFronts.removeAll()
+        preparedBacks.removeAll()
+        pageSnapshots.removeAll()
+        curlBackside.release()
+        activeBackPage = nil
+        rotationSnapshot = nil
+        inPlaceTurnPending = false
+        queuedPreloads.removeAll()
+        waitingReplay = nil
+        waitingTurn = nil
+        displayed = max(index, 0)
+        pager.view.backgroundColor = source.pageBackground
+        scheduleFrontPreparation(around: displayed)
+        commitSettle()
+        if let visible = pager.viewControllers?.first {
+            captureSnapshot(for: displayed, controller: visible)
+        }
     }
 
     // MARK: - Delegate
@@ -929,6 +956,14 @@ final class JingyePagedHost: UIViewController,
         pending = false
         userDragging = false
         let visible = pageViewController.viewControllers?.first
+        // 系统这一笔卷到了邻章的真实页：接管页表、报换章。这是唯一的落地
+        // 时机——手势完成就是换章完成，没有第二笔程序化转场。
+        if completed, let visible, let foreign = foreignSection(of: visible) {
+            endBackside(cancelled: false)
+            adoptLandedChapter(source: foreign.owner, index: foreign.index)
+            onNeighbourChapterLanded?(foreign.owner, foreign.index)
+            return
+        }
         if completed, let index = visible.flatMap(index(of:)) {
             endBackside(cancelled: false)
             commitTurn(index: index, direction: index >= displayed ? .forward : .reverse)
