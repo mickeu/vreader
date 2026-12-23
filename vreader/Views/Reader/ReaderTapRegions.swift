@@ -109,6 +109,59 @@ final class ReaderPagingTapGestureRecognizer: UIGestureRecognizer {
     }
 }
 
+/// 只观察「页面上有没有手指」的被动识别器。
+///
+/// UIPageViewController 常在手指按下、系统 pan 还没进入 `.began` 的那一拍
+/// 向数据源要邻居页；那一刻按识别器状态判不出读者手势，章边滑动会被当成
+/// UIKit 的空闲查询。它只记录手指此刻是否在页上以及这次触摸何时按下，
+/// 从不改变自己或别的手势的识别结果（始终保持 `.possible`）。
+final class ReaderTouchProbeRecognizer: UIGestureRecognizer {
+    /// 每根活动手指各自的按下时刻。必须按根计：多指时抬起一根不能让
+    /// 其余手指被当成「已抬手」。
+    private var activeTouches: [ObjectIdentifier: CFAbsoluteTime] = [:]
+    private var lastBeganAt: CFAbsoluteTime = 0
+
+    var isTouching: Bool { !activeTouches.isEmpty }
+
+    /// 活动手指里最晚按下的时刻；落座之前按下的触摸不算新一轮章界手势。
+    var lastTouchBeganAt: CFAbsoluteTime {
+        activeTouches.values.max() ?? lastBeganAt
+    }
+
+    static func passive() -> ReaderTouchProbeRecognizer {
+        let probe = ReaderTouchProbeRecognizer(target: nil, action: nil)
+        probe.cancelsTouchesInView = false
+        probe.delaysTouchesBegan = false
+        probe.delaysTouchesEnded = false
+        return probe
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        let now = CFAbsoluteTimeGetCurrent()
+        lastBeganAt = now
+        for touch in touches {
+            activeTouches[ObjectIdentifier(touch)] = now
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        for touch in touches {
+            activeTouches.removeValue(forKey: ObjectIdentifier(touch))
+        }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        for touch in touches {
+            activeTouches.removeValue(forKey: ObjectIdentifier(touch))
+        }
+    }
+
+    override func reset() {
+        super.reset()
+        activeTouches.removeAll()
+    }
+}
+
 /// Preserves paging exclusivity while letting a deliberate selection press win.
 final class SimultaneousGestureDelegate: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(
